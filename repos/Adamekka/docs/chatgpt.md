@@ -51,34 +51,12 @@ curl available, or use the package's `passthru.updateScript`. The updater reads
 OpenAI's HTTPS package indexes, verifies changed downloads, and refuses mismatched
 architecture versions, downgrades, and unexpected package metadata.
 
-The daily `Update ChatGPT` workflow commits tested updates directly to `main`,
-without opening PRs. It captures the current `main` commit and prepares one
-candidate, then calls `Test ChatGPT` with that base and the exact candidate file
-bytes. Both native architecture checks must pass before a separate job with
-write permission commits only `source.json` and pushes it using `GITHUB_TOKEN`.
-If there is no update, validation and publishing are skipped.
+The package is [updated daily](updates.md), and each new version is checked on
+both architectures. The smoke test covers concurrent launches, cache permissions
+and reuse, and GUI startup with the bundled Codex process under Xvfb. Chromium's
+sandbox stays enabled.
 
-`Test ChatGPT` builds natively on amd64 and ARM64 using `flake.lock`, validates
-the desktop entry, and runs the updater tests. Outside the Nix build sandbox,
-it checks concurrent launches, cache permissions and reuse, and GUI startup with
-the bundled Codex process under Xvfb. Chromium's sandbox remains enabled; the
-disposable Ubuntu CI VM allows user namespaces for the test. It also runs on
-regular PRs and pushes to `main`. It does not upload the proprietary application
-to the public binary cache. If the app explicitly defers plugin reconciliation
-because feature availability is unknown, the test reports plugin initialization
-as skipped only after its timeout and only if reconciliation never started.
-Startup and cache checks remain required. Login and account-dependent features
-need manual testing.
-
-Before pushing, the publishing job fetches `main` and aborts if it no longer
-matches the tested base. The ordinary non-force push also rejects a concurrent
-advance after that check. Start a new manual `Update ChatGPT` run on `main`, or
-wait for the next scheduled run, to prepare and validate against the new base.
-GitHub's **Re-run jobs** keeps the original triggering commit and cannot refresh
-the base. The updater never rebases a tested update onto untested changes.
-
-Both workflow files must be on `main` for scheduled updates. The repository must
-allow the workflow's token to push to `main`; these workflows do not change
-branch protection. Token-authored pushes do not trigger another push workflow,
-so the required ChatGPT build and smoke tests run before publishing rather than
-relying on post-push CI.
+If the app defers plugin setup because it does not know which features are
+available yet, the smoke test reports that step as skipped. It does so only after
+the full wait, and only if the app never started the setup. Test login and
+account-dependent features by hand.

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs a package's updater tests, builds it and, if it has one, runs its smoke test.
+# Usage: scripts/check-package PACKAGE
+set -euo pipefail
+cd "$(dirname "$0")/.."
+package=$1
+directory=pkgs/$package
+
+export NIXPKGS_ALLOW_UNFREE=1
+
+if compgen -G "$directory/test_*.py" > /dev/null; then
+  python3 -B -m unittest discover -s "$directory" -p 'test_*.py'
+fi
+
+output=$(nix build --impure --no-link --print-build-logs --print-out-paths ".#$package")
+
+# Smoke tests start FHS environments, which cannot run inside the Nix build sandbox.
+if [ -f "$directory/smoke-test.py" ]; then
+  version=$(nix eval --impure --raw ".#$package.version")
+  nix shell --inputs-from . nixpkgs#{glib,python3,xdotool,xvfb-run} \
+    -c xvfb-run -a python3 "$directory/smoke-test.py" "$output/bin/$package" "$version"
+fi

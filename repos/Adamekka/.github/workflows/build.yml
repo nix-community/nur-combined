@@ -1,57 +1,92 @@
-name: "Build and populate cache"
+name: Build
+
 on:
   pull_request:
   push:
-    branches:
-      - main
-      - master
+    branches: [main]
   schedule:
-    # Rebuild everyday at 10:00
-    - cron: "00 10 * * *"
+    - cron: "0 10 * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  tests:
-    strategy:
-      matrix:
-        nurRepo:
-          - Adamekka
-        cachixName:
-          - adamekka
-        nixPath:
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
-    runs-on: ubuntu-latest
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install nix
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Check Nix formatting
+        run: git ls-files -z '*.nix' | xargs -0 nix run --inputs-from . nixpkgs#nixfmt -- --check
+
+      - name: Check workflows
+        run: nix run --inputs-from . nixpkgs#actionlint
+
+      - name: Check Python
+        run: |
+          mapfile -t files < <(git ls-files '*.py' scripts/update-gdstash)
+          nix run --inputs-from . nixpkgs#ruff -- check "${files[@]}"
+          nix run --inputs-from . nixpkgs#ruff -- format --check "${files[@]}"
+
+      - name: Check shell scripts
+        run: |
+          nix run --inputs-from . nixpkgs#shellcheck -- scripts/{check-package,update-package}
+          # SC2239: the build fills in this script's interpreter.
+          nix run --inputs-from . nixpkgs#shellcheck -- --shell bash --exclude SC2239 pkgs/lunar-tear/lunar-tear-start.sh
+
+  # NUR users bring their own nixpkgs, so this uses the current one rather than flake.lock.
+  free:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
-          nix_path: "${{ matrix.nixPath }}"
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-      - name: Show nixpkgs version
-        run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-      - name: Setup cachix
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        # Don't replace <YOUR_CACHIX_NAME> here!
-        if: ${{ matrix.cachixName != '<YOUR_CACHIX_NAME>' }}
-        with:
-          name: ${{ matrix.cachixName }}
-          signingKey: "${{ secrets.CACHIX_SIGNING_KEY }}"
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-      - name: Check evaluation
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+
+      # Uses NUR's evaluation restrictions. NUR publishes revisions that fail to evaluate, so
+      # errors must be caught here.
+      - name: Check NUR evaluation
         run: |
-          nix-env -f . -qa \* --meta --xml \
-            --allowed-uris https://static.rust-lang.org \
+          # Without --xml, nix-env ignores --meta and misses broken metadata.
+          nix-env --file . --query --available '*' --meta --xml --drv-path --show-trace \
             --option restrict-eval true \
             --option allow-import-from-derivation true \
-            --drv-path --show-trace \
-            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
-            -I $PWD
-      - name: Build nix packages
-        run: nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+            -I "$PWD" > /dev/null
+
+      - name: Build free packages
+        run: nix-build --no-out-link ci.nix
+
+      # NUR also updates every hour, so it does not matter if it refuses because it just ran.
       - name: Trigger NUR update
-        # Don't replace <YOUR_REPO_NAME> here!
-        if: ${{ matrix.nurRepo != '<YOUR_REPO_NAME>' }}
-        run: curl -XPOST "https://nur-update.nix-community.org/update?repo=${{ matrix.nurRepo }}"
+        if: github.ref == 'refs/heads/main'
+        run: curl --silent --show-error --request POST 'https://nur-update.nix-community.org/update?repo=Adamekka'
+
+  # RPCS3 is left to its updater because it takes about 40 minutes to build.
+  unfree:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [chatgpt, curseforge, etterna, gdstash]
+        runner: [ubuntu-24.04]
+        include:
+          - package: chatgpt
+            runner: ubuntu-24.04-arm
+    uses: ./.github/workflows/check-package.yml
+    with:
+      package: ${{ matrix.package }}
+      runner: ${{ matrix.runner }}

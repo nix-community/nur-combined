@@ -4,8 +4,6 @@
   autoPatchelfHook,
   cef-binary,
   cmake,
-  common-updater-scripts,
-  coreutils,
   dbus,
   egl-wayland,
   fetchFromGitHub,
@@ -13,7 +11,6 @@
   fftw,
   file,
   freetype,
-  git,
   glew,
   glfw,
   glm,
@@ -33,6 +30,7 @@
   lz4,
   maintainer,
   mpv,
+  nix-update-script,
   pkg-config,
   pulseaudio,
   python3,
@@ -40,7 +38,6 @@
   wayland,
   wayland-protocols,
   wayland-scanner,
-  writeShellApplication,
   zlib,
 }:
 
@@ -55,7 +52,6 @@ let
     };
     version = "135.0.17";
   };
-  currentRev = "a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe";
 in
 stdenv.mkDerivation {
   pname = "linux-wallpaperengine-git";
@@ -66,7 +62,7 @@ stdenv.mkDerivation {
     hash = "sha256-4m+YUvVCN3VzL4/338qW/o4k0la0IJeAUCefHRkHHJk=";
     owner = "Almamu";
     repo = "linux-wallpaperengine";
-    rev = currentRev;
+    rev = "a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe";
   };
 
   nativeBuildInputs = [
@@ -151,36 +147,7 @@ stdenv.mkDerivation {
     runHook postInstallCheck
   '';
 
-  passthru.updateScript = lib.getExe (writeShellApplication {
-    name = "update-linux-wallpaperengine-git";
-    runtimeInputs = [
-      common-updater-scripts
-      coreutils
-      git
-    ];
-    text = ''
-      repository="https://github.com/Almamu/linux-wallpaperengine.git"
-      temporary_directory="$(mktemp -d)"
-      trap 'rm -rf "$temporary_directory"' EXIT
-
-      git clone --branch main --depth 1 "$repository" "$temporary_directory"
-      latest_revision="$(git -C "$temporary_directory" rev-parse HEAD)"
-
-      if [[ "$latest_revision" == "${currentRev}" ]]; then
-        echo "linux-wallpaperengine-git is up to date"
-        exit 0
-      fi
-
-      commit_date="$(git -C "$temporary_directory" show -s --format=%cs HEAD)"
-      # Upstream's release tag is not in main's history, so preserve the last release manually.
-      update-source-version \
-        linux-wallpaperengine-git \
-        "0.0.1-unstable-$commit_date" \
-        --ignore-same-version \
-        --rev="$latest_revision" \
-        --print-changes
-    '';
-  });
+  passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch=main" ]; };
 
   meta = {
     description = "Wallpaper Engine backgrounds for Linux";

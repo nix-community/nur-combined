@@ -29,7 +29,9 @@ def main():
     if not source.is_file():
         raise RuntimeError(f"Packaged desktop entry is not a file: {source}")
     data_dirs = os.environ.get("XDG_DATA_DIRS", "")
-    installed_dirs = data_dirs.split(":") if data_dirs else ["/usr/local/share", "/usr/share"]
+    installed_dirs = (
+        data_dirs.split(":") if data_dirs else ["/usr/local/share", "/usr/share"]
+    )
     if any(not Path(directory).is_absolute() for directory in installed_dirs):
         raise RuntimeError("XDG_DATA_DIRS must contain absolute directories")
 
@@ -44,7 +46,9 @@ def main():
     selected = source
     for directory in installed_dirs:
         candidate_directory = Path(directory) / "applications"
-        if candidate_directory.resolve(strict=False) == applications.resolve(strict=False):
+        if candidate_directory.resolve(strict=False) == applications.resolve(
+            strict=False
+        ):
             continue
         candidate = candidate_directory / "curseforge.desktop"
         if not candidate.is_file():
@@ -52,7 +56,10 @@ def main():
         entry = configparser.ConfigParser(interpolation=None)
         entry.optionxform = str
         entry.read_string(candidate.read_text())
-        if entry.has_section("Desktop Entry") and entry["Desktop Entry"].get("X-Nix-CurseForge") == "true":
+        if (
+            entry.has_section("Desktop Entry")
+            and entry["Desktop Entry"].get("X-Nix-CurseForge") == "true"
+        ):
             selected = candidate
             break
 
@@ -62,12 +69,18 @@ def main():
         if os.path.lexists(desktop) and (
             not desktop.is_symlink() or desktop.readlink() not in (managed, legacy)
         ):
-            raise RuntimeError(f"Desktop entry conflict at {desktop}; move your custom entry before launching CurseForge")
+            raise RuntimeError(
+                f"Desktop entry conflict at {desktop}; move your custom entry before launching CurseForge"
+            )
         if os.path.lexists(managed) and not managed.is_symlink():
-            raise RuntimeError(f"Registration state conflict at {managed}; move that file before launching CurseForge")
+            raise RuntimeError(
+                f"Registration state conflict at {managed}; move that file before launching CurseForge"
+            )
 
         def replace_link(destination, target):
-            with tempfile.TemporaryDirectory(prefix=".registration-", dir=state) as temporary:
+            with tempfile.TemporaryDirectory(
+                prefix=".registration-", dir=state
+            ) as temporary:
                 staged = Path(temporary) / "desktop"
                 staged.symlink_to(target)
                 staged.replace(destination)
@@ -88,6 +101,13 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, configparser.Error, subprocess.CalledProcessError) as error:
-        print(f"CurseForge could not register its desktop entry: {error}", file=sys.stderr)
+    except (
+        OSError,
+        RuntimeError,
+        configparser.Error,
+        subprocess.CalledProcessError,
+    ) as error:
+        print(
+            f"CurseForge could not register its desktop entry: {error}", file=sys.stderr
+        )
         sys.exit(1)

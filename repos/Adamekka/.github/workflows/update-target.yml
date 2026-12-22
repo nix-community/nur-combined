@@ -1,0 +1,113 @@
+name: Update target
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: Package to update, or flake.lock
+        required: true
+        type: string
+  # Retries one update without running the others.
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Package to update, or flake.lock
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      base: ${{ steps.update.outputs.base }}
+      packages: ${{ steps.update.outputs.packages }}
+      patch: ${{ steps.update.outputs.patch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Update
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Build from source when a binary cache fails.
+          NIX_CONFIG: fallback = true
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$TARGET" = flake.lock ]; then
+            path=flake.lock
+            packages=$(nix eval --json .#packages.x86_64-linux --apply builtins.attrNames)
+            nix flake update
+          else
+            path=pkgs/$TARGET
+            packages=$(jq --null-input --compact-output '[env.TARGET]')
+            scripts/update-package "$TARGET"
+          fi
+
+          git add --all
+          if ! git diff --cached --quiet -- . ":(exclude)$path"; then
+            git status --short
+            echo "::error::The update changed files outside $path."
+            exit 1
+          fi
+          {
+            echo "base=$(git rev-parse HEAD)"
+            echo "packages=$packages"
+            echo "patch=$(git diff --cached --binary | base64 --wrap=0)"
+          } >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: prepare
+    if: needs.prepare.outputs.patch != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.prepare.outputs.packages) }}
+        # ChatGPT pins a separate download for each architecture.
+        runner: ${{ fromJSON(inputs.target == 'chatgpt' && '["ubuntu-24.04", "ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
+    uses: ./.github/workflows/check-package.yml
+    with:
+      base: ${{ needs.prepare.outputs.base }}
+      package: ${{ matrix.package }}
+      patch: ${{ needs.prepare.outputs.patch }}
+      runner: ${{ matrix.runner }}
+
+  # Only this job can write to the repository, and it never runs the updated software.
+  push:
+    needs: [prepare, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+
+      - name: Push
+        env:
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          PATCH: ${{ needs.prepare.outputs.patch }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          base64 --decode <<< "$PATCH" | git apply --index
+          git commit --quiet --message "Update $TARGET"
+          # Git rejects this push unless main is still the commit that the checks ran on.
+          if ! git push origin HEAD:refs/heads/main; then
+            echo "::error::If main changed during the checks, start a new Update or Update target run. Re-running this job keeps the old commit."
+            exit 1
+          fi

@@ -2,12 +2,12 @@
   buildGoModule,
   coreutils,
   fetchFromGitHub,
-  gitUpdater,
   gnumake,
   goose,
   lib,
   makeWrapper,
   maintainer,
+  nix-update-script,
   protobuf,
   protoc-gen-go,
   protoc-gen-go-grpc,
@@ -109,7 +109,7 @@ buildGoModule rec {
       --set LUNAR_TEAR_BIN_DIR "$out/bin"
   '';
 
-  passthru.updateScript = gitUpdater { rev-prefix = "v"; };
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Private server research project for a discontinued mobile game";

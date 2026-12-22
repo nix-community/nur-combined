@@ -33,18 +33,8 @@ die() {
   exit 1
 }
 
-require_value() {
-  if [ "$#" -lt 2 ] || [ -z "$2" ]; then
-    die "$1 requires a value"
-  fi
-}
-
 data_dir="${LUNAR_TEAR_DATA_DIR:-}"
 assets_dir="${LUNAR_TEAR_ASSETS_DIR:-}"
-assets_dir_explicit=0
-if [ -n "${LUNAR_TEAR_ASSETS_DIR:-}" ]; then
-  assets_dir_explicit=1
-fi
 auth_listen="${LUNAR_TEAR_AUTH_LISTEN:-0.0.0.0:3000}"
 auth_url="${LUNAR_TEAR_AUTH_URL:-http://localhost:3000}"
 cdn_listen="${LUNAR_TEAR_CDN_LISTEN:-0.0.0.0:8080}"
@@ -55,105 +45,32 @@ octo_url="${LUNAR_TEAR_OCTO_URL:-}"
 admin_listen="${LUNAR_TEAR_ADMIN_LISTEN:-}"
 no_register="${LUNAR_TEAR_NO_REGISTER:-}"
 
+# Each of these options sets the variable of the same name.
+value_options="data-dir|assets-dir|auth-listen|auth-url|cdn-listen|cdn-public-addr"
+value_options+="|grpc-listen|grpc-public-addr|octo-url|admin-listen"
+
 while [ "$#" -gt 0 ]; do
+  if [[ "$1" =~ ^--($value_options)(=(.*))?$ ]]; then
+    variable="${BASH_REMATCH[1]//-/_}"
+    if [ -n "${BASH_REMATCH[2]}" ]; then
+      # --option= clears a value that the environment set.
+      value="${BASH_REMATCH[3]}"
+    else
+      [ -n "${2:-}" ] || die "$1 requires a value"
+      value="$2"
+      shift
+    fi
+    printf -v "$variable" '%s' "$value"
+    shift
+    continue
+  fi
+
   case "$1" in
-    --data-dir)
-      require_value "$1" "${2:-}"
-      data_dir="$2"
-      shift 2
-      ;;
-    --data-dir=*)
-      data_dir="${1#*=}"
-      shift
-      ;;
-    --assets-dir)
-      require_value "$1" "${2:-}"
-      assets_dir="$2"
-      assets_dir_explicit=1
-      shift 2
-      ;;
-    --assets-dir=*)
-      assets_dir="${1#*=}"
-      assets_dir_explicit=1
-      shift
-      ;;
-    --auth-listen)
-      require_value "$1" "${2:-}"
-      auth_listen="$2"
-      shift 2
-      ;;
-    --auth-listen=*)
-      auth_listen="${1#*=}"
-      shift
-      ;;
-    --auth-url)
-      require_value "$1" "${2:-}"
-      auth_url="$2"
-      shift 2
-      ;;
-    --auth-url=*)
-      auth_url="${1#*=}"
-      shift
-      ;;
-    --cdn-listen)
-      require_value "$1" "${2:-}"
-      cdn_listen="$2"
-      shift 2
-      ;;
-    --cdn-listen=*)
-      cdn_listen="${1#*=}"
-      shift
-      ;;
-    --cdn-public-addr)
-      require_value "$1" "${2:-}"
-      cdn_public_addr="$2"
-      shift 2
-      ;;
-    --cdn-public-addr=*)
-      cdn_public_addr="${1#*=}"
-      shift
-      ;;
-    --grpc-listen)
-      require_value "$1" "${2:-}"
-      grpc_listen="$2"
-      shift 2
-      ;;
-    --grpc-listen=*)
-      grpc_listen="${1#*=}"
-      shift
-      ;;
-    --grpc-public-addr)
-      require_value "$1" "${2:-}"
-      grpc_public_addr="$2"
-      shift 2
-      ;;
-    --grpc-public-addr=*)
-      grpc_public_addr="${1#*=}"
-      shift
-      ;;
-    --octo-url)
-      require_value "$1" "${2:-}"
-      octo_url="$2"
-      shift 2
-      ;;
-    --octo-url=*)
-      octo_url="${1#*=}"
-      shift
-      ;;
-    --admin-listen)
-      require_value "$1" "${2:-}"
-      admin_listen="$2"
-      shift 2
-      ;;
-    --admin-listen=*)
-      admin_listen="${1#*=}"
-      shift
-      ;;
     --no-register)
       no_register=1
       shift
       ;;
-    -h|--help)
+    -h | --help)
       usage
       exit 0
       ;;
@@ -185,13 +102,9 @@ data_dir="$(cd "$data_dir" && pwd -P)"
 
 if [ -z "$assets_dir" ]; then
   assets_dir="$data_dir/assets"
-fi
-
-if [ ! -d "$assets_dir" ]; then
-  if [ "$assets_dir_explicit" -eq 1 ]; then
-    die "Missing required assets directory: $assets_dir"
-  fi
   mkdir -p "$assets_dir"
+elif [ ! -d "$assets_dir" ]; then
+  die "Missing required assets directory: $assets_dir"
 fi
 assets_dir="$(cd "$assets_dir" && pwd -P)"
 

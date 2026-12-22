@@ -7,11 +7,10 @@
   lib,
   maintainer,
   makeBinaryWrapper,
-  nix-update,
+  nix-update-script,
   replaceVars,
   rustPlatform,
   vulkan-headers,
-  writeShellApplication,
   x264,
   zstd,
 }:
@@ -74,15 +73,14 @@ in
   ];
 
   passthru = oldAttrs.passthru // {
-    updateScript = lib.getExe (writeShellApplication {
-      name = "update-alvr-git";
-      runtimeInputs = [ nix-update ];
-      text = ''
-        # ALVR release tags do not track master; update this override and its Cargo hash.
-        nix-update --flake --version branch=master \
-          --override-filename pkgs/alvr-git/default.nix alvr-git
-      '';
-    });
+    # ALVR release tags do not track master.
+    updateScript = nix-update-script {
+      extraArgs = [
+        # The derivation comes from an override, so nix-update would look in nixpkgs.
+        "--override-filename=pkgs/alvr-git/default.nix"
+        "--version=branch=master"
+      ];
+    };
   };
 
   postInstall = ''

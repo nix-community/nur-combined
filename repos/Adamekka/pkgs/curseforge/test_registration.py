@@ -18,20 +18,34 @@ class DesktopRegistrationTests(unittest.TestCase):
         self.data = self.root / "data with spaces"
         self.source = self.root / "release one" / "curseforge.desktop"
         self.source.parent.mkdir()
-        self.source.write_text("[Desktop Entry]\nName=CurseForge\nExec=/first/bin/curseforge %U\n")
+        self.source.write_text(
+            "[Desktop Entry]\nName=CurseForge\nExec=/first/bin/curseforge %U\n"
+        )
         self.builder = self.root / "update-desktop-database"
         self.preferences = self.home / ".config" / "mimeapps.list"
         self.preferences.parent.mkdir()
-        self.preferences.write_text("[Default Applications]\nx-scheme-handler/curseforge=custom.desktop;\n")
+        self.preferences.write_text(
+            "[Default Applications]\nx-scheme-handler/curseforge=custom.desktop;\n"
+        )
         self.original_preferences = self.preferences.read_bytes()
-        self.enterContext(patch.dict(os.environ, {
-            "HOME": str(self.home),
-            "XDG_DATA_HOME": str(self.data),
-        }, clear=True))
-        self.build_database = self.enterContext(patch.object(register_desktop.subprocess, "run"))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "HOME": str(self.home),
+                    "XDG_DATA_HOME": str(self.data),
+                },
+                clear=True,
+            )
+        )
+        self.build_database = self.enterContext(
+            patch.object(register_desktop.subprocess, "run")
+        )
 
     def register(self, source):
-        with patch.object(sys, "argv", [register_desktop.__file__, str(source), str(self.builder)]):
+        with patch.object(
+            sys, "argv", [register_desktop.__file__, str(source), str(self.builder)]
+        ):
             register_desktop.main()
 
     def assert_registered(self, source, data):
@@ -49,7 +63,8 @@ class DesktopRegistrationTests(unittest.TestCase):
 
         self.assert_registered(self.source, self.data)
         self.build_database.assert_called_once_with(
-            [str(self.builder), str(self.data / "applications")], check=True,
+            [str(self.builder), str(self.data / "applications")],
+            check=True,
         )
 
     def test_upgrade_keeps_public_link_and_updates_managed_target(self):
@@ -58,7 +73,9 @@ class DesktopRegistrationTests(unittest.TestCase):
         stable_target = desktop.readlink()
         upgraded = self.root / "release two" / "curseforge.desktop"
         upgraded.parent.mkdir()
-        upgraded.write_text("[Desktop Entry]\nName=CurseForge\nExec=/second/bin/curseforge %U\n")
+        upgraded.write_text(
+            "[Desktop Entry]\nName=CurseForge\nExec=/second/bin/curseforge %U\n"
+        )
 
         self.register(upgraded)
 
@@ -101,7 +118,8 @@ class DesktopRegistrationTests(unittest.TestCase):
         for marker in ("", "X-Nix-CurseForge=false\n"):
             with self.subTest(marker=marker):
                 installed.write_text(
-                    "[Desktop Entry]\nName=CurseForge\nExec=/foreign/bin/curseforge %U\n" + marker
+                    "[Desktop Entry]\nName=CurseForge\nExec=/foreign/bin/curseforge %U\n"
+                    + marker
                 )
 
                 self.register(self.source)
@@ -119,16 +137,25 @@ class DesktopRegistrationTests(unittest.TestCase):
         ):
             entry = directory / "applications" / "curseforge.desktop"
             entry.parent.mkdir(parents=True)
-            entry.write_text("[Desktop Entry]\nName=CurseForge\nExec=/installed/bin/curseforge %U\n" + marker)
+            entry.write_text(
+                "[Desktop Entry]\nName=CurseForge\nExec=/installed/bin/curseforge %U\n"
+                + marker
+            )
         for preferred, other in ((first_data, second_data), (second_data, first_data)):
             with self.subTest(preferred=preferred):
-                os.environ["XDG_DATA_DIRS"] = os.pathsep.join(map(str, (foreign_data, preferred, other)))
+                os.environ["XDG_DATA_DIRS"] = os.pathsep.join(
+                    map(str, (foreign_data, preferred, other))
+                )
 
                 self.register(self.source)
 
-                self.assert_registered(preferred / "applications" / "curseforge.desktop", self.data)
+                self.assert_registered(
+                    preferred / "applications" / "curseforge.desktop", self.data
+                )
 
-    def test_own_registration_is_excluded_from_installed_entries_including_aliases(self):
+    def test_own_registration_is_excluded_from_installed_entries_including_aliases(
+        self,
+    ):
         self.source.write_text(self.source.read_text() + "X-Nix-CurseForge=true\n")
         self.register(self.source)
         alias = self.root / "data alias"
@@ -145,7 +172,9 @@ class DesktopRegistrationTests(unittest.TestCase):
         installed_data = self.root / "installed share"
         installed = installed_data / "applications" / "curseforge.desktop"
         installed.parent.mkdir(parents=True)
-        installed.write_text("[Desktop Entry]\nName=CurseForge\nX-Nix-CurseForge=true\n")
+        installed.write_text(
+            "[Desktop Entry]\nName=CurseForge\nX-Nix-CurseForge=true\n"
+        )
         os.environ["XDG_DATA_DIRS"] = str(installed_data)
         missing = self.root / "missing.desktop"
 
@@ -174,7 +203,11 @@ class DesktopRegistrationTests(unittest.TestCase):
                 self.register(self.source)
                 self.assert_registered(self.source, self.home / ".local" / "share")
                 self.build_database.assert_called_with(
-                    [str(self.builder), str(self.home / ".local" / "share" / "applications")], check=True,
+                    [
+                        str(self.builder),
+                        str(self.home / ".local" / "share" / "applications"),
+                    ],
+                    check=True,
                 )
 
     def test_missing_empty_or_relative_home_fails_clearly(self):
@@ -223,7 +256,9 @@ class DesktopRegistrationTests(unittest.TestCase):
                 else:
                     desktop.symlink_to("missing-user-entry.desktop")
                     original = desktop.readlink()
-                with self.assertRaisesRegex(RuntimeError, "[Cc]onflict|[Rr]efus|[Aa]lready|[Ee]xist"):
+                with self.assertRaisesRegex(
+                    RuntimeError, "[Cc]onflict|[Rr]efus|[Aa]lready|[Ee]xist"
+                ):
                     self.register(self.source)
                 if kind == "regular file":
                     self.assertFalse(desktop.is_symlink())
@@ -231,7 +266,9 @@ class DesktopRegistrationTests(unittest.TestCase):
                 else:
                     self.assertTrue(desktop.is_symlink())
                     self.assertEqual(desktop.readlink(), original)
-                self.assertEqual(self.preferences.read_bytes(), self.original_preferences)
+                self.assertEqual(
+                    self.preferences.read_bytes(), self.original_preferences
+                )
                 self.build_database.assert_not_called()
                 desktop.unlink()
 
@@ -240,7 +277,9 @@ class DesktopRegistrationTests(unittest.TestCase):
         managed.parent.mkdir(parents=True)
         managed.write_text("Unmanaged existing contents\n")
 
-        with self.assertRaisesRegex(RuntimeError, "[Cc]onflict|[Rr]efus|[Aa]lready|[Ee]xist"):
+        with self.assertRaisesRegex(
+            RuntimeError, "[Cc]onflict|[Rr]efus|[Aa]lready|[Ee]xist"
+        ):
             self.register(self.source)
 
         self.assertFalse(managed.is_symlink())
@@ -251,7 +290,9 @@ class DesktopRegistrationTests(unittest.TestCase):
     def test_migrates_legacy_nix_profile_symlink(self):
         desktop = self.data / "applications" / "curseforge.desktop"
         desktop.parent.mkdir(parents=True)
-        desktop.symlink_to(self.home / ".nix-profile" / "share" / "applications" / "curseforge.desktop")
+        desktop.symlink_to(
+            self.home / ".nix-profile" / "share" / "applications" / "curseforge.desktop"
+        )
 
         self.register(self.source)
 
@@ -268,7 +309,9 @@ class DesktopRegistrationTests(unittest.TestCase):
                 self.assertFalse(self.data.exists())
 
     def test_database_failure_surfaces_and_next_launch_can_retry(self):
-        self.build_database.side_effect = subprocess.CalledProcessError(1, [str(self.builder)])
+        self.build_database.side_effect = subprocess.CalledProcessError(
+            1, [str(self.builder)]
+        )
 
         with self.assertRaises(subprocess.CalledProcessError):
             self.register(self.source)
@@ -294,9 +337,20 @@ class DesktopRegistrationTests(unittest.TestCase):
             "    output.write(f'end {os.getpid()}\\n')\n"
         )
         self.builder.chmod(0o755)
-        command = [sys.executable, register_desktop.__file__, str(self.source), str(self.builder)]
+        command = [
+            sys.executable,
+            register_desktop.__file__,
+            str(self.source),
+            str(self.builder),
+        ]
         children = [
-            subprocess.Popen(command, env=os.environ.copy(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            subprocess.Popen(
+                command,
+                env=os.environ.copy(),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
             for _ in range(2)
         ]
         try:
@@ -311,7 +365,9 @@ class DesktopRegistrationTests(unittest.TestCase):
 
         self.assert_registered(self.source, self.data)
         records = [line.split() for line in events.read_text().splitlines()]
-        self.assertEqual([event for event, _ in records], ["start", "end", "start", "end"])
+        self.assertEqual(
+            [event for event, _ in records], ["start", "end", "start", "end"]
+        )
         self.assertEqual(records[0][1], records[1][1])
         self.assertEqual(records[2][1], records[3][1])
         self.assertNotEqual(records[0][1], records[2][1])

@@ -7,14 +7,11 @@
   unzip,
 }:
 
-let
-  nexusFileHash = "sha256-K1yUOjYXzXDL401pyfOdDD3USGsvvtYa0QPZcqRxFDc=";
-  nexusFileId = "3942";
-in
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation {
   pname = "gdstash";
   version = "1.9.0c";
 
+  # NexusMods requires a sign-in to download, so the archive is committed here.
   src = ./GDStash.zip;
 
   nativeBuildInputs = [
@@ -22,39 +19,26 @@ stdenvNoCC.mkDerivation rec {
     unzip
   ];
 
-  dontBuild = true;
-  dontConfigure = true;
-
-  unpackPhase = ''
-    runHook preUnpack
-
-    unzip "$src"
-
-    runHook postUnpack
-  '';
+  dontUnpack = true;
 
   installPhase = ''
     runHook preInstall
 
-    install -d "$out/bin" "$out/share/gdstash"
-    cp -R . "$out/share/gdstash"
+    # Unpack straight into the output, since the build directory also holds Nix's env-vars file.
+    mkdir -p "$out/share/gdstash"
+    unzip -q "$src" -d "$out/share/gdstash"
+    test -f "$out/share/gdstash/GDStash.jar"
 
-    jarFile="$(find "$out/share/gdstash" -type f -iname "GDStash.jar" -print -quit)"
-    if [ -z "$jarFile" ]; then
-      echo "Could not find GDStash.jar in the GD Stash archive" >&2
-      exit 1
-    fi
-
-    makeWrapper ${jre}/bin/java "$out/bin/gdstash" \
+    makeWrapper ${lib.getExe jre} "$out/bin/gdstash" \
       --chdir "$out/share/gdstash" \
-      --add-flags "-jar" \
-      --add-flags "$jarFile"
+      --add-flags "-jar $out/share/gdstash/GDStash.jar"
 
     runHook postInstall
   '';
 
   passthru = {
-    inherit nexusFileHash nexusFileId;
+    nexusFileHash = "sha256-K1yUOjYXzXDL401pyfOdDD3USGsvvtYa0QPZcqRxFDc=";
+    nexusFileId = "3942";
   };
 
   meta = {
@@ -64,6 +48,6 @@ stdenvNoCC.mkDerivation rec {
     mainProgram = "gdstash";
     maintainers = [ maintainer ];
     platforms = lib.platforms.unix;
-    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
   };
 }

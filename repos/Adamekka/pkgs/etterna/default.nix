@@ -23,6 +23,7 @@
   maintainer,
   makeDesktopItem,
   makeWrapper,
+  nix-update-script,
   openssl,
   pkg-config,
   rtmpdump,
@@ -160,6 +161,13 @@ stdenv.mkDerivation (finalAttrs: {
 
     runHook postInstallCheck
   '';
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--use-github-releases"
+      "--version=stable"
+    ];
+  };
 
   meta = {
     changelog = "https://github.com/etternagame/etterna/releases/tag/v${finalAttrs.version}";

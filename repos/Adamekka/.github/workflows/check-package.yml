@@ -1,0 +1,53 @@
+name: Check package
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      runner:
+        default: ubuntu-24.04
+        type: string
+      base:
+        description: Commit to check instead of the one that triggered the workflow
+        default: ""
+        type: string
+      patch:
+        description: Base64-encoded patch to apply on top of base
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.base }}
+
+      - name: Apply update
+        if: inputs.patch != ''
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: base64 --decode <<< "$PATCH" | git apply --index
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      # Ubuntu blocks the user namespaces that FHS environments and Chromium's sandbox need.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Check package
+        env:
+          # RPCS3 is by far the largest build here; it has always been checked with two jobs.
+          NIX_CONFIG: ${{ inputs.package == 'rpcs3-git' && 'cores = 2' || '' }}
+          PACKAGE: ${{ inputs.package }}
+        run: scripts/check-package "$PACKAGE"

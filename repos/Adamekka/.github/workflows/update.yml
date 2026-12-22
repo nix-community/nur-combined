@@ -1,0 +1,44 @@
+name: Update
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: update
+
+permissions:
+  contents: read
+
+jobs:
+  flake-lock:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-target.yml
+    with:
+      target: flake.lock
+
+  # Runs after flake.lock, which every package check depends on.
+  packages:
+    needs: flake-lock
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      # Each push changes main, which would invalidate the checks of a parallel update.
+      max-parallel: 1
+      matrix:
+        target:
+          - alvr-git
+          - chatgpt
+          - curseforge
+          - etterna
+          - linux-wallpaperengine-git
+          - lunar-tear
+          - rpcs3-git
+          - wondershaper
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-target.yml
+    with:
+      target: ${{ matrix.target }}

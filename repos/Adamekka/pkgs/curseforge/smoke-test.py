@@ -17,9 +17,14 @@ def main():
     parser.add_argument("launcher", type=Path)
     parser.add_argument("expected_version")
     args = parser.parse_args()
-    desktop_source = args.launcher.absolute().parent.parent / "share/applications/curseforge.desktop"
+    desktop_source = (
+        args.launcher.absolute().parent.parent / "share/applications/curseforge.desktop"
+    )
     launcher = args.launcher.resolve(strict=True)
-    mime_types = tuple(f"x-scheme-handler/{scheme}" for scheme in ("cfauth", "curseforge", "curseforge-checkout"))
+    mime_types = tuple(
+        f"x-scheme-handler/{scheme}"
+        for scheme in ("cfauth", "curseforge", "curseforge-checkout")
+    )
     failure = None
 
     with tempfile.TemporaryDirectory(prefix="curseforge-smoke-") as temporary:
@@ -41,13 +46,18 @@ def main():
         log = root / "startup.log"
         with log.open("wb") as output:
             gui = subprocess.Popen(
-                [str(launcher), "--ozone-platform=x11"], env=env,
-                stdout=output, stderr=subprocess.STDOUT, start_new_session=True,
+                [str(launcher), "--ozone-platform=x11"],
+                env=env,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
             )
 
         def check_ready():
             if gui.poll() is not None:
-                raise RuntimeError(f"GUI exited prematurely with status {gui.returncode}")
+                raise RuntimeError(
+                    f"GUI exited prematurely with status {gui.returncode}"
+                )
             text = log.read_text(errors="replace")
             for marker in (
                 "cannot open shared object file",
@@ -58,7 +68,11 @@ def main():
                     raise RuntimeError(f"Startup log contains {marker!r}")
             window = subprocess.run(
                 ["xdotool", "search", "--onlyvisible", "--class", "[Cc]urse[Ff]orge"],
-                check=False, env=env, capture_output=True, text=True, timeout=5,
+                check=False,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if window.returncode not in (0, 1):
                 raise RuntimeError(f"xdotool failed: {window.stderr.strip()}")
@@ -79,7 +93,9 @@ def main():
                     continue
             version = args.expected_version.replace("-", ".")
             return (
-                window.returncode == 0 and bool(window.stdout.strip()) and agent_running
+                window.returncode == 0
+                and bool(window.stdout.strip())
+                and agent_running
                 and f"[BackgroundController] App version: {version}." in text
                 and "Connected to mods agent." in text
             )
@@ -91,35 +107,55 @@ def main():
             if not managed_entry.is_symlink() or not user_entry.is_symlink():
                 raise RuntimeError("Launcher did not create both user desktop symlinks")
             if user_entry.readlink() != managed_entry:
-                raise RuntimeError("User desktop entry does not point to the managed desktop symlink")
-            if managed_entry.resolve(strict=True) != desktop_source.resolve(strict=True):
-                raise RuntimeError("Managed desktop entry does not point to this package's desktop file")
+                raise RuntimeError(
+                    "User desktop entry does not point to the managed desktop symlink"
+                )
+            if managed_entry.resolve(strict=True) != desktop_source.resolve(
+                strict=True
+            ):
+                raise RuntimeError(
+                    "Managed desktop entry does not point to this package's desktop file"
+                )
             cache = configparser.ConfigParser(interpolation=None)
             cache.read_string((data / "applications/mimeinfo.cache").read_text())
             for mime_type in mime_types:
-                if "curseforge.desktop" not in cache["MIME Cache"][mime_type].split(";"):
+                if "curseforge.desktop" not in cache["MIME Cache"][mime_type].split(
+                    ";"
+                ):
                     raise RuntimeError(f"MIME cache does not register {mime_type}")
                 status = subprocess.check_output(
-                    ["gio", "mime", mime_type], env=env, stderr=subprocess.STDOUT,
-                    text=True, timeout=10,
+                    ["gio", "mime", mime_type],
+                    env=env,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    timeout=10,
                 )
-                for heading in ("Registered applications:\n", "Recommended applications:\n"):
+                for heading in (
+                    "Registered applications:\n",
+                    "Recommended applications:\n",
+                ):
                     if heading not in status:
-                        raise RuntimeError(f"Missing {heading.strip()} for {mime_type}:\n{status}")
+                        raise RuntimeError(
+                            f"Missing {heading.strip()} for {mime_type}:\n{status}"
+                        )
                     applications = []
                     for line in status.split(heading, 1)[1].splitlines():
                         if not line.startswith((" ", "\t")):
                             break
                         applications.append(line.strip())
                     if "curseforge.desktop" not in applications:
-                        raise RuntimeError(f"CurseForge missing from {heading.strip()} for {mime_type}:\n{status}")
+                        raise RuntimeError(
+                            f"CurseForge missing from {heading.strip()} for {mime_type}:\n{status}"
+                        )
 
         try:
             deadline = time.monotonic() + 60
             while not check_ready():
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("App not ready within 60s: expected version, visible window, "
-                                       "and a connected, running Mods Agent")
+                    raise RuntimeError(
+                        "App not ready within 60s: expected version, visible window, "
+                        "and a connected, running Mods Agent"
+                    )
                 time.sleep(0.25)
             check_registration()
             for _ in range(3):
@@ -127,8 +163,12 @@ def main():
                     # Electron repeats this operation during startup; it must preserve discovery in GIO.
                     subprocess.run(
                         ["gio", "mime", mime_type, "curseforge.desktop"],
-                        check=True, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        text=True, timeout=10,
+                        check=True,
+                        env=env,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        timeout=10,
                     )
                     check_registration()
             deadline = time.monotonic() + 5
@@ -136,7 +176,13 @@ def main():
                 if not check_ready():
                     raise RuntimeError("GUI or Mods Agent stopped after becoming ready")
                 time.sleep(0.25)
-        except (OSError, RuntimeError, configparser.Error, KeyError, subprocess.SubprocessError) as error:
+        except (
+            OSError,
+            RuntimeError,
+            configparser.Error,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as error:
             failure = str(error)
             if isinstance(error, subprocess.CalledProcessError) and error.stdout:
                 failure += f"\n{error.stdout}"
@@ -156,7 +202,9 @@ def main():
 
     if failure is not None:
         return 1
-    print("PASS: expected version, visible GUI, connected Mods Agent, URL registration, startup stability")
+    print(
+        "PASS: expected version, visible GUI, connected Mods Agent, URL registration, startup stability"
+    )
     return 0
 
 

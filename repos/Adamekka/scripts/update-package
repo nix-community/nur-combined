@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Updates one package in the working tree with its passthru.updateScript.
+# Usage: scripts/update-package PACKAGE
+set -euo pipefail
+cd "$(dirname "$0")/.."
+package=$1
+
+export NIXPKGS_ALLOW_UNFREE=1
+NIX_PATH=nixpkgs=$(nix eval --raw --inputs-from . nixpkgs#path)
+export NIX_PATH
+
+# `nix-update --use-update-script` would build all of the package's dependencies first.
+# shellcheck disable=SC2016 # ${package} is a Nix expression.
+script=$(
+  nix build --impure --no-link --print-out-paths --argstr package "$package" --expr '
+    { package }:
+    let
+      pkgs = import <nixpkgs> { };
+      inherit ((import ./default.nix { inherit pkgs; }).${package}) updateScript;
+    in
+    pkgs.writeShellScript "update-package" (pkgs.lib.escapeShellArgs (pkgs.lib.toList updateScript))
+  '
+)
+UPDATE_NIX_ATTR_PATH=$package UPDATE_NIX_FLAKE=1 exec "$script"

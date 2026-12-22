@@ -52,9 +52,9 @@ your files and network.
 
 The application, game installations, and downloaded runtimes keep their upstream
 user data locations. Downloads performed by the app are not pinned by this
-package. Game launches and account-dependent features require manual testing.
+package.
 
-## Source and verification
+## Updates
 
 `source.json` pins a versioned official Debian download and its SHA-256 hash.
 The updater downloads the public Linux release, checks its package name,
@@ -69,38 +69,11 @@ The updater rejects downgrades, unexpected package metadata, and archive changes
 without a version bump. Such failures leave the current source pin untouched and
 require manual review.
 
-The build validates the installed desktop entry. The repository's generic CI
-excludes unfree packages, so build this package explicitly before using an update:
+The package is [updated and checked daily](updates.md). The build validates the
+installed desktop entry. The smoke test launches the app under Xvfb with clean
+user directories and requires the expected version, a visible window, and a
+connected, running .NET agent. It also checks that the launcher registers the
+app, and that all three URL handlers stay discoverable after repeated
+registration. Chromium's sandbox stays enabled.
 
-```sh
-NIXPKGS_ALLOW_UNFREE=1 nix build --impure .#curseforge
-```
-
-## Daily updates and CI
-
-`Update CurseForge` runs daily at 10:17 UTC and can also be started manually on
-`main`. It prepares a candidate source pin, then calls `Test CurseForge` with the
-exact candidate bytes and the `main` commit on which they were prepared. If the
-public release has not changed, validation and publishing are skipped.
-
-`Test CurseForge` runs the updater tests, checks Nix formatting, builds the
-package for `x86_64-linux`, and validates its desktop entry. Outside the Nix build
-sandbox, it launches the app under Xvfb with isolated user data directories and
-requires the expected version, a visible GUI, and a connected, running .NET agent.
-It also verifies automatic registration in clean user directories and checks
-that all three URL handlers remain discoverable after repeated GIO registration.
-Chromium's sandbox stays enabled. The disposable Ubuntu runner permits the user
-namespaces needed by the FHS launcher. The same checks run on PRs, pushes to
-`main`, and manual runs. Game launches and account-dependent features still need
-manual testing. The proprietary application is not uploaded to the public cache.
-
-Only after validation succeeds does a separate job with write permission commit
-the tested `source.json` directly to `main`. It aborts if `main` changed during
-validation; a non-force push also rejects a subsequent concurrent change. Start a
-new updater run on `main` after this failure. Re-running an old job retains its
-original base and cannot validate against the new one.
-
-Both workflow files must be on `main` before daily updates can run. The repository
-must allow `GITHUB_TOKEN` to push to `main`; these workflows do not change branch
-protection. Token-authored pushes do not trigger another push workflow, so the
-build and startup checks run before publishing.
+Test game launches and account-dependent features by hand.

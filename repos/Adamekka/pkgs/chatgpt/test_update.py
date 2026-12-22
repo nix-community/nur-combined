@@ -1,9 +1,9 @@
 import base64
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import update
@@ -19,7 +19,10 @@ class UpdateTests(unittest.TestCase):
         self.downloads = {}
         self.expected = {"version": "2.0"}
         base_url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/"
-        for system, architecture in [("aarch64-linux", "arm64"), ("x86_64-linux", "amd64")]:
+        for system, architecture in [
+            ("aarch64-linux", "arm64"),
+            ("x86_64-linux", "amd64"),
+        ]:
             payload = f"fixture package for {architecture}".encode()
             digest = hashlib.sha256(payload).digest()
             filename = f"pool/main/c/chatgpt/chatgpt_2.0_{architecture}.deb"
@@ -46,7 +49,9 @@ class UpdateTests(unittest.TestCase):
             self.assertTrue(check)
             stdout.write(self.downloads[command[-1]])
 
-        self.enterContext(patch.object(update, "Path")).return_value.with_name.return_value = self.source
+        self.enterContext(
+            patch.object(update, "Path")
+        ).return_value.with_name.return_value = self.source
         self.fetch_index = self.enterContext(
             patch.object(update.subprocess, "check_output", side_effect=fetch_index)
         )
@@ -86,9 +91,11 @@ class UpdateTests(unittest.TestCase):
         self.indexes[index_url] = self.indexes[index_url].replace("2.0", "2.1")
         url = self.expected["x86_64-linux"]["url"]
         self.downloads[url.replace("2.0", "2.1")] = self.downloads.pop(url)
-        with patch.object(Path, "write_text") as write:
-            with self.assertRaisesRegex(RuntimeError, "Architecture versions differ"):
-                update.main()
+        with (
+            patch.object(Path, "write_text") as write,
+            self.assertRaisesRegex(RuntimeError, "Architecture versions differ"),
+        ):
+            update.main()
         write.assert_not_called()
         self.assertEqual(self.source.read_text(), self.original)
 
@@ -98,16 +105,22 @@ class UpdateTests(unittest.TestCase):
         payload = self.downloads[url]
         for failure in ("checksum", "size"):
             with self.subTest(failure=failure):
-                self.downloads[url] = b"x" * len(payload) if failure == "checksum" else payload
+                self.downloads[url] = (
+                    b"x" * len(payload) if failure == "checksum" else payload
+                )
                 index_url = next(url for url in self.indexes if "binary-amd64" in url)
                 original_index = self.indexes[index_url]
                 if failure == "size":
                     self.indexes[index_url] = original_index.replace(
                         f"Size: {len(payload)}", f"Size: {len(payload) + 1}"
                     )
-                with patch.object(Path, "write_text") as write:
-                    with self.assertRaisesRegex(RuntimeError, "Download does not match repository metadata"):
-                        update.main()
+                with (
+                    patch.object(Path, "write_text") as write,
+                    self.assertRaisesRegex(
+                        RuntimeError, "Download does not match repository metadata"
+                    ),
+                ):
+                    update.main()
                 write.assert_not_called()
                 self.assertEqual(self.source.read_text(), self.original)
                 self.indexes[index_url] = original_index
@@ -115,9 +128,11 @@ class UpdateTests(unittest.TestCase):
     def test_downgrade_does_not_write(self):
         original = '{"version": "10.0"}\n'
         self.source.write_text(original)
-        with patch.object(Path, "write_text") as write:
-            with self.assertRaisesRegex(RuntimeError, "Refusing to downgrade ChatGPT"):
-                update.main()
+        with (
+            patch.object(Path, "write_text") as write,
+            self.assertRaisesRegex(RuntimeError, "Refusing to downgrade ChatGPT"),
+        ):
+            update.main()
         write.assert_not_called()
         self.assertEqual(self.source.read_text(), original)
 
@@ -128,15 +143,23 @@ class UpdateTests(unittest.TestCase):
         cases = [
             (original_index + "\n" + original_index, "Expected one ChatGPT package"),
             ("", "Expected one ChatGPT package"),
-            (original_index.replace(filename, "../../outside.deb"), "Unexpected package filename"),
-            (original_index.replace(filename, "https://evil.invalid/package.deb"), "Unexpected package filename"),
+            (
+                original_index.replace(filename, "../../outside.deb"),
+                "Unexpected package filename",
+            ),
+            (
+                original_index.replace(filename, "https://evil.invalid/package.deb"),
+                "Unexpected package filename",
+            ),
         ]
         for index, error in cases:
             with self.subTest(index=index):
                 self.indexes[index_url] = index
-                with patch.object(Path, "write_text") as write:
-                    with self.assertRaisesRegex(RuntimeError, error):
-                        update.main()
+                with (
+                    patch.object(Path, "write_text") as write,
+                    self.assertRaisesRegex(RuntimeError, error),
+                ):
+                    update.main()
                 self.download.assert_not_called()
                 write.assert_not_called()
                 self.assertEqual(self.source.read_text(), self.original)
