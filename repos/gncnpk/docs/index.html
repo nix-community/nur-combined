@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NemesIIS honeypot observations</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:1040px;margin:40px auto;padding:0 20px;line-height:1.5;color:#111;background:#fff}
+h1{font-size:32px;margin:0 0 4px}.sub{color:#555;margin:0 0 28px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0}
+.stat{border:1px solid #ddd;padding:16px}.stat b{font-size:32px;display:block}
+.days{display:flex;gap:8px;align-items:end;height:170px;border:1px solid #ddd;padding:12px;overflow-x:auto}.day{flex:1;min-width:56px;height:140px;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:4px;background:none;border:0;cursor:pointer;color:inherit}.dayfill{display:block;width:70%;background:#b42318;min-height:4px}.day:hover,.day.pinned{outline:2px solid #b42318}.sources{max-height:320px;overflow-y:auto;border:1px solid #ddd;padding:10px}.bar{cursor:pointer}.bar:hover,.bar:focus,.bar.pinned{outline:2px solid #b42318}tr.hl td{background:#fff1f0}.bar.hl{outline:2px solid #b42318;background:#fff1f0}tr[data-method]{cursor:pointer}@media(prefers-color-scheme:dark){tr.hl td{background:#3a1512}}.bar{display:grid;grid-template-columns:150px 1fr 50px;gap:10px;align-items:center;margin:6px 0;font-family:ui-monospace,monospace;font-size:14px}
+.track{background:#eee;height:18px}.fill{background:#b42318;height:100%}
+code{background:#f3f3f3;padding:2px 5px;word-break:break-all}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:16px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}th{background:#f6f6f6}.stage{white-space:nowrap;font-weight:600}
+@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.sub{color:#aaa}.stat{border-color:#333}th,td{border-color:#333}th{background:#222}.track{background:#333}code{background:#222}}
+</style></head><body>
+<h1>NemesIIS honeypot observations</h1>
+<p class="sub">CVE-2026-142748 · updated Dec 21, 2026</p>
+<div class="stats">
+<div class="stat"><b>1,320</b>likely honeypot attempts</div>
+<div class="stat"><b>111</b>honeypot sources</div>
+<div class="stat"><b>396</b>attempts Dec 21 window</div>
+<div class="stat"><b>2,552</b>web log hits Dec 9-13</div>
+</div>
+<h2>Attempts by day</h2><p id="daylabel">All days, 1320 attempts. Click a bar to filter, click again for all.</p><div class="days"><button class="day" data-day="2026-12-09" title="2026-12-09: 2 attempts"><span class="dayfill" style="height:4%"></span><small>12-09</small><b>2</b></button><button class="day" data-day="2026-12-10" title="2026-12-10: 198 attempts"><span class="dayfill" style="height:41%"></span><small>12-10</small><b>198</b></button><button class="day" data-day="2026-12-11" title="2026-12-11: 202 attempts"><span class="dayfill" style="height:42%"></span><small>12-11</small><b>202</b></button><button class="day" data-day="2026-12-12" title="2026-12-12: 98 attempts"><span class="dayfill" style="height:20%"></span><small>12-12</small><b>98</b></button><button class="day" data-day="2026-12-13" title="2026-12-13: 197 attempts"><span class="dayfill" style="height:41%"></span><small>12-13</small><b>197</b></button><button class="day" data-day="2026-12-14" title="2026-12-14: 74 attempts"><span class="dayfill" style="height:15%"></span><small>12-14</small><b>74</b></button><button class="day" data-day="2026-12-15" title="2026-12-15: 31 attempts"><span class="dayfill" style="height:6%"></span><small>12-15</small><b>31</b></button><button class="day" data-day="2026-12-18" title="2026-12-18: 20 attempts"><span class="dayfill" style="height:4%"></span><small>12-18</small><b>20</b></button><button class="day" data-day="2026-12-19" title="2026-12-19: 17 attempts"><span class="dayfill" style="height:4%"></span><small>12-19</small><b>17</b></button><button class="day" data-day="2026-12-20" title="2026-12-20: 2 attempts"><span class="dayfill" style="height:4%"></span><small>12-20</small><b>2</b></button><button class="day" data-day="2026-12-21" title="2026-12-21: 479 attempts"><span class="dayfill" style="height:100%"></span><small>12-21</small><b>479</b></button></div><h2>Honeypot sources, all IPs</h2><div class="sources"><div class="bar" tabindex="0" data-methods="vb marker"><span>151.243.11.249</span><div class="track"><div class="fill" style="width:100%"></div></div><span>294</span></div>
+<div class="bar" tabindex="0" data-methods="loader vb marker"><span>42.242.156.244</span><div class="track"><div class="fill" style="width:54%"></div></div><span>158</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>193.163.201.154</span><div class="track"><div class="fill" style="width:37%"></div></div><span>108</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>217.131.77.146</span><div class="track"><div class="fill" style="width:32%"></div></div><span>94</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>193.47.62.15</span><div class="track"><div class="fill" style="width:29%"></div></div><span>84</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>65.108.137.221</span><div class="track"><div class="fill" style="width:16%"></div></div><span>47</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>132.243.219.70</span><div class="track"><div class="fill" style="width:16%"></div></div><span>47</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>104.28.216.88</span><div class="track"><div class="fill" style="width:7%"></div></div><span>21</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>91.92.47.16</span><div class="track"><div class="fill" style="width:6%"></div></div><span>18</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>66.23.235.118</span><div class="track"><div class="fill" style="width:6%"></div></div><span>17</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>81.169.213.28</span><div class="track"><div class="fill" style="width:5%"></div></div><span>16</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.232</span><div class="track"><div class="fill" style="width:4%"></div></div><span>12</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>27.109.196.163</span><div class="track"><div class="fill" style="width:4%"></div></div><span>12</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.197</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.33</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.78</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.129</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>167.94.146.63</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.96</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.213</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.51</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>167.94.146.56</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>45.198.224.21</span><div class="track"><div class="fill" style="width:3%"></div></div><span>8</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>103.151.172.74</span><div class="track"><div class="fill" style="width:2%"></div></div><span>6</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.145</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.71</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.142</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.106</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.91</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.177</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.47</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.189</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.45</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.48</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.91</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.187</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.224</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.65</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.159</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.98</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.106</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.93</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.194</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.191</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.230</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.39</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.112</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.163</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.204</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.56</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.114</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>167.94.146.48</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.131</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.172</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.175</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.116</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.75</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.201</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.77</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.135</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.91</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.100</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.112</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.133</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.117</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.178</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.61</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.245</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.176</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.178</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.92</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>167.94.146.55</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.210</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.196</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.186.202</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.222</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.235</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>149.104.111.81</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.44</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.85</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.156</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.181</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.90</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.165</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.79</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.186</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.231</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>167.94.146.49</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.46</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.111</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.193</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.116</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.224.227</span><div class="track"><div class="fill" style="width:1%"></div></div><span>4</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.68</span><div class="track"><div class="fill" style="width:1%"></div></div><span>3</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.82</span><div class="track"><div class="fill" style="width:1%"></div></div><span>3</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.195.235</span><div class="track"><div class="fill" style="width:1%"></div></div><span>3</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.172.41</span><div class="track"><div class="fill" style="width:1%"></div></div><span>3</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>178.128.205.150</span><div class="track"><div class="fill" style="width:1%"></div></div><span>2</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>77.67.26.91</span><div class="track"><div class="fill" style="width:1%"></div></div><span>2</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>66.132.159.76</span><div class="track"><div class="fill" style="width:1%"></div></div><span>2</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>199.127.61.26</span><div class="track"><div class="fill" style="width:1%"></div></div><span>2</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>127.0.0.1</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="config marker"><span>45.194.92.12</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>64.205.72.63</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>45.156.129.203</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker identity"><span>185.255.120.70</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>86.38.187.32</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>64.95.10.252</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="vb marker"><span>13.231.13.76</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>77.67.26.31</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div>
+<div class="bar" tabindex="0" data-methods="marker"><span>77.67.26.87</span><div class="track"><div class="fill" style="width:1%"></div></div><span>1</span></div></div><h2>Methods, targeted services/paths, category, progression</h2>
+<p>Dec 21 window fixture match, 396 attempts. Progression stops at synthetic honeypot fixture, no code execution, no download, no real host data.</p>
+<table><thead><tr><th>Method / strategy</th><th>Targeted service / path</th><th>Category</th><th>How far it progressed</th><th>Attacker guessed goal</th><th>What we did in response</th><th>Count</th></tr></thead><tbody>
+<tr data-method="probe"><td>WinSxS default.aspx traversal, <code>/(X(A))/</code> and S/F/A variants, X-NemesIIS header</td><td>IIS / ASP.NET, <code>/(X(A))/.../Windows/WinSxS/*aspnet_webadmin*/default.aspx</code>, S/F/A variants</td><td>Probe</td><td><span class="stage">Fixture reply</span><br>Checked if server was vulnerable. Got a fake vulnerable reply, nothing ran.</td><td>Find vulnerable IIS servers at scale</td><td>Built/widened fixture for S/F/A session variants, fake vulnerable reply, logged + reported</td><td>210</td></tr>
+<tr data-method="probe"><td>Structural traversal variants</td><td>IIS / ASP.NET, <code>/WebResource.axd</code>, <code>/trace.axd</code>, session-segment traversal to WinSxS <code>default.aspx</code></td><td>Probe</td><td><span class="stage">Fixture reply</span><br>Tried other traversal shapes. Same fake reply, no real path reached.</td><td>Bypass filters, find alternate traversal</td><td>Fixture coverage checked, structural fallback reply, variants logged</td><td>60</td></tr>
+<tr data-method="config"><td>Config / secrets read attempts</td><td>ASP.NET app config, <code>/web.config</code> and config-read payloads via WinSxS <code>default.aspx</code></td><td>Config secrets</td><td><span class="stage">Fake secrets fixture</span><br>Tried to read app secrets. Got made-up values, no real config.</td><td>Steal app secrets / database creds</td><td>Config-secrets fixture reply, fake values only</td><td>58</td></tr>
+<tr data-method="loader"><td>Loader / download-and-run, certutil URLs</td><td>Windows certutil loader, external <code>.dat</code> / <code>/c0</code>-<code>/c3</code> URLs via ASP.NET payload</td><td>Malware download</td><td><span class="stage">URL captured, reported</span><br>Tried to make server download malware. URL logged and reported, nothing downloaded.</td><td>Install malware / botnet node</td><td>Loader fixture captured URLs, auto-reported ThreatFox + URLhaus, downloaded nothing</td><td>43</td></tr>
+<tr data-method="vb"><td>Remote code execution, webshell</td><td>Fake VB / ASP.NET code patterns</td><td>ASP.NET VB, <code>/(X(A))/</code> inline <code>Shared Sub New</code>, <code>HttpContext.Current.Response</code></td><td>Code execution attempt</td><td><span class="stage">Synthetic parser only</span><br>Sent code hoping it would run. Only a fake parser saw it, no execution.</td><td>Prove exploit worked, tag compromised hosts</td><td>Fake VB parser fixture, no execution, payload shape logged</td><td>21</td></tr>
+<tr data-method="marker"><td>Marker assignment, X-Marker / NEMESIIS-RCE</td><td>IIS response headers/body, <code>X-Marker</code>, <code>X-NemesIIS</code>, <code>NEMESIIS-RCE:</code></td><td>Marker</td><td><span class="stage">Marker echoed by fixture</span><br>Planted a marker to prove success. Fixture echoed it, host untouched.</td><td>Fingerprint host for follow-up</td><td>Marker fixture echoed marker, host untouched</td><td>4</td></tr>
+<tr data-method="identity"><td>MachineName / identity leak, Environment.MachineName, UserName</td><td>ASP.NET runtime identity, <code>System.Environment.MachineName</code>, <code>Environment.UserName</code></td><td>Identity leak</td><td><span class="stage">Fake identity fixture</span><br>Asked for machine and user name. Got a fake identity, no real host data.</td><td>Mass scan Exchange/IIS for vulnerable hosts</td><td>Built Chanjet identity fixture, fake identity only</td><td>seen</td></tr>
+<tr data-method="weblog"><td>Web log WinSxS scans, ports 80/443</td><td>Exchange OWA + IIS, <code>/owa/(X(A))/.../WinSxS/*aspnet_webadmin*/default.aspx</code>, ports 80/443</td><td>Probe</td><td><span class="stage">301 / 404, no ASP.NET</span><br>Scanned the public web server. No ASP.NET there, requests just missed.</td><td></td><td>No fixture on web server, 301/404, backfill reported AbuseIPDB/OTX/Spamhaus</td><td>2,552</td></tr>
+</tbody></table>
+<h2>Malware URLs, Dec 21</h2>
+<p>Source 42.242.156.244, certutil download-and-run. Nothing downloaded or executed. Submitted to ThreatFox and URLhaus.</p>
+<ul>
+<li><code>hxxp://43.165.186.129/gbl27.dat</code></li>
+<li><code>hxxp://129.226.150.206/c0</code> through <code>/c3</code></li>
+<li><code>hxxp://106.55.155.84/xm4z.dat</code></li>
+</ul>
+<h2>Indicators</h2>
+<ul>
+<li>Path <code>/(X(A))/</code> plus WinSxS <code>ASP.NETWebAdminFiles/default.aspx</code> or WinSxS <code>default.aspx</code> traversal</li>
+<li>Targeted services: IIS/ASP.NET, Exchange <code>/owa/</code>, <code>/WebResource.axd</code>, <code>/web.config</code></li>
+<li>Variants <code>/(S(A))/</code>, <code>/(F(A))/</code>, <code>/(A(A))/</code></li>
+<li>Headers <code>X-NemesIIS</code>, <code>X-Marker: nemesiis-&lt;hex&gt;</code></li>
+<li>Body marker <code>NEMESIIS-RCE:</code> plus MachineName leak attempt</li>
+</ul>
+<h2>Share your logs</h2>
+<p>Running this honeypot, or seeing NemesIIS attempts in your own IIS or web server logs? Please submit them in a <a href="https://github.com/gncnpk/nemesiis-honeypot/pulls">pull request</a>. More sensors means better IoCs, counts, and detections for everyone. New payload shapes, markers, targeted paths, and malware download URLs are especially useful.</p>
+<p>Add one file per submission, <code>contributions/YYYY-MM-DD-&lt;your-github-handle&gt;.json</code>, same shape as <code>logs.json</code>, one representative entry per source per sensor, not a raw multi-megabyte dump. In the PR description give the summary: date range in UTC, sensor type, total likely attempts, unique source count, and top sources with counts. Each entry: <code>ts</code> in UTC, <code>src</code>, <code>attempts</code>, <code>source</code>, <code>method</code>, <code>path</code> and <code>decoded_path</code>, <code>headers</code>, <code>body_preview</code>, <code>response_status</code>, and <code>exploit_type</code> or likely flags if you have them. Only submit logs you own or are authorized to share.</p>
+<p>Redact secrets and personal data first: API keys, <code>Authorization</code> and <code>Cookie</code> headers, session tokens, passwords, your own server IP and hostname, internal addresses, and any real user data. Attacker source IPs, paths, markers, and User-Agents are the point, keep those.</p>
+<p>No malware binaries, no payload files or archives. Malware download URLs as defanged text only, for example <code>hxxp://203.0.113.10/payload.dat</code>, hashes are welcome. Full instructions in the <a href="https://github.com/gncnpk/nemesiis-honeypot#share-your-logs">README</a>.</p>
+<p><a href="../SAMPLES.md">observations</a> · <a href="../logs.json">logs.json</a> · <a href="https://github.com/gncnpk/nemesiis-honeypot">repo</a></p>
+<script>
+let pinned=null,pinnedRow=null;
+function highlight(b){const ms=b.dataset.methods.split(' ');document.querySelectorAll('tr[data-method]').forEach(r=>r.classList.toggle('hl',ms.includes(r.dataset.method)))}
+function highlightBars(r){document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('hl',b.dataset.methods.split(' ').includes(r.dataset.method)))}
+function clearHl(){document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'))}
+function restore(){clearHl();if(pinned)highlight(pinned);if(pinnedRow)highlightBars(pinnedRow)}
+document.querySelectorAll('.bar').forEach(b=>{
+ b.addEventListener('mouseenter',()=>{clearHl();highlight(b)});
+ b.addEventListener('mouseleave',restore);
+ b.addEventListener('click',e=>{e.preventDefault();if(pinned===b){pinned=null;b.classList.remove('pinned')}else{document.querySelectorAll('.bar.pinned').forEach(x=>x.classList.remove('pinned'));pinned=b;b.classList.add('pinned')}restore()});
+});
+document.querySelectorAll('tr[data-method]').forEach(r=>{
+ r.addEventListener('mouseenter',()=>{clearHl();r.classList.add('hl');highlightBars(r)});
+ r.addEventListener('mouseleave',restore);
+ r.addEventListener('click',()=>{if(pinnedRow===r){pinnedRow=null;r.classList.remove('pinned')}else{document.querySelectorAll('tr.pinned').forEach(x=>x.classList.remove('pinned'));pinnedRow=r;r.classList.add('pinned')}restore();if(pinnedRow){pinnedRow.classList.add('hl');highlightBars(pinnedRow)}});
+});
+</script><p>Easy cleanup: <code>python3 scripts/strip-private-info.py your-logs.json &gt; cleaned.json</code> redacts auth, cookie, token and password fields and defangs URLs before you submit.</p><script>
+let pinnedDay=null;
+document.querySelectorAll('.day').forEach(b=>b.addEventListener('click',()=>{
+ if(pinnedDay===b.dataset.day){pinnedDay=null;b.classList.remove('pinned');document.querySelectorAll('.bar').forEach(x=>x.style.display='');document.getElementById('daylabel').textContent='All days shown.'}
+ else{pinnedDay=b.dataset.day;document.querySelectorAll('.day.pinned').forEach(x=>x.classList.remove('pinned'));b.classList.add('pinned');document.querySelectorAll('.bar').forEach(x=>x.style.display=x.dataset.day===pinnedDay?'':'none');document.getElementById('daylabel').textContent=b.title+' shown. Click again for all.'}
+}));
+</script></body></html>

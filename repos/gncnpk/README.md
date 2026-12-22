@@ -13,6 +13,22 @@ Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk 
 - [SAMPLES.md](https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md) - IoCs and counts, updated as new attempts are logged.
 - [logs.json](https://github.com/gncnpk/nemesiis-honeypot/blob/main/logs.json) - logs, with full request, headers, and response.
 
+### Share your logs
+Run `python3 scripts/strip-private-info.py your-logs.json > cleaned.json` before submitting, it redacts auth/cookie/token/password fields and defangs URLs.
+
+
+Running this honeypot, or seeing NemesIIS attempts in your own IIS or web server logs? Please submit them in a pull request. More sensors means better IoCs, counts, and detections for everyone. New payload shapes, markers, targeted paths, and malware download URLs are especially useful.
+
+Add one file per submission, `contributions/YYYY-MM-DD-<your-github-handle>.json`, so PRs do not conflict in `logs.json`. Use the same shape as `logs.json`, one representative entry per source per sensor, not a raw multi-megabyte dump:
+
+- Summary first, in the PR description: date range in UTC, sensor type (this honeypot, IIS, or web server logs), total likely attempts, unique source count, and top sources with counts.
+- Each entry: `ts` in UTC, `src`, `attempts`, `source` (sensor), `method`, `path` and `decoded_path`, `headers`, `body_preview`, `response_status`, and `exploit_type` or likely flags if you have them.
+- Only submit logs you own or are authorized to share.
+
+Before opening the PR, redact secrets and personal data: API keys, `Authorization` and `Cookie` headers, session tokens, passwords, your own server IP and hostname, internal addresses, and any real user data. Attacker source IPs, paths, markers, and User-Agents are the point, keep those.
+
+No malware binaries. Do not attach payload files or archives. Malware download URLs as defanged text only, for example `hxxp://203.0.113.10/payload.dat`, hashes are welcome.
+
 ## What it does
 
 - Serves the exact default IIS page, `iisstart.htm`, 703 bytes, with the real `iisstart.png`, 960x600

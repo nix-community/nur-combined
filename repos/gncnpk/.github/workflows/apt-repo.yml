@@ -66,7 +66,13 @@ jobs:
           reprepro -b apt-repo includedeb stable dist/*.deb
           cp apt-repo-public.asc apt-repo/
           find apt-repo -type f | sort
-
+          
+      - name: Add observations page
+        run: |
+          mkdir -p apt-repo/observations
+          cp docs/index.html apt-repo/index.html
+          cp SAMPLES.md logs.json apt-repo/
+    
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
