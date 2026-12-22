@@ -11,13 +11,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "libwtf";
-  version = "0-unstable-2026-11-23";
+  version = "0-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "andrewmd5";
     repo = "libwtf";
-    rev = "a0787aab054f17f8c6988abcddb6c94ee49da73a";
-    hash = "sha256-JI9bmPnkMblJ8c6suHDBgfPFAvAJ/en8eZpAtfcpyw8=";
+    rev = "db301e908b8f6de31ccea493cd81a47e5015ab96";
+    hash = "sha256-6Ssmk82+Py5Uo41EfsZPc+gCDAmCn04jqrXNkjWPzPk=";
     fetchSubmodules = true;
   };
 
