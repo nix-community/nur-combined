@@ -69,6 +69,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         exec ${
           lib.escapeShellArgs (nix-update-script {
             extraArgs = [
+              "--flake"
               "--subpackage"
               "spmDeps"
             ];

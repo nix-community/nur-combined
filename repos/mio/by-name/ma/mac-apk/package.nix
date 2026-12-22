@@ -277,7 +277,11 @@ clangStdenv.mkDerivation {
     name = "update-mac-apk";
     text = ''
       export UPDATE_NIX_ATTR_PATH="mac-apk"
-      exec ${lib.escapeShellArgs (nix-update-script { })} "$@"
+      exec ${
+        lib.escapeShellArgs (nix-update-script {
+          extraArgs = [ "--flake" ];
+        })
+      } "$@"
     '';
   };
 

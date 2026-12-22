@@ -36,7 +36,7 @@ def main() -> int:
     # nix-update resolves the package from the working directory, so run it
     # from the repo root regardless of where the update script was invoked.
     status = subprocess.run(
-        ["nix-update", "--version=branch", "telegram-mac", *sys.argv[1:]],
+        ["nix-update", "--flake", "--version=branch", "telegram-mac", *sys.argv[1:]],
         cwd=repo_root(),
         check=False,
     ).returncode
