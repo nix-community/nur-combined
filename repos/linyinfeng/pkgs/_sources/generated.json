@@ -366,7 +366,7 @@
     "niri-taskbar": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-aE5v94AA6bC0CP8pv_SPBxGKpkH+GxR_p7hTKXlvk3E=/Cargo.lock",
+                "sha256-IhSL85xYsg_+FcgrRA9Rj2o5l4wndwkScWGx7k33H0E=/Cargo.lock",
                 {}
             ]
         },
@@ -382,12 +382,12 @@
             "name": null,
             "owner": "LawnGnome",
             "repo": "niri-taskbar",
-            "rev": "v0.4.0+niri.25.11",
-            "sha256": "sha256-aE5v94AA6bC0CP8pv/SPBxGKpkH+GxR/p7hTKXlvk3E=",
+            "rev": "v0.5.0+niri.26.04",
+            "sha256": "sha256-IhSL85xYsg/+FcgrRA9Rj2o5l4wndwkScWGx7k33H0E=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.4.0+niri.25.11"
+        "version": "v0.5.0+niri.26.04"
     },
     "otf2psf": {
         "cargoLock": {

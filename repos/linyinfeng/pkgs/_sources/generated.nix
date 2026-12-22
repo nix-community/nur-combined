@@ -227,16 +227,16 @@
   };
   niri-taskbar = {
     pname = "niri-taskbar";
-    version = "v0.4.0+niri.25.11";
+    version = "v0.5.0+niri.26.04";
     src = fetchFromGitHub {
       owner = "LawnGnome";
       repo = "niri-taskbar";
-      rev = "v0.4.0+niri.25.11";
+      rev = "v0.5.0+niri.26.04";
       fetchSubmodules = false;
-      sha256 = "sha256-aE5v94AA6bC0CP8pv/SPBxGKpkH+GxR/p7hTKXlvk3E=";
+      sha256 = "sha256-IhSL85xYsg/+FcgrRA9Rj2o5l4wndwkScWGx7k33H0E=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-aE5v94AA6bC0CP8pv_SPBxGKpkH+GxR_p7hTKXlvk3E=/Cargo.lock";
+      lockFile = ./. + "/sha256-IhSL85xYsg_+FcgrRA9Rj2o5l4wndwkScWGx7k33H0E=/Cargo.lock";
       outputHashes = {
 
       };
