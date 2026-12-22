@@ -4,9 +4,9 @@ async function getURL(url) {
   const auth = process.env.GITHUB_TOKEN && new URL(url).hostname === "api.github.com";
 
   return fetch(url, {
-    headers: auth && {
-      Authorization: `token ${process.env.GITHUB_TOKEN}`,
-    }
+    headers: auth ? {
+      Authorization: `token ${process.env.GITHUB_TOKEN}`
+    } : undefined
   });
 }
 
