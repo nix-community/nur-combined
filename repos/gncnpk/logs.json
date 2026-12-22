@@ -1149,6 +1149,27 @@
     "ts": "2026-12-13T15:43:44+00:00"
   },
   {
+    "attempts": 11,
+    "body_len": 0,
+    "body_preview": "",
+    "cve_2026_105519_likely": false,
+    "decoded_path": "",
+    "exploit_type": "nemesiis",
+    "headers": {},
+    "iis2bleed_likely": false,
+    "method": "GET",
+    "nemesiis_likely": true,
+    "path": "",
+    "response_marker": null,
+    "response_status": 404,
+    "source": "honeypot",
+    "src": "149.245.193.94",
+    "suspicious": [
+      "structural-fallback"
+    ],
+    "ts": "2026-12-22T08:32:00+00:00"
+  },
+  {
     "attempts": 9,
     "body_len": 0,
     "body_preview": "",

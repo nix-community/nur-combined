@@ -1,21 +1,17 @@
 # IoCs
 
-Updated as new attempts are logged. Last updated Dec 21, 2026. Two sensors on one VPS: honeypot port 8081, plus Angie web server logs on ports 80/443.
+Updated as new attempts are logged. Last updated Dec 22, 2026. Two sensors on one VPS: honeypot port 8081, plus Angie web server logs on ports 80/443.
 
-Honeypot cumulative Dec 9-21, 2026: 1,320 likely attempts from 111 sources, through Dec 21, 2026 20:22 UTC. Web server log section below remains the Dec 9-13, 2026 backfill, 2,552 attempts from 64 sources, and is not refreshed in this update.
+Honeypot cumulative Dec 9-22, 2026: 1,331 likely attempts from 112 sources, through Dec 22, 2026 09:06 UTC. Web server log section below remains the Dec 9-13, 2026 backfill, 2,552 attempts from 64 sources, and is not refreshed in this update.
 
-Representative samples from both sensors: [logs.json](logs.json). One entry per source per sensor, 175 entries sorted by attempts descending (111 honeypot, 64 nginx), `source` field distinguishes `honeypot` from `nginx` web server logs, `attempts` counts that source on that sensor.
+Representative samples from both sensors: [logs.json](logs.json). One entry per source per sensor, 176 entries sorted by attempts descending (112 honeypot, 64 nginx), `source` field distinguishes `honeypot` from `nginx` web server logs, `attempts` counts that source on that sensor.
 
 ## CVE-2026-142748, NemesIIS
 
 ### Counts
-- Cumulative honeypot: 1,320 likely attempts, 111 sources, Dec 9, 2026 17:50 UTC to Dec 21, 2026 20:22 UTC
-- Latest window: 396 likely attempts, Dec 21, 2026 09:35-20:22 UTC
-  - 151.243.11.249, 210 attempts
-  - 42.242.156.244, 158 attempts
-  - 104.28.216.88, 21 attempts
-  - 103.151.172.74, 6 attempts
-  - 199.127.61.26, 1 attempt
+- Cumulative honeypot: 1,331 likely attempts, 112 sources, Dec 9, 2026 17:50 UTC to Dec 22, 2026 09:06 UTC
+- Latest window: 11 likely attempts, Dec 22, 2026 08:32 UTC
+  - 149.245.193.94, 11 attempts, structural-fallback
 - Top cumulative honeypot sources: 151.243.11.249 (294), 42.242.156.244 (158), 193.163.201.154 (108), 217.131.77.146 (94), 193.47.62.15 (84)
 
 Early source IPs were reported to AbuseIPDB and Spamhaus, and listed in the OTX pulse: https://otx.alienvault.com/pulse/6b1f45fad6dccbd3f5a13ec1
