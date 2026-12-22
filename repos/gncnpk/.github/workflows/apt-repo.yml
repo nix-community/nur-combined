@@ -69,9 +69,10 @@ jobs:
           
       - name: Add observations page
         run: |
-          mkdir -p apt-repo/observations
+          sudo apt install -y librsvg2-bin
           cp docs/index.html apt-repo/index.html
           cp SAMPLES.md logs.json apt-repo/
+          rsvg-convert -w 1200 -h 630 docs/og.svg -o apt-repo/og.png
     
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
