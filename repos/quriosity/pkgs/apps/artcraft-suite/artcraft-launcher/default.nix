@@ -3,6 +3,8 @@
   stdenv,
   rustPlatform,
   fetchFromGitHub,
+  fetchurl,
+  runCommand,
   autoPatchelfHook,
   pkg-config,
   libxcb,
@@ -31,93 +33,93 @@ let
     vulkan-loader
   ];
 
-  # craft-libs is a git dependency of craft-launcher (craft-ui, craft-quit,
-  # craft-fonts-build, craft-i18n all come from it). Its crates/menu/Cargo.toml
-  # overrides the workspace's craft-keymap with `default-features = false`,
-  # which Cargo rejects when cargo metadata runs during vendoring. Patch the
-  # staged Git checkout before Cargo vendor scans its crate manifests.
-  craftLibs = fetchFromGitHub {
-    owner = "storytold";
-    repo = "craft-libs";
-    rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0";
-    hash = "sha256-/8I9DcqtsznoYPo4ECc/rPQIal6P9gyPksrvVHDW6Mg=";
-  };
+  # crates/core/build.rs embeds a signed launcher catalog and its app icons, and
+  # in the build sandbox it cannot download them. The catalog and its detached
+  # Ed25519 signature are checked in under ./catalog; the icons are fetched from
+  # their content-addressed URLs (the file names carry their SHA-256), so the
+  # whole snapshot is reproducible and needs no network access at build time.
+  catalogManifest = builtins.fromTOML (builtins.readFile ./catalog/launcher-catalog.toml);
+  catalogIcons = map (
+    app: {
+      src = fetchurl {
+        url = app.icon_url;
+        sha256 = app.icon_sha256;
+      };
+      name = baseNameOf app.icon_url;
+    }
+  ) catalogManifest.apps;
+  catalogDir = runCommand "artcraft-launcher-catalog" { } ''
+    mkdir -p "$out/launcher-app-icons"
+    cp ${./catalog/launcher-catalog.toml} "$out/launcher-catalog.toml"
+    cp ${./catalog/launcher-catalog.toml.sig} "$out/launcher-catalog.toml.sig"
+    ${lib.concatMapStrings (icon: ''
+      cp ${icon.src} "$out/launcher-app-icons/${icon.name}"
+    '') catalogIcons}
+  '';
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "artcraft-launcher";
-  version = "0.19.2";
+  version = "0.21.0";
 
   src = fetchFromGitHub {
     owner = "storytold";
     repo = "craft-launcher";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-oqz4lBOuAlUJuUnaXIB0MbGXhMAX5yr1MuqxHhuPeWI=";
+    hash = "sha256-IMSaKq1fWrdEoniiZAlwR9r3vqc3tecWe3KndpfUqeU=";
   };
 
-  # Patch the Git checkout before fetchCargoVendor runs cargo metadata on it.
-  cargoHash = "sha256-H9lBhDXjijRnj6SJQN2p/zuFI2s/wr2DSR9oparoumc=";
-  # fetchCargoVendor uses a separate staging tree; prePatch runs too late to fix it.
-  depsExtraArgs.postBuild = ''
-    menuManifest="$out/git/92d392cff132eaf53e13afff77f38b5c11b73aa0/crates/menu/Cargo.toml"
-    if [ ! -f "$menuManifest" ]; then
-      echo "craft-libs menu manifest not found in cargo vendor staging" >&2
-      exit 1
-    fi
-    sed -i 's/default-features = false, //' "$menuManifest"
-  '';
-  cargoPatches = [ ./remove-unused-egui-patches.patch ];
+  # The craft-libs git dependencies (craft-ui, craft-quit, craft-fonts-build,
+  # craft-i18n, ...) are part of Cargo.lock and are vendored as usual; no
+  # Cargo.toml/Cargo.lock rewriting is needed.
+  cargoHash = "sha256-tLJvPVxYfX5D/Vo/1vPeNGpq30H9PF6TXpe397W+4Ok=";
+
+  # The build script reads the pre-fetched signed catalog instead of the network.
+  ARTCRAFT_CATALOG_DIR = catalogDir;
+
   prePatch = ''
-    # Copy craft-libs into the source tree for the offline build.
-    cp -r ${craftLibs} ./craft-libs
-    chmod -R u+w ./craft-libs
-
-    # craft-libs's crates/menu/Cargo.toml overrides workspace's craft-keymap
-    # with `default-features = false`, which Cargo forbids. Remove it.
-    sed -i 's/default-features = false, //' ./craft-libs/crates/menu/Cargo.toml
-
-    # Optional/unvendored deps of craft-libs crates (not in Cargo.lock).
-    # Remove them so the offline build doesn't look for them.
-    sed -i '/^fontique = /d' ./craft-libs/crates/ui/Cargo.toml
-    sed -i '/^unicode-script = /d' ./craft-libs/crates/ui/Cargo.toml
-    sed -i 's/system_fonts = \["dep:fontique", "dep:unicode-script"\]/system_fonts = []/' ./craft-libs/crates/ui/Cargo.toml
-    sed -i '/^wasm-bindgen-test = /d' ./craft-libs/crates/ui/Cargo.toml
-    sed -i '/^skera = /d' ./craft-libs/crates/fonts-build/Cargo.toml
-    sed -i '/^skrifa = /d' ./craft-libs/crates/fonts-build/Cargo.toml
-    sed -i 's/subset = \["dep:skera", "dep:skrifa"\]/subset = []/' ./craft-libs/crates/fonts-build/Cargo.toml
-    sed -i '/^icu_collator = /d' ./craft-libs/crates/i18n/Cargo.toml
-    sed -i '/dep:icu_collator/d' ./craft-libs/crates/i18n/Cargo.toml
-
-    # Redirect craft-ui from git to local path dep
-    sed -i 's|craft-ui = { version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }|craft-ui = { path = "./craft-libs/crates/ui" }|' Cargo.toml
+    # Cargo.toml patches the whole egui family, but egui_demo_lib,
+    # egui_inspection and egui_system_font_provider are not in the dependency
+    # graph and are therefore missing from the vendored git checkout (the
+    # vendor tree only contains crates listed in Cargo.lock). Cargo rejects
+    # patches for packages it cannot find there, so drop those entries and
+    # the matching [[patch.unused]] records from the lockfile.
+    sed -i -E '/^(egui_demo_lib|egui_inspection|egui_system_font_provider) = \{ git = "https:\/\/github\.com\/storytold\/egui\.git"/d' Cargo.toml
+    awk '
+      BEGIN {
+        split("egui_demo_lib egui_inspection egui_system_font_provider", names, " ")
+        for (i in names) drop[names[i]] = 1
+      }
+      /^\[\[patch\.unused\]\]$/ {
+        header = $0
+        getline nameLine
+        name = nameLine
+        sub(/^name = "/, "", name)
+        sub(/".*$/, "", name)
+        if (name in drop) {
+          while ((getline line) > 0 && line != "") { }
+          next
+        }
+        print header
+        print nameLine
+        next
+      }
+      { print }
+    ' Cargo.lock > Cargo.lock.tmp
+    mv Cargo.lock.tmp Cargo.lock
 
     # Disable the automatic update check in craft-ui (it tries to fetch from the internet, which is not allowed in Nix builds).
     sed -i 's/check_every: CheckEvery::Hour,/check_every: CheckEvery::Never,/' crates/ui-egui/src/settings.rs
 
-    # Disable the self-update feature in craft-ui (it tries to fetch from the internet, which is not allowed in Nix builds).
-    sed -i 's/self_update: self.shared.self_install.get().is_some_and(Option::is_some)/self_update: false/' crates/native/src/backend.rs
-
-    # Redirect craft-quit from git to local path dep
-    sed -i 's|craft-quit = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = \["egui"\] }|craft-quit = { path = "../../craft-libs/crates/quit", features = ["egui"] }|' apps/artcraft-launcher/Cargo.toml
-
-    # craft-ui and craft-quit reference craft-fonts-build and craft-i18n as
-    # workspace deps; since they are now path deps inside this source tree,
-    # add them to this workspace's dependencies.
-    sed -i '/^craft-update = { version = "=0.1.0", git/a\craft-fonts-build = { path = "./craft-libs/crates/fonts-build" }\ncraft-i18n = { path = "./craft-libs/crates/i18n" }' Cargo.toml
-
-    # Update Cargo.lock: remove git source lines for crates that are now path deps
-    awk '
-      /^\[\[package\]\]/ { in_pkg = 1; name = "" }
-      in_pkg && /^name = / { name = $0; sub(/^name = "/, "", name); sub(/".*$/, "", name) }
-      in_pkg && name ~ /^(craft-ui|craft-quit|craft-fonts-build|craft-i18n)$/ && /^source = "git\+https:\/\/github\.com\/storytold\/craft-libs\?rev=92d392c/ { next }
-      { print }
-    ' Cargo.lock > Cargo.lock.tmp && mv Cargo.lock.tmp Cargo.lock
+    # Disable the self-update feature in craft-ui: updates come from the package manager, not from GitHub.
+    sed -i 's/self_update: self\.shared\.channel == .*/self_update: false,/' crates/native/src/backend.rs
   '';
+
   postPatch = ''
     # Keep the vendored lockfile in sync with the patched one above.
     cp Cargo.lock "$cargoDepsCopy/Cargo.lock"
   '';
+
   cargoBuildFlags = [ "--package" "artcraft-launcher" ];
-  cargoTestFlags = [ "--package" "artcraft-launcher" ];
 
   nativeBuildInputs = [
     autoPatchelfHook

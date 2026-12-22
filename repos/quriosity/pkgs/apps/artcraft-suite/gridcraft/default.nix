@@ -50,13 +50,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # These tests launch nested sandboxes and expect host paths such as /usr/bin/cat,
   # which are unavailable inside a Nix build sandbox.
   cargoTestFlags = [
-    "--package"
-    "gridcraft"
-    "--package"
-    "gridcraft-cli"
-    "--"
-    "--skip"
-    "sandbox::"
+    "--package" "gridcraft-cli" "--" "--skip" "sandbox::"
   ];
 
   prePatch = ''

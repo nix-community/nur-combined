@@ -40,7 +40,7 @@ let
     name = pname;
     exec = "${pname}";
     icon = pname;
-    desktopName = "hammerpro";
+    desktopName = "Hammer Pro";
     comment = "Garry's Mod map editor";
     categories = [ "Development" "Graphics" ];
     startupNotify = true;

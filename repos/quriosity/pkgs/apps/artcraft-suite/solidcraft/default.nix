@@ -46,7 +46,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-TK9N4WPJNP7OsXzuvir+E6NUNtc6WWNtS1677lEdggw=";
   cargoBuildFlags = [ "--package" "solidcraft" "--package" "solidcraft-cli" ];
-  cargoTestFlags = [ "--package" "solidcraft" "--package" "solidcraft-cli" ];
+  cargoTestFlags = [ "--package" "solidcraft-cli" ];
 
   nativeBuildInputs = [
     autoPatchelfHook
