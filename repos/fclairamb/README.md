@@ -1,6 +1,6 @@
 # nur-packages
 
-[NUR](https://github.com/nix-community/NUR) repository of [fclairamb](https://github.com/fclairamb).
+[NUR](https://github.com/nix-community/NUR) repository of [SolidPing](https://github.com/solidping).
 
 ![Build and populate cache](https://github.com/solidping/nur-packages/workflows/Build%20and%20populate%20cache/badge.svg)
 
@@ -32,7 +32,7 @@ $ nix profile install github:solidping/nur-packages#solidping-client
 Once the repository is in NUR:
 
 ```console
-$ nix-shell -p nur.repos.fclairamb.solidping
+$ nix-shell -p nur.repos.solidping.solidping
 ```
 
 Only the CLI:

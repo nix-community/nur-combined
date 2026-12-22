@@ -1,5 +1,5 @@
 {
-  description = "NUR repository of fclairamb (SolidPing)";
+  description = "NUR repository of SolidPing";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   outputs = { self, nixpkgs }:
     let

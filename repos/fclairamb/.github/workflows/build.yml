@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-26.04
     env:
       # NUR repo name, as used in https://github.com/nix-community/NUR/blob/main/repos.json
-      NUR_REPO: fclairamb
+      NUR_REPO: solidping
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
