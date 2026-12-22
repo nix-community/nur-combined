@@ -23,6 +23,7 @@
           r2dec
           r2ghidra
           jscpd
+          weg-fm
           ;
       };
       homeManagerModules = repo.homeModules;

@@ -1,6 +1,6 @@
 # crowcat-nixpkgs
 
-Four Nix packages and ten independent Home Manager toolchains for
+Five Nix packages and ten independent Home Manager toolchains for
 `x86_64-linux`. NEM also has a standalone Home Manager module. The flake pins
 Nixpkgs and Home Manager 26.11. Modules use the package set supplied by the
 caller, including for radare2 and its plugins.
@@ -12,6 +12,7 @@ caller, including for radare2 and its plugins.
 | `nem` | Nix Evaluation Monitor, a CLI and interactive TUI for `nix eval` |
 | `r2dec` | JavaScript decompiler plugin for radare2, built with QuickJS-NG |
 | `r2ghidra` | Native Ghidra plugin for radare2 with x86 and x86-64 SLEIGH definitions |
+| `weg-fm` | GTK4 file manager with the three-pane layout patch |
 | `jscpd` | Copy/paste detector from the hash-pinned upstream Linux x64 GNU binary |
 
 With `nix-command` and `flakes` enabled, select a package by name.
@@ -180,7 +181,7 @@ home.packages = [ pkgs.nur.repos.crowcat75.nem ];
 ```
 
 The root `default.nix` accepts `pkgs` and exposes `nem`, `r2dec`,
-`r2ghidra`, `jscpd` and `homeModules`. For a local checkout, the entry
+`r2ghidra`, `jscpd`, `weg-fm` and `homeModules`. For a local checkout, the entry
 point can also be imported directly in Home Manager.
 
 ```nix
@@ -203,7 +204,7 @@ Python 3, a working Nix store and a recent Nix CLI with evaluator profiling.
 nix flake show
 nix flake check --no-build
 nix flake check
-for pkg in nem jscpd r2dec r2ghidra; do
+for pkg in nem jscpd r2dec r2ghidra weg-fm; do
   nix build --no-link -L ".#$pkg"
 done
 python3 nem/test/progress_integration.py --nem "$(nix eval --raw .#nem.outPath)/bin/nem"
@@ -221,7 +222,7 @@ point with unstable Nixpkgs.
 ## Licensing
 
 [MIT](LICENSE) covers NEM, the Nix expressions and documentation.
-Upstream packages and their dependencies retain their own licenses.
+Upstream packages and their dependencies retain their own licenses. weg-fm uses GPL-3.0-or-later.
 
 - [r2dec](https://github.com/wargio/r2dec-js/tree/32ada0dc8bffd1e3ec55d6134531eaae244502ed/LICENSES)
   uses BSD-3-Clause with MIT components including base64 and

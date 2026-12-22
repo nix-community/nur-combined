@@ -1,0 +1,707 @@
+diff --git a/fm.weg.WegFM.desktop b/fm.weg.WegFM.desktop
+index 4f60d0a..4aabd93 100644
+--- a/fm.weg.WegFM.desktop
++++ b/fm.weg.WegFM.desktop
+@@ -6,6 +6,6 @@ Exec=weg %U
+ Icon=system-file-manager
+ Terminal=false
+ Type=Application
+-Categories=System;FileTools;FileManager;Utility;
++Categories=System;FileTools;FileManager;
+ MimeType=inode/directory;
+ Keywords=file;manager;explorer;gtk4;keyboard;
+diff --git a/src/file_list.py b/src/file_list.py
+index 2092cc3..1f2a36b 100644
+--- a/src/file_list.py
++++ b/src/file_list.py
+@@ -23,7 +23,7 @@ import gi
+ gi.require_version('Gtk', '4.0')
+ gi.require_version('Gio', '2.0')
+ gi.require_version('Gdk', '4.0')
+-from gi.repository import Gtk, Gdk, Gio, GLib
++from gi.repository import Gtk, Gdk, Gio, GLib, Pango
+
+ from src.fuzzy import fuzzy_filter_items
+
+@@ -144,11 +144,13 @@ class FileItem:
+         return palette["file"]
+
+ class FileListWidget(Gtk.ScrolledWindow):
+-    def __init__(self, on_open_directory, on_status_change):
++    def __init__(self, on_open_directory=None, on_status_change=None, *, read_only=False):
+         super().__init__()
+         self.set_hexpand(True)
+         self.set_vexpand(True)
+
++        self.read_only = read_only
++        self.highlight_path = None
+         self.on_open_directory = on_open_directory
+         self.on_status_change = on_status_change
+         self.current_dir = ""
+@@ -168,6 +170,12 @@ class FileListWidget(Gtk.ScrolledWindow):
+         self.list_box.connect("row-selected", self._on_row_selected)
+         self.set_child(self.list_box)
+
++        if self.read_only:
++            self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
++            self.list_box.set_focusable(False)
++            self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
++            return
++
+         drop_target = Gtk.DropTarget.new(
+             type=Gdk.FileList,
+             actions=Gdk.DragAction.COPY | Gdk.DragAction.MOVE
+@@ -232,6 +240,12 @@ class FileListWidget(Gtk.ScrolledWindow):
+         self.load_directory(self.current_dir)
+         return True
+
++    def clear_directory(self):
++        self._load_generation += 1
++        self.current_dir = ""
++        self.all_items = []
++        self._populate_list([])
++
+     def load_directory(self, path):
+         path = os.path.abspath(path)
+         if not os.path.exists(path):
+@@ -248,6 +262,7 @@ class FileListWidget(Gtk.ScrolledWindow):
+         self.current_dir = path
+         self.selected_paths.clear()
+         self.is_search_mode = False
++        self._search_generation += 1
+         gfile = Gio.File.new_for_path(path)
+
+         def _enum_worker():
+@@ -330,7 +345,7 @@ class FileListWidget(Gtk.ScrolledWindow):
+     def _apply_current_filter(self):
+         filtered = self.all_items
+         if not self.show_hidden:
+-            filtered = [item for item in filtered if not item.name.startswith('.')]
++            filtered = [item for item in filtered if not item.name.startswith('.') or item.path == self.highlight_path]
+         self._populate_list(filtered)
+
+     def filter_local(self, query):
+@@ -431,13 +446,14 @@ class FileListWidget(Gtk.ScrolledWindow):
+             row_box.set_margin_start(4)
+             row_box.set_margin_end(4)
+
+-            is_selected = item.path in self.selected_paths
+-            sel_text = "[x] " if is_selected else "[ ] "
+-            sel_label = Gtk.Label(label=sel_text)
+-            sel_label.set_use_underline(False)
+-            if is_selected:
+-                sel_label.add_css_class("selected-checkbox")
+-            row_box.append(sel_label)
++            if not self.read_only:
++                is_selected = item.path in self.selected_paths
++                sel_text = "[x] " if is_selected else "[ ] "
++                sel_label = Gtk.Label(label=sel_text)
++                sel_label.set_use_underline(False)
++                if is_selected:
++                    sel_label.add_css_class("selected-checkbox")
++                row_box.append(sel_label)
+
+             disp = item.display_path if hasattr(item, 'display_path') else item.name
+             if item.is_broken_symlink:
+@@ -449,6 +465,9 @@ class FileListWidget(Gtk.ScrolledWindow):
+
+             lbl = Gtk.Label(label=label_text, xalign=0.0)
+             lbl.set_use_underline(False)
++            if self.read_only:
++                lbl.set_ellipsize(Pango.EllipsizeMode.END)
++                lbl.set_tooltip_text(label_text)
+
+             if item.is_broken_symlink:
+                 lbl.add_css_class("broken-symlink-item")
+@@ -469,14 +488,21 @@ class FileListWidget(Gtk.ScrolledWindow):
+             row.set_child(row_box)
+             row.item_data = item
+
+-            drag_source = Gtk.DragSource.new()
+-            drag_source.set_actions(Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
+-            drag_source.connect("prepare", self._on_drag_prepare, item)
+-            row.add_controller(drag_source)
++            if self.read_only:
++                row.set_focusable(False)
++                row.set_activatable(self.on_open_directory is not None)
++                if item.path == self.highlight_path:
++                    row.add_css_class("current-directory")
++                    row.add_tick_callback(self._reveal_highlight)
++            else:
++                drag_source = Gtk.DragSource.new()
++                drag_source.set_actions(Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
++                drag_source.connect("prepare", self._on_drag_prepare, item)
++                row.add_controller(drag_source)
+
+             self.list_box.append(row)
+
+-        if items:
++        if items and not self.read_only:
+             root = self.get_root()
+             curr_focus = root.get_focus() if root else None
+             is_entry_focused = curr_focus and isinstance(curr_focus, (Gtk.Entry, Gtk.Text))
+@@ -495,6 +521,14 @@ class FileListWidget(Gtk.ScrolledWindow):
+
+         self._update_status_bar()
+
++    def _reveal_highlight(self, row, frame_clock):
++        ok, bounds = row.compute_bounds(self.list_box)
++        if ok and bounds.get_height() > 0:
++            start = bounds.get_y()
++            self.get_vadjustment().clamp_page(start, start + bounds.get_height())
++            return GLib.SOURCE_REMOVE
++        return GLib.SOURCE_CONTINUE
++
+     def _on_drag_prepare(self, source, x, y, item):
+         target_paths = self.get_target_files()
+         if item.path not in target_paths:
+@@ -575,7 +609,10 @@ class FileListWidget(Gtk.ScrolledWindow):
+     def _on_row_activated(self, list_box, row):
+         if hasattr(row, 'item_data'):
+             item = row.item_data
+-            if item.is_dir:
++            if self.read_only:
++                if self.on_open_directory and os.path.isdir(item.path):
++                    self.on_open_directory(item.path)
++            elif item.is_dir:
+                 self.on_open_directory(item.path)
+             else:
+                 gfile = Gio.File.new_for_path(item.path)
+diff --git a/src/help_dialog.py b/src/help_dialog.py
+index 23a50e4..01821f7 100644
+--- a/src/help_dialog.py
++++ b/src/help_dialog.py
+@@ -69,6 +69,7 @@ SECTIONS = [
+         "PREVIEW & HELP",
+         [
+             ("Tab", "Toggle side-by-side preview pane"),
++            (":layout 2 / :layout 3", "Switch and save the pane layout"),
+             ("?  /  F1", "Toggle this help overlay"),
+         ]
+     ),
+diff --git a/src/main.py b/src/main.py
+index 208a63e..8d48e7b 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -7,22 +7,34 @@ import os
+ import gi
+
+ gi.require_version('Gtk', '4.0')
+-from gi.repository import Gtk, GLib
++from gi.repository import Gtk, Gio, GLib
+
+ from src.window import WegWindow
+
+ class WegApplication(Gtk.Application):
+     def __init__(self):
+-        super().__init__(application_id="fm.weg.Explorer")
++        super().__init__(
++            application_id="fm.weg.Explorer",
++            flags=Gio.ApplicationFlags.HANDLES_OPEN,
++        )
+
+     def do_activate(self):
++        self._present_window()
++
++    def do_open(self, files, n_files, hint):
++        start_dir = next((file.get_path() for file in files if file.is_native()), None)
++        self._present_window(start_dir)
++
++    def _present_window(self, start_dir=None):
++        if start_dir and not os.path.isdir(start_dir):
++            start_dir = os.path.dirname(start_dir)
+         win = self.props.active_window
+-        if not win:
+-            start_dir = sys.argv[1] if len(sys.argv) > 1 and os.path.exists(sys.argv[1]) else None
++        if win is None:
+             win = WegWindow(self, initial_dir=start_dir)
++        elif start_dir:
++            win.navigate_to(start_dir)
+         win.present()
+         if "--auto-test" in sys.argv:
+-            # Quit after 2 seconds during automated verification
+             GLib.timeout_add(2000, self.quit)
+
+ def main():
+diff --git a/src/preview_pane.py b/src/preview_pane.py
+index 676c965..69217bd 100644
+--- a/src/preview_pane.py
++++ b/src/preview_pane.py
+@@ -16,6 +16,8 @@ gi.require_version('GdkPixbuf', '2.0')
+ gi.require_version('Gio', '2.0')
+ from gi.repository import Gtk, Gdk, GdkPixbuf, Gio
+
++from src.file_list import FileListWidget
++
+ def get_file_content_type(path):
+     data = None
+     try:
+@@ -97,13 +99,30 @@ class PreviewPaneWidget(Gtk.Box):
+         self.scrolled_text.set_visible(False)
+         self.append(self.scrolled_text)
+
++        self.directory_list = FileListWidget(read_only=True)
++        self.directory_list.set_visible(False)
++        self.append(self.directory_list)
+         self.current_path = None
+
++    def preview_directory(self, path, show_hidden, iconset):
++        listing = self.directory_list
++        if (listing.get_visible() and listing.current_dir == path
++                and listing.show_hidden == show_hidden and listing.iconset == iconset):
++            return
++
++        self.clear()
++        listing.show_hidden = show_hidden
++        listing.iconset = iconset
++        listing.set_visible(True)
++        listing.load_directory(path)
++        self.current_path = path
++
+     def preview_file(self, path):
+         if not path or not os.path.exists(path) or os.path.isdir(path):
+             self.clear()
+             return
+
++        self._clear_directory()
+         self.current_path = path
+         gfile = Gio.File.new_for_path(path)
+         uri = gfile.get_uri()
+@@ -130,7 +149,13 @@ class PreviewPaneWidget(Gtk.Box):
+         self.scrolled_text.set_visible(True)
+         self.text_buffer.set_text("No preview available")
+
++    def _clear_directory(self):
++        if self.directory_list.get_visible():
++            self.directory_list.set_visible(False)
++            self.directory_list.clear_directory()
++
+     def clear(self):
++        self._clear_directory()
+         self.current_path = None
+         self.picture.set_paintable(None)
+         self.picture.set_visible(False)
+diff --git a/src/theme.py b/src/theme.py
+index ebb8a02..31a2811 100644
+--- a/src/theme.py
++++ b/src/theme.py
+@@ -363,13 +363,14 @@ row:focus {{
+     box-shadow: none;
+ }}
+
+-row:selected, row:selected:hover, row:selected:focus, row:selected:not(:focus), row:selected:backdrop {{
++row:selected, row:selected:hover, row:selected:focus, row:selected:not(:focus), row:selected:backdrop, row.current-directory {{
+     background-color: {palette['selection_bg']};
+     color: {sel_fg};
+     border-left: 2px solid {palette['selection_accent']};
+     font-weight: bold;
+ }}
+
++row.current-directory label,
+ row:selected label,
+ row:selected .dir-item,
+ row:selected .file-item,
+@@ -575,7 +576,9 @@ def load_config():
+     if os.path.exists(CONFIG_PATH):
+         try:
+             with open(CONFIG_PATH, "r") as f:
+-                return json.load(f)
++                config = json.load(f)
++                if isinstance(config, dict):
++                    return config
+         except Exception:
+             pass
+     return {}
+diff --git a/src/undo_manager.py b/src/undo_manager.py
+index b42b1b8..524a378 100644
+--- a/src/undo_manager.py
++++ b/src/undo_manager.py
+@@ -155,8 +155,8 @@ class CopyRecord(UndoRecord):
+     def undo(self):
+         removed = 0
+         for p in self.created_paths:
+-            if os.path.exists(p):
+-                if os.path.isdir(p):
++            if os.path.lexists(p):
++                if not os.path.islink(p) and os.path.isdir(p):
+                     shutil.rmtree(p, ignore_errors=True)
+                 else:
+                     os.remove(p)
+@@ -166,11 +166,15 @@ class CopyRecord(UndoRecord):
+     def redo(self):
+         created = 0
+         for src, dest in zip(self.src_paths, self.created_paths):
+-            if os.path.exists(src):
+-                if os.path.isdir(src):
+-                    shutil.copytree(src, dest, dirs_exist_ok=True)
++            if os.path.lexists(src):
++                if os.path.islink(src):
++                    if os.path.lexists(dest):
++                        os.unlink(dest)
++                    os.symlink(os.readlink(src), dest)
++                elif os.path.isdir(src):
++                    shutil.copytree(src, dest, dirs_exist_ok=True, symlinks=True)
+                 else:
+-                    shutil.copy2(src, dest)
++                    shutil.copy2(src, dest, follow_symlinks=False)
+                 created += 1
+         return True, f"Redid copy: restored {created} item(s)"
+
+diff --git a/src/window.py b/src/window.py
+index ee59b27..6a94956 100644
+--- a/src/window.py
++++ b/src/window.py
+@@ -24,7 +24,7 @@ from src.monitor import DirectoryMonitor
+ from src.help_dialog import show_help_overlay
+ from src.theme_dialog import show_theme_picker
+ from src.delete_dialog import show_delete_confirmation
+-from src.theme import init_theme, set_theme, get_current_theme, get_available_themes
++from src.theme import init_theme, set_theme, get_current_theme, get_available_themes, load_config, save_config
+ from src.context_manager import ContextManager
+ from src.archive_utils import create_zip_archive, create_tar_archive, extract_archive
+ from src.undo_manager import UndoManager, BatchRenameRecord, MoveRecord, CopyRecord, TrashRecord
+@@ -37,6 +37,8 @@ class WegWindow(Gtk.ApplicationWindow):
+
+         # Apply & init saved theme from ~/.config/weg/config.json
+         init_theme()
++        saved_layout = load_config().get("layout")
++        self.pane_count = 3 if saved_layout == 3 else 2
+
+         if not initial_dir or not os.path.exists(initial_dir):
+             initial_dir = os.path.expanduser("~")
+@@ -64,6 +66,10 @@ class WegWindow(Gtk.ApplicationWindow):
+             on_navigate=self.navigate_to,
+             on_context_click=self.switch_context
+         )
++        self.layout_button = Gtk.Button()
++        self.layout_button.set_tooltip_text("Switch between two and three panes")
++        self.layout_button.connect("clicked", self._toggle_layout)
++        self.path_bar.append(self.layout_button)
+         main_box.append(self.path_bar)
+         main_box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+
+@@ -80,7 +86,7 @@ class WegWindow(Gtk.ApplicationWindow):
+
+         self.preview_pane = PreviewPaneWidget()
+         self.preview_pane.add_css_class("preview-pane")
+-        self.preview_pane.set_visible(False)
++        self.preview_pane.set_visible(saved_layout in (2, 3))
+
+         self.paned.set_start_child(self.file_list)
+         self.paned.set_end_child(self.preview_pane)
+@@ -88,9 +94,19 @@ class WegWindow(Gtk.ApplicationWindow):
+         self.paned.set_shrink_end_child(False)
+         self.paned.set_resize_start_child(True)
+         self.paned.set_resize_end_child(True)
+-        self.paned.set_position(550)
+-
+-        main_box.append(self.paned)
++        self.paned.set_position(420 if self.pane_count == 3 else 550)
++
++        self.parent_list = FileListWidget(self.navigate_to, read_only=True)
++        self.parent_list.set_visible(self.pane_count == 3)
++        self.parent_paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
++        self.parent_paned.set_vexpand(True)
++        self.parent_paned.set_start_child(self.parent_list)
++        self.parent_paned.set_end_child(self.paned)
++        self.parent_paned.set_resize_start_child(False)
++        self.parent_paned.set_shrink_end_child(False)
++        self.parent_paned.set_position(195)
++        self.layout_button.set_label(f"{self.pane_count} panes")
++        main_box.append(self.parent_paned)
+
+         # 3. Status Bar
+         self.status_bar = Gtk.Label(label="Press ? for keybinding help", xalign=0.0)
+@@ -130,6 +146,8 @@ class WegWindow(Gtk.ApplicationWindow):
+             self.frecency.record_visit(path)
+
+         self.path_bar.set_path(path)
++        self.preview_pane.clear()
++        self._update_parent_pane()
+         self.file_list.load_directory(path)
+         self.monitor.set_directory(path)
+         self.file_list.grab_focus()
+@@ -190,20 +208,58 @@ class WegWindow(Gtk.ApplicationWindow):
+
+     def _on_file_list_status_change(self, text):
+         self.update_status(text)
+-        if self.preview_pane.get_visible():
+-            item = self.file_list.get_focused_item()
+-            if item:
+-                self.preview_pane.preview_file(item.path)
+-            else:
+-                self.preview_pane.clear()
++        if self.pane_count == 3 and (
++            self.parent_list.show_hidden != self.file_list.show_hidden
++            or self.parent_list.iconset != self.file_list.iconset
++        ):
++            self._update_parent_pane()
++        self._update_preview()
++
++    def _update_parent_pane(self):
++        if self.pane_count != 3:
++            return
++        parent = os.path.dirname(self.current_dir)
++        listing = self.parent_list
++        listing.show_hidden = self.file_list.show_hidden
++        listing.iconset = self.file_list.iconset
++        listing.highlight_path = self.current_dir
++        if listing.current_dir != parent or parent == self.current_dir:
++            listing.clear_directory()
++        if parent != self.current_dir:
++            listing.load_directory(parent)
++
++    def _update_preview(self):
++        if not self.preview_pane.get_visible():
++            return
++        item = self.file_list.get_focused_item()
++        if item is None:
++            self.preview_pane.clear()
++        elif self.pane_count == 3 and os.path.isdir(item.path):
++            self.preview_pane.preview_directory(
++                item.path, self.file_list.show_hidden, self.file_list.iconset
++            )
++        else:
++            self.preview_pane.preview_file(item.path)
++
++    def _toggle_layout(self, button):
++        self.set_layout(2 if self.pane_count == 3 else 3)
++        self.file_list.grab_focus()
++
++    def set_layout(self, pane_count):
++        self.pane_count = pane_count
++        self.layout_button.set_label(f"{pane_count} panes")
++        self.parent_list.set_visible(pane_count == 3)
++        if pane_count == 3:
++            self._update_parent_pane()
++        else:
++            self.parent_list.clear_directory()
++        self.preview_pane.set_visible(True)
++        self._update_preview()
++        save_config({"layout": pane_count})
+
+     def toggle_preview(self):
+-        is_visible = not self.preview_pane.get_visible()
+-        self.preview_pane.set_visible(is_visible)
+-        if is_visible:
+-            item = self.file_list.get_focused_item()
+-            if item:
+-                self.preview_pane.preview_file(item.path)
++        self.preview_pane.set_visible(not self.preview_pane.get_visible())
++        self._update_preview()
+
+     def show_help(self):
+         show_help_overlay(self)
+@@ -450,6 +506,13 @@ class WegWindow(Gtk.ApplicationWindow):
+                 self.update_status(msg)
+             return
+
++        if verb == "layout":
++            if arg in ("2", "3"):
++                self.set_layout(int(arg))
++            else:
++                self.update_status("Usage: :layout 2 or :layout 3")
++            return
++
+         if verb in ("icon", "icons", "iconset"):
+             if not arg:
+                 self.update_status(f"Current iconset: '{self.file_list.iconset}'. Available: nerdfont, minimal, unicode")
+diff --git a/tests/test_pane_layout.py b/tests/test_pane_layout.py
+new file mode 100644
+index 0000000..30635e5
+--- /dev/null
++++ b/tests/test_pane_layout.py
+@@ -0,0 +1,193 @@
++from functools import partial
++import json
++from pathlib import Path
++import tempfile
++import time
++import unittest
++from unittest.mock import patch
++
++import gi
++
++gi.require_version("Gtk", "4.0")
++from gi.repository import Gdk, Gio, GLib, Gtk
++
++from src.frecency import FrecencyTracker
++from src.window import WegWindow
++
++
++class TestPaneLayout(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.app = Gtk.Application(
++            application_id="fm.weg.TestPaneLayout", flags=Gio.ApplicationFlags.NON_UNIQUE
++        )
++        cls.app.register(None)
++
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(dir=Path.home())
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        self.config_path = self.root / "config" / "config.json"
++        self.config_path.parent.mkdir()
++        self.config_path.write_text(json.dumps({"theme": "nord", "custom": "kept"}))
++        for name, value in (
++            ("src.theme.CONFIG_DIR", str(self.config_path.parent)),
++            ("src.theme.CONFIG_PATH", str(self.config_path)),
++            ("src.window.FrecencyTracker",
++             partial(FrecencyTracker, storage_path=str(self.config_path.parent / "frecency.json"))),
++        ):
++            override = patch(name, value)
++            override.start()
++            self.addCleanup(override.stop)
++
++        self.parent = self.root / "parent"
++        self.current = self.parent / ".current"
++        self.sibling = self.parent / "sibling"
++        self.child = self.current / "child"
++        for directory in (self.child, self.sibling):
++            directory.mkdir(parents=True)
++        (self.child / "nested.txt").write_text("nested")
++        (self.current / "note.txt").write_text("text preview")
++        (self.current / "link.txt").symlink_to("note.txt")
++
++    def open_window(self):
++        win = WegWindow(self.app, str(self.current))
++        win.present()
++        self.addCleanup(win.destroy)
++        return win
++
++    def wait_for(self, condition):
++        context = GLib.MainContext.default()
++        deadline = time.monotonic() + 3
++        while time.monotonic() < deadline:
++            while context.pending():
++                context.iteration(False)
++            if condition():
++                return
++            time.sleep(0.01)
++        self.fail("GTK state did not update")
++
++    def row_for(self, listing, path):
++        for index, item in enumerate(listing.displayed_items):
++            if item.path == str(path):
++                return listing.list_box.get_row_at_index(index)
++        return None
++
++    def test_switch_and_restore_without_overwriting_existing_settings(self):
++        win = self.open_window()
++        self.assertEqual(win.pane_count, 2)
++        self.assertFalse(win.parent_list.get_visible())
++        self.assertFalse(win.preview_pane.get_visible())
++
++        win.layout_button.emit("clicked")
++        self.assertEqual(win.pane_count, 3)
++        self.assertTrue(win.parent_list.get_visible())
++        self.assertTrue(win.preview_pane.get_visible())
++        self.assertEqual(
++            json.loads(self.config_path.read_text()),
++            {"theme": "nord", "custom": "kept", "layout": 3},
++        )
++
++        reopened = self.open_window()
++        self.assertEqual(reopened.pane_count, 3)
++        self.assertTrue(reopened.parent_list.get_visible())
++        reopened.execute_command("layout 2")
++        self.assertEqual(reopened.pane_count, 2)
++        self.assertFalse(reopened.parent_list.get_visible())
++        self.assertTrue(reopened.preview_pane.get_visible())
++        reopened.toggle_preview()
++        self.assertFalse(reopened.preview_pane.get_visible())
++
++        two_panes = self.open_window()
++        self.assertEqual(two_panes.pane_count, 2)
++        self.assertTrue(two_panes.preview_pane.get_visible())
++
++    def test_parent_selection_navigation_and_previews(self):
++        win = self.open_window()
++        win.set_layout(3)
++        self.wait_for(lambda: self.row_for(win.parent_list, self.current))
++        self.assertTrue(
++            self.row_for(win.parent_list, self.current).has_css_class("current-directory")
++        )
++        self.assertFalse(win.file_list.show_hidden)
++        listing = win.preview_pane.directory_list
++        self.wait_for(lambda: self.row_for(listing, self.child / "nested.txt"))
++
++        win._on_key_pressed(None, Gdk.KEY_j, 0, 0)
++        self.assertFalse(listing.get_visible())
++        self.assertTrue(win.file_list.get_focused_item().is_symlink)
++
++        note = self.row_for(win.file_list, self.current / "note.txt")
++        win.file_list.list_box.select_row(note)
++        buffer = win.preview_pane.text_buffer
++        self.assertEqual(buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True),
++                         "text preview")
++
++        sibling = self.row_for(win.parent_list, self.sibling)
++        win.parent_list.list_box.emit("row-activated", sibling)
++        self.wait_for(lambda: self.row_for(win.parent_list, self.sibling)
++                      and self.row_for(win.parent_list, self.sibling).has_css_class("current-directory"))
++        self.assertEqual(win.current_dir, str(self.sibling))
++        self.assertEqual(win.file_list.displayed_items, [])
++        self.assertIsNone(win.preview_pane.current_path)
++
++        win.switch_context(2)
++        self.assertEqual(win.current_dir, str(self.current))
++        self.wait_for(lambda: self.row_for(listing, self.child / "nested.txt"))
++
++        win.navigate_to("/")
++        self.assertEqual(win.parent_list.displayed_items, [])
++        self.assertTrue(win.parent_list.get_visible())
++        self.assertEqual(win.file_list.current_dir, "/")
++
++    def test_clipboard_rename_trash_and_history_in_three_panes(self):
++        win = self.open_window()
++        win.set_layout(3)
++        note = self.current / "note.txt"
++        link = self.current / "link.txt"
++        win.file_list.selected_paths = {str(note), str(link)}
++        win.copy_selection_to_clipboard()
++        win.navigate_to(str(self.sibling))
++        win.paste_from_clipboard()
++        copy = self.sibling / note.name
++        copied_link = self.sibling / link.name
++        self.wait_for(lambda: copied_link.is_symlink() and copy.exists())
++        self.assertEqual(copied_link.readlink(), Path("note.txt"))
++        win.undo()
++        self.assertFalse(copy.exists())
++        self.assertFalse(copied_link.is_symlink())
++        win.redo()
++        self.assertEqual(copy.read_text(), "text preview")
++        self.assertTrue(copied_link.is_symlink())
++
++        win.navigate_to(str(self.current))
++        moving = self.current / "move.txt"
++        moving.write_text("move me")
++        win.file_list.selected_paths = {str(moving)}
++        win.copy_selection_to_clipboard(action="cut")
++        win.navigate_to(str(self.sibling))
++        win.paste_from_clipboard()
++        moved = self.sibling / moving.name
++        self.wait_for(moved.exists)
++        self.assertFalse(moving.exists())
++        win.undo()
++        self.assertTrue(moving.exists())
++        win.redo()
++        self.assertTrue(moved.exists())
++
++        win.file_list.selected_paths = {str(moved)}
++        win.execute_command("rename renamed.txt")
++        renamed = self.sibling / "renamed.txt"
++        self.assertTrue(renamed.exists())
++        win.undo()
++        self.assertTrue(moved.exists())
++        win.redo()
++        self.assertTrue(renamed.exists())
++
++        win.file_list.selected_paths = {str(renamed)}
++        win.move_selection_to_trash()
++        self.assertFalse(renamed.exists())
++        win.undo()
++        self.assertEqual(renamed.read_text(), "move me")
++        win.redo()
++        self.assertFalse(renamed.exists())
