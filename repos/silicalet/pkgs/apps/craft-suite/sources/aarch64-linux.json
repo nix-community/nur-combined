@@ -60,9 +60,9 @@
     "version": "0.21.0"
   },
   "vectorcraft": {
-    "hash": "sha256-H+DOIm/wYKaUdil1JGB3p+j3qjHdhCQaj9ga3MYEF7w=",
-    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.26.0/vectorcraft-0.26.0-linux-aarch64.tar.gz",
-    "version": "0.26.0"
+    "hash": "sha256-GkoxlbjMjpoUGtOYdFzNQybLko1aP7ZCAOs979fhDvg=",
+    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.27.0/vectorcraft-0.27.0-linux-aarch64.tar.gz",
+    "version": "0.27.0"
   },
   "wordcraft": {
     "hash": "sha256-zMX+ewtwXBPderE28WpiaJ9Yp6u9hfP5jalzVIizsL4=",
