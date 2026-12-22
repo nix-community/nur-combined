@@ -3,14 +3,14 @@
 { fetchzip }:
 
 let
-  version = "0.1.0";
-  rev = "v0.1.0";
+  date = "2026-12-20";
+  rev = "c9a6df887710f18ad0fe3e67bae91ac4b2321b26";
   src = fetchzip {
-    url = "https://codeload.github.com/lbyxiaolizi/cnb-cli/tar.gz/v0.1.0";
-    hash = "sha256-bT8XUkqaX9UV38WthCLpark3VgGS4UraS/5sv+MokYU=";
+    url = "https://codeload.github.com/mzwing/cnb-cli/tar.gz/c9a6df887710f18ad0fe3e67bae91ac4b2321b26";
+    hash = "sha256-AT05loCGP9l6WtQZIN8QyZ26FhQuXpDipQZqiWNjcic=";
     extension = "tar.gz";
   };
 in
 {
-  inherit version rev src;
+  inherit date rev src;
 }

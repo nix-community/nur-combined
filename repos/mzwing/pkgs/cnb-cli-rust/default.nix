@@ -5,7 +5,7 @@
   installShellFiles,
 }: let
   pname = "cnb-cli-rust";
-  inherit (source) src version;
+  inherit (source) src;
 
   cargoNix = import ./Cargo.nix {
     inherit pkgs;
@@ -13,14 +13,17 @@
       pkgs.defaultCrateOverrides
       // {
         # Upstream crate is named cnb-cli
-        cnb-cli = _: {
+        cnb-cli = attrs: {
           inherit src;
+          version = "${attrs.version}-unstable-${source.date}";
+          # Fork uses nightly lint feature gates
+          env.RUSTC_BOOTSTRAP = 1;
         };
       };
   };
 in
   cargoNix.rootCrate.build.overrideAttrs (old: {
-    name = "${pname}-${version}";
+    name = "${pname}-${old.version}";
 
     nativeBuildInputs = (old.nativeBuildInputs or []) ++ [installShellFiles];
 
@@ -42,7 +45,7 @@ in
     installCheckPhase = ''
       runHook preInstallCheck
 
-      $out/bin/cnb --version | grep -Fx 'cnb ${version}'
+      $out/bin/cnb --version | grep -Fx 'cnb ${old.version}'
       $out/bin/cnb --help >/dev/null
       test -f $out/share/bash-completion/completions/cnb.bash
       test -f $out/share/zsh/site-functions/_cnb
@@ -58,8 +61,7 @@ in
       old.meta
       // {
         description = "A gh-style command line interface for CNB (cnb.cool)";
-        homepage = "https://github.com/lbyxiaolizi/cnb-cli";
-        changelog = "https://github.com/lbyxiaolizi/cnb-cli/releases/tag/v${version}";
+        homepage = "https://github.com/mzwing/cnb-cli";
         license = lib.licenses.mit;
         mainProgram = "cnb";
         maintainers = [

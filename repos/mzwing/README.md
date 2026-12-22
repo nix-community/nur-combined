@@ -23,7 +23,7 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `cloudflarespeedtest` | [Usage](https://github.com/XIU2/CloudflareSpeedTest) |
 | `cloudflarewarpspeedtest` | [Usage](https://github.com/puzige/CloudflareWarpSpeedTest) |
 | `cnb-cli` | [Usage](https://cnb.cool/cnb/skills/cnb-skill) |
-| `cnb-cli-rust` | [Usage](https://github.com/lbyxiaolizi/cnb-cli) |
+| `cnb-cli-rust` | [Usage](https://github.com/mzwing/cnb-cli) |
 | `codegraph` | [Usage](https://github.com/colbymchenry/codegraph) |
 | `cpa-plugin-antigravity-coding-filter` | [Usage](https://github.com/jellyfish-p/cpa-plugin-antigravity-coding-filter) |
 | `devin-search-mcp` | [Usage](https://github.com/MZWNET/devin-search-mcp) |
