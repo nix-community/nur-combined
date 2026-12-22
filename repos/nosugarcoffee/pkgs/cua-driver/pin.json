@@ -4,7 +4,7 @@
     "repo": "trycua/cua",
     "tagPrefix": "cua-driver-rs-v"
   },
-  "version": "0.84.0",
+  "version": "0.84.1",
   "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v{version}/cua-driver-rs-{version}-{arch}.tar.gz",
   "arch": {
     "aarch64-darwin": "darwin-arm64",
@@ -13,15 +13,15 @@
     "x86_64-linux": "linux-x86_64"
   },
   "hash": {
-    "aarch64-darwin": "sha256-Y+S1/Z8Aur+qcUN21TpAThcVib42HHgPjvzZdebTyy0=",
-    "x86_64-darwin": "sha256-iwg2ozDsDmaBT8qN5szdW+zxsaMe3xbPpUmb/vG4gCA=",
-    "aarch64-linux": "sha256-Ij7Y11JLZ4NPNkmdIFcqwea1j70sVxr32ZYE7G7E6Cg=",
-    "x86_64-linux": "sha256-xxD8hTS5/1RF8lEej2dhhw6NWuttcQY4BATvkwS100Y="
+    "aarch64-darwin": "sha256-fl2v5jiBQ2b42XvbWer74GpXkVA+BZcuYpQbaPEycKI=",
+    "x86_64-darwin": "sha256-XHH8dx6iq5t5KMooB0OPybTbsVKrg29dKjxutQFZUfE=",
+    "aarch64-linux": "sha256-JiYzT45WEbb3fLBpPPxpiOGVX/WZvq5LG2KeB8OVits=",
+    "x86_64-linux": "sha256-Wc6NYDiFe3MCpQp2rWFGWwFt/oLVcSLwoTm7vmsB8hY="
   },
   "files": {
     "skills": {
       "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v{version}/cua-driver-rs-v{version}-skills.tar.gz",
-      "hash": "sha256-BiHALfhGWn73sEkW9RwhWojIbmhGQ8sZ9e+yKyO8XRQ="
+      "hash": "sha256-gHjxC3yMi4UrjwDD18utZjI47WGANpdavyhdjGSyJcw="
     }
   }
 }
