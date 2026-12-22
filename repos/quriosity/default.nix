@@ -23,6 +23,7 @@
   paintdotjs = pkgs.callPackage ./pkgs/apps/paintdotjs {};
   gmpublisher = pkgs.callPackage ./pkgs/apps/gmpublisher {};
   hammerpro = pkgs.callPackage ./pkgs/apps/hammerpro {};
+  grab = pkgs.callPackage ./pkgs/apps/grab {};
   # Minecraft
   bol = pkgs.callPackage ./pkgs/apps/minecraft/bol {};
   olauncher = pkgs.callPackage ./pkgs/apps/minecraft/olauncher {};
