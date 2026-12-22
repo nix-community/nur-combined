@@ -1,4 +1,8 @@
 {
+  "1.22.8": {
+    "hash": "sha256-6arXPgwOW1Ra4UG8m7bPBGp65A5mMf0tafve1IAqB4k=",
+    "url": "https://cdn.vintagestory.at/gamefiles/stable/vs_server_linux-x64_1.22.8.tar.gz"
+  },
   "1.22.7": {
     "hash": "sha256-p9SlIGBFkKlt6BLubGuvRATUPYbPHsT7rBs6WAtSyEc=",
     "url": "https://cdn.vintagestory.at/gamefiles/stable/vs_server_linux-x64_1.22.7.tar.gz"

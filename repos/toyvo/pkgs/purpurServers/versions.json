@@ -166,5 +166,9 @@
   "26.4": {
     "hash": "sha256-CgcgscsvNyxvTJAZs5Dl6zj7+jCiIsbnl5jM1XFzOwM=",
     "version": "26.4-2667"
+  },
+  "26.4.1": {
+    "hash": "sha256-LFuZDAUko9KPyTmH/GiAxl8G1EVoQWrrcaMXSX/T6IY=",
+    "version": "26.4.1-2668"
   }
 }
