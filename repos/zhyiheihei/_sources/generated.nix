@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.61.0";
+    version = "v1.62.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.61.0";
-      hash = "sha256-zV2fvhiGmz0VIEGQsE0/REevR7YoNfcUXz3yCTx9xhc=";
+      tag = "v1.62.0";
+      hash = "sha256-Q7rv7SvbdzZRUkLvftaF4UaXhehMjH5YzcDtT3kuHEQ=";
     };
   };
   aioshutil = {
@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.1.1010";
+    version = "1.2.1154";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-arm64";
-      hash = "sha256-6jICRRx2zuxM0frmGrdOff+K+e7H/+oXynl1ha8spKw=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.2.1154/nexttodo-linux-arm64";
+      hash = "sha256-2c6i1ffBPPHeV3a+qv83gBR812MTcwy6JknP6VnE77w=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.1.1010";
+    version = "1.2.1154";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-x64";
-      hash = "sha256-wz8EHaPUNfVobTZBTVQjcL7UX9IvJCK4KzG2Gkw6GFM=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.2.1154/nexttodo-linux-x64";
+      hash = "sha256-Cp9bnwQTZspa2/XHl2MsAAvy9ox0UQsRzUJuc+t3nGY=";
     };
   };
   nexus-media = {
@@ -250,18 +250,18 @@
   };
   vaults3-linux-amd64 = {
     pname = "vaults3-linux-amd64";
-    version = "5.0.21";
+    version = "5.0.23";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-amd64.tar.gz";
-      hash = "sha256-zg+AmlIceZ1buSlbhEOEKt56ykCZ/X39/JIcu8G6RIA=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.23/vaults3-linux-amd64.tar.gz";
+      hash = "sha256-6O3XQwbSVf+zGffDwiVOPRxjaCXc+O0f5qHhU/DHJuw=";
     };
   };
   vaults3-linux-arm64 = {
     pname = "vaults3-linux-arm64";
-    version = "5.0.21";
+    version = "5.0.23";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-arm64.tar.gz";
-      hash = "sha256-/eTk79dc1EH8v0MAbItiOAS0mT5ErChcYU63CUBShxM=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.23/vaults3-linux-arm64.tar.gz";
+      hash = "sha256-PkKu3L3D/ClCPuOlefQKuRVYX8VQLSuGvRRlOPcJfxY=";
     };
   };
   vertex = {
