@@ -14,6 +14,9 @@
   ctranslate2,
   python3,
   nix-update-script,
+
+  # Use PyTorch's Intel GPU (XPU) backend. Builds PyTorch from source, which takes hours.
+  xpuSupport ? false,
 }:
 let
   electron = electron_44;
@@ -31,7 +34,7 @@ let
   # mlx-*, and the engines upstream installs into their own venvs.
   python = python3.override (old: {
     packageOverrides = lib.composeExtensions (old.packageOverrides or (_: _: { })) (
-      _: super:
+      self: super:
       let
         # argostranslate's variant; avoids a second copy in the env.
         ctranslate2-cpp = ctranslate2.override {
@@ -43,6 +46,20 @@ let
         ctranslate2 = super.ctranslate2.override { inherit ctranslate2-cpp; };
         whisperx = super.whisperx.override { inherit ctranslate2-cpp; };
         mcp = super.mcp_1 or super.mcp;
+      }
+      // lib.optionalAttrs xpuSupport {
+        # Not super.torchWithXpu: it takes `torch` from the final set, i.e. itself.
+        torch = self.callPackage ../../python-modules/torchWithXpu/package.nix {
+          inherit (super) torch;
+        };
+        # find_package(Torch) looks for the SYCL compiler torch was built with.
+        torchcodec = super.torchcodec.overrideAttrs (prevAttrs: {
+          nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [ self.torch.dpclang ];
+          buildInputs = prevAttrs.buildInputs ++ [ self.torch.intel-llvm ];
+          env = prevAttrs.env // {
+            XPU_SYCL_COMPILER = "dpclang";
+          };
+        });
       }
     );
   });
@@ -277,6 +294,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mainProgram = "voice-studio";
     platforms = [
       "x86_64-linux"
+    ]
+    ++ lib.optionals (!xpuSupport) [
       "aarch64-linux"
       "aarch64-darwin"
     ];
