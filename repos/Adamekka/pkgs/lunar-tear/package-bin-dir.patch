@@ -42,7 +42,7 @@ index 1cbb3f5..40a61b1 100644
  			color: colorYellow,
 -			cmd: exec.CommandContext(ctx, filepath.Join("bin", "lunar-tear"+ext),
 +			cmd: exec.CommandContext(ctx, filepath.Join(binDir, "lunar-tear"+ext),
- 				grpcArgs(*grpcListen, *grpcPublicAddr, *grpcDB, *grpcOctoURL, *grpcAuthURL, *adminListen, *noRegister)...,
+ 				grpcArgs(*grpcListen, *grpcPublicAddr, *grpcDB, *grpcOctoURL, *grpcAuthURL, *adminListen, *grpcWebListen, *noRegister)...,
  			),
  		},
 diff --git a/server/cmd/wizard/main.go b/server/cmd/wizard/main.go
