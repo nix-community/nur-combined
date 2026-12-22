@@ -21,18 +21,18 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "electerm";
-  version = "6.5.8";
+  version = "6.8.6";
 
   src = fetchFromGitHub {
     owner = "electerm";
     repo = "electerm";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-SA4F3Yf0RVTTjXvrw60sbzCrQl4m2t+1jPcO5A1a1mk=";
+    hash = "sha256-baoynwTC07URMUXIGAK6vGoPz+l4c//HZFJw74Qx+5Y=";
   };
 
   npmDepsFetcherVersion = 2;
 
-  npmDepsHash = "sha256-hRgB/RYPHF7N4t4CtgFZtSB9QUJpwBnyYKl6SQ91yks=";
+  npmDepsHash = "sha256-UzWJGsqXswVOf2Jl7zeSVDhodNWPQ5aiwbwCVPGt6CA=";
 
   inherit nodejs;
 
@@ -73,7 +73,7 @@ buildNpmPackage (finalAttrs: {
   # Resolve it from the prefetched npm cache instead of the network.
   postPatch = ''
     substituteInPlace src/build/bin/prepare.js \
-      --replace-fail 'cd work/app && npm i --omit=dev' 'cd work/app && npm i --offline --omit=dev --legacy-peer-deps'
+      --replace-fail "execSync('npm install --omit=dev'" "execSync('npm install --offline --omit=dev --legacy-peer-deps'"
   '';
 
   buildPhase = ''

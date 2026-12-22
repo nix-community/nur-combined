@@ -93,13 +93,13 @@ clangStdenv.mkDerivation (
   finalAttrs:
   {
     pname = "source-recomp";
-    version = "0.5.1";
+    version = "0.5.2";
 
     src = fetchFromGitHub {
       owner = "kanapitsas";
       repo = "source-recomp";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-bqHjKCW3SirzlC99GY2oZt05TKxAn4o+IxJSvyISDtg=";
+      hash = "sha256-j3R5OKT8HYya+owlKYisodTmPovb8U+q5zBdCMujTDk=";
     };
 
     patches = [ ./pe-fixture-clang.patch ];

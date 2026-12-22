@@ -16,13 +16,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "launchnext";
-  version = "2.4.2";
+  version = "2.4.3";
 
   src = fetchFromGitHub {
     owner = "RoversX";
     repo = "LaunchNext";
     rev = finalAttrs.version;
-    hash = "sha256-rM7SFSQqOgGzd19PrL7RviIqmdif9L7+CRNW5ELidfU=";
+    hash = "sha256-2QIQxU2U0K1raUY5sAQFMHnbJADnWW2mPwCQ0WgShaQ=";
   };
 
   nativeBuildInputs = [ writableTmpDirAsHomeHook ];

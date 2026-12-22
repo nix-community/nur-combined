@@ -27,13 +27,13 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "duckduckgo-browser";
-  version = "1.220.0-904+macos";
+  version = "1.222.0-911+macos";
 
   src = fetchFromGitHub {
     owner = "duckduckgo";
     repo = "apple-browsers";
-    rev = "1.220.0-904+macos";
-    hash = "sha256-5g8Vce2AHYlEr/5+YtFCxrmDVLHaxjoG4CtqwzItGz0=";
+    rev = "1.222.0-911+macos";
+    hash = "sha256-3g9rLVfIwbNNhcmHdpPxs2Yj2jOM5MhqQRBSH2f3Ar0=";
   };
 
   nativeBuildInputs = [

@@ -21,7 +21,7 @@
 }:
 
 let
-  version = "2026.1213.7284";
+  version = "2026.1222.7499";
 
   rustVersion = "1.100.1";
   rustToolchainHash = "sha256-0++GucJ1h0l0hYJNjUhRRsZ1kEHG80PoH5YiE7PqZ1I=";
@@ -30,7 +30,7 @@ let
     owner = "shinycake";
     repo = "quill";
     rev = "v${version}";
-    hash = "sha256-04XA+80IToOK2sVN0pcF5u08+m6sEt5jd3pYEpVc6O0=";
+    hash = "sha256-LUmffJ4xljSH/yuwDssiz7Qhdb7DfhDVYao/GS/Lpao=";
   };
 
   # Quill requires Rust 1.100, which is newer than nixpkgs-unstable's toolchain.
@@ -77,9 +77,9 @@ let
     cargo = rustToolchain;
   };
 
-  tdlibVersion = "1.8.71";
-  tdlibRev = "d18edaa2992e9caf2968d44b5fb8bec52ebd1e66";
-  tdlibHash = "sha256-QLEKTD7JKczOOmFh93b31Wof929lWqFG+kvPGxZMt74=";
+  tdlibVersion = "1.8.72";
+  tdlibRev = "ba53e6aefe05047ca11c476bfad519c5d580e7d5";
+  tdlibHash = "sha256-gA4768SgoGqkZc2Y41ypsBgYQsXnVTX9dJruiJ3F9iE=";
   tdlib = stdenv.mkDerivation {
     pname = "tdlib";
     version = tdlibVersion;
@@ -157,7 +157,7 @@ let
     pname = "quill-telegram-unwrapped";
     inherit version src;
 
-    cargoHash = "sha256-3xGTgmFvMrXoc2siGGaI/tePdWLTysaMt4tj6i62Acg=";
+    cargoHash = "sha256-no7a8bDMuel4J4Yat7JbDus+DOy8rSVmkx8CaTK2eXk=";
 
     cargoBuildType = "release";
     buildFeatures = [ "ui" ];
