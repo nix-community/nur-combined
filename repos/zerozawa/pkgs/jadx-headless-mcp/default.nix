@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "jadx-headless-mcp";
-  version = "0.8.0";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "1013503897";
     repo = "jadx-headless-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-3hW8jRcVUNEuKPbviVmc1XjshhEMUrOLW19viCdXg20=";
+    hash = "sha256-xKcMZis0pwEHzskkkcsL8MsQhyXSCZbDtLVqb6Sz/eU=";
   };
 
   nativeBuildInputs = [
@@ -24,7 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeBinaryWrapper
   ];
 
-  # Upstream's Gradle wrapper pins 9.8.0, which is what nixpkgs' gradle_9 ships.
+  # Upstream's Gradle wrapper pins 9.9.4, which is what nixpkgs' gradle_9 ships.
   mitmCache = gradle_9.fetchDeps {
     pkg = finalAttrs.finalPackage;
     data = ./deps.json;
@@ -69,7 +69,7 @@ stdenv.mkDerivation (finalAttrs: {
   passthru.jar = callPackage ./jar.nix { jadx-headless-mcp = finalAttrs.finalPackage; };
 
   meta = with lib; {
-    description = "Headless MCP server for Android APK static analysis, built directly on jadx-core. No JADX GUI required, no Python adapter, no plugin to install — just one JVM process speaking MCP over stdio.";
+    description = "Android static analysis for MCP clients, powered by JADX.";
     homepage = "https://github.com/1013503897/jadx-headless-mcp";
     license = licenses.asl20;
     mainProgram = "jadx-headless-mcp";

@@ -7,7 +7,7 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "hindsight-coding-agents";
-  version = "0.9.1";
+  version = "0.10.1";
 
   # npm's `gitHead` for @vectorize-io/hindsight-coding-agents.
   # GitHub serves this partial clone with blob:none; only the package subtree
@@ -15,14 +15,14 @@ buildNpmPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "hindsightai";
     repo = "hindsight";
-    rev = "a606a74a36e58540d42246f77a61768d12ddac93";
+    rev = "2d0bbd5099bc9e232d76b88bd86351c4b228d0c1";
     sparseCheckout = [ "hindsight-integrations/coding-agents" ];
-    hash = "sha256-Ai5pYAU7tHGt/6qFWDLO4d5ezAk/8Oy09DuLhl6IfjU=";
+    hash = "sha256-XJLra4aBBmkePGvTxwoCRd9+tCZAOJSJmoWLIC7iXZ0=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/hindsight-integrations/coding-agents";
 
-  npmDepsHash = "sha256-Al8TtaTsI4rBtj4MxlZmxmNxhcHiWhoUULoHl1b6Vf0=";
+  npmDepsHash = "sha256-qpV2JyWmIiIAKa9eXuPCwJCGXCrGQJMNkTQPajQXvFQ=";
   npmInstallFlags = [ "--ignore-scripts" ];
   # package.json's prepublishOnly is clean + skill:build + tsup.
   npmBuildScript = "prepublishOnly";

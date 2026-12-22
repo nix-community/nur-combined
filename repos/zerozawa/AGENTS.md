@@ -77,7 +77,7 @@ This repo is not limited to one packaging style. Examples worth following:
 - `rustPlatform.buildRustPackage`
   - Examples: `pkgs/pctx/default.nix` — read `pkgs/pctx/AGENTS.md` before updating its fixed V8 and Swagger UI inputs — and `pkgs/wakaru.nix`
 - `stdenv.mkDerivation` + `gradle.fetchDeps`
-  - Example: `pkgs/jadx-headless-mcp/` — Gradle 9.8.0 (`gradle_9`) dependency lockfile in `deps.json`, regenerated via `mitmCache.updateScript`; `jar.nix` exposes the fat jar as `passthru.jar`. REA compiles `bridge/android/ReaJadxBridge.java` against the JAR and rejects any engine whose `rea_jvm_status.engine_reported_version` differs from its `JADX_RELEASE.version` constant, so `pkgs/rea-agents/default.nix` re-pins that constant (version, upstream tag commit, and the digest of the source-built JAR) in `postPatch`; bump `jadxRevision` there whenever jadx moves (see `pkgs/jadx-headless-mcp/AGENTS.md`)
+  - Example: `pkgs/jadx-headless-mcp/` — Gradle 9.9.4 (`gradle_9`) dependency lockfile in `deps.json`, regenerated via `mitmCache.updateScript`; `jar.nix` exposes the fat jar as `passthru.jar`. REA compiles `bridge/android/ReaJadxBridge.java` against the JAR and rejects any engine whose `rea_jvm_status.engine_reported_version` differs from its `JADX_RELEASE.version` constant, so `pkgs/rea-agents/default.nix` re-pins that constant (version, upstream tag commit, and the digest of the source-built JAR) in `postPatch`; bump `jadxRevision` there whenever jadx moves (see `pkgs/jadx-headless-mcp/AGENTS.md`)
 
 ## Repo-Specific Packaging Notes
 

@@ -82,27 +82,27 @@ let
   # prebuild-install (or make) to place the N-API binding, which npmFlags
   # "--ignore-scripts" skips. Ship the upstream release artifact for the
   # frida version the lockfile pins instead; a lockfile bump must bump this.
-  fridaVersion = "17.23.2";
+  fridaVersion = "17.31.1";
   fridaBinding = fetchurl {
     url = "https://github.com/frida/frida/releases/download/${fridaVersion}/frida-v${fridaVersion}-napi-v8-linux-x64.tar.gz";
-    hash = "sha256-n6j2aM6R6wNxPoVk3k+PveIyIz7pHXKcFnc/3hHbrpU=";
+    hash = "sha256-MN8Npde7MPnSUvPc9an9jvCbajiXJTA2jWbI+lnvTw8=";
   };
 
   # Commit behind jadx-headless-mcp's v<version> tag. REA records it as the
   # jadx source revision in Evidence once the audited constants are re-pinned to
   # the packaged JAR; bump it together with pkgs/jadx-headless-mcp.
-  jadxRevision = "2b2a560e8035169f75e3c4f1695e773f9c0eebd0";
+  jadxRevision = "d6868ef09eeab9a1d9e39194210b245d35cb5362";
 in
 buildNpmPackage rec {
   pname = "rea-agents";
-  version = "7.1.0";
+  version = "7.2.0";
 
   # Build the pinned upstream source tag; leave its package manifest and lockfile pristine.
   src = fetchFromGitHub {
     owner = "morluto";
     repo = "rea";
     rev = "refs/tags/rea-agents-${version}";
-    hash = "sha256-z2vRwBQ5mYwGiCGNWqPXWOKd2KtoQuRBqfk5CVEopaU=";
+    hash = "sha256-nwvTyF9j/Hpo4H+F8xwiWxJoEsqwXTzWeMs17fr4VmU=";
   };
 
   # REPO PATCH: re-pin REA's audited jadx-headless-mcp release to the version
@@ -143,7 +143,7 @@ buildNpmPackage rec {
   # Skip dependency lifecycle scripts: frida's installer attempts a toolchain
   # network download, and no locked Linux x86_64 dependency needs these scripts.
   npmFlags = [ "--ignore-scripts" ];
-  npmDepsHash = "sha256-j/9FPLiyrpq2ztrVIsyx3rjGds2c/hygSYfLvmSiyoY=";
+  npmDepsHash = "sha256-XxeR0aO5B4ADtqOnBKIIGjxDKYliR6fbGDpkKAUGqTs=";
 
   env = {
     HUSKY = "0";

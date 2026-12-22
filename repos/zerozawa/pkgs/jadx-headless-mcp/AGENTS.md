@@ -6,16 +6,16 @@ through `gradle_9.fetchDeps` / `mitmCache`).
 
 ## Source of truth
 
-- `default.nix` — the derivation: Gradle 9.8.0 (`gradle_9`), JDK 17 toolchain,
+- `default.nix` — the derivation: Gradle 9.9.4 (`gradle_9`), JDK 17 toolchain,
   `installDist` + `shadowJar`, wrapped launcher, `passthru.jar`.
 - `jar.nix` — `passthru.jar`: the fat jar as a package of its own.
 - `deps.json` — Gradle dependency lockfile; regenerate on every version bump.
 
 ## Why these choices
 
-- **`gradle_9`, not `gradle`**: upstream 0.8.0's wrapper pins `gradle-9.8.1`;
-  nixpkgs `gradle` is 8.x and nixpkgs `gradle_9` is 9.8.0, which still
-  configures the Kotlin 2.4.21 / shadow 9.6.1 plugins.
+- **`gradle_9`, not `gradle`**: upstream 0.9.0's wrapper pins `gradle-9.9.4`;
+  nixpkgs `gradle` is 8.x and nixpkgs `gradle_9` is 9.9.4, which configures
+  the Kotlin 2.5.0 / shadow 9.6.1 plugins.
 - **`-Dorg.gradle.java.installations.paths=${jdk17_headless.home}`**: `build.gradle.kts`
   declares `kotlin { jvmToolchain(17) }` and the Gradle setup hook builds with
   `--offline`, so the toolchain has to resolve to the Nix JDK
