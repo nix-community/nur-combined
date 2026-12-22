@@ -24,6 +24,7 @@ Modeled on [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix).
 | [`obs-studio`](https://obsproject.com/) | aarch64-darwin | Streaming and screen recording (nixpkgs' is Linux-only) |
 | [`pulsar`](https://pulsar-edit.dev/) | aarch64-darwin | Community-led hyperhackable text editor, the Atom successor (nixpkgs' is Linux-only) |
 | [`scroll-reverser`](https://pilotmoon.com/scrollreverser/) | aarch64-darwin | Reverse the scroll direction, signed official release; newer than nixpkgs' |
+| [`vicinae`](https://vicinae.com/) | aarch64-darwin | Command palette and launcher that runs Raycast extensions, signed official release (nixpkgs' is Linux-only) |
 
 Several are unfree (`_1password-cli`, `_1password-gui`, `ego-lite`, `heyclicky`, `jetbrains-air`); allow unfree packages to use them.
 

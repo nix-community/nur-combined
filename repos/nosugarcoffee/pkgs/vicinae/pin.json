@@ -1,0 +1,11 @@
+{
+  "source": {
+    "type": "github",
+    "repo": "vicinaehq/vicinae"
+  },
+  "version": "0.31.2",
+  "url": "https://github.com/vicinaehq/vicinae/releases/download/v{version}/Vicinae.dmg",
+  "hash": {
+    "aarch64-darwin": "sha256-hFwMQMqFwMIyfuPX7vZpyM5OgkskxVW7IdDx2PEzmCA="
+  }
+}
