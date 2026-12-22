@@ -20,8 +20,6 @@ lib.optionalAttrs hostConfig.isGraphical {
     ];
     config = {
       osc = "no";
-      # Avoid Vulkan fullscreen hangs while investigating mpv-player/mpv#17239.
-      gpu-api = "opengl";
     };
     scriptOpts = {
       stats = {

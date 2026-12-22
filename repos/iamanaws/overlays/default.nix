@@ -9,16 +9,12 @@ let
     # ...
     # });
     t3code = final.callPackage "${
-      final.applyPatches {
-        name = "t3code-0.1.16-source";
-        src = "${prev.path}/pkgs/by-name/t3/t3code";
-        patches = [
-          (final.fetchpatch2 {
-            url = "https://github.com/NixOS/nixpkgs/pull/589125.patch?full_index=1";
-            hash = "sha256-KAvOxDquDiIHFhQ/r+EfOifGOB3N3i1cgzEHHcZvGrk=";
-          })
-        ];
-        patchFlags = [ "-p5" ];
+      final.fetchFromGitHub {
+        owner = "NixOS";
+        repo = "nixpkgs";
+        rev = "663133eb7e52bcd205f2c38d0e9c37d5708c8c6c";
+        rootDir = "pkgs/by-name/t3/t3code";
+        hash = "sha256-eLdaj8FVqWKRXHouHJ/aT9SBmg6ILkgG2HAjFpyD1mc=";
       }
     }/package.nix" { };
   };

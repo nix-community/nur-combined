@@ -13,12 +13,14 @@ let
     "claude-sonnet-4-6"
     "claude-sonnet-5"
     "claude-sonnet-5-5"
+    "claude-sonnet-5-6"
     "claude-opus-4-5"
     "claude-opus-4-6"
     "claude-opus-4-7"
     "claude-opus-4-8"
     "claude-opus-5"
-    # "claude-opus-5-5"
+    "claude-opus-5-5"
+    # "claude-opus-5-6"
     "claude-fable-5"
     "claude-fable-5-1"
     # "claude-fable-5-2"
@@ -38,7 +40,7 @@ let
     "gpt-6-astra"
     "gpt-6.1-terra"
     "gpt-6.1-sol"
-    # "gpt-6.2-sol"
+    "gpt-6.2-sol"
     "gpt-6.2-astra"
     # "gpt-6.3-astra"
   ];
@@ -72,31 +74,31 @@ in
         # }
         # {
         #   provider = "claudeAgent";
-        #   model = "claude-opus-5-5";
+        #   model = "claude-opus-5-6";
         # }
         {
           provider = "codex";
           model = "gpt-6.3-astra";
         }
-        {
-          provider = "codex";
-          model = "gpt-6.2-sol";
-        }
+        # {
+        #   provider = "codex";
+        #   model = "gpt-6.2-sol";
+        # }
         {
           provider = "cursor";
-          model = "grok-4.7";
+          model = "claude-opus-5-6";
         }
-        # {
-        #   provider = "cursor";
-        #   model = "claude-opus-5-5";
-        # }
         {
           provider = "cursor";
           model = "claude-fable-5-2";
         }
+        # {
+        #   provider = "cursor";
+        #   model = "gpt-6.3-astra";
+        # }
         {
           provider = "cursor";
-          model = "gemini-4-neon";
+          model = "grok-4.7";
         }
       ];
       providerModelPreferences = {
@@ -108,6 +110,7 @@ in
           ++ [
             "claude-sonnet-4"
             "claude-sonnet-4-5"
+            "aws-bedrock-ergo-1-0"
             "gpt-5-mini"
             "gpt-5.1"
             "gpt-5.1-codex-mini"
@@ -128,7 +131,8 @@ in
             "gemini-4-hydrogen"
             "gemini-4-carbon"
             "gemini-4-argon"
-            # "gemini-4-neon"
+            "gemini-4-neon"
+            "gemini-4-helium"
             "kimi-k2.5"
             "kimi-k2.7-code"
             "kimi-k3"

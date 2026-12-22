@@ -31,6 +31,8 @@ let
     "proton-meet-bin"
     "protonup-qt"
     "rapidraw"
+    "t3code" # bundles native Node.js modules and WebAssembly
+    "t3code-unwrapped"
 
     # Dependencies
     "ant" # libreoffice build dependency

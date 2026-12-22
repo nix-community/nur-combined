@@ -1,6 +1,5 @@
 {
   inputs,
-  config,
   lib,
   pkgs,
   modulesPath,
@@ -85,8 +84,7 @@
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
-  # Keep the same 595.45.04 userspace driver while isolating the open
-  # kernel module and mandatory GSP firmware path.
+  # To isolate the open kernel module and mandatory GSP firmware path:
   # boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor fixedKernel);
   # boot.extraModprobeConfig = lib.mkAfter ''
   #   options nvidia NVreg_EnableGpuFirmware=0
@@ -106,7 +104,6 @@
 
     nvidia = {
       open = true;
-      package = config.boot.kernelPackages.nvidiaPackages.beta;
 
       powerManagement.enable = true;
       ## Fine-grained power management. Turns off GPU when not in use.
