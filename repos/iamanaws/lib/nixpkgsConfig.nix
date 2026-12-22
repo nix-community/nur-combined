@@ -41,8 +41,10 @@ let
     "electron" # bitwarden-desktop uses the binary electron runtime
     "ghc-binary" # dependency of nixfmt-tree
     "go" # bootstrap dependency of nixfmt-tree
+    "google-api-java-client" # libreoffice -> rhino -> gradle -> google-api-java-client
     "gradle" # libreoffice -> rhino -> gradle
     "librusty_v8" # codex Rust/V8 archive
+    "maven" # libreoffice -> rhino -> gradle -> google-api-java-client -> maven
     "src_binding" # codex rusty_v8 generated binding
     "nvidia-x11" # Goliath NVIDIA driver
     "rustc-bootstrap" # dependency of nixfmt-tree
@@ -78,6 +80,5 @@ in
   allowAliases = true;
   checkMeta = true;
   permittedInsecurePackages = [
-    "beekeeper-studio-6.1.4" # Electron 39
   ];
 }

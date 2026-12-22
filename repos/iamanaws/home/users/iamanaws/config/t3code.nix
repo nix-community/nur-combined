@@ -153,11 +153,11 @@ in
       sidebarAutoSettleAfterDays = 7;
       defaultModelSelection = {
         instanceId = "codex";
-        model = "gpt-6.2-sol";
+        model = "gpt-6.3-astra";
         options = [
           {
             id = "reasoningEffort";
-            value = "xhigh";
+            value = "high";
           }
           {
             id = "serviceTier";
