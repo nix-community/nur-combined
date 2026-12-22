@@ -17,6 +17,7 @@ Ray's personal [NUR](https://github.com/nix-community/NUR) repository
 | `antigravity-ide` | [Upstream](https://antigravity.google/product/antigravity-ide) |
 | `baidunetdisk` | [Upstream](https://pan.baidu.com/) |
 | `baidupcs-go` | [Upstream](https://github.com/qjfoidnh/BaiduPCS-Go) |
+| `bluesky-pds` | [Upstream](https://github.com/bluesky-social/pds) |
 | `bluez-5_86` | [Upstream](https://github.com/bluez/bluez) |
 | `caddy-naive` | [Usage](pkgs/caddy-naive/README.md) |
 | `cargo-pretty` | [Upstream](https://github.com/romancitodev/cargo-pretty) |
