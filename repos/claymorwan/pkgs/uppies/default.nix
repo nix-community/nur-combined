@@ -7,13 +7,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "uppies";
-  version = "1.0.0-unstable-2026-12-17";
+  version = "1.0.0-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "schmayterling";
     repo = "uppies";
-    rev = "3ab3308985e055b71148ddf1c7c1faba7977affa";
-    hash = "sha256-Fk8KvguyjRR1fBfC564ig+yLQEVIKG+fUyLxkDMU7yk=";
+    rev = "fa5ad1917779a5946ea0f6d149a6239aad38d851";
+    hash = "sha256-wXupt+7aB+8RJ4JURwoBy242Mui9waid4SUwyGjGbbc=";
   };
 
   vendorHash = "sha256-L9Ie24kRSQGijkCYCWzjAAZfok6T2FcT4MWI1sJFT9o=";
