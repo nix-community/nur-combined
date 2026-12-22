@@ -169,10 +169,10 @@
     };
     "grammar-and-spell-checker" = buildMozillaXpiAddon {
       pname = "grammar-and-spell-checker";
-      version = "8.11.2";
+      version = "11.6.0";
       addonId = "languagetool-mailextension@languagetool.org";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1031394/grammatik_und_rechtschreibprufung_languagetool-8.11.2-tb.xpi?src=";
-      sha256 = "80168a2485e33ed7215d33542934630fd899d8e4aa646970ef13238ec68af2bc";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057621/grammar_and_spell_checker_languagetool-11.6.0-tb.xpi?src=";
+      sha256 = "406aa5a6e5affd03eecbf75a8e0688af6ede393a379b8fba0904342169772e76";
       meta = with lib;
       {
         homepage = "https://languagetool.org/";
@@ -191,6 +191,7 @@
           "menus"
           "browserSettings"
           "alarms"
+          "messengerSettings"
           "<all_urls>"
           "http://*/*"
           "https://*/*"

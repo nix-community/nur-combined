@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.2.0";
+  version = "4.5.2.1";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.0.xpi";
-  sha256 = "afd49155793e2b89ff91993310ce17413a7764e636b4c2eb3fc13bd2e49a84fa";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.1.xpi";
+  sha256 = "9184e23147142c02938ca41aa110f48add2d12ef66a73676914a35bbb727d095";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -333,6 +333,7 @@ buildFirefoxXpiAddon {
       "*://*.heise.de/*"
       "*://*.heraldsun.com.au/*"
       "*://*.hindustantimes.com/*"
+      "*://*.historia.fr/*"
       "*://*.historyextra.com/*"
       "*://*.historytoday.com/*"
       "*://*.hola.com/*"
