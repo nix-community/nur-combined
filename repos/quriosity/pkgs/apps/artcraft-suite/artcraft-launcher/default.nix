@@ -121,6 +121,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoBuildFlags = [ "--package" "artcraft-launcher" ];
 
+  # The native crate's tests assume host tools such as gpg, pgrep, /bin/rm,
+  # /bin/cp and /bin/chmod, which are unavailable in the Nix build sandbox.
+  doCheck = false;
+
   nativeBuildInputs = [
     autoPatchelfHook
     pkg-config
