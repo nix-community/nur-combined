@@ -30,6 +30,29 @@ let
         # keep bin/flake-release as the Mach-O binary rather than a makeWrapper script
         postInstall = "";
       });
+      # programs can fail to link libprotoc even if protobuf builds
+      libprotocProgram = fixturePkgs.stdenv.mkDerivation {
+        name = "libprotoc-program";
+        dontUnpack = true;
+        strictDeps = true;
+        nativeBuildInputs = [ fixturePkgs.buildPackages.pkg-config ];
+        buildInputs = [ fixturePkgs.protobuf ];
+        buildPhase = ''
+          cat > main.cc <<'EOF'
+          #include <google/protobuf/compiler/java/generator.h>
+          #include <iostream>
+          int main() {
+            google::protobuf::compiler::java::JavaGenerator generator;
+            std::cout << (generator.GetSupportedFeatures() != 0) << std::endl;
+          }
+          EOF
+          $CXX -std=c++20 main.cc -o main.exe $($PKG_CONFIG --cflags protobuf) \
+            -lprotoc $($PKG_CONFIG --libs protobuf) -lpthread
+        '';
+        installPhase = ''
+          install -Dm755 main.exe -t $out/bin
+        '';
+      };
     in
     {
       packages = {
@@ -38,7 +61,10 @@ let
           hello
           libiconv
           fix-hash
+          abseil-cpp
+          protobuf
           ;
+        libprotoc-program = libprotocProgram;
         go-cgo = goCgo;
         go-pure = goPure;
         go-versioned = goVersioned;
@@ -141,6 +167,7 @@ let
           libs = noOverlay;
           trev = noOverlay;
           static-pie = noOverlay;
+          mingw = noOverlay;
         };
       } (_system: _pkgs: {
         packages = outputs;
@@ -400,6 +427,27 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
       done
       touch $out
     '';
+
+  mingw-protobuf =
+    let
+      protobuf = packages.protobuf.x86_64-w64-mingw32;
+      program = packages.libprotoc-program.x86_64-w64-mingw32;
+    in
+    # the native packages aren't changed
+    assert packages.abseil-cpp.drvPath == pkgs.abseil-cpp.drvPath;
+    assert packages.protobuf.drvPath == pkgs.protobuf.drvPath;
+    pkgs.runCommand "mkFlake-mingw-protobuf" { nativeBuildInputs = [ pkgs.wineWow64Packages.minimal ]; }
+      ''
+        export HOME="$TMPDIR" WINEDEBUG=-all
+
+        echo 'syntax = "proto3"; message Fixture { int32 id = 1; }' > fixture.proto
+        wine ${protobuf}/bin/protoc.exe --cpp_out=. fixture.proto
+        grep -F "class Fixture" fixture.pb.h
+
+        test "$(wine ${program}/bin/main.exe | tr -d '\r')" = 1
+
+        touch $out
+      '';
 
   darwin-structure =
     assert builtins.hasAttr target packages.hello;

@@ -98,6 +98,7 @@ let
     overlays.libs
     overlays.trev
     overlays.static-pie
+    overlays.mingw
   ];
 
   nixpkgsConfig = {

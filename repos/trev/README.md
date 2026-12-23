@@ -434,7 +434,7 @@ nix bundle --bundler github:spotdemo4/trevpkgs#appimage
 
 Utility function to simplify creating flakes.
 
-- Imports nixpkgs and adds all the [overlays](#overlays), including [static-pie](#static-pie)
+- Imports nixpkgs and adds all the [overlays](#overlays), including [static-pie](#static-pie) and [mingw](#mingw)
 - Inserts system attributes where necessary (like [flake-utils.lib.eachDefaultSystem](https://github.com/numtide/flake-utils))
 - Creates cross-compiled sub-derivations for `packages`, `images` and `appimages`
 - Adds every package to `checks` as `package_<name>`, so `nix flake check` builds them
@@ -948,6 +948,16 @@ Makes gcc link static executables (e.g. `pkgsStatic`) as static PIE for ASLR, un
 ```nix
 import nixpkgs {
   overlays = [ trev.overlays.static-pie ];
+}
+```
+
+### mingw
+
+Makes nixpkgs' `abseil-cpp` and `protobuf` build for `x86_64-w64-mingw32` and `aarch64-w64-mingw32`. They're static libraries there, as their DLLs have problems of their own. Other platforms are left as they are.
+
+```nix
+import nixpkgs {
+  overlays = [ trev.overlays.mingw ];
 }
 ```
 

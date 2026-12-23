@@ -19,6 +19,7 @@ let
       libs
       trev
       static-pie
+      mingw
       project
     ]
   );
