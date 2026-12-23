@@ -16,6 +16,7 @@
       "x86_64-darwin"
     ];
     forAllSystems = nixpkgs.lib.genAttrs systems;
+    forLinuxSystems = nixpkgs.lib.genAttrs ["aarch64-linux" "x86_64-linux" "i686-linux"];
 
     nixpkgsFor = forAllSystems (system:
       import nixpkgs {
@@ -30,5 +31,15 @@
       pkgs = nixpkgsFor.${system};
     in
       self.overlays.default pkgs null);
+
+    checks = forLinuxSystems (system: let
+      pkgs = nixpkgsFor.${system};
+      inherit (pkgs.testers) runNixOSTest;
+    in {
+      nje-ii = runNixOSTest {
+        name = "nje-ii";
+        imports = [./tests/nje-ii.nix];
+      };
+    });
   };
 }
