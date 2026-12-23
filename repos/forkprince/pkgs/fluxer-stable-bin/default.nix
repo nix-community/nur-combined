@@ -1,5 +1,6 @@
 # Modified from https://github.com/NixOS/nixpkgs/pull/490554
 {
+  nodejs-slim,
   stdenvNoCC,
   fetchurl,
   unzip,
@@ -26,7 +27,15 @@ in
     stdenvNoCC.mkDerivation (lib.helper.mkDarwin {
       inherit pname version src meta;
 
-      nativeBuildInputs = [unzip];
+      nativeBuildInputs = [
+        nodejs-slim
+        unzip
+      ];
+
+      postFixup = ''
+        app="$out/Applications/Fluxer Canary.app/Contents/Resources/app.asar"
+        node ${./patch-asar-updater.mjs} "$app"
+      '';
     })
   else
     lib.helper.mkAppImage {

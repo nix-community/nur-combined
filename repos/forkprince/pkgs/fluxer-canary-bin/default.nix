@@ -1,6 +1,7 @@
 # Modified from https://github.com/NixOS/nixpkgs/pull/490554
 {
   fluxer-canary-bin,
+  nodejs-slim,
   stdenvNoCC,
   fetchurl,
   unzip,
@@ -16,7 +17,15 @@ in
     src = fetchurl (lib.helper.getSingle ver);
     inherit (ver) version;
 
-    nativeBuildInputs = [unzip];
+    nativeBuildInputs = [
+      nodejs-slim
+      unzip
+    ];
+
+    postFixup = ''
+      app="$out/Applications/Fluxer Canary.app/Contents/Resources/app.asar"
+      node ${./patch-asar-updater.mjs} "$app"
+    '';
 
     meta = {
       description = "Fluxer desktop client (canary)";
