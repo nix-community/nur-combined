@@ -3,7 +3,6 @@
   fetchFromGitea,
   lib,
   libgcc,
-  libgit2,
   nix-update-script,
   openssl,
   pkg-config,
@@ -14,17 +13,17 @@
 
 buildRustPackage (final: {
   pname = "bumper";
-  version = "1.4.0";
+  version = "1.5.0";
 
   src = fetchFromGitea {
     domain = "trev.zip";
     owner = "llc";
     repo = "bumper";
     rev = "v${final.version}";
-    hash = "sha256-oYwfc7ZGZNVg7e0ASBIDKhmiHQFlZWBiZQAcAWwvdX4=";
+    hash = "sha256-fvVj006+huQsGzf6uRcv1Ici5p6/cj4kZoP2vC4AY9I=";
   };
 
-  cargoHash = "sha256-rxsDSqZMwVqX79ZQ01ZLP6ztfvVorCIkKCHSFdCX1Fg=";
+  cargoHash = "sha256-PBj7IMvpSyaPZkA8lPQcXoDAzr9ugtGlmhti3dyQbgE=";
 
   nativeBuildInputs = [
     pkg-config
@@ -33,9 +32,11 @@ buildRustPackage (final: {
 
   buildInputs = [
     libgcc
-    libgit2
     openssl
   ];
+
+  # git2 needs libgit2 2.0, which nixpkgs doesn't have yet, so build the vendored copy
+  dontCargoUseSystemLibs = true;
 
   passthru.updateScript = nix-update-script {
     extraArgs = [
