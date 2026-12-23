@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "0.29.51";
+  version = "0.29.52";
 
   os =
     if stdenv.hostPlatform.isLinux then
@@ -28,10 +28,10 @@ let
       throw "plannotator: unsupported arch ${stdenv.hostPlatform.system}";
 
   sha256BySystem = {
-    "x86_64-linux" = "sha256-Z8vduaAI2LnvZGZ2MNUn1IgVT0Wpbt+TZPfHPSZFcVA=";
-    "aarch64-linux" = "sha256-rs45u7ccxsVV06w2RjDc1DCzPWmLXu2OYhnAhHHWdLU=";
-    "x86_64-darwin" = "sha256-O8yDMLm3t/+YF4rKdPJPSizKBAmEBUCEqPIsCA+PkO4=";
-    "aarch64-darwin" = "sha256-O7PbTVXu8CFt+YtAk0LqcRNIaGKcracNDjG8YKjI2c0=";
+    "x86_64-linux" = "sha256-Ka8rPdXgqu7pD8aCBMb/91FrmpGjyjy1HxhVaRBqpa8=";
+    "aarch64-linux" = "sha256-mIu+ZglB1cz3akTPvXjE2d5i2nvPUYM3mn3HpTLh82I=";
+    "x86_64-darwin" = "sha256-KuHJmr0toi6uV1wenbjjb3ygzTcp9bhOpeIoAC9EL8M=";
+    "aarch64-darwin" = "sha256-ng2Q/wwFI4V3s1ZsYTgaJWFRK12EhpxH+okIJ4mATTM=";
   };
 
   srcUrl = "https://github.com/backnotprop/plannotator/releases/download/v${version}/plannotator-${os}-${arch}";
