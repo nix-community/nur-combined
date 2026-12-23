@@ -10,7 +10,7 @@
   withCGO ? false,
 }:
 let
-  version = "1.14.10";
+  version = "1.14.11";
 in
 import ./common.nix {
   inherit
@@ -31,9 +31,9 @@ import ./common.nix {
     owner = "SagerNet";
     repo = "sing-box";
     tag = "v${version}";
-    hash = "sha256-4o0TyKvWvWUemtue4zj5fPYaBIEOINosQoa96U3mREE=";
+    hash = "sha256-QeRB0Sayc5PFnWR2IvBcO6cAtZaedjpAE1mpqjzjwSU=";
   };
-  vendorHash = "sha256-m75QKJWYsIJxxUIShwAnDXHu2NDW2SURQUBQjvR0GJo=";
+  vendorHash = "sha256-n3TnOrPW6aCyBFkdiEYdxheHKX3lhE6ZCFmsojFsZOc=";
   updateExtraArgs = [
     "--override-filename"
     "pkgs/sing-box/stable.nix"

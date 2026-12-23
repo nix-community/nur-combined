@@ -14,16 +14,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rimstack";
-  version = "1.2.1";
+  version = "1.3.0";
 
   src = fetchFromGitHub {
     owner = "TheForgotten69";
     repo = "RimStack";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-LlAtYwHUQgoVG+9PP4ghexfEvyaDqidiTsKqitFT5y4=";
+    hash = "sha256-48/kw3Nh0+Jb3wYjgp9xW9ai0XtE1Uzf/Ft1xtc3b2w=";
   };
 
-  cargoHash = "sha256-7XmStLxTFc+tnuhNgKa/MasIEAxUi3YVUvR5u9rNbVw=";
+  cargoHash = "sha256-gXXenNCWsM9wtIWrGp3uKZA6og5/UxaBo8yXJXCWFKc=";
 
   # qt-build-utils discovers Qt only through a single qmake, whose queries
   # point into the qtbase store path, so:
