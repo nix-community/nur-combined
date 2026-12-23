@@ -110,13 +110,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "49d741d7e2ad2b2209c5fc885fa7818d82c29888",
-            "sha256": "sha256-u55qDr/wTL8AjXD+dtQhM+ac6Po2vf5laJyBg9T8oew=",
+            "rev": "b7410a654a9e8f006a96ad0a175161284863f46b",
+            "sha256": "sha256-KQGoOVg7/cevH4VYRGLXnLBZj5P4e9x1UOHti9+b0mw=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/zhyiheihei/EPD-Dashboard.git"
         },
-        "version": "49d741d7e2ad2b2209c5fc885fa7818d82c29888"
+        "version": "b7410a654a9e8f006a96ad0a175161284863f46b"
     },
     "filecodebox": {
         "cargoLock": null,

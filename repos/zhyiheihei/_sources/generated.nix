@@ -56,12 +56,12 @@
   };
   epd-food-server = {
     pname = "epd-food-server";
-    version = "49d741d7e2ad2b2209c5fc885fa7818d82c29888";
+    version = "b7410a654a9e8f006a96ad0a175161284863f46b";
     src = fetchgit {
       url = "https://github.com/zhyiheihei/EPD-Dashboard.git";
-      rev = "49d741d7e2ad2b2209c5fc885fa7818d82c29888";
+      rev = "b7410a654a9e8f006a96ad0a175161284863f46b";
       fetchSubmodules = false;
-      hash = "sha256-u55qDr/wTL8AjXD+dtQhM+ac6Po2vf5laJyBg9T8oew=";
+      hash = "sha256-KQGoOVg7/cevH4VYRGLXnLBZj5P4e9x1UOHti9+b0mw=";
     };
     date = "2026-12-23";
   };
