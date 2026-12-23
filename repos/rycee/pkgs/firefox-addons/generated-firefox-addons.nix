@@ -145,10 +145,10 @@
     };
     "adblocker-ultimate" = buildMozillaXpiAddon {
       pname = "adblocker-ultimate";
-      version = "4.4.7";
+      version = "4.4.8";
       addonId = "adblockultimate@adblockultimate.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5294771/adblocker_ultimate-4.4.7.xpi";
-      sha256 = "893261776c8577dbd86ea9a96b44d53475fa94b971d7210c2c31da0b9746cd2d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5426152/adblocker_ultimate-4.4.8.xpi";
+      sha256 = "fe78d254ec93d423db75cf303d8a19f00815c0c4941a038fe66555706a1ad191";
       meta = with lib;
       {
         homepage = "https://adblockultimate.net";
@@ -482,10 +482,10 @@
     };
     "archivebox-exporter" = buildMozillaXpiAddon {
       pname = "archivebox-exporter";
-      version = "3.3.35";
+      version = "3.3.38";
       addonId = "archivebox@tjhorner.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5447081/archivebox_exporter-3.3.35.xpi";
-      sha256 = "8d65c21f6e9e68aad599adc29048fc4c7660768b288c722adf99a291dafdcd09";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5448782/archivebox_exporter-3.3.38.xpi";
+      sha256 = "28041d07f0b862b4ac8315fece6e7ebd50861d28e3f1cc212588de46e379cac1";
       meta = with lib;
       {
         homepage = "https://extension.archivebox.io/";
@@ -1550,10 +1550,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.48.0";
+      version = "1.48.1";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5434595/bramble-1.48.0.xpi";
-      sha256 = "de0fa1e23f0f8218d78d8eb9972aea94bcd17113faf515eb41ef0e37d9ac1908";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5448083/bramble-1.48.1.xpi";
+      sha256 = "73d39982dd749aff5edc72298e9c63712f453543e5e379ea27ed0b7e7d106427";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -2595,10 +2595,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.42.0";
+      version = "1.43.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5435307/control_panel_for_youtube-1.42.0.xpi";
-      sha256 = "ed728050cd4ff66fb321a3f1fa29e23f9ba4a3db06d4132be2637c5ff6a1cfab";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5450215/control_panel_for_youtube-1.43.0.xpi";
+      sha256 = "54ff3b194f333c03f8e72ce455c1408ddcb6bd211534b59737bc58e8ef826933";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -3209,10 +3209,10 @@
     };
     "darkreader" = buildMozillaXpiAddon {
       pname = "darkreader";
-      version = "4.9.137";
+      version = "4.9.138";
       addonId = "addon@darkreader.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5370005/darkreader-4.9.137.xpi";
-      sha256 = "3706da506ffde8c9f1d4da6bf75b63652d2a2745a597675a598a2e01c397fe3d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5448875/darkreader-4.9.138.xpi";
+      sha256 = "a0dc9c656e3de2bdc1a99353bf7c0c4108b4d1ad2bee63d82b3af801e8c24394";
       meta = with lib;
       {
         homepage = "https://darkreader.org/";
@@ -5068,19 +5068,15 @@
     };
     "github-isometric-contributions" = buildMozillaXpiAddon {
       pname = "github-isometric-contributions";
-      version = "1.2.9";
+      version = "2.0.2";
       addonId = "isometric-contributions@jasonlong.me";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5243589/github_isometric_contributions-1.2.9.xpi";
-      sha256 = "38ac6b8e1fae766bce4a81bf80ba315a1f7b1fab8dd9cd6ddde9e4e0d99da071";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5451926/github_isometric_contributions-2.0.2.xpi";
+      sha256 = "08decb57150ba48c0763ca87192835a8c494e8c68f4a9cee2cbe394c3279c96d";
       meta = with lib;
       {
         description = "Renders an isometric pixel view of GitHub contribution graphs.";
         license = licenses.mit;
-        mozPermissions = [
-          "storage"
-          "https://github.com/"
-          "https://github.com/*"
-        ];
+        mozPermissions = [ "https://github.com/" "https://github.com/*" ];
         platforms = platforms.all;
       };
     };
@@ -8916,10 +8912,10 @@
     };
     "lockedin-yt" = buildMozillaXpiAddon {
       pname = "lockedin-yt";
-      version = "1.2.7";
+      version = "1.2.8";
       addonId = "kartik@lockedin.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5398413/lockedin_yt-1.2.7.xpi";
-      sha256 = "08b353ad768ae301b48a5fd82be6820a183ad6d2572ec48297e1d50e86889746";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5451422/lockedin_yt-1.2.8.xpi";
+      sha256 = "58f8759aeefdb733db4f7ce29b0039b9cb02cca6c517ed10983368b179d48bb6";
       meta = with lib;
       {
         homepage = "https://kartikrashmin.github.io/LockedIn-YT/";
@@ -9857,10 +9853,10 @@
     };
     "mergify" = buildMozillaXpiAddon {
       pname = "mergify";
-      version = "1.12.2";
+      version = "1.12.3";
       addonId = "d1b33d6a57c463f0daef4abfb625edddd1c2d5d9@mergify.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5420709/mergify-1.12.2.xpi";
-      sha256 = "32de2dafac3638f92f9c829e12fda5babca7474074d47a8a4bb2087805eac57c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5448832/mergify-1.12.3.xpi";
+      sha256 = "7e39c70d5f930a6b2b595845d0e5b42854806681146de9415cc2bacf38767a84";
       meta = with lib;
       {
         description = "Mergify extension for GitHub";
@@ -14697,10 +14693,10 @@
     };
     "smartproxy" = buildMozillaXpiAddon {
       pname = "smartproxy";
-      version = "2.4.2";
+      version = "2.5";
       addonId = "smartproxy@salarcode.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5034249/smartproxy-2.4.2.xpi";
-      sha256 = "9da2d936a0445084b5deb1cf272221235fb3ca6ccb544efa26d877cfc6d0191c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5454194/smartproxy-2.5.xpi";
+      sha256 = "47938e81c258bd69d360f724d83c32c7a0dd5300eb6c6fa2d5a8ebfef3982623";
       meta = with lib;
       {
         homepage = "https://github.com/salarcode/SmartProxy";
@@ -14809,13 +14805,13 @@
     };
     "sonarr-radarr-lidarr-search" = buildMozillaXpiAddon {
       pname = "sonarr-radarr-lidarr-search";
-      version = "3.2.0.0";
+      version = "3.3.0.0";
       addonId = "sonarr-radarr-lidarr-autosearch@robgreen.me";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4880981/sonarr_radarr_lidarr_search-3.2.0.0.xpi";
-      sha256 = "17523eb961a7ca513291638961c877d13214588aa7bc463c99b5c05afa491f12";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5452114/sonarr_radarr_lidarr_search-3.3.0.0.xpi";
+      sha256 = "8d4eed1028e7d100326f6973a9d199cf63a3364a10da6aa602ac5ab3a7e9cd92";
       meta = with lib;
       {
-        homepage = "https://github.com/trossr32/sonarr-radarr-lidarr-autosearch-browser-extension";
+        homepage = "https://arrsearch.app";
         description = "Exposes a context menu that enables direct searching for tv shows, movies or artists in Sonarr, Radarr &amp; Lidarr.\n\nSee description for a list of integrated sites.";
         license = licenses.mpl20;
         mozPermissions = [
@@ -14843,6 +14839,7 @@
           "*://*.pogdesign.co.uk/*"
           "*://*.tvmaze.com/*"
           "*://*.wikipedia.org/*"
+          "*://*.orpheus.network/*"
           "storage"
           "activeTab"
           "tabs"
@@ -15879,10 +15876,10 @@
     };
     "toggl-button-time-tracker" = buildMozillaXpiAddon {
       pname = "toggl-button-time-tracker";
-      version = "4.11.32";
+      version = "4.12.0";
       addonId = "toggl-button@toggl.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5415200/toggl_button_time_tracker-4.11.32.xpi";
-      sha256 = "228dffa419d91f33321c0694a71b2f5b3c368ddea32abab96c0d53c6c74c4444";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5449334/toggl_button_time_tracker-4.12.0.xpi";
+      sha256 = "e2984816432b5e8d7ab9d8c4b709eeadf763e4b487530754f1de3701b1491d88";
       meta = with lib;
       {
         homepage = "https://toggl.com/track/";
@@ -16731,10 +16728,10 @@
     };
     "ublock-origin-lite" = buildMozillaXpiAddon {
       pname = "ublock-origin-lite";
-      version = "2026.1218.1630";
+      version = "2026.1223.54";
       addonId = "uBOLiteRedux@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5428309/ublock_origin_lite-2026.1218.1630.xpi";
-      sha256 = "6b2e30931c4ae4ce30dbd3160d7a23907f8f9eff67e459df4983420bb51d4dea";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5453665/ublock_origin_lite-2026.1223.54.xpi";
+      sha256 = "d4dabbe5765fe2bba2fb5f168f862cee93d59482bbe13ffcba74f9f044700b03";
       meta = with lib;
       {
         homepage = "https://github.com/uBlockOrigin/uBOL-home";
@@ -18654,10 +18651,10 @@
     };
     "youtube-no-translation" = buildMozillaXpiAddon {
       pname = "youtube-no-translation";
-      version = "2.26.2";
+      version = "2.26.3";
       addonId = "{9a3104a2-02c2-464c-b069-82344e5ed4ec}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5246661/youtube_no_translation-2.26.2.xpi";
-      sha256 = "617c5b4c731616f4ae0bae789694e6158ed3c204c25e117a44056eaffc634367";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5448779/youtube_no_translation-2.26.3.xpi";
+      sha256 = "09be832449680746c2f51de1975ee1f5ce8f0853211ab9fadef2c7c5cb41d740";
       meta = with lib;
       {
         description = "Keeps YouTube content in its original language (Titles, Audio Tracks, Descriptions...)";
@@ -18766,10 +18763,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.26";
+      version = "18.12.27";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5444522/youtube_subscription_groups-18.12.26.xpi";
-      sha256 = "0782bb562240bb6fa3c2b6815e953a1e03497a811fa5c34316ac2f6c2c047392";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5449907/youtube_subscription_groups-18.12.27.xpi";
+      sha256 = "44d3320be405dcd1dce95a8dc1e9c97d094b87a131b1178360a15e9c006c1882";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
