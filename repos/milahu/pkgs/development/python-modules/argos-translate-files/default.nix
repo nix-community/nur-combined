@@ -57,7 +57,8 @@ buildPythonApplication (finalAttrs: {
   meta = {
     description = "Translate files using Argos Translate";
     homepage = "https://github.com/LibreTranslate/argos-translate-files";
-    changelog = "https://github.com/LibreTranslate/argos-translate-files/releases/tag/${finalAttrs.src.tag}";
+    # FIXME eval error: cannot coerce null to a string: null
+    # changelog = "https://github.com/LibreTranslate/argos-translate-files/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.agpl3Only;
     maintainers = with lib.maintainers; [ ];
     mainProgram = "argos-translate-files";

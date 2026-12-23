@@ -1721,7 +1721,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
     };
   });
 
-  tagspaces = callPackage ./pkgs/by-name/ta/tagspaces/package.nix { };
+  # FIXME eval error: path is not valid
+  # tagspaces = callPackage ./pkgs/by-name/ta/tagspaces/package.nix { };
 
   opticbook4800-sane = callPackage ./pkgs/by-name/op/opticbook4800-sane/package.nix { };
 
