@@ -33,19 +33,19 @@
   libslirp,
   git,
   guestAgentSupport ? with stdenv.hostPlatform; isLinux || isSunOS || isWindows,
-  numaSupport ? stdenv.isLinux && !stdenv.isAarch32,
+  numaSupport ? stdenv.hostPlatform.isLinux && !stdenv.hostPlatform.isAarch32,
   numactl,
-  seccompSupport ? stdenv.isLinux,
+  seccompSupport ? stdenv.hostPlatform.isLinux,
   libseccomp,
   alsaSupport ? lib.hasSuffix "linux" stdenv.hostPlatform.system && !nixosTestRunner,
-  pulseSupport ? !stdenv.isDarwin && !nixosTestRunner,
+  pulseSupport ? !stdenv.hostPlatform.isDarwin && !nixosTestRunner,
   libpulseaudio,
-  sdlSupport ? !stdenv.isDarwin && !nixosTestRunner,
+  sdlSupport ? !stdenv.hostPlatform.isDarwin && !nixosTestRunner,
   SDL2,
   SDL2_image,
-  jackSupport ? !stdenv.isDarwin && !nixosTestRunner,
+  jackSupport ? !stdenv.hostPlatform.isDarwin && !nixosTestRunner,
   libjack2,
-  gtkSupport ? !stdenv.isDarwin && !xenSupport && !nixosTestRunner,
+  gtkSupport ? !stdenv.hostPlatform.isDarwin && !xenSupport && !nixosTestRunner,
   gtk3,
   gettext,
   vte,
@@ -80,14 +80,14 @@
   smbdSupport ? false,
   samba,
   tpmSupport ? true,
-  uringSupport ? stdenv.isLinux,
+  uringSupport ? stdenv.hostPlatform.isLinux,
   liburing,
   canokeySupport ? false,
   canokey-qemu,
   hostCpuOnly ? true,
   hostCpuTargets ? (
     if hostCpuOnly then
-      (lib.optional stdenv.isx86_64 "i386-softmmu" ++ [ "${stdenv.hostPlatform.qemuArch}-softmmu" ])
+      (lib.optional stdenv.hostPlatform.isx86_64 "i386-softmmu" ++ [ "${stdenv.hostPlatform.qemuArch}-softmmu" ])
     else
       null
   ),
@@ -178,7 +178,7 @@ stdenv.mkDerivation {
       spice
     ]
     ++ lib.optionals usbredirSupport [ usbredir ]
-    ++ lib.optionals stdenv.isLinux [
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
       libaio
       libcap_ng
       libcap
@@ -205,7 +205,7 @@ stdenv.mkDerivation {
 
   outputs = [ "out" ] ++ lib.optional guestAgentSupport "ga";
   # On aarch64-linux we would shoot over the Hydra's 2G output limit.
-  separateDebugInfo = !(stdenv.isAarch64 && stdenv.isLinux);
+  separateDebugInfo = !(stdenv.hostPlatform.isAarch64 && stdenv.hostPlatform.isLinux);
 
   prePatch = ''
     mv ../qemu-7.2.0 qemu
@@ -257,7 +257,7 @@ stdenv.mkDerivation {
     ++ lib.optional spiceSupport "--enable-spice"
     ++ lib.optional usbredirSupport "--enable-usb-redir"
     ++ lib.optional (hostCpuTargets != null) "--target-list=${lib.concatStringsSep "," hostCpuTargets}"
-    ++ lib.optional stdenv.isLinux "--enable-linux-aio"
+    ++ lib.optional stdenv.hostPlatform.isLinux "--enable-linux-aio"
     ++ lib.optional gtkSupport "--enable-gtk"
     ++ lib.optional xenSupport "--enable-xen"
     ++ lib.optional cephSupport "--enable-rbd"
@@ -276,7 +276,7 @@ stdenv.mkDerivation {
   # voiding the entitlements and making it non-operational.
   # The alternative is to re-sign with entitlements after stripping:
   # * https://github.com/qemu/qemu/blob/v6.1.0/scripts/entitlement.sh#L25
-  dontStrip = stdenv.isDarwin;
+  dontStrip = stdenv.hostPlatform.isDarwin;
 
   postFixup =
     ''
@@ -327,7 +327,7 @@ stdenv.mkDerivation {
       sed -i -e '/\/qga\/get-fsinfo/d' -e '/\/qga\/blacklist/d' \
         ../tests/unit/test-qga.c
     ''
-    + lib.optionalString stdenv.isDarwin ''
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
       # skip test that stalls on darwin, perhaps due to subtle differences
       # in fifo behaviour
       substituteInPlace ../tests/unit/meson.build \

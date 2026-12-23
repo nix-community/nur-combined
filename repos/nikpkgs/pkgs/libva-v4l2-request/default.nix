@@ -7,7 +7,7 @@
   pkg-config,
   libva,
   libdrm,
-  enableX11 ? stdenv.isLinux,
+  enableX11 ? stdenv.hostPlatform.isLinux,
   libX11,
 }:
 

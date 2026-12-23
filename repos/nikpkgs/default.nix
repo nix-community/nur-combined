@@ -27,8 +27,14 @@ in
   plank-themes = pkgs.callPackage ./pkgs/plank-themes { };
   pw_wp_bluetooth_rpi_speaker = pkgs.callPackage ./pkgs/pw_wp_bluetooth_rpi_speaker { };
   qemu-3dfx = pkgs.callPackage ./pkgs/qemu-3dfx { };
-} // lib.optionalAttrs (pkgs.system == "aarch64-linux") {
-  linux-armbian-brcmfmac-bcm43342-patched = pkgs.callPackage
-    ./pkgs/linux-armbian-brcmfmac-bcm43342-patched { };
-}
+} // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") (
+  let
+    patchedKernel = pkgs.callPackage ./pkgs/linux-tvbox-sbc-patched { };
+  in
+  {
+    linux-tvbox-sbc-patched = patchedKernel;
+    linux-tvbox-sbc-patched-dev = patchedKernel.dev;
+    linux-tvbox-sbc-patched-modules = patchedKernel.modules;
+  }
+)
 

@@ -1,0 +1,20 @@
+--- a/drivers/usb/musb/sunxi.c	2026-12-23 20:22:09.333241533 +0100
++++ b/drivers/usb/musb/sunxi.c	2026-12-23 20:23:02.324460888 +0100
+@@ -644,8 +644,15 @@
+ 
+ /* H3/V3s OTG supports only 4 endpoints */
+ static const struct musb_fifo_cfg sunxi_musb_mode_cfg_4eps[] = {
+-	MUSB_EP_FIFO_SINGLE(1, FIFO_TX, 512),
+-	MUSB_EP_FIFO_SINGLE(1, FIFO_RX, 512),
++	/*
++	 * Give the bulk endpoint 2 KiB FIFOs. The controller advertises
++	 * automatic bulk packet splitting/combining (CONFIGDATA 0xde), so
++	 * larger FIFOs let it move up to four 512-byte high-speed packets
++	 * per interrupt instead of one, reducing PIO IRQ overhead.
++	 * Fits in the 8 KiB FIFO RAM: 64 + 2*2048 + 6*512 = 7232 bytes.
++	 */
++	MUSB_EP_FIFO_SINGLE(1, FIFO_TX, 2048),
++	MUSB_EP_FIFO_SINGLE(1, FIFO_RX, 2048),
+ 	MUSB_EP_FIFO_SINGLE(2, FIFO_TX, 512),
+ 	MUSB_EP_FIFO_SINGLE(2, FIFO_RX, 512),
+ 	MUSB_EP_FIFO_SINGLE(3, FIFO_TX, 512),
