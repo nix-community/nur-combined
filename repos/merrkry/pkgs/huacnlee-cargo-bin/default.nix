@@ -13,11 +13,11 @@ stdenv.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "huacnlee-cargo-bin";
-  version = "0.103.0-3";
+  version = "0.103.0-4";
 
   src = fetchurl {
     url = "https://github.com/huacnlee/cargo/releases/download/v${finalAttrs.version}/cargo-${finalAttrs.version}-x86_64-unknown-linux-gnu.tar.gz";
-    hash = "sha256-DdmEBDEDUmciZZtAe8Ix9eN/yvVpljy08B6PLUkAq2E=";
+    hash = "sha256-gWnJxodyYUc2ZHhHys9yN8260xQxulfQoTIS9cNM/bE=";
   };
 
   sourceRoot = ".";
