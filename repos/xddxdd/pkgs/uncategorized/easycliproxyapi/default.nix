@@ -33,7 +33,7 @@ let
     inherit version src;
 
     nodejs = nodejs_24;
-    npmDepsHash = "sha256-sD7VTiCyGhMCC8l1ab6/WIoTlA5M9czzXSOzmUj6TR8=";
+    npmDepsHash = "sha256-NcsdZjUJj2DBqxWZiEq2yXpN52lQ2feU62MHsSaWFjQ=";
 
     postPatch = ''
       cp ${./package-lock.json} package-lock.json

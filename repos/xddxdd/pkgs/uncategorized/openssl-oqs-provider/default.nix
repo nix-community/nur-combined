@@ -16,12 +16,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "openssl-oqs-provider";
-  version = "0.12.0-unstable-2026-12-18";
+  version = "0.12.0-unstable-2026-12-22";
   src = fetchFromGitHub {
     owner = "open-quantum-safe";
     repo = "oqs-provider";
-    rev = "478c4107e4a312d8f0fb277f2167409d56c36270";
-    hash = "sha256-OhyVQEWF8YCt2T/rMQdIK2tykpDiR3/YaAYNasQt9c4=";
+    rev = "9850e3e4b7f60a55a70e7b22758b040320ddd2e8";
+    hash = "sha256-zpx5k7pj1HD0XekuATdRZs7oY6IzADOtw4vC7bYC9Y4=";
   };
   __structuredAttrs = true;
   strictDeps = true;

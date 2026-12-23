@@ -16,12 +16,12 @@ buildDotnetModule (
   in
   {
     pname = "cleanuparr";
-    version = "2.11.4";
+    version = "2.11.5";
     src = fetchFromGitHub {
       owner = "Cleanuparr";
       repo = "Cleanuparr";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-szI1pEPWql73JbtfU+yGTDfMFbBRPPx8hWdpkdWcrTI=";
+      hash = "sha256-zRxXvwhSwYAx4XJS27Nkx7QoLbMku1drcH1pUF8xvqo=";
     };
     __structuredAttrs = true;
     strictDeps = true;

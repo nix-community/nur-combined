@@ -9,12 +9,12 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "imewlconverter";
-  version = "3.7.0";
+  version = "3.8.0";
   src = fetchFromGitHub {
     owner = "studyzy";
     repo = "imewlconverter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Un3n/FTStOERXOBKaZuXiKxoxC0/96XGGpa3DWKntVQ=";
+    hash = "sha256-e8AJBmpCKkL5j3OBXmHxACO1Pi1RLf4Bk3hu1CUIEtQ=";
   };
   __structuredAttrs = true;
   strictDeps = true;

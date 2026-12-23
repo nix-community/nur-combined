@@ -16,8 +16,8 @@
 }:
 
 let
-  version = "b12387-38ae4ab";
-  hash = "sha256-rLXJ4MLBu5EexOF3qQne35jo95tnGmFuliYZ/002gO8=";
+  version = "b12389-d9963a7";
+  hash = "sha256-dcCzZaZoWsKkl2Y/3jabmMb9vjg+AURGY/ulwITnh7w=";
 
   buildInfo = lib.match "b([0-9]+)-([0-9a-f]+)" version;
   buildNumber = if buildInfo != null then builtins.elemAt buildInfo 0 else "0";
