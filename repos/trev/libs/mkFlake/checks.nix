@@ -115,6 +115,51 @@ let
   );
   devShells = devShellsFixture.devShells.x86_64-linux;
 
+  # mkFlake warns about outputs that fail to evaluate, which would fail this flake's own
+  # checks with abort-on-warn, and tryEval drops error messages, so evaluate the broken
+  # outputs with nix-instantiate
+  brokenOutputsExpr = pkgs.writeText "mkflake-broken-outputs.nix" ''
+    let
+      nixpkgs = {
+        outPath = "${self.inputs.nixpkgs}";
+        lib = import "${self.inputs.nixpkgs}/lib";
+      };
+      noOverlay = _: _: { };
+      outputs = {
+        broken = throw "mkflake-broken-output";
+        broken-meta.meta.platforms = throw "mkflake-broken-platforms";
+        unavailable.meta.platforms = [ ];
+        working.meta.platforms = [ "x86_64-linux" ];
+      };
+      flake = import ${./.} {
+        inherit nixpkgs;
+        systems = [ "x86_64-linux" ];
+        schemas = { };
+        overlays = {
+          packages = noOverlay;
+          images = noOverlay;
+          libs = noOverlay;
+          trev = noOverlay;
+          static-pie = noOverlay;
+        };
+      } (_system: _pkgs: {
+        packages = outputs;
+        devShells = outputs;
+      });
+      schemas = import ${../../schemas} { inherit nixpkgs; };
+      inventory = key: (schemas.''${key}.inventory { x86_64-linux = outputs; }).children.x86_64-linux.children;
+    in
+    {
+      names = map (key: builtins.attrNames flake.''${key}.x86_64-linux) [ "packages" "devShells" ];
+      package = flake.packages.x86_64-linux.broken.name;
+      devShell = flake.devShells.x86_64-linux.broken;
+      devShell-meta = flake.devShells.x86_64-linux.broken-meta.meta.platforms;
+      schema-packages = (inventory "packages").broken;
+      schema-images = (inventory "images").broken;
+      schema-appimages = (inventory "appimages").broken;
+    }
+  '';
+
   globalAttrsFixture = self.libs.mkFlake (
     _system: _fixturePkgs: {
       darwinConfigurations.mac = { };
@@ -263,6 +308,42 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     pkgs.runCommand "mkFlake-devShells-unavailable" { } ''
       touch $out
     '';
+
+  # Outputs that fail to evaluate are kept, so using them throws their own error
+  broken-outputs =
+    pkgs.runCommand "mkFlake-broken-outputs"
+      {
+        nativeBuildInputs = [ pkgs.nix ];
+      }
+      ''
+        # a private store, so nix-instantiate doesn't need the daemon or /nix/var
+        export HOME="$TMPDIR"
+        export NIX_STORE_DIR="$TMPDIR/store"
+        export NIX_STATE_DIR="$TMPDIR/state"
+        export NIX_LOG_DIR="$TMPDIR/log"
+        export NIX_CONF_DIR="$TMPDIR/etc"
+
+        names=$(nix-instantiate --eval --strict --json ${brokenOutputsExpr} -A names)
+        test "$names" = '[["broken","broken-meta","working"],["broken","broken-meta","working"]]'
+
+        expect_error() {
+          if nix-instantiate --eval --strict ${brokenOutputsExpr} -A "$1" 2>error.log; then
+            echo "expected $1 to fail" >&2
+            exit 1
+          fi
+          cat error.log >&2
+          grep -F "error: $2" error.log
+        }
+
+        expect_error package mkflake-broken-output
+        expect_error devShell mkflake-broken-output
+        expect_error devShell-meta mkflake-broken-platforms
+        expect_error schema-packages mkflake-broken-output
+        expect_error schema-images mkflake-broken-output
+        expect_error schema-appimages mkflake-broken-output
+
+        touch $out
+      '';
 
   static-pie =
     let

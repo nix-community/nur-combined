@@ -473,6 +473,8 @@ Darwin cross-compilation is best-effort per package. Target binaries cannot run 
 
 Every package has an attribute for each target, and targets the package isn't available on are `null`. Cross packages are only evaluated when you read their attribute, so check for `null` rather than using `package ? <target>`.
 
+Packages and dev shells that aren't available on a system are left out of its outputs. Ones that fail to evaluate are kept with a warning, and throw their own error when used.
+
 View all possible cross-compilation targets with:
 
 ```sh

@@ -262,7 +262,9 @@ eachSystemOp (
         }
     ) platforms;
 
-    # Drops outputs that fail to evaluate or are not available on this system
+    # Drops outputs that are not available on this system. Outputs that fail to evaluate
+    # are kept, so using them throws their own error, which tryEval can't return, rather
+    # than a missing attribute
     filterAvailable =
       key:
       lib.filterAttrs (
@@ -277,9 +279,9 @@ eachSystemOp (
           if available.success then
             available.value
           else
-            builtins.warn "Failed to evaluate availability of ${key}.${name} for system ${system}" false
+            builtins.warn "Failed to evaluate availability of ${key}.${name} for system ${system}" true
         else
-          builtins.warn "Failed to evaluate ${key}.${name} for system ${system}" false
+          builtins.warn "Failed to evaluate ${key}.${name} for system ${system}" true
       ) flake.${key};
   in
 

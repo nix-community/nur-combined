@@ -25,13 +25,6 @@ let
         }) output
       );
 
-    try =
-      e: default:
-      let
-        res = builtins.tryEval e;
-      in
-      if res.success then res.value else default;
-
     isSingle = set: builtins.length (builtins.attrNames set) <= 1;
 
     platforms = [
