@@ -121,7 +121,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>librime-qjs</code></strong> — Bring a fresh JavaScript plugin ecosystem to the Rime Input Method Engine</summary>
 
-- **Version:** `1.3.0-unstable-2026-03-27`
+- **Version:** `1.3.0-unstable-2026-12-23`
 - **License:** BSD-3-Clause
 - **Homepage:** [https://github.com/HuangJian/librime-qjs](https://github.com/HuangJian/librime-qjs)
 - **Build:** `nix build github:XYenon/nur-packages#librime-qjs`
@@ -141,7 +141,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>magpie</code></strong> — Manage models, providers, and accounts for AI coding agents in one place</summary>
 
-- **Version:** `0.1.7149`
+- **Version:** `0.1.7206`
 - **License:** MIT
 - **Homepage:** [https://github.com/yetone/magpie](https://github.com/yetone/magpie)
 - **Build:** `nix build github:XYenon/nur-packages#magpie`
@@ -251,7 +251,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>rime-ice-unstable</code></strong> — Rime 配置：雾凇拼音 | 长期维护的简体词库</summary>
 
-- **Version:** `2026.06.30-unstable-2026-12-14`
+- **Version:** `2026.06.30-unstable-2026-12-23`
 - **License:** GPL-3.0-only
 - **Homepage:** [https://github.com/iDvel/rime-ice](https://github.com/iDvel/rime-ice)
 - **Build:** `nix build github:XYenon/nur-packages#rime-ice-unstable`

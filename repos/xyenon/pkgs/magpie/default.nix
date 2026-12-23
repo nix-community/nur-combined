@@ -28,16 +28,16 @@ buildGoModule (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "magpie";
-  version = "0.1.7149";
+  version = "0.1.7206";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Z1QU9ZVyeMhOGPTrf79gfbIfKzAkyiLurA3iJpsABmg=";
+    hash = "sha256-1NjeHmffKXiNuOnFbrH+zEGn6LqrHr2+lAdaA3Vuw9E=";
   };
 
-  vendorHash = "sha256-Mo4ge8iyVsFX6fOpfJ8fP7/Litok13UuJYQlUzV2drM=";
+  vendorHash = "sha256-7PyNgD2x9NQs700axgvJLTr7sO/wFc5Gruo9FGNYoyg=";
 
   # The helper needs the dependencies that goModules is about to vendor.
   overrideModAttrs = _final: _prev: { preBuild = ""; };

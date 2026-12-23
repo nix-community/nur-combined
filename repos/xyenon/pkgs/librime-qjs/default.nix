@@ -10,13 +10,13 @@ stdenvNoCC.mkDerivation {
   __structuredAttrs = true;
 
   pname = "librime-qjs";
-  version = "1.3.0-unstable-2026-03-27";
+  version = "1.3.0-unstable-2026-12-23";
   src = fetchFromGitHub {
     owner = "HuangJian";
     repo = "librime-qjs";
-    rev = "fa3894b1f4b273a3e0d9cc4d9b862f647bb60812";
+    rev = "acd6ebada938b3f36e1270e494b97837662d914c";
     fetchSubmodules = true;
-    hash = "sha256-wn6faybQAGbRXioWSKw8I5j0QWjCnjnVUKc6wNB3Jnc=";
+    hash = "sha256-kr5ZkIrs4U+qurF6d1BTo51TuIZxpZ+Op/l9phynnUg=";
   };
 
   installPhase = ''
