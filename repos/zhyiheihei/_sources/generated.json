@@ -100,7 +100,7 @@
     },
     "epd-food-server": {
         "cargoLock": null,
-        "date": "2026-10-27",
+        "date": "2026-12-23",
         "extract": null,
         "name": "epd-food-server",
         "passthru": null,
@@ -110,13 +110,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "5b96085f2e108ce9acebee4749554298ff76d626",
-            "sha256": "sha256-VWYx4P4lIN5FNx2wScAA45trkFkmQ75hjkU2nuBd0eM=",
+            "rev": "49d741d7e2ad2b2209c5fc885fa7818d82c29888",
+            "sha256": "sha256-u55qDr/wTL8AjXD+dtQhM+ac6Po2vf5laJyBg9T8oew=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/zhyiheihei/EPD-Dashboard.git"
         },
-        "version": "5b96085f2e108ce9acebee4749554298ff76d626"
+        "version": "49d741d7e2ad2b2209c5fc885fa7818d82c29888"
     },
     "filecodebox": {
         "cargoLock": null,
@@ -210,11 +210,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Rh1bLWAD9kKrlrbccdgMHdMZbFgp+Loey8bfsfHLI/U=",
+            "sha256": "sha256-qODAOoQcHVPn6vljGGsl7Ub7FJF3f6CE0qjOfcVZVx8=",
             "type": "url",
-            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.128.zip"
+            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.140.zip"
         },
-        "version": "4.1.128"
+        "version": "4.1.140"
     },
     "navdash": {
         "cargoLock": null,
@@ -281,12 +281,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media",
-            "rev": "v5.15.4",
-            "sha256": "sha256-sd0ZL+UFAh3DXg3Se4hC+URW8DT27mmgov60QVveK5E=",
+            "rev": "v5.15.5",
+            "sha256": "sha256-UJViVqKeOilt1w8nLZ645QZ04KXsmDkYTkWR+U+ui4U=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.4"
+        "version": "v5.15.5"
     },
     "nexus-media-web": {
         "cargoLock": null,
@@ -302,12 +302,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media-web",
-            "rev": "v5.15.4",
-            "sha256": "sha256-2vlLSO4iIM7enANZDEkaslRb01Q5x62NpXnHi3poQfQ=",
+            "rev": "v5.15.5",
+            "sha256": "sha256-hgUDgRUvdQNbrKATPlNmR4WB8uVQKrG9NhvrHaiCN6w=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.4"
+        "version": "v5.15.5"
     },
     "pinyin2hanzi": {
         "cargoLock": null,
