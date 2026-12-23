@@ -18,3 +18,6 @@ push-cachix *args:
 
 update-readme *args:
     ./scripts/update-readme {{args}}
+
+gen-store-index *args:
+    ./scripts/gen-store-index {{args}}

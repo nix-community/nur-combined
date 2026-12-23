@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Generate or verify prebuilt store/index.json for Oronix NixStoreLogic."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.dont_write_bytecode = True
+
+from common import EVAL_NIX, FLAKE_LOCK, REPO_ROOT
+
+DEFAULT_OUTPUT = REPO_ROOT / "store" / "index.json"
+TARGET_SYSTEMS = ("aarch64-linux", "x86_64-linux")
+MAX_INDEX_BYTES = 15 * 1024
+
+
+def eval_nur_packages() -> dict[str, list[dict[str, Any]]]:
+    """Evaluate all top-level and nested NUR packages for aarch64-linux and x86_64-linux."""
+    systems_nix = " ".join(f'"{s}"' for s in TARGET_SYSTEMS)
+    expr = f"""
+let
+  lock = builtins.fromJSON (builtins.readFile {FLAKE_LOCK});
+  nixpkgsSrc = builtins.fetchTree lock.nodes.nixpkgs.locked;
+  lib = import (nixpkgsSrc + "/lib");
+  systems = [ {systems_nix} ];
+  isReserved = n: n == "lib" || n == "overlays" || n == "nixosModules";
+  isDrv = v: builtins.isAttrs v && (v.type or null) == "derivation";
+  shouldRecurse = v: builtins.isAttrs v && (v.recurseForDerivations or false);
+  supportsPlatform = p: drv:
+    let
+      platforms = drv.meta.platforms or [ ];
+      badPlatforms = drv.meta.badPlatforms or [ ];
+    in
+    (platforms == [ ] || lib.meta.availableOn {{ system = p; }} drv)
+    && !(builtins.elem p badPlatforms);
+  isUnfree = drv:
+    let
+      raw = drv.meta.license or [ ];
+      lics = if builtins.isList raw then raw else [ raw ];
+    in
+    builtins.any (l: (builtins.isAttrs l) && !(l.free or true)) lics;
+  evalSystem = system:
+    let
+      set = import {EVAL_NIX} {{ inherit system; }};
+      collect = prefix: attrs:
+        builtins.concatLists (map (n:
+          let
+            v = attrs.${{n}};
+            attrPath = if prefix == "" then n else "${{prefix}}.${{n}}";
+          in
+          if prefix == "" && isReserved n then [ ]
+          else if isDrv v then
+            if supportsPlatform system v then
+              let
+                parsed = builtins.parseDrvName (v.name or n);
+              in [ {{
+                isTopLevel = prefix == "";
+                attr = attrPath;
+                pname = v.pname or parsed.name;
+                version = v.version or parsed.version;
+                description = v.meta.description or "";
+                unfree = isUnfree v;
+                broken = v.meta.broken or false;
+                platforms = builtins.filter (p: supportsPlatform p v) systems;
+              }} ]
+            else [ ]
+          else if shouldRecurse v then
+            collect attrPath v
+          else
+            [ ]
+        ) (builtins.attrNames attrs));
+    in
+    collect "" set;
+in
+lib.genAttrs systems evalSystem
+"""
+    res = subprocess.run(
+        ["nix-instantiate", "--eval", "--strict", "--json", "--expr", expr],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Failed to evaluate NUR packages:\n{res.stderr.strip()}")
+    return json.loads(res.stdout)
+
+
+def build_store_index(evaluated: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """Build flat-root JSON compatible with Oronix NixStoreLogic.trimPackagesJson(..., allowFlatRoot = true)."""
+    entries: list[tuple[str, dict[str, Any]]] = []
+    for sys_name in TARGET_SYSTEMS:
+        for pkg in evaluated.get(sys_name, []):
+            attr = str(pkg["attr"])
+            prefix = "packages" if pkg.get("isTopLevel") else "legacyPackages"
+            key = f"{prefix}.{sys_name}.{attr}"
+            desc = str(pkg.get("description") or "")
+            platforms = list(pkg.get("platforms") or [sys_name])
+            if sys_name not in platforms:
+                platforms.append(sys_name)
+            entries.append(
+                (
+                    key,
+                    {
+                        "pname": str(pkg.get("pname") or attr.rsplit(".", 1)[-1]),
+                        "version": str(pkg.get("version") or ""),
+                        "description": desc,
+                        "meta": {
+                            "description": desc,
+                            "unfree": bool(pkg.get("unfree", False)),
+                            "broken": bool(pkg.get("broken", False)),
+                            "platforms": platforms,
+                        },
+                    },
+                )
+            )
+
+    entries.sort(key=lambda kv: kv[0])
+    return dict(entries)
+
+
+def format_index_json(index: dict[str, dict[str, Any]]) -> str:
+    if not index:
+        return "{}\n"
+    lines = [
+        f"  {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, separators=(',', ':'), ensure_ascii=False)}"
+        for k, v in index.items()
+    ]
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
+def validate_index(index: dict[str, dict[str, Any]], raw_bytes: bytes) -> list[str]:
+    errors: list[str] = []
+    if len(raw_bytes) >= MAX_INDEX_BYTES:
+        errors.append(f"store/index.json is {len(raw_bytes)} bytes (limit: {MAX_INDEX_BYTES})")
+    if not index:
+        errors.append("store/index.json is empty")
+    for key, entry in index.items():
+        parts = key.split(".", 2)
+        if len(parts) != 3 or parts[0] not in ("packages", "legacyPackages") or parts[1] not in TARGET_SYSTEMS:
+            errors.append(f"Invalid key prefix: {key!r}")
+            continue
+        sys_name = parts[1]
+        meta = entry.get("meta")
+        if not isinstance(entry.get("pname"), str) or not entry["pname"]:
+            errors.append(f"{key}: missing pname")
+        if not isinstance(entry.get("version"), str):
+            errors.append(f"{key}: version must be string")
+        if not isinstance(entry.get("description"), str):
+            errors.append(f"{key}: description must be string")
+        if not isinstance(meta, dict):
+            errors.append(f"{key}: missing meta object")
+            continue
+        if not isinstance(meta.get("description"), str):
+            errors.append(f"{key}: meta.description must be string")
+        if not isinstance(meta.get("unfree"), bool):
+            errors.append(f"{key}: meta.unfree must be bool")
+        if not isinstance(meta.get("broken"), bool):
+            errors.append(f"{key}: meta.broken must be bool")
+        platforms = meta.get("platforms")
+        if not isinstance(platforms, list) or sys_name not in platforms:
+            errors.append(f"{key}: meta.platforms must contain {sys_name!r}")
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Generate or verify prebuilt store/index.json from default.nix metadata."
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help=f"Output JSON path (default: {DEFAULT_OUTPUT})",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify that store/index.json is up to date without modifying it",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        evaluated = eval_nur_packages()
+        index = build_store_index(evaluated)
+        rendered = format_index_json(index)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    encoded = rendered.encode("utf-8")
+    errors = validate_index(index, encoded)
+    if errors:
+        for err in errors:
+            print(f"Error: {err}", file=sys.stderr)
+        return 1
+
+    if args.check:
+        if not args.output.is_file():
+            print(f"Missing {args.output}. Run ./scripts/gen-store-index.", file=sys.stderr)
+            return 1
+        existing = args.output.read_text(encoding="utf-8")
+        if existing != rendered:
+            print(f"{args.output} is out of date. Run ./scripts/gen-store-index.", file=sys.stderr)
+            return 1
+        print(f"store/index.json is up to date ({len(index)} entries, {len(encoded)} bytes).")
+        return 0
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(rendered, encoding="utf-8")
+    print(f"Updated {args.output} ({len(index)} entries, {len(encoded)} bytes).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
