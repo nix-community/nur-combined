@@ -77,9 +77,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     unzip
+    makeWrapper
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
-    makeWrapper
     wrapGAppsHook3
   ];
 
