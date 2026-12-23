@@ -47,6 +47,28 @@ jobs:
           cat found.json
           test "$(cat found.json)" = '[["aztec","PAID 14.50"],["code128","48120612"],["data_matrix","CRATE-07"],["ean13","2400612002405"],["qr_code","https://qrcode-ai.com"]]'
 
+  nur:
+    name: Install from the Nix User Repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: scan a photo with the package the Nix User Repository serves
+        run: |
+          set -euo pipefail
+          curl -fsSL -o market.jpg https://raw.githubusercontent.com/qrcode-ai-com/qrcode-barcode-scanner-rust/main/docs/assets/scenes/market.jpg
+          nix run github:nix-community/NUR#repos.qrcode-ai.qrcode-barcode-scanner -- --version
+          nix run github:nix-community/NUR#repos.qrcode-ai.qrcode-barcode-scanner -- --budget-ms 0 market.jpg |
+            jq -c '[.detections[] | [.symbology, .content.text]] | sort' >found.json
+          cat found.json
+          test "$(cat found.json)" = '[["aztec","PAID 14.50"],["code128","48120612"],["data_matrix","CRATE-07"],["ean13","2400612002405"],["qr_code","https://qrcode-ai.com"]]'
+      - name: the overlay gives the same package
+        run: |
+          nix build --impure --no-link --print-out-paths --expr '
+            let pkgs = import (builtins.getFlake "github:nixos/nixpkgs/nixos-unstable") {
+              overlays = [ (builtins.getFlake "github:nix-community/NUR").overlays.default ];
+            }; in pkgs.nur.repos.qrcode-ai.qrcode-barcode-scanner'
+
   evaluate:
     name: Evaluate for NUR and the flake search
     runs-on: ubuntu-24.04

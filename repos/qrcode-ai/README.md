@@ -66,6 +66,20 @@ nix-env -f https://github.com/qrcode-ai-com/nix-packages/archive/main.tar.gz -iA
 
 `nix profile upgrade` moves it to the newest release, and `nix profile remove` removes it.
 
+### From the Nix User Repository
+
+The package is also in the [Nix User Repository](https://github.com/nix-community/NUR), under the name `qrcode-ai`:
+
+```sh
+nix run github:nix-community/NUR#repos.qrcode-ai.qrcode-barcode-scanner -- --budget-ms 0 market.jpg
+```
+
+If your configuration already has the NUR overlay, add the package by its name:
+
+```nix
+environment.systemPackages = [ pkgs.nur.repos.qrcode-ai.qrcode-barcode-scanner ];
+```
+
 ## Use it in a script
 
 `qrscan market.jpg` alone prints the full report, with the place of each code in the picture. `qrscan --pretty market.jpg` prints a short summary for a person. The exit code says what happened:
