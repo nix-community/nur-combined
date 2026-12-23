@@ -3,7 +3,7 @@
   buildPythonPackage,
   pythonOlder,
   fetchPypi,
-  setuptools,
+  hatchling,
   cryptography,
   cs3apis,
   grpcio,
@@ -30,7 +30,7 @@ buildPythonPackage rec {
   # setup.py reads the version from this env var (defaults to 0.0.0 otherwise).
   env.PACKAGE_VERSION = version;
 
-  build-system = [ setuptools ];
+  build-system = [ hatchling ];
 
   dependencies = [
     cryptography
