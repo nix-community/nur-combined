@@ -18,13 +18,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "renovate";
-  version = "45.49.5";
+  version = "45.49.6";
 
   src = fetchFromGitHub {
     owner = "renovatebot";
     repo = "renovate";
     tag = finalAttrs.version;
-    hash = "sha256-r1VjDYqayEobsYhfLlWaOseCNqFSepGyo1NN92FIFIw=";
+    hash = "sha256-6/5G924buVF+zQF0HtRpX95YTxt291l1lryFfE1ND10=";
   };
 
   patches = [
@@ -54,7 +54,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_11;
     fetcherVersion = 4;
-    hash = "sha256-dQNybjQNPOSyMRXW/WZGtHzjYBbBrTKJcLyCsrL2Auw=";
+    hash = "sha256-GcPv0miuwyJMwQGh6l6BOwrWwEaf4o7LPjjEOGcVf+s=";
   };
 
   env.COREPACK_ENABLE_STRICT = 0;
