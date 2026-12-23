@@ -1725,6 +1725,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
 
   opticbook4800-sane = callPackage ./pkgs/by-name/op/opticbook4800-sane/package.nix { };
 
+  epubveri = callPackage ./pkgs/by-name/ep/epubveri/package.nix { };
+
 }
 
 # based on https://github.com/dtzWill/nur-packages
