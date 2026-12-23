@@ -19,10 +19,10 @@ let
     hash = "sha256-fhGJI8eiPtw2EU1jJzpG4+BOmvmGlaQiA+esLf6fwdw=";
   };
   # Upstream extracts gsp_ga10x.bin and the NVIDIA license from this exact
-  # CachyOS package.
+  # Arch Linux package.
   nvidiaUtils = fetchurl {
-    url = "https://archive.cachyos.org/archive/cachyos-v3/nvidia-utils-${nvidiaVersion}-1-x86_64_v3.pkg.tar.zst";
-    hash = "sha256-4X58ku7/oXiw/h9A6xekcJX4/Dzkp3vxFc9b1aTfhuk=";
+    url = "https://archive.archlinux.org/packages/n/nvidia-utils/nvidia-utils-${nvidiaVersion}-1-x86_64.pkg.tar.zst";
+    hash = "sha256-wzZ/9oYyrH2vbKUO98vdHLXQn3/gsmElsxLHPlKjTPQ=";
   };
   nvidiaSourceRoot = "nvidia/NVIDIA-kernel-module-source-${nvidiaVersion}";
 in
