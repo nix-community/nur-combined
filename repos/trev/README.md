@@ -10,6 +10,14 @@ Extra [packages](#packages), [bundlers](#bundlers), [images](#images) and [libs]
 
 Packages are [cached](#cache) and kept up-to-date automatically. Available here or the [Nix User Repository](https://nur.nix-community.org/repos/trev/).
 
+### [blood](https://github.com/anomalyco/blood)
+
+Fast systems programming language that compiles to native code and WebAssembly; includes the compiler and CLI
+
+```elm
+nix run github:spotdemo4/trevpkgs#blood
+```
+
 ### [bumper](https://trev.zip/llc/bumper)
 
 Version bumper for projects using git and semantic versioning

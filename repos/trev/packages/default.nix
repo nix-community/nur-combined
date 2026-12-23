@@ -8,6 +8,7 @@ let
 in
 {
   benchstat = pkgs.callPackage ./benchstat { };
+  blood = pkgs.callPackage ./blood { };
   bumper = pkgs.callPackage ./bumper { };
   bwrap-apprun = pkgs.pkgsStatic.callPackage ./bwrap-apprun { };
   catppuccin-gtk = pkgs.callPackage ./catppuccin-gtk { };
