@@ -80,11 +80,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-+Jrwcdm9pHQbyAdUvRz85z5DSiy7eFUIbYYEoQvT/cU=",
+            "sha256": "sha256-13tcdaUC3skMGvHGRhY+YmVlIw8aVAW4tucBPk04xuI=",
             "type": "url",
-            "url": "https://pypi.org/packages/source/p/python_jwt/python_jwt-4.1.0.tar.gz"
+            "url": "https://pypi.org/packages/source/p/python_jwt/python_jwt-4.2.0.tar.gz"
         },
-        "version": "4.1.0"
+        "version": "4.2.0"
     },
     "spec-kit": {
         "cargoLock": null,

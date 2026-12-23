@@ -47,10 +47,10 @@
   };
   python-jwt = {
     pname = "python-jwt";
-    version = "4.1.0";
+    version = "4.2.0";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/p/python_jwt/python_jwt-4.1.0.tar.gz";
-      sha256 = "sha256-+Jrwcdm9pHQbyAdUvRz85z5DSiy7eFUIbYYEoQvT/cU=";
+      url = "https://pypi.org/packages/source/p/python_jwt/python_jwt-4.2.0.tar.gz";
+      sha256 = "sha256-13tcdaUC3skMGvHGRhY+YmVlIw8aVAW4tucBPk04xuI=";
     };
   };
   spec-kit = {
