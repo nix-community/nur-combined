@@ -214,6 +214,8 @@ This repository contains three types of packages:
 | [`yaagl-hsr`](pkgs/yaagl/default.nix) | [yaagl-hsr-cn](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for HSR (cn) |
 | [`yaagl-hsr-os`](pkgs/yaagl/default.nix) | [yaagl-hsr-os](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for HSR (os) |
 | [`yaagl-os`](pkgs/yaagl/default.nix) | [yaagl-gi-os](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for GI (os) |
+| [`yaagl-pp`](pkgs/yaagl/default.nix) | [yaagl-pp-cn](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for PP (cn) |
+| [`yaagl-pp-os`](pkgs/yaagl/default.nix) | [yaagl-pp-os](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for PP (os) |
 | [`yaagl-zzz`](pkgs/yaagl/default.nix) | [yaagl-zzz-cn](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for ZZZ (cn) |
 | [`yaagl-zzz-os`](pkgs/yaagl/default.nix) | [yaagl-zzz-os](https://github.com/yaagl/yet-another-anime-game-launcher), yet another anime game launcher for ZZZ (os) |
 | [`yapfast`](pkgs/yapfast/default.nix) | [yapfast](https://github.com/yapfast/yapfast), native Discord client that stays light on memory |

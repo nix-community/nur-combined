@@ -207,6 +207,11 @@
       game = "hsr";
       region = "os";
     };
+    yaagl-pp = lib.callPackage ./pkgs/yaagl {game = "pp";};
+    yaagl-pp-os = lib.callPackage ./pkgs/yaagl {
+      game = "pp";
+      region = "os";
+    };
 
     proton-ge-rtsp-bin = lib.callPackage ./pkgs/proton-ge-rtsp-bin {};
     proton-sarek-bin = lib.callPackage ./pkgs/proton-sarek-bin {};
