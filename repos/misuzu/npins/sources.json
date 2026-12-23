@@ -9,9 +9,9 @@
       },
       "branch": "nixos-unstable-small",
       "submodules": false,
-      "revision": "fecad1098bcebbae80e4954b6fc1c8733a30027f",
-      "url": "https://github.com/NixOS/nixpkgs/archive/fecad1098bcebbae80e4954b6fc1c8733a30027f.tar.gz",
-      "hash": "sha256-zKwBG43CAkDp+eXzWGTvM2bVGMykpnqlRjIh/9um5Qw="
+      "revision": "8afdcc0a429582058cfd60abb9c5a8836a4db363",
+      "url": "https://github.com/NixOS/nixpkgs/archive/8afdcc0a429582058cfd60abb9c5a8836a4db363.tar.gz",
+      "hash": "sha256-ubVvYkOA8bNztbMCzUeI6uQN3kcGtlVNhYcJSs8SQEE="
     }
   },
   "version": 8
