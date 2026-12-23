@@ -152,22 +152,36 @@ def main() -> int:
         requested = list(whitelist)
 
     whitelist_set = set(whitelist)
-    to_push = [name for name in requested if name in whitelist_set]
-    skipped = [name for name in requested if name not in whitelist_set]
-
     log_stream = sys.stderr if args.json else sys.stdout
     results: list[dict[str, Any]] = []
-    for name in skipped:
-        print(
-            f"Skipping {name}: not in {CACHIX_TOML.name} whitelist",
-            file=log_stream,
-            flush=True,
-        )
-        results.append({"name": name, "status": "skipped", "reason": "not whitelisted"})
+    to_push: list[str] = []
+    skipped_count = 0
+
+    for name in requested:
+        if name not in whitelist_set:
+            print(
+                f"Skipping {name}: not in {CACHIX_TOML.name} whitelist",
+                file=log_stream,
+                flush=True,
+            )
+            results.append({"name": name, "status": "skipped", "reason": "not whitelisted"})
+            skipped_count += 1
+        elif not all_pkgs[name].available:
+            print(
+                f"Skipping {name}: unsupported on current platform",
+                file=log_stream,
+                flush=True,
+            )
+            results.append({"name": name, "status": "skipped", "reason": "unsupported platform"})
+            skipped_count += 1
+        else:
+            to_push.append(name)
 
     if not to_push:
         if args.json:
             print(json.dumps({"cache": cache, "results": results}, ensure_ascii=False, indent=2))
+        else:
+            print(f"\nCachix summary ({cache}): 0 pushed, {skipped_count} skipped, 0 failed")
         return 0
 
     if not has_cachix_credentials():
@@ -195,7 +209,7 @@ def main() -> int:
     else:
         print(
             f"\nCachix summary ({cache}): "
-            f"{len(pushed_names)} pushed, {len(skipped)} skipped, {len(failed)} failed"
+            f"{len(pushed_names)} pushed, {skipped_count} skipped, {len(failed)} failed"
         )
 
     return 1 if failed else 0

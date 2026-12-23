@@ -27,6 +27,7 @@ class PackageInfo:
     version: str
     channel: str  # "nvfetcher" | "nix-update" | "custom" | "skipped"
     main_program: str | None = None
+    available: bool = True
     skip_update: bool = False
     nix_update_args: list[str] = field(default_factory=list)
     nvfetcher_sources: list[str] = field(default_factory=list)
@@ -106,6 +107,7 @@ let
               pname = v.pname or n;
               version = v.version or "";
               mainProgram = v.meta.mainProgram or null;
+              available = v.meta.available or true;
               skipUpdate = v.passthru.skipUpdate or false;
               nixUpdateArgs = v.passthru.nixUpdateArgs or [];
               nvfetcherSources = v.passthru.nvfetcherSources or [];
@@ -218,6 +220,7 @@ def discover_packages() -> dict[str, PackageInfo]:
             version=meta.get("version") or "",
             channel=channel,
             main_program=meta.get("mainProgram"),
+            available=bool(meta.get("available", True)),
             skip_update=skip,
             nix_update_args=list(meta.get("nixUpdateArgs") or []),
             nvfetcher_sources=pkg_nvfetcher,

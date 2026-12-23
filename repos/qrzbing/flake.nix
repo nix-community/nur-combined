@@ -4,24 +4,57 @@
   outputs =
     { self, nixpkgs }:
     let
-      forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
+      lib = nixpkgs.lib;
+      forAllSystems = lib.genAttrs lib.systems.flakeExposed;
+      isAvailable =
+        system: v:
+        let
+          platforms = v.meta.platforms or [ ];
+          badPlatforms = v.meta.badPlatforms or [ ];
+        in
+        (platforms == [ ] || lib.meta.availableOn { inherit system; } v)
+        && !(builtins.elem system badPlatforms);
+      filterForSystem =
+        system: attrs:
+        let
+          filtered = lib.mapAttrs (
+            n: v:
+            if (v.recurseForDerivations or false) then
+              lib.recurseIntoAttrs (
+                lib.filterAttrs (_: drv: lib.isDerivation drv && isAvailable system drv) v
+              )
+            else
+              v
+          ) attrs;
+        in
+        lib.filterAttrs (
+          n: v:
+          if n == "lib" || n == "nixosModules" || n == "overlays" then
+            true
+          else if lib.isDerivation v then
+            isAvailable system v
+          else
+            true
+        ) filtered;
     in
     {
       legacyPackages = forAllSystems (
         system:
-        import ./default.nix {
-          pkgs = import nixpkgs {
-            inherit system;
-            config = {
-              allowUnfree = true;
-              # Lanxin's bundled libcef.so and its Fcitx GTK2 IM module still require GTK2.
-              problems.handlers."gtk+".broken = "ignore";
+        filterForSystem system (
+          import ./default.nix {
+            pkgs = import nixpkgs {
+              inherit system;
+              config = {
+                allowUnfree = true;
+                # Lanxin's bundled libcef.so and its Fcitx GTK2 IM module still require GTK2.
+                problems.handlers."gtk+".broken = "ignore";
+              };
             };
-          };
-        }
+          }
+        )
       );
       packages = forAllSystems (
-        system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system}
+        system: lib.filterAttrs (_: v: lib.isDerivation v) self.legacyPackages.${system}
       );
       devShells = forAllSystems (
         system:

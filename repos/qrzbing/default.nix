@@ -32,6 +32,7 @@ in
 
   # Customized overrides of packages that already exist in nixpkgs
   qrzCustomized = pkgs.lib.recurseIntoAttrs {
+    fex = pkgs.callPackage ./pkgs/qrz-customized/fex { };
     musescore = pkgs.callPackage ./pkgs/qrz-customized/musescore { };
     paseo = pkgs.callPackage ./pkgs/qrz-customized/paseo { };
   };

@@ -3,6 +3,7 @@ cache = "honkai"
 packages = [
   "audiveris",
   "qrzAi.burpsuite-mcp-proxy",
+  "qrzCustomized.fex",
   "qrzCustomized.musescore",
   "qrzCustomized.paseo",
   "quartz",
