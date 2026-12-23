@@ -9,7 +9,7 @@
 
 ocamlPackages.buildDunePackage {
   pname = "wax-wasm";
-  version = "0-unstable-2026-12-10";
+  version = "0-unstable-2026-12-22";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -17,8 +17,8 @@ ocamlPackages.buildDunePackage {
   src = fetchFromGitHub {
     owner = "ocsigen";
     repo = "wax";
-    rev = "f69639327b5a4b257e34d15db9253e8cbf9f4271";
-    hash = "sha256-H+e1iIR1b2sbjeuSH0R5rhe3g+B6GwwylnwTupAWf7Q=";
+    rev = "e784398afc6b794912d1f9530a9728dd753518be";
+    hash = "sha256-ngEAGT1k1BPqJp7Ko09igb2ytsKvz7Zpi9CipEkZCAU=";
   };
 
   # The tree holds two opam packages: the tool and the libraries it uses.
