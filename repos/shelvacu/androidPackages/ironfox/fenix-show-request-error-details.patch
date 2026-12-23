@@ -1,0 +1,61 @@
+diff --git a/mobile/android/fenix/app/src/main/assets/lowMediumErrorPages.js b/mobile/android/fenix/app/src/main/assets/lowMediumErrorPages.js
+--- a/mobile/android/fenix/app/src/main/assets/lowMediumErrorPages.js
++++ b/mobile/android/fenix/app/src/main/assets/lowMediumErrorPages.js
+@@ -212,6 +212,47 @@
+     ERROR_PAGE_ACTION_PREFIX + "search?q=" + encodeURIComponent(query);
+ }
+
++function showRequestDetails() {
++  let info;
++  try {
++    info = document.getNetErrorInfo();
++  } catch {
++    return;
++  }
++
++  const { responseStatus, responseStatusText, channelStatus, errorCodeString } =
++    info;
++  const description = document.getElementById("errorShortDesc");
++  if (responseStatus >= 400) {
++    const status = [`HTTP ${responseStatus}`, responseStatusText]
++      .filter(Boolean)
++      .join(" ");
++    document.title = status;
++    document.getElementById("errorTitleText").textContent = status;
++    description.replaceChildren();
++  }
++
++  // GeckoView 162 maps NS_ERROR_NET_INTERRUPT to ERROR_UNKNOWN.
++  // The failed channel can still identify the interruption.
++  if (channelStatus === 0x804b0047) {
++    document.title = "Connection interrupted";
++    document.getElementById("errorTitleText").textContent = document.title;
++    description.textContent =
++      "The connection was established, but the transfer was interrupted.";
++  }
++
++  const errorCode =
++    errorCodeString || (channelStatus ? `0x${channelStatus.toString(16)}` : "");
++  if (errorCode) {
++    const details = document.createElement("p");
++    const code = document.createElement("code");
++    code.textContent = errorCode;
++    details.append(code);
++    description.append(details);
++  }
++}
++
++
+ let advancedVisible = false;
+
+ /**
+@@ -315,6 +356,9 @@
+   const query = Object.fromEntries(
+     new URLSearchParams(document.documentURI.split("?")[1] || "").entries()
+   );
++  if (query.showSSL !== "true" && query.showHSTS !== "true" && query.showContinueHttp !== "true") {
++    showRequestDetails();
++  }
+   if (query.archiveUrl) {
+     document
+       .getElementById("viewArchivedButton")
