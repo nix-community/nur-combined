@@ -46,8 +46,8 @@
   },
   {
     "pname": "Aiursoft.ClickhouseLoggerProvider",
-    "version": "10.0.31",
-    "hash": "sha256-vNWPRR6iVg9JQPSAMMaD7bT9De4zZzXnvNmBkJ6rtLw="
+    "version": "10.0.32",
+    "hash": "sha256-QL2vpO9DOIjYSCYFFjqvZOm/gBssqXKkRAgYVRHDnRw="
   },
   {
     "pname": "Aiursoft.ClickhouseSdk",
@@ -76,18 +76,23 @@
   },
   {
     "pname": "Aiursoft.DbTools.MySql",
-    "version": "10.0.48",
-    "hash": "sha256-Q0SK01Ln1oE/xBpoEM5QwXybmQ/kCpvCBCktnnN0DQI="
+    "version": "10.0.51",
+    "hash": "sha256-LX7Ggs9uZpSS2GrT6TqfKN9pjts8ySnH5JrQWswPfGo="
   },
   {
     "pname": "Aiursoft.DbTools.Sqlite",
-    "version": "10.0.47",
-    "hash": "sha256-8eoW0k3NhZ77E03pamUdYaLTdU55UQYnU6NHf1suDEQ="
+    "version": "10.0.51",
+    "hash": "sha256-+6W4AuQkVdnc4sW2vgxVbmTgo1NVR10z39oH0Kr6+2I="
   },
   {
     "pname": "Aiursoft.DbTools.Switchable",
     "version": "10.0.33",
     "hash": "sha256-5/sKl17e28Ur0Lobhhm9cwyXnnIMXqPZ1uxmjpOTVl4="
+  },
+  {
+    "pname": "Aiursoft.Dotlang.Analyzers",
+    "version": "10.0.79",
+    "hash": "sha256-yCOkkNpnH25XLSrpwYdfhiiFgxSreRcWVN5M72DPAjc="
   },
   {
     "pname": "Aiursoft.Scanner",
@@ -116,8 +121,8 @@
   },
   {
     "pname": "AsyncKeyedLock",
-    "version": "8.1.3",
-    "hash": "sha256-U9VGhDhyfaYJyGDuP+ERM80Dc2HiSmZly5twKsAl2nI="
+    "version": "8.1.7",
+    "hash": "sha256-WOJzlRVeCu9VLE1C1ZKu0UrkjoBfRPQWUtOOUEmPPeA="
   },
   {
     "pname": "ClickHouse.Client",
@@ -131,13 +136,13 @@
   },
   {
     "pname": "EFCoreSecondLevelCacheInterceptor",
-    "version": "5.6.2",
-    "hash": "sha256-DfI/XhBrVdf6aoZI0fQxXYliLh7d+wswBp+/S2w+DVM="
+    "version": "5.6.5",
+    "hash": "sha256-G0RaiGUEAWsrOrjpApNOVUS7PTWZQOGPTyxAc3fHCME="
   },
   {
     "pname": "EFCoreSecondLevelCacheInterceptor.MemoryCache",
-    "version": "5.6.2",
-    "hash": "sha256-DXMreEopJwi9STXGI2ba5K2fBDiYw8MTkv0t8UhPFkA="
+    "version": "5.6.5",
+    "hash": "sha256-C2KHXzxYZuNjgcRq9N8H1mAOc9SiSPa2PJjEdKPU7ts="
   },
   {
     "pname": "Humanizer.Core",
@@ -716,7 +721,7 @@
   },
   {
     "pname": "System.IO.Hashing",
-    "version": "11.0.0",
-    "hash": "sha256-Af3vFimAmfT/MwFhFW616SRvjUdq/ZuwOUv8NKk3+qg="
+    "version": "11.0.1",
+    "hash": "sha256-EJGghGkkkd9tieNlBXW3lX5R2sHfg2L7chzmoUdT+zc="
   }
 ]
