@@ -1,10 +1,11 @@
 {
   "name": "pi-claude-code-ui",
-  "version": "1.0.117",
+  "version": "1.0.118",
   "description": "Claude Code style UI for pi: one-line tool groups, syntax-highlighted diffs, an activity spinner, and colors from your terminal theme",
   "keywords": [
     "pi-package",
     "pi-extension",
+    "pi-coding-agent",
     "claude-code",
     "pi",
     "tool-renderer",
@@ -20,17 +21,19 @@
     "ghostty",
     "subagents",
     "spinner",
-    "tui"
+    "tui",
+    "theme",
+    "ui"
   ],
   "license": "MIT",
   "author": "FammasMaz",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FammasMaz/pi-cc-tools.git"
+    "url": "git+https://github.com/FammasMaz/pi-claude-code-ui.git"
   },
-  "homepage": "https://github.com/FammasMaz/pi-cc-tools#readme",
+  "homepage": "https://github.com/FammasMaz/pi-claude-code-ui#readme",
   "bugs": {
-    "url": "https://github.com/FammasMaz/pi-cc-tools/issues"
+    "url": "https://github.com/FammasMaz/pi-claude-code-ui/issues"
   },
   "files": [
     "extensions/index.ts",
@@ -41,9 +44,11 @@
     "extensions/bash-intent.ts",
     "extensions/theme-colors.ts",
     "extensions/terminal-theme.ts",
+    "extensions/tool-details.ts",
     "config/config.example.json",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node scripts/run-tests.mjs",
@@ -65,6 +70,8 @@
     "@sinclair/typebox": "*"
   },
   "pi": {
+    "video": "https://github.com/FammasMaz/pi-claude-code-ui/raw/master/docs/media/demo.mp4",
+    "image": "https://raw.githubusercontent.com/FammasMaz/pi-claude-code-ui/master/docs/media/cover.png",
     "extensions": [
       "./extensions/index.ts",
       "./extensions/spinner.ts"
