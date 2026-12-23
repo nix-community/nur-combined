@@ -21,7 +21,7 @@
 
 let
   pname = "hammerpro";
-  version = "2.5.2";
+  version = "2.5.3";
 
   runtimeLibs = [
     stdenv.cc.cc.lib
@@ -55,10 +55,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "oracleidt";
     repo = "hammerpro";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-VNDAmadz1OFQ60IMqitNA3iXuqhEkrsoHhEw7nM4ts8=";
+    hash = "sha256-qeINE5yELw8O/LpD7ysdXSQCIGXusdFtPGkGvrakoW0=";
   };
 
-  cargoHash = "sha256-Pt4msWD8rgncI1aqcgpOndsRHRcsZVHjSSuPOvupg2g=";
+  cargoHash = "sha256-D8CDwcrmuGJV3BRp+cgGVj9LQBut2rkjQ9HaohIMM2c=";
   cargoBuildFlags = [ "--package" "hammerpro" ];
   # The upstream suite contains Windows-only and Windows-path assumptions.
   doCheck = false;
