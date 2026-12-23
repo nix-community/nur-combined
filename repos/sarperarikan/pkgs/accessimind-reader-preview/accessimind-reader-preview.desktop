@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AccessiMind Reader Preview
+GenericName=Screen reader
+GenericName[tr]=Ekran okuyucu
+Exec=accessimind-reader-preview
+Icon=preferences-desktop-accessibility
+Terminal=false
+Categories=Utility;Accessibility;
