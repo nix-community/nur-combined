@@ -19,6 +19,21 @@ pub(crate) struct Pixels {
     method: &'static str,
 }
 
+impl Pixels {
+    fn values<'a>(&'a self, indices: &'a [usize], columns: bool) -> impl Iterator<Item = u8> + 'a {
+        (0..self.width * self.height).flat_map(move |index| {
+            let pixel = if columns {
+                index % self.height * self.width + index / self.height
+            } else {
+                index
+            };
+            indices
+                .iter()
+                .map(move |&channel| self.data[pixel * self.channels.len() + channel])
+        })
+    }
+}
+
 pub(crate) fn read(kind: image::Kind, bytes: &[u8]) -> Result<Option<Carrier>, Problem> {
     match kind {
         image::Kind::Png => Ok(Some(Carrier::Pixels(png_pixels(bytes)?))),
@@ -219,7 +234,6 @@ fn jpeg_coefficients(bytes: &[u8]) -> Result<Carrier, Problem> {
 pub(crate) struct View<'a> {
     pub info: StegoInfo,
     pub bytes: &'a [u8],
-    pub matches: Vec<(usize, Payload)>,
     pub text: Option<(usize, String)>,
 }
 
@@ -229,7 +243,6 @@ pub(crate) fn views(
 ) -> Result<(), Problem> {
     let mut projections = Projections {
         visit,
-        prefix: Vec::new(),
         packed: Vec::new(),
         aligned: Vec::new(),
     };
@@ -262,19 +275,8 @@ pub(crate) fn views(
                 for column_major in [false, true] {
                     let order = if column_major { "columns" } else { "rows" };
                     projections.planes(raster.method, channels, order, |info, limit, dest| {
-                        let pixels = (0..raster.width * raster.height).map(|index| {
-                            if column_major {
-                                index % raster.height * raster.width + index / raster.height
-                            } else {
-                                index
-                            }
-                        });
-                        let values = pixels.flat_map(|pixel| {
-                            indices.iter().map(move |&channel| {
-                                raster.data[pixel * raster.channels.len() + channel]
-                            })
-                        });
-                        pack(values, info, limit, dest);
+                        let values = raster.values(&indices, column_major);
+                        pack(values, info, limit, dest)
                     })?;
                 }
             }
@@ -298,7 +300,6 @@ pub(crate) fn views(
 
 struct Projections<F> {
     visit: F,
-    prefix: Vec<u8>,
     packed: Vec<u8>,
     aligned: Vec<u8>,
 }
@@ -307,39 +308,22 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
     fn project(
         &mut self,
         mut info: StegoInfo,
-        mut generate: impl FnMut(usize, &mut Vec<u8>),
+        mut generate: impl FnMut(usize, &mut Vec<u8>) -> usize,
     ) -> Result<(), Problem> {
-        const PREFIX: usize = 101;
-        generate(PREFIX, &mut self.prefix);
-        generate(1024 * 1024, &mut self.packed);
-        let mut generated = false;
+        let bits = generate(usize::MAX, &mut self.packed);
         for shift in 0..8 {
             info.skip_bits = shift;
-            let head = if shift == 0 {
-                &self.prefix
+            let bytes = if shift == 0 {
+                &self.packed
             } else {
-                align(&self.prefix, shift, info.lsb_first, &mut self.aligned);
+                align(&self.packed, shift, info.lsb_first, &mut self.aligned);
                 &self.aligned
             };
-            let matches = signatures(head);
-            let text = text_hint(head);
-            let bytes = {
-                if !generated && !matches.is_empty() && self.prefix.len() >= PREFIX {
-                    generate(usize::MAX, &mut self.packed);
-                    generated = true;
-                }
-                if shift == 0 {
-                    &self.packed
-                } else {
-                    align(&self.packed, shift, info.lsb_first, &mut self.aligned);
-                    &self.aligned
-                }
-            };
+            let bytes = &bytes[..bits.saturating_sub(usize::from(shift)) / 8];
             (self.visit)(View {
                 info,
                 bytes,
-                matches,
-                text,
+                text: text_hint(bytes),
             })?;
         }
         Ok(())
@@ -350,7 +334,7 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
         method: &'static str,
         channels: &'static str,
         order: &'static str,
-        mut generate: impl FnMut(StegoInfo, usize, &mut Vec<u8>),
+        mut generate: impl FnMut(StegoInfo, usize, &mut Vec<u8>) -> usize,
     ) -> Result<(), Problem> {
         for (plane, bits) in [(0, 1), (1, 1), (0, 2)] {
             for lsb in [false, true] {
@@ -367,9 +351,7 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
             "jpeg-nonzero-ac-lsb",
             channels,
             order,
-            |info, limit, dest| {
-                pack(samples.iter().copied(), info, limit, dest);
-            },
+            |info, limit, dest| pack(samples.iter().copied(), info, limit, dest),
         )?;
         if samples.len() >= 128 {
             for lsb in [false, true] {
@@ -377,13 +359,13 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
                     StegoInfo::new("jpeg-ac-magnitude-at-least-two", channels, order, 0, 1, lsb);
                 self.project(info, |limit, dest| {
                     let values = samples.iter().copied().filter(|sample| sample & 0x40 != 0);
-                    pack(values, info, limit, dest);
+                    pack(values, info, limit, dest)
                 })?;
                 let info =
                     StegoInfo::new("jpeg-nonzero-ac-signed-parity", channels, order, 0, 1, lsb);
                 self.project(info, |limit, dest| {
                     let values = samples.iter().map(|sample| (sample & 1) ^ (sample >> 7));
-                    pack(values, info, limit, dest);
+                    pack(values, info, limit, dest)
                 })?;
             }
         }
@@ -391,7 +373,7 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
     }
 }
 
-fn align(bytes: &[u8], shift: u8, lsb: bool, output: &mut Vec<u8>) {
+pub(crate) fn align(bytes: &[u8], shift: u8, lsb: bool, output: &mut Vec<u8>) {
     output.clear();
     output.extend(bytes.windows(2).map(|pair| {
         if lsb {
@@ -402,7 +384,12 @@ fn align(bytes: &[u8], shift: u8, lsb: bool, output: &mut Vec<u8>) {
     }));
 }
 
-fn pack(values: impl Iterator<Item = u8>, info: StegoInfo, limit: usize, output: &mut Vec<u8>) {
+fn pack(
+    values: impl Iterator<Item = u8>,
+    info: StegoInfo,
+    limit: usize,
+    output: &mut Vec<u8>,
+) -> usize {
     output.clear();
     let bits = info.bits_per_sample;
     let mut byte = 0;
@@ -422,6 +409,15 @@ fn pack(values: impl Iterator<Item = u8>, info: StegoInfo, limit: usize, output:
             used = 0;
         }
     }
+    let bit_count = output.len() * 8 + usize::from(used);
+    if used != 0 {
+        output.push(if info.lsb_first {
+            byte
+        } else {
+            byte << (8 - used)
+        });
+    }
+    bit_count
 }
 
 #[derive(Clone, Copy)]
@@ -447,38 +443,52 @@ impl Payload {
 }
 
 pub(crate) fn signatures(bytes: &[u8]) -> Vec<(usize, Payload)> {
-    let mut result = Vec::new();
-    for offset in 0..bytes.len().min(HEADER_SEARCH) {
-        let input = &bytes[offset..];
-        if input.starts_with(zip::LOCAL) {
-            result.push((offset, Payload::Zip));
-        } else if input.starts_with(archive::SEVEN) {
-            result.push((offset, Payload::Archive { seven: true }));
-        } else if input.starts_with(archive::RAR) {
-            result.push((offset, Payload::Archive { seven: false }));
-        } else if input.starts_with(scan::GZIP) {
-            result.push((offset, Payload::Gzip));
-        } else if offset == 0
-            && input.get(..4).is_some_and(|prefix| {
-                crate::zlib_prefix(prefix.try_into().unwrap()) && prefix[1] & 32 == 0
-            })
-        {
-            result.push((offset, Payload::Zlib));
-        }
-        for signature in image::SIGNATURES {
-            if signature.kind.damaged() {
-                continue;
-            }
-            let length = signature.before + signature.lookahead;
-            if let Some(header) = input.get(..length)
-                && header[signature.before..].starts_with(signature.bytes)
-                && signature.plausible(header)
-            {
-                result.push((offset, Payload::Image(signature.kind)));
-            }
-        }
-    }
-    result
+    stream_signatures(bytes, HEADER_SEARCH).collect()
+}
+
+pub(crate) fn stream_signatures(
+    bytes: &[u8],
+    start_limit: usize,
+) -> impl Iterator<Item = (usize, Payload)> + '_ {
+    const MARKERS: &[(&[u8], Payload)] = &[
+        (zip::LOCAL, Payload::Zip),
+        (archive::SEVEN, Payload::Archive { seven: true }),
+        (archive::RAR, Payload::Archive { seven: false }),
+        (scan::GZIP, Payload::Gzip),
+    ];
+    let prefix = move |length: usize| &bytes[..bytes.len().min(start_limit.saturating_add(length))];
+    let zlib = bytes
+        .get(..4)
+        .filter(|head| {
+            start_limit != 0 && crate::zlib_prefix((*head).try_into().unwrap()) && head[1] & 32 == 0
+        })
+        .map(|_| (0, Payload::Zlib));
+    zlib.into_iter()
+        .chain(MARKERS.iter().flat_map(move |&(magic, kind)| {
+            memchr::memmem::find_iter(prefix(magic.len()), magic)
+                .take_while(move |&offset| offset < start_limit)
+                .map(move |offset| (offset, kind))
+        }))
+        .chain(
+            image::SIGNATURES
+                .iter()
+                .filter(|signature| !signature.kind.damaged())
+                .flat_map(move |signature| {
+                    memchr::memmem::find_iter(
+                        prefix(signature.before + signature.bytes.len()),
+                        signature.bytes,
+                    )
+                    .filter_map(move |marker| {
+                        let offset = marker.checked_sub(signature.before)?;
+                        let end = offset + signature.before + signature.lookahead;
+                        (offset < start_limit
+                            && bytes
+                                .get(offset..end)
+                                .is_some_and(|head| signature.plausible(head)))
+                        .then_some((offset, Payload::Image(signature.kind)))
+                    })
+                }),
+        )
 }
 
 pub(crate) fn charge_view(budget: &mut Budget, view: &[u8]) -> Result<(), Problem> {
@@ -544,4 +554,212 @@ pub(crate) fn braced_token(view: &[u8]) -> Option<std::ops::Range<usize>> {
         }
     }
     None
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LsbRecipe {
+    pub method: Option<String>,
+    pub channels: String,
+    pub order: String,
+    pub bit_plane: u8,
+    #[serde(default = "one")]
+    pub bits_per_sample: u8,
+    #[serde(default)]
+    pub lsb_first: bool,
+    #[serde(default)]
+    pub skip_bits: u8,
+    #[serde(default)]
+    pub derived_offset: usize,
+    pub derived_length: Option<usize>,
+    #[serde(default)]
+    pub save_plane: bool,
+}
+
+fn one() -> u8 {
+    1
+}
+
+impl LsbRecipe {
+    pub fn validate(&self) -> std::io::Result<()> {
+        if channel_group(&self.channels).is_none()
+            || !matches!(self.order.as_str(), "rows" | "columns")
+            || !matches!(self.bits_per_sample, 1 | 2 | 4)
+            || self.bit_plane > 8 - self.bits_per_sample
+            || self.skip_bits > 7
+            || self.derived_length == Some(0)
+            || self.derived_length.is_none() && self.derived_offset != 0
+            || self.save_plane && (self.channels.len() != 1 || self.bits_per_sample != 1)
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid LSB recipe",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn channel_group(channels: &str) -> Option<&'static str> {
+    ["R", "G", "B", "A", "Y", "I", "RGB", "BGR", "RGBA", "YA"]
+        .into_iter()
+        .find(|&group| group == channels)
+}
+
+impl crate::Engine<'_> {
+    pub(crate) fn apply_lsb_recipe(
+        &mut self,
+        input: &mut std::fs::File,
+        size: u64,
+        recipe: &LsbRecipe,
+        binwalk: bool,
+    ) -> std::io::Result<()> {
+        use crate::{Finding, Span};
+        if size > 32 * 1024 * 1024 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "LSB recipe image exceeds 32 MiB",
+            ));
+        }
+        let span = Span {
+            offset: 0,
+            length: size,
+        };
+        let response = (|| {
+            if self.report.limits.max_depth == 0 {
+                return Err(Problem::Limited("recursion depth budget"));
+            }
+            let bytes = archive::archive_bytes(input, span, &mut self.budget)?;
+            let raster = match bytes.as_slice() {
+                bytes if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => png_pixels(bytes)?,
+                bytes if bytes.starts_with(b"BM") => bmp_pixels(bytes)?,
+                _ => return Err(invalid("LSB recipes require a PNG or BMP carrier")),
+            };
+            if recipe
+                .method
+                .as_deref()
+                .is_some_and(|method| method != raster.method)
+            {
+                return Err(invalid("LSB recipe method does not match the carrier"));
+            }
+            let channels = channel_group(&recipe.channels).unwrap();
+            let indices: Vec<_> = channels
+                .bytes()
+                .map(|channel| {
+                    raster
+                        .channels
+                        .bytes()
+                        .position(|c| c == channel)
+                        .ok_or_else(|| invalid("selected channel is absent from the carrier"))
+                })
+                .collect::<Result<_, _>>()?;
+            let order = if recipe.order == "columns" {
+                "columns"
+            } else {
+                "rows"
+            };
+            let mut transform = StegoInfo::new(
+                raster.method,
+                channels,
+                order,
+                recipe.bit_plane,
+                recipe.bits_per_sample,
+                recipe.lsb_first,
+            );
+            transform.skip_bits = recipe.skip_bits;
+            let sample_count = raster.width * raster.height * indices.len();
+            self.budget.scan_left = self
+                .budget
+                .scan_left
+                .checked_sub(sample_count as u64)
+                .ok_or(Problem::Limited("LSB recipe sample budget"))?;
+            self.budget.check_time()?;
+            let mut stream = Vec::new();
+            let bits = pack(
+                raster.values(&indices, order == "columns"),
+                transform,
+                usize::MAX,
+                &mut stream,
+            );
+            if transform.skip_bits != 0 {
+                let mut aligned = Vec::new();
+                align(
+                    &stream,
+                    transform.skip_bits,
+                    transform.lsb_first,
+                    &mut aligned,
+                );
+                stream = aligned;
+            }
+            stream.truncate(bits.saturating_sub(usize::from(transform.skip_bits)) / 8);
+            if let Some(length) = recipe.derived_length {
+                let slice = recipe
+                    .derived_offset
+                    .checked_add(length)
+                    .and_then(|end| stream.get(recipe.derived_offset..end))
+                    .ok_or_else(|| invalid("LSB recipe byte range exceeds the derived stream"))?;
+                let extension = if std::str::from_utf8(slice).is_ok_and(|text| {
+                    text.chars()
+                        .all(|c| !c.is_control() || matches!(c, '\t' | '\r' | '\n'))
+                }) {
+                    "txt"
+                } else {
+                    "bin"
+                };
+                transform.derived_offset = Some(recipe.derived_offset);
+                transform.derived_length = Some(length);
+                let mut finding = Finding::new(0, "lsb-recipe", 0);
+                finding.span = Some(span);
+                finding.stego = Some(transform);
+                finding.output = Some(self.emit_bytes(0, slice, extension)?);
+                self.report.findings.push(finding);
+            } else {
+                self.carve_lsb_stream(
+                    0,
+                    span,
+                    &stream,
+                    transform,
+                    &mut std::collections::HashSet::new(),
+                )?;
+            }
+            if recipe.save_plane {
+                let samples: Vec<_> = raster
+                    .values(&indices, false)
+                    .map(|value| 255 * ((value >> recipe.bit_plane) & 1))
+                    .collect();
+                let mut plane = Vec::new();
+                let mut encoder =
+                    png::Encoder::new(&mut plane, raster.width as u32, raster.height as u32);
+                encoder.set_color(png::ColorType::Grayscale);
+                encoder.set_depth(png::BitDepth::Eight);
+                encoder
+                    .write_header()
+                    .and_then(|mut writer| writer.write_image_data(&samples))
+                    .map_err(|error| invalid(error.to_string()))?;
+                let mut finding = Finding::new(0, "lsb-plane", 0);
+                finding.span = Some(span);
+                finding.stego = Some(StegoInfo::new(
+                    raster.method,
+                    channels,
+                    "rows",
+                    recipe.bit_plane,
+                    1,
+                    false,
+                ));
+                finding.output = Some(self.emit_bytes(0, &plane, "png")?);
+                self.report.findings.push(finding);
+            }
+            if binwalk {
+                self.inspect_binwalk(&stream, Some((span, transform)))?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = response {
+            let mut finding = Finding::new(0, "lsb-recipe", 0);
+            finding.span = Some(span);
+            finding.failed(error)?;
+            self.report.findings.push(finding);
+        }
+        Ok(())
+    }
 }

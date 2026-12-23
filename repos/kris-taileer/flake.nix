@@ -20,7 +20,7 @@
           unpaxer = pkgs.callPackage ./packaging/nix/unpaxer.nix {
             src = self;
             version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package.version;
-            cargoHash = "sha256-a7Y0NAVfKGrLhb6f5SgVzWIUA+frD3ycbtuaPN/dC08=";
+            cargoHash = "sha256-zzWUxAcC446uOK3XXSpdMDHH5NfNX07GepXdlP6R71Q=";
           };
         in
         {
@@ -51,6 +51,7 @@
               pkgs.rustc
               pkgs.go
               pkgs.pkg-config
+              pkgs.binwalk
               (pkgs.python3.withPackages (ps: [
                 ps.numpy
                 ps.pillow

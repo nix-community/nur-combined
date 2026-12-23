@@ -13,10 +13,12 @@ import (
 )
 
 type recipe struct {
-	SchemaVersion int          `json:"schema_version"`
-	Stego         bool         `json:"stego,omitempty"`
-	Observations  []prediction `json:"observations"`
-	Steps         []recipeStep `json:"steps"`
+	SchemaVersion   int               `json:"schema_version"`
+	Binwalk         bool              `json:"binwalk,omitempty"`
+	BinwalkFindings []json.RawMessage `json:"binwalk_findings,omitempty"`
+	Stego           bool              `json:"stego,omitempty"`
+	Observations    []prediction      `json:"observations"`
+	Steps           []recipeStep      `json:"steps"`
 }
 
 type prediction struct {
@@ -32,8 +34,8 @@ type recipeStep struct {
 	Layers    []json.RawMessage `json:"layers,omitempty"`
 }
 
-func planExtraction(ctx context.Context, engine, input string, maxBytes uint64, stego bool) (recipe, error) {
-	plan := recipe{SchemaVersion: 1, Stego: stego, Steps: make([]recipeStep, 0, 1)}
+func planExtraction(ctx context.Context, engine, input string, maxBytes uint64, scan nativeOptions) (recipe, error) {
+	plan := recipe{SchemaVersion: 1, Stego: scan.stego, Binwalk: scan.binwalk, Steps: make([]recipeStep, 0, 1)}
 	format, err := mimetype.DetectFile(input)
 	mime := ""
 	if err != nil {
@@ -65,7 +67,7 @@ func planExtraction(ctx context.Context, engine, input string, maxBytes uint64, 
 	}
 	plan.Observations = append(plan.Observations, stream)
 
-	layers, native := predictNative(ctx, engine, input, maxBytes, stego)
+	layers, native := predictNative(ctx, engine, input, maxBytes, scan, &plan.BinwalkFindings)
 	plan.Observations = append(plan.Observations, native)
 	if err := ctx.Err(); err != nil {
 		return recipe{}, err
@@ -105,14 +107,14 @@ func predictSevenZip(ctx context.Context, input string, maxBytes uint64) predict
 	return prediction{"sevenzip", "matched", fmt.Sprintf("archive header validated with %d regular members", len(artifacts))}
 }
 
-func predictNative(ctx context.Context, engine, input string, maxBytes uint64, stego bool) ([]json.RawMessage, prediction) {
+func predictNative(ctx context.Context, engine, input string, maxBytes uint64, scan nativeOptions, binwalk *[]json.RawMessage) ([]json.RawMessage, prediction) {
 	scratch, err := os.MkdirTemp("", "unpaxer-plan-*")
 	if err != nil {
 		return nil, prediction{"native", "error", err.Error()}
 	}
 	defer os.RemoveAll(scratch)
 	output := filepath.Join(scratch, "probe")
-	if err := nativeCommand(ctx, engine, input, output, maxBytes, stego).Run(); err != nil {
+	if err := nativeCommand(ctx, engine, input, output, maxBytes, scan).Run(); err != nil {
 		return nil, prediction{"native", "error", err.Error()}
 	}
 	report, err := os.Open(filepath.Join(output, "report.json"))
@@ -130,11 +132,15 @@ func predictNative(ctx context.Context, engine, input string, maxBytes uint64, s
 	verified := 0
 	for _, raw := range result.Findings {
 		var finding struct {
+			Format string `json:"format"`
 			Status string `json:"status"`
 			Output *int   `json:"output"`
 		}
 		if err := json.Unmarshal(raw, &finding); err != nil {
 			return nil, prediction{"native", "error", err.Error()}
+		}
+		if scan.binwalk && finding.Format == "binwalk" {
+			*binwalk = append(*binwalk, raw)
 		}
 		if finding.Output == nil {
 			continue
@@ -142,7 +148,7 @@ func predictNative(ctx context.Context, engine, input string, maxBytes uint64, s
 		if finding.Status == "complete" {
 			verified++
 		}
-		if finding.Status == "complete" || (stego && finding.Status == "heuristic") {
+		if finding.Status == "complete" || (scan.stego && finding.Status == "heuristic") {
 			layers = append(layers, raw)
 		}
 	}

@@ -121,3 +121,27 @@ Candidate transcripts are saved as text and marked `heuristic` in reports and ex
 With `--stego`, text carving searches overlapping input windows and derived image/audio bytes for JSON objects and arrays, XML documents, HTTP(S) URLs, structured tokens, and canonical Base64 or hex with recognizable decoded contents. Outputs use the detected extension. Reports include source ranges and derived byte offsets and lengths where available. Content hashes prevent duplicate files.
 
 Text candidates are heuristic. Ordinary readable prefixes remain report hints. Image projections examine up to 1 MiB of derived bytes for text, with at most 16 distinct text outputs per carrier. File carving uses 1 MiB windows with 64 KiB overlap and the existing scan, candidate and time budgets. Encoded strings and embedded documents are bounded to 64 KiB and URLs to 4 KiB. Short structured tokens away from the beginning of a projection require at least 16 characters.
+
+### Replay an LSB recipe
+
+Use `unpaxer --lsb-recipe robot-lsb.json stiker.png -o result` with a PNG or BMP carrier. The recipe can use the `stego` object from an applicable finding. For example, save this as `robot-lsb.json`.
+
+```json
+{
+  "channels": "B",
+  "order": "rows",
+  "bit_plane": 0,
+  "bits_per_sample": 1,
+  "lsb_first": false,
+  "skip_bits": 0,
+  "derived_offset": 0,
+  "derived_length": 25,
+  "save_plane": true
+}
+```
+
+The optional plane export writes one grayscale PNG from a single channel and bit. Its pixels stay in their original positions. The byte range is measured after skipping the initial bits and packing the stream. Omit the range to carve structurally validated files from the selected stream instead. Automatic `--stego` also scans the full generated image and PCM LSB streams for supported binary signatures, subject to the input, scan, candidate and time budgets. The image text scan still uses the first 1 MiB per projection.
+
+### Binwalk observations
+
+Nix and NUR include Binwalk. With [Binwalk 3](https://github.com/ReFirmLabs/binwalk) on PATH, use `unpaxer --binwalk input -o result` or `unpaxer-bridge plan -binwalk input`. A selected LSB recipe also sends its derived stream to Binwalk. UNpaXer runs Binwalk in signature mode on up to 8 MiB per scan and records observations in `report.json`. The bridge includes them in `binwalk_findings`. Native extraction uses its own format validation and output budgets.

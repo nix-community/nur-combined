@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
-use unpaxer::{Limits, Options, Report, Status, run_with_stego};
+use unpaxer::{AnalysisOptions, Limits, Options, Report, Status, run_analysis};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -41,6 +41,20 @@ struct Args {
         help = "Search bit planes, image text, spectrograms and Morse signals"
     )]
     stego: bool,
+
+    #[arg(
+        long,
+        conflicts_with = "stego",
+        help = "Apply a JSON pixel LSB recipe to a PNG or BMP"
+    )]
+    lsb_recipe: Option<PathBuf>,
+
+    #[arg(
+        long,
+        conflicts_with = "native_only",
+        help = "Include Binwalk 3 signature observations"
+    )]
+    binwalk: bool,
 
     #[arg(long, default_value_t = Limits::default().max_depth, help = "Maximum number of transformations from the original input")]
     max_depth: usize,
@@ -118,14 +132,33 @@ fn execute(args: Args) -> io::Result<()> {
                 .max(size.div_ceil(16 * MIB).saturating_mul(2))
         }),
     };
-    let report = run_with_stego(
+    let recipe = args
+        .lsb_recipe
+        .map(|path| {
+            use std::io::Read;
+            let mut bytes = Vec::new();
+            fs::File::open(path)?.take(8193).read_to_end(&mut bytes)?;
+            if bytes.len() > 8192 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "LSB recipe exceeds 8 KiB",
+                ));
+            }
+            serde_json::from_slice(&bytes).map_err(io::Error::other)
+        })
+        .transpose()?;
+    let report = run_analysis(
         &args.input,
         &args.output,
         limits,
         Options {
             native_only: args.native_only,
         },
-        args.stego,
+        AnalysisOptions {
+            stego: args.stego,
+            lsb_recipe: recipe.as_ref(),
+            binwalk: args.binwalk,
+        },
     )?;
     let mut stdout = io::BufWriter::new(io::stdout().lock());
     if args.json {

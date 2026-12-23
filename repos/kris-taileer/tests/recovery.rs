@@ -3855,3 +3855,62 @@ fn carves_text_formats_at_nonzero_offsets() {
     );
     assert_eq!(artifact(&work, &report, hit.output.unwrap()), json);
 }
+
+#[test]
+fn carves_deep_lsb_payloads_and_ignores_invalid_signatures() {
+    let stream = gzip(b"embedded content past the initial search window");
+    let offset = 4098;
+    let mut hidden = vec![0; offset];
+    hidden[257..264].copy_from_slice(b"\x1f\x8b\x08\xffbad");
+    hidden.extend(&stream);
+    hidden.extend([0; 31]);
+    let (work, report) = analyze_stego(&lsb_png_after(3, &hidden));
+    let payloads: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|finding| finding.format == "stego-payload")
+        .collect();
+    assert_eq!(payloads.len(), 1);
+    let payload = payloads[0];
+    let lsb = payload.stego.unwrap();
+    assert_eq!(lsb.derived_offset, Some(offset));
+    assert_eq!(lsb.derived_length, Some(stream.len()));
+    assert_eq!(lsb.skip_bits, 3);
+    assert_eq!(artifact(&work, &report, payload.output.unwrap()), stream);
+    assert_eq!(report.artifacts.len(), 3);
+}
+
+#[test]
+fn lsb_recipe_exports_exact_bytes_and_selected_plane() {
+    let work = tempfile::tempdir().unwrap();
+    let input = work.path().join("carrier.png");
+    let recipe = work.path().join("recipe.json");
+    let output = work.path().join("out");
+    let bytes = b"\x00\xfd\x86\xc3\x11";
+    fs::write(&input, lsb_png_after(4, bytes)).unwrap();
+    fs::write(&recipe, br#"{"channels":"R","order":"rows","bit_plane":0,"skip_bits":4,"derived_length":5,"save_plane":true}"#).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_unpaxer"))
+        .args(["--native-only", "--lsb-recipe"])
+        .arg(&recipe)
+        .arg(&input)
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    assert_eq!(fs::read(output.join("000001.bin")).unwrap(), bytes);
+    let plane = fs::read(output.join("000002.png")).unwrap();
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(plane))
+        .read_info()
+        .unwrap();
+    let mut pixels = vec![0; decoder.output_buffer_size().unwrap()];
+    assert_eq!(
+        decoder.next_frame(&mut pixels).unwrap().color_type,
+        png::ColorType::Grayscale
+    );
+    assert_eq!(&pixels[..4], &[0; 4]);
+    for (i, &pixel) in pixels[4..44].iter().enumerate() {
+        assert_eq!(pixel, 255 * ((bytes[i / 8] >> (7 - i % 8)) & 1));
+    }
+    assert_eq!(fs::read_dir(output).unwrap().count(), 3);
+}

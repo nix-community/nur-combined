@@ -14,6 +14,7 @@
   python3,
   tesseract5,
   dejavu_fonts,
+  binwalk,
 }:
 
 let
@@ -46,7 +47,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
     wrapProgram "$out/bin/unpaxer" \
       --set UNPAXER_PYTHON "${python}/bin/python3" \
       --set UNPAXER_OCR_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono-Bold.ttf" \
-      --prefix PATH : ${lib.makeBinPath [ tesseract ]}
+      --prefix PATH : ${
+        lib.makeBinPath [
+          tesseract
+          binwalk
+        ]
+      }
   '';
 
   nativeInstallCheckInputs = [ versionCheckHook ];

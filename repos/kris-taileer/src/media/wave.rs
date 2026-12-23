@@ -191,7 +191,7 @@ impl Engine<'_> {
                             self.report.findings.push(finding);
                         }
                     }
-                    for (offset, kind) in stego::signatures(&packed) {
+                    for (offset, kind) in stego::stream_signatures(&packed, packed.len()) {
                         self.budget.charge_candidate()?;
                         match self.validate_stego(&packed[offset..], kind) {
                             Ok((length, extension)) => self.publish_wave_lsb(
@@ -250,6 +250,7 @@ impl Engine<'_> {
             let mut transform =
                 StegoInfo::new("pcm-sample-lsb", selection, "frame-order", 0, 1, lsb_first);
             transform.derived_offset = Some(offset);
+            transform.derived_length = Some(bytes.len());
             finding.stego = Some(transform);
             finding.evidence.push(evidence);
             self.report.findings.push(finding);

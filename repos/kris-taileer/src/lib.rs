@@ -1,4 +1,5 @@
 mod archive;
+mod binwalk;
 mod codec;
 mod compound;
 mod disk;
@@ -50,6 +51,7 @@ pub use report::{
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+pub use stego::LsbRecipe;
 pub use upx_pe::{UpxHeader, UpxPayload, UpxPeSection};
 pub use upx_rebuild::PeFixups;
 pub use wrp::{WrpLayer, WrpMetadata};
@@ -240,6 +242,41 @@ pub fn run_with_stego(
     options: Options,
     stego_analysis: bool,
 ) -> io::Result<Report> {
+    run_analysis(
+        input_path,
+        directory,
+        limits,
+        options,
+        AnalysisOptions {
+            stego: stego_analysis,
+            ..AnalysisOptions::default()
+        },
+    )
+}
+
+#[derive(Default)]
+pub struct AnalysisOptions<'a> {
+    pub stego: bool,
+    pub lsb_recipe: Option<&'a LsbRecipe>,
+    pub binwalk: bool,
+}
+
+pub fn run_analysis(
+    input_path: &Path,
+    directory: &Path,
+    limits: Limits,
+    options: Options,
+    analysis: AnalysisOptions<'_>,
+) -> io::Result<Report> {
+    if let Some(recipe) = analysis.lsb_recipe {
+        recipe.validate()?;
+    }
+    if options.native_only && analysis.binwalk {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "binwalk requires external tool access",
+        ));
+    }
     if !fs::metadata(input_path)?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -267,7 +304,7 @@ pub fn run_with_stego(
             engine_version: env!("CARGO_PKG_VERSION"),
             limits,
             options,
-            stego_analysis,
+            stego_analysis: analysis.stego,
             artifacts: vec![Artifact {
                 id: 0,
                 path: None,
@@ -287,6 +324,12 @@ pub fn run_with_stego(
         visual_calls: 0,
     };
     engine.analyze(0, &mut input)?;
+    if let Some(recipe) = analysis.lsb_recipe {
+        engine.apply_lsb_recipe(&mut input, size, recipe, analysis.binwalk)?;
+    }
+    if analysis.binwalk {
+        engine.binwalk_input(&mut input, size)?;
+    }
 
     let mut id = 1;
     while id < engine.report.artifacts.len() {
@@ -1709,17 +1752,15 @@ impl Engine<'_> {
             let mut best_text: Option<(usize, String, StegoInfo)> = None;
             let mut tokens = std::collections::HashSet::new();
             let mut emitted = std::collections::HashSet::new();
-            let mut hints = std::collections::HashSet::new();
             stego::views(
                 &carrier,
                 |stego::View {
                      info: mut transform,
                      bytes: view,
-                     matches,
                      text,
                  }| {
                     stego::charge_view(&mut self.budget, view)?;
-                    for hit in text_layers::find_text(view) {
+                    for hit in text_layers::find_text(&view[..view.len().min(1024 * 1024)]) {
                         if tokens.contains(&hit.bytes) {
                             continue;
                         }
@@ -1747,47 +1788,7 @@ impl Engine<'_> {
                             .push("bounded text format recognized in derived sample bytes");
                         self.report.findings.push(finding);
                     }
-                    for (offset, payload) in matches {
-                        self.budget.charge_candidate()?;
-                        let candidate = &view[offset..];
-                        match self.validate_stego(candidate, payload) {
-                            Ok((length, extension)) => {
-                                let output =
-                                    self.emit_bytes(id, &candidate[..length], extension)?;
-                                if emitted.insert(output) {
-                                    transform.derived_offset = Some(offset);
-                                    let mut finding =
-                                        Finding::new(id, "stego-payload", span.offset);
-                                    finding.span = Some(span);
-                                    finding.name = Some(payload.name().into());
-                                    finding.output = Some(output);
-                                    finding.stego = Some(transform);
-                                    finding.evidence.push(
-                                        "payload structure validated in derived sample bytes",
-                                    );
-                                    self.report.findings.push(finding);
-                                }
-                            }
-                            Err(Problem::Invalid(_) | Problem::Unsupported(_))
-                                if offset == 0
-                                    && !matches!(payload, stego::Payload::Zlib)
-                                    && hints.len() < 8
-                                    && hints.insert(payload.name().to_string()) =>
-                            {
-                                transform.derived_offset = Some(offset);
-                                let mut finding = self.stego_hint(id, span, transform);
-                                finding.name = Some(payload.name().into());
-                                finding.detail = Some(
-                                    "signature in derived bytes without a validated payload".into(),
-                                );
-                                self.report.findings.push(finding);
-                            }
-                            Err(Problem::Invalid(_) | Problem::Unsupported(_)) => (),
-                            Err(Problem::Io(error))
-                                if error.kind() == io::ErrorKind::UnexpectedEof => {}
-                            Err(error) => return Err(error),
-                        }
-                    }
+                    self.carve_lsb_stream(id, span, view, transform, &mut emitted)?;
                     if let Some((score, text)) = text
                         && best_text.as_ref().is_none_or(|(best, _, _)| score > *best)
                     {
@@ -1838,14 +1839,57 @@ impl Engine<'_> {
         finding
     }
 
+    fn carve_lsb_stream(
+        &mut self,
+        id: usize,
+        span: Span,
+        view: &[u8],
+        mut transform: StegoInfo,
+        emitted: &mut std::collections::HashSet<usize>,
+    ) -> Result<(), Problem> {
+        for (offset, payload) in stego::stream_signatures(view, view.len()) {
+            self.budget.charge_candidate()?;
+            let candidate = &view[offset..];
+            let (length, extension) = match self.validate_stego(candidate, payload) {
+                Ok(result) => result,
+                Err(Problem::Invalid(_) | Problem::Unsupported(_)) => continue,
+                Err(Problem::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof => continue,
+                Err(error) => return Err(error),
+            };
+            let output = self.emit_bytes(id, &candidate[..length], extension)?;
+            if emitted.insert(output) {
+                transform.derived_offset = Some(offset);
+                transform.derived_length = Some(length);
+                let mut finding = Finding::new(id, "stego-payload", span.offset);
+                finding.span = Some(span);
+                finding.name = Some(payload.name().into());
+                finding.output = Some(output);
+                finding.stego = Some(transform);
+                finding
+                    .evidence
+                    .push("payload structure validated in derived sample bytes");
+                self.report.findings.push(finding);
+            }
+        }
+        Ok(())
+    }
+
     fn validate_stego(
         &mut self,
         bytes: &[u8],
         payload: stego::Payload,
     ) -> Result<(usize, &'static str), Problem> {
         let mut temporary = tempfile::tempfile_in(self.directory)?;
-        temporary.write_all(bytes)?;
         let length = bytes.len() as u64;
+        self.budget.decoder_left = self
+            .budget
+            .decoder_left
+            .checked_sub(length)
+            .ok_or(Problem::Limited("steganography payload staging budget"))?;
+        for chunk in bytes.chunks(64 * 1024) {
+            self.budget.check_time()?;
+            temporary.write_all(chunk)?;
+        }
         match payload {
             stego::Payload::Image(kind) => {
                 let image = image::probe(&mut temporary, length, 0, kind, &mut self.budget)?

@@ -26,6 +26,11 @@ func main() {
 	}
 }
 
+type nativeOptions struct {
+	stego   bool
+	binwalk bool
+}
+
 func run(args []string) error {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Fprintln(os.Stdout, usage)
@@ -40,13 +45,14 @@ func run(args []string) error {
 	timeout := flags.Duration("timeout", 60*time.Second, "backend time limit")
 	var backend, output, engine string
 	var maxBytes uint64
-	var stego bool
+	var scan nativeOptions
 	if action == "detect" {
 		flags.StringVar(&backend, "backend", "mimetype", "detector: mimetype or file")
 	} else {
 		flags.StringVar(&engine, "engine", "unpaxer", "path or command name of the native unpacker")
 		flags.Uint64Var(&maxBytes, "max-output-bytes", 1<<30, "maximum output bytes")
-		flags.BoolVar(&stego, "stego", false, "enable image and PCM sample analysis in the native engine")
+		flags.BoolVar(&scan.stego, "stego", false, "enable image and PCM sample analysis in the native engine")
+		flags.BoolVar(&scan.binwalk, "binwalk", false, "include Binwalk 3 signature observations")
 	}
 	if action == "unpack" {
 		flags.StringVar(&backend, "backend", "native", "unpacker: auto, native, 7z, or zstd")
@@ -76,7 +82,7 @@ func run(args []string) error {
 	case "detect":
 		return detect(ctx, backend, input)
 	case "plan":
-		plan, err := planExtraction(ctx, engine, input, maxBytes, stego)
+		plan, err := planExtraction(ctx, engine, input, maxBytes, scan)
 		if err != nil {
 			return err
 		}
@@ -86,38 +92,44 @@ func run(args []string) error {
 		return errors.New("unpack requires -output")
 	}
 	if backend != "auto" {
-		return unpack(ctx, backend, engine, input, output, maxBytes, stego)
+		if scan.binwalk && backend != "native" {
+			return errors.New("-binwalk requires the native or auto backend")
+		}
+		return unpack(ctx, backend, engine, input, output, maxBytes, scan)
 	}
 	if _, err := os.Lstat(output); err == nil {
 		return fmt.Errorf("output directory already exists: %s", output)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	plan, err := planExtraction(ctx, engine, input, maxBytes, stego)
+	plan, err := planExtraction(ctx, engine, input, maxBytes, scan)
 	if err != nil {
 		return err
 	}
 	if len(plan.Steps) == 0 {
 		return errors.New("no extraction route found; run plan to inspect probe results")
 	}
-	if err := unpack(ctx, plan.Steps[0].Backend, engine, input, output, maxBytes, stego); err != nil {
+	if err := unpack(ctx, plan.Steps[0].Backend, engine, input, output, maxBytes, scan); err != nil {
 		return err
 	}
 	return writeRecipe(output, plan)
 }
 
-func nativeCommand(ctx context.Context, engine, input, output string, maxBytes uint64, stego bool) *exec.Cmd {
+func nativeCommand(ctx context.Context, engine, input, output string, maxBytes uint64, scan nativeOptions) *exec.Cmd {
 	args := []string{input, "--output", output, "--json", "--max-output-bytes", strconv.FormatUint(maxBytes, 10)}
-	if stego {
+	if scan.stego {
 		args = append(args, "--stego")
+	}
+	if scan.binwalk {
+		args = append(args, "--binwalk")
 	}
 	return exec.CommandContext(ctx, engine, args...)
 }
 
-func unpack(ctx context.Context, backend, engine, input, output string, maxBytes uint64, stego bool) error {
+func unpack(ctx context.Context, backend, engine, input, output string, maxBytes uint64, scan nativeOptions) error {
 	switch backend {
 	case "native":
-		cmd := nativeCommand(ctx, engine, input, output, maxBytes, stego)
+		cmd := nativeCommand(ctx, engine, input, output, maxBytes, scan)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return backendError(ctx, "native", cmd.Run())
