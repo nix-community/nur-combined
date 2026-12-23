@@ -142,22 +142,22 @@
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v5.15.3";
+    version = "v5.15.4";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v5.15.3";
-      hash = "sha256-XJdd1HxQG8vLvFH3cDwJ3I8PNxvynOQ2yfl36agukqE=";
+      tag = "v5.15.4";
+      hash = "sha256-sd0ZL+UFAh3DXg3Se4hC+URW8DT27mmgov60QVveK5E=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v5.15.3";
+    version = "v5.15.4";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v5.15.3";
-      hash = "sha256-Er1PI4btIFgLAj5FEQ7i2vj3jSSDpGy+gL1pEG3tTSM=";
+      tag = "v5.15.4";
+      hash = "sha256-2vlLSO4iIM7enANZDEkaslRb01Q5x62NpXnHi3poQfQ=";
     };
   };
   pinyin2hanzi = {
