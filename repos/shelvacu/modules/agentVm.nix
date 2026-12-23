@@ -31,6 +31,20 @@
       '';
     });
     codex.enable = true;
+    pi-bridged.enable = true;
+    paper-claude-switch.enable = true;
+  };
+
+  systemd.user.services.paper-claude-switch-auto = {
+    description = "switch claude accounts before hitting usage limits";
+    wantedBy = [ "default.target" ];
+    unitConfig.ConditionUser = "agent";
+    serviceConfig = {
+      ExecStart = "${lib.getExe pkgs.paper-claude-switch} --color never auto";
+      # exits until the live login is saved with `paper-claude-switch login`
+      Restart = "always";
+      RestartSec = "5min";
+    };
   };
 
   vacu.git.enable = true;
