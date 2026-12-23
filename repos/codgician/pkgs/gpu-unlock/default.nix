@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "gpu-unlock";
-  version = "1.1.1-unstable-2026-10-26";
+  version = "1.1.1-unstable-2026-12-22";
 
   src = fetchFromGitHub {
     owner = "JustAResearcher";
     repo = "gpu-unlock-ada";
-    rev = "d28c485418c3d9d034cd4bac19200bc33dd3453b";
-    hash = "sha256-+asA7z8uR3dwJROyK8xl2Xe2VvWmVv/vZ8nx/SjB4fk=";
+    rev = "cdeff40e57c578897fe3a76cb39ee7815321b07d";
+    hash = "sha256-CbTJ1sXsKC4Ue28bn61XV7AewDS3ajJdfyHJJhlv9ew=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/kernel/gpu_unlock";
