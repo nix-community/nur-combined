@@ -1471,6 +1471,9 @@
         "qenya": {
             "url": "https://github.com/qenya/nur-packages"
         },
+        "qrcode-ai": {
+            "url": "https://github.com/qrcode-ai-com/nix-packages"
+        },
         "qrzbing": {
             "url": "https://github.com/qrzbing/nur-packages"
         },
