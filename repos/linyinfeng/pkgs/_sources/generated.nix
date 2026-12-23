@@ -345,17 +345,17 @@
   };
   rime-cantonese = {
     pname = "rime-cantonese";
-    version = "259f0e48bba840c3a2e0d117539e96937f3d89bc";
+    version = "408663cda1ca1a48eeadef4ad41a1ecac1886ca1";
     src = fetchgit {
       url = "https://github.com/rime/rime-cantonese.git";
-      rev = "259f0e48bba840c3a2e0d117539e96937f3d89bc";
+      rev = "408663cda1ca1a48eeadef4ad41a1ecac1886ca1";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-ctyYZQVCd9Sc7oqPmP4lO1Q0TYDQILqt/BRloaEWjPg=";
+      sha256 = "sha256-CWfwQS5J4lRQOGB36clPijg5ZZTL52/1jIFREvUi2LI=";
     };
-    date = "2026-08-13";
+    date = "2026-12-23";
   };
   rime-double-pinyin = {
     pname = "rime-double-pinyin";
