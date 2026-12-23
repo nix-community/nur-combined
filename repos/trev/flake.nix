@@ -274,10 +274,11 @@
           callChecks = callChecks ./libs/callChecks { inherit self; };
           mkAppImage = ./libs/mkAppImage;
           mkApps = ./libs/mkApps;
+          # cross builds need the libs in pkgsCross and pkgsStatic too, which only the overlay provides
+          mkBloodPackage = callChecks ./libs/mkBloodPackage { inherit self; };
           mkChecks = ./libs/mkChecks;
           mkFlake = callChecks ./libs/mkFlake { inherit self; };
           mkGleamPackage = ./libs/mkGleamPackage;
-          # cross builds need the libs in pkgsCross and pkgsStatic too, which only the overlay provides
           mkGoModule = callChecks ./libs/mkGoModule { inherit self; };
           mkImage = ./libs/mkImage;
           mkRustPackage = ./libs/mkRustPackage;

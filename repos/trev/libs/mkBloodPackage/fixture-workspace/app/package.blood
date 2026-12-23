@@ -1,0 +1,5 @@
+Package {
+    name: "app"
+    version: "0.1.0"
+    deps: [Dep { name: "checksum", allow_ffi: true }]
+}

@@ -1,0 +1,5 @@
+namespace fixture
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("hello without deps\n")?
+}

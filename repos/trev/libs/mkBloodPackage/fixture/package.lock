@@ -1,0 +1,32 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "materials"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.19"
+      commit: "2d107f137191b2c89b36998034017627a48fbf34"
+      hash: "blake3:ef98ef1cc9548120af0639ab577df64749cb5cbe423368340e1e2b504722cdf9"
+      path: "pkg/materials"
+      deps: ["noise"]
+    }
+    LockedDep {
+      name: "noise"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      commit: "2d107f137191b2c89b36998034017627a48fbf34"
+      hash: "blake3:7fa37312bdde758a73616fe339eda2550503fc3e0074738a1714c14a5a1a555c"
+      path: "pkg/noise"
+    }
+    LockedDep {
+      name: "semver"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.19"
+      commit: "2d107f137191b2c89b36998034017627a48fbf34"
+      hash: "blake3:7d04f920bdd6dc3ca2d8cdd3027e4706bd5de19b01c02bb064d322802ea9487d"
+      path: "pkg/semver"
+      test_only: true
+    }
+  ]
+}

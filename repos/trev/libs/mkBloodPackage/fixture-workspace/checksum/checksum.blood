@@ -1,0 +1,9 @@
+namespace checksum
+
+pub extern service Zlib {
+    fn adler32(seed: u64, data: [u8]) -> u64 = "adler32_z";
+}
+
+pub fn adler(text: str) -> u64 needs { Zlib } {
+    Zlib.adler32(1, std.bytes.of_str(text).view_of())
+}

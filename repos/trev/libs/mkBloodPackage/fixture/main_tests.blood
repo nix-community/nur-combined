@@ -1,0 +1,9 @@
+namespace fixture
+
+test "greets" {
+    assert greet() == "hello from blood\n"
+}
+
+test "uses a test dependency" {
+    assert semver.BuildMetadata.EMPTY.is_empty()
+}

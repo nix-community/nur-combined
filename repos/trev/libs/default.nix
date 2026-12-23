@@ -14,6 +14,10 @@ let
     getForgejoFlake = pkgs.callPackage ./getForgejoFlake { };
     mkAppImage = pkgs.callPackage ./mkAppImage { };
     mkApps = pkgs.callPackage ./mkApps { };
+    mkBloodPackage = pkgs.callPackage ./mkBloodPackage {
+      # blood runs on the build platform, with a clang that builds for it
+      blood = pkgs.pkgsBuildBuild.callPackage ../packages/blood { };
+    };
     mkCheck = pkgs.callPackage ./mkCheck { };
     mkChecks = pkgs.callPackage ./mkChecks { inherit (libs) callChecks mkCheck; };
     mkFlake = pkgs.callPackage ./mkFlake { };

@@ -1,0 +1,17 @@
+Package {
+    name: "fixture"
+    version: "0.1.0"
+    entry: "fixture.main"
+    deps: [
+        Dep {
+            name: "materials"
+            source: .Git { url: "https://github.com/anomalyco/blood.git", tag: "v0.0.19", path: "pkg/materials" }
+        }
+    ]
+    test_deps: [
+        Dep {
+            name: "semver"
+            source: .Git { url: "https://github.com/anomalyco/blood.git", tag: "v0.0.19", path: "pkg/semver" }
+        }
+    ]
+}

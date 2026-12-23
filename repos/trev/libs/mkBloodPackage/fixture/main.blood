@@ -1,0 +1,10 @@
+namespace fixture
+
+pub fn greet() -> str {
+    let found = materials.all_slugs().len() > 0
+    if found { "hello from blood\n" } else { "no materials\n" }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(greet())?
+}

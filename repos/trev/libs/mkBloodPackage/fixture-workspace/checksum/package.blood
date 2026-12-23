@@ -1,0 +1,6 @@
+/// Links zlib, which comes from the derivation's `buildInputs`.
+Package {
+    name: "checksum"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["adler32_z"], common: Link { libs: ["z"] } }
+}

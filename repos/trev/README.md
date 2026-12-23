@@ -773,6 +773,35 @@ pkgs.mkSwiftPackage (finalAttrs: {
 });
 ```
 
+### mkBloodPackage
+
+Builds a [Blood](https://github.com/anomalyco/blood) executable with `blood build --release`, using the [`blood`](#blood) package (`blood` replaces it). Dependencies are fetched from `package.lock`, so a hash isn't needed. It pins every dependency to a git commit, so each one is fetched with `builtins.fetchGit` during evaluation (only that commit), and blood checks its content hash in the build. The binary cache can't serve fetches made during evaluation. The lock is read from `src` during evaluation, `lock` can point to it elsewhere, e.g. to avoid import from derivation. The dependency derivation is named without the version, and only changes with the pins. Packages without dependencies (no `package.lock`) are supported.
+
+`bloodDepsHash` fetches the dependencies with `blood pkg fetch` instead, so nothing is read from `src` during evaluation. Set it to `""` to get the hash from the mismatch. It also checks that the tags in `package.lock` are still on the pinned commits, which are otherwise trusted.
+
+The `entry` in `package.blood` is built, and installed as `meta.mainProgram` (`pname` by default). `entry` sets another one, which is required for workspaces. `bloodBuildFlags` and `bloodTestFlags` are passed to `blood build` and `blood test`. Libraries that are linked with `ffi` come from `buildInputs`.
+
+Checks are enabled by default (`doCheck`), running `blood test` when the package has tests. It can't test other platforms, so they're skipped when cross-compiling, including for `pkgsStatic`.
+
+On Linux, it cross-compiles to x86_64 and aarch64, with glibc or musl. musl executables are always static, but not position-independent. Blood targets x86-64-v3 (AVX2) and ARMv8.2 CPUs by default, set `env.BLOOD_CPU = "generic"` to support older ones.
+
+```nix
+pkgs.mkBloodPackage (finalAttrs: {
+  pname = "blood-pkg";
+  version = "1.0.0";
+  src = ./.;
+});
+
+pkgs.mkBloodPackage (finalAttrs: {
+  pname = "blood-pkg";
+  version = "1.0.0";
+  src = fetchFromGitHub { ... };
+  bloodDepsHash = "sha256-...";
+  entry = "app.main";
+  buildInputs = [ pkgs.zlib ];
+});
+```
+
 ### bufFetchDeps & bufHook
 
 Creates a fixed-output derivation for [buf](https://buf.build/) dependencies

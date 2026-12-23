@@ -1,0 +1,6 @@
+namespace app
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let sum: u64 = provide { checksum.Zlib } { checksum.adler("Wikipedia") }
+    std.sys.Stdio.write_out("$sum\n")?
+}
