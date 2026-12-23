@@ -76,7 +76,10 @@ rec {
   rime-moegirl = callPackage ./pkgs/rime-moegirl { source = sources.rime-moegirl; };
   rime-ice = callPackage ./pkgs/rime-ice { inherit sources; };
   rime-ice-unstable = rime-ice.override { isUnstable = true; };
-  caddy = callPackage ./pkgs/caddy { inherit sources; };
+  caddy = callPackage ./pkgs/caddy {
+    inherit sources;
+    inherit (pkgs) caddy;
+  };
   pleroma = callPackage ./pkgs/pleroma {
     beamPackages = (beam28Packages.overrideScope or beam28Packages.extend) (
       self: _super: {
