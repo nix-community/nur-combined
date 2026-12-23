@@ -6,9 +6,7 @@ let
 in
 {
   ardia-cli = pkgs.callPackage ./pkgs/ardia-cli { inherit fetchGithubRelease; };
-  basic-memory = pkgs.callPackage ./pkgs/basic-memory { };
   fluxdown-server = pkgs.callPackage ./pkgs/fluxdown-server { inherit fetchGithubRelease; };
-  ksud = pkgs.callPackage ./pkgs/ksud { inherit fetchGithubRelease; };
   magpie = pkgs.callPackage ./pkgs/magpie { inherit fetchGithubRelease; };
   mobilecli = pkgs.callPackage ./pkgs/mobilecli { inherit fetchGithubRelease; };
   mnamer-rs = pkgs.callPackage ./pkgs/mnamer-rs { };

@@ -11,8 +11,6 @@
   assets,
   attrPath ? null,
   extraUpdateArgs ? [ ],
-  githubReleasesLimit ? 100,
-  system ? stdenvNoCC.hostPlatform.system,
 }:
 let
   srcs = lib.mapAttrs (
@@ -31,8 +29,8 @@ let
   ]) platforms;
 in
 {
-  src = srcs.${system} or (builtins.head (builtins.attrValues srcs));
-  inherit srcs platforms;
+  src = srcs.${stdenvNoCC.hostPlatform.system} or (builtins.head (builtins.attrValues srcs));
+  inherit platforms;
   passthru =
     customDepPassthru
     // lib.optionalAttrs (attrPath != null) {
@@ -43,7 +41,7 @@ in
           "."
           "--use-github-releases"
           "--github-releases-limit"
-          (toString githubReleasesLimit)
+          "100"
           "--no-src"
         ]
         ++ customDepArgs

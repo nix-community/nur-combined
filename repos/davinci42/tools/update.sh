@@ -52,7 +52,7 @@ cmd_update() {
 }
 
 detect_one() {
-  local pkg="$1" ws="$2" before after cur tgt snap cmp err
+  local pkg="$1" ws="$2" before after cur tgt cmp err
   (
     set -euo pipefail
     cd "$ws"
@@ -64,15 +64,12 @@ detect_one() {
       exit 1
     fi
     after=$(info_json "$pkg")
-    cur=$(jq -r '.identity' <<<"$before")
-    tgt=$(jq -r '.identity' <<<"$after")
-    snap=$(jq -r '.snapshot' <<<"$before")
+    cur=$(jq -r '.version' <<<"$before")
+    tgt=$(jq -r '.version' <<<"$after")
     [[ "$cur" == "$tgt" ]] && exit 0
-    if [[ "$snap" != "true" ]]; then
-      cmp=$(nix-instantiate --eval --strict --expr '{ t, c }: builtins.compareVersions t c' --argstr t "$tgt" --argstr c "$cur")
-      [[ "$cmp" == "-1" ]] && exit 0
-    fi
-    printf '%s\t%s\t%s\n' "$cur" "$tgt" "$snap"
+    cmp=$(nix-instantiate --eval --strict --expr '{ t, c }: builtins.compareVersions t c' --argstr t "$tgt" --argstr c "$cur")
+    [[ "$cmp" == "-1" ]] && exit 0
+    printf '%s\t%s\n' "$cur" "$tgt"
   )
 }
 
@@ -114,16 +111,13 @@ cmd_check_updates() {
     if (( ! ok )); then failures+=("$pkg"); report "$pkg: failed"; continue; fi
     if [[ -z "$out" ]]; then report "$pkg: no newer version"; continue; fi
 
-    local cur tgt snap target_arg title
-    IFS=$'\t' read -r cur tgt snap <<<"$out"
+    local cur tgt
+    IFS=$'\t' read -r cur tgt <<<"$out"
     if (( do_update )); then
-      target_arg="$tgt"; [[ "$snap" == "true" ]] && target_arg=""
-      if cmd_update "$pkg" "$target_arg"; then
+      if cmd_update "$pkg" "$tgt"; then
         if (( do_commit )); then
-          title="$pkg: $cur -> $tgt"
-          (( ${#title} >= 72 )) && title="$pkg: ${cur:0:12} -> ${tgt:0:12}"
           git add -- "pkgs/$pkg"
-          git commit -m "$title"
+          git commit -m "$pkg: $cur -> $tgt"
         fi
         report "$pkg: $cur -> $tgt"
       else
