@@ -1,24 +1,24 @@
 {
   "owner": "lxl66566",
-  "version": "v0.3.0-alpha.1",
+  "version": "v0.3.0-alpha.2",
   "hashes": {
     "x86_64-linux": {
       "gnu": {
-        "sha256": "534aa80e08c997c2f013c54348ad17eca610e28185fb351d0c3e39c0437e8d7b",
+        "sha256": "401df99fe99ddb3194334fd00df4ca917732e0670b2d6d8da58cbf94dea783a5",
         "targetSystem": "x86_64-unknown-linux-gnu"
       },
       "musl": {
-        "sha256": "1ec720faffa81b5692b040cb199d7c208185c5ca4466e2a6b5e33025801cc562",
+        "sha256": "99ba6e7a4627b14d520f522b26296cb0f8f11f7cb950c3d63c49778b347ed508",
         "targetSystem": "x86_64-unknown-linux-musl"
       }
     },
     "aarch64-linux": {
       "gnu": {
-        "sha256": "fbbd6559e73acfd91dd4cf7b83233bd494a00a4e44b979032f2152b420f82735",
+        "sha256": "c5d4a001f1ce2ddc3f739718c084b805c0a48a04c14df8edd58cdd13438c01fe",
         "targetSystem": "aarch64-unknown-linux-gnu"
       },
       "musl": {
-        "sha256": "0a3ce537f7844d1b6308888d5e37acda40bd934126262e414f8956ecf932c41b",
+        "sha256": "e4d05cd7d6f9e0caa96a49c489e3fc128dbb8711758f7c5d9318824fade4f8f5",
         "targetSystem": "aarch64-unknown-linux-musl"
       }
     }
