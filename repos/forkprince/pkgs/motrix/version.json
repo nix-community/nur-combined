@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.7.1",
+  "version": "2.7.2",
   "platforms": {
     "aarch64-darwin": {
       "file": "Motrix-{version}-arm64.dmg",
-      "hash": "sha256-OAGHa+SkwwoqXVWlDCPxPF4gq9rL+z3TeoE9nDDWS1k="
+      "hash": "sha256-syMeBUDdI5KPosWOTo3yD/NOqiiu/DmtOLVeyWA8mcw="
     },
     "x86_64-linux": {
       "file": "Motrix-{version}-x86_64.AppImage",
-      "hash": "sha256-JdA9IKRQLN8Ghk49blmLq1kmYlQftInTG3Dny+NDVI8="
+      "hash": "sha256-/2Gdk9mEBDQ4/E9lfijC/k+6D2JXK7uX64mhd6Sj2AI="
     },
     "aarch64-linux": {
       "file": "Motrix-{version}-arm64.AppImage",
-      "hash": "sha256-bjX3PH4m9EZZkbvO5IlXGRzPzHkbkGBVCTDJOdNCrJo="
+      "hash": "sha256-dbubhlFKJnVIc8rcY4L7L2zvLdsZ4QPOm4mdbjoM/ec="
     }
   }
 }

@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.4.0",
+  "version": "0.4.1",
   "asset": {
     "file": "Fresher_{version}_universal.dmg",
-    "hash": "sha256-DbkiU38UscHJh6jv0/SvOMivHrrzotLeFvI7IthNr7E="
+    "hash": "sha256-fu2t9h2D5KkUPOOdDxatL5yaPcwbXYt74BeVBvkph/Y="
   }
 }
