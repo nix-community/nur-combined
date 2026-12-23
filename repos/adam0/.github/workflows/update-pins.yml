@@ -20,7 +20,7 @@ jobs:
       - name: Update tack pins
         run: nix run nixpkgs#tack -- update
       - name: Create pull request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           commit-message: Update tack pins
           title: Update tack pins
