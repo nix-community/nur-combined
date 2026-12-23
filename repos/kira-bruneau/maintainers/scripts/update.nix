@@ -63,6 +63,7 @@ writeShellApplication {
           lix
         ]
       } \
+      NIX_CONFIG='nix-path = nixpkgs=${nixpkgs}' \
       NIX_PATH=nixpkgs=${nixpkgs} \
       ${python3.interpreter} ${updateScript} ${packagesJson} \
         --keep-going \

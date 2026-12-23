@@ -49,7 +49,7 @@ buildNpmPackage {
     ./add-implied-client-dependencies.patch
   ];
 
-  npmDepsHash = "sha256-DZdQfsmqva1Z0BrXODaE/JwRzVuTA+15nOaCZXOHtHI=";
+  npmDepsHash = "sha256-aSRDInrPNfkhLd7kIQwDFjBOAM+hFI/CxQ5G/tb1fF0=";
 
   nodejs = nodejs;
   makeCacheWritable = true;
