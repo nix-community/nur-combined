@@ -17,13 +17,13 @@
 in
   stdenvNoCC.mkDerivation {
     pname = "gruvbox-plus-icons";
-    version = "6.7.0-unstable-2026-12-22";
+    version = "6.7.0-unstable-2026-12-23";
 
     src = fetchFromGitHub {
       owner = "SylEleuth";
       repo = "gruvbox-plus-icon-pack";
-      rev = "29766cfe30afde2c5ecfdefbef41cc8f34c07296";
-      hash = "sha256-4dpb8WZI++i4BtTHiCT0GpcW+gELztCKDkNB3wXtn8Y=";
+      rev = "a074d699d4f763879dfb1c80744106cefc8d0b27";
+      hash = "sha256-cRC8Me9ZZ73IPQqTPVZey6DHIMrYJIOUm6+zdUoEyt4=";
     };
 
     patches = [./folder-color.patch];
