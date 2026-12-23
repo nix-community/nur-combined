@@ -5,8 +5,8 @@
   ...
 }:
 let
-  # updated 2026-12-01
-  upstream = builtins.getFlake "github:nagy/emacs-buffer-url/db749f3b011d4f25c10f6c902c26db07f5aac604";
+  # updated 2026-12-20
+  upstream = builtins.getFlake "github:nagy/emacs-buffer-url/b475805f993ebfebc87f136e7eabc9b66041ac1c";
 in
 (mkEmacsPackage {
   inherit emacs;

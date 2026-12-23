@@ -7,7 +7,7 @@
 }:
 let
   # updated 2026-12-15
-  upstream = builtins.getFlake "github:nagy/emacs-openstack-modes/2148f3062266cce7c1b347cd4b05b7cab6c9563c";
+  upstream = builtins.getFlake "github:nagy/emacs-openstack-modes/479d1593a2a468e79d64a058c9f192bf65c647ca";
 in
 (mkEmacsPackage {
   inherit emacs;

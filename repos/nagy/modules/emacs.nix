@@ -90,15 +90,15 @@ in
     nixpkgs.overlays = lib.mkIf cfg.useEmacsOverlay [
       (import (
         builtins.fetchTree {
-          # updated 2026-12-11
+          # updated 2026-12-22
           # to update rev: curl -s https://api.github.com/repos/nix-community/emacs-overlay/commits/master | head -2
           # to update narHash: nix flake prefetch --json github:nix-community/emacs-overlay/<rev>
           type = "github";
           owner = "nix-community";
           repo = "emacs-overlay";
-          rev = "7e94718b98bb879cc0e5b27e8d7ee0c20ea71a40";
+          rev = "58630e63c735d999dc2ccd032233e71261ce8412";
           # Pinned, so pure evaluation works without a flake input.
-          narHash = "sha256-T1viG59/l2SF33X0qPimT9HPihM5OKn98RDQc7iyRU0=";
+          narHash = "sha256-1a9zFagVLCMhrGUe7eG2Rq3ZsO6H6GMi/swU7q6iuSE=";
         }
       ))
     ];

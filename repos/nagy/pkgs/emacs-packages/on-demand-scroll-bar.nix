@@ -6,13 +6,13 @@
 
 melpaBuild {
   pname = "on-demand-scroll-bar";
-  version = "0.1-unstable-2024-01-30";
+  version = "0.1-unstable-2026-12-22";
 
   src = fetchFromGitHub {
-    owner = "florommel";
+    owner = "nagy";
     repo = "on-demand-scroll-bar";
-    rev = "46df83135997b8957ea2a09d28d82ca6faccf984";
-    hash = "sha256-CjN1/6AoQ2T8d8Kbg0PKRLdRBDdAoDkKMD4GPk83Mj4=";
+    rev = "7f06252ea68cfba248dbd47f03b43615e3bfaf81";
+    hash = "sha256-qtHOBDolwlJC3TjVbV91DcpxgF6Qzd1bdOq4JXP6Xi8=";
   };
 
   turnCompilationWarningToError = true;

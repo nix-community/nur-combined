@@ -1,12 +1,13 @@
 {
   emacs,
   evil,
+  buffer-url,
   mkEmacsPackage,
   ...
 }:
 let
-  # updated 2026-12-17
-  upstream = builtins.getFlake "github:nagy/crate.el/072784b1efb07d276d79e11e92bf33cba31538ae";
+  # updated 2026-12-22
+  upstream = builtins.getFlake "github:nagy/crate.el/0d6d3fee7f62967d4ed511c194b772858f1777c3";
 in
 # Built here rather than taken from the flake: the flake's `Package-Requires'
 # name its own pinned `list-mode', and a prebuilt package propagates that copy
@@ -18,7 +19,10 @@ in
   src = upstream.outPath;
   name = "crate";
   lastModifiedDate = upstream.lastModifiedDate;
-  buildRequires = [ evil ];
+  buildRequires = [
+    evil
+    buffer-url
+  ];
   # The two companion Nix files are addressed by the installed package, which
   # holds no `nix' directory.
   postPatch = ''
