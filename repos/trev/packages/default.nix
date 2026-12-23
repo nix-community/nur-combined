@@ -42,6 +42,7 @@ in
   type2-runtime = pkgs.pkgsStatic.callPackage ./type2-runtime { inherit (pkgs) nix-update-script; };
   xdg-desktop-portal-hyprland = pkgs.callPackage ./xdg-desktop-portal-hyprland { };
   xdg-desktop-portal-luminous = pkgs.callPackage ./xdg-desktop-portal-luminous { };
+  zed-blood = pkgs.callPackage ./zed-blood { };
   zig-protobuf = pkgs.callPackage ./zig-protobuf { zig = pkgs.zig_0_17; };
 }
 // import ./beam.nix { inherit (pkgs) beamPackages; }

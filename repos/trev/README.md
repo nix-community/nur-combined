@@ -372,6 +372,16 @@ A feature-rich command-line audio/video downloader; unstable version
 nix run github:spotdemo4/trevpkgs#yt-dlp
 ```
 
+### [zed-blood](https://github.com/anomalyco/blood/tree/dev/editors/zed)
+
+[Blood](https://github.com/anomalyco/blood) language support for the Zed editor, which isn't in the extension registry yet
+
+Using with [`nix-community/home-manager`](https://github.com/nix-community/home-manager):
+
+```nix
+xdg.dataFile."zed/extensions/installed/blood".source = pkgs.trev.zed-blood;
+```
+
 ### [zig-protobuf](https://github.com/Arwalk/zig-protobuf)
 
 A protobuf 3 implementation for zig
