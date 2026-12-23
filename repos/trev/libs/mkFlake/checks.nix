@@ -53,6 +53,33 @@ let
           install -Dm755 main.exe -t $out/bin
         '';
       };
+      # links libiconv like the libc crate does, which mkFlake adds to buildInputs
+      rustIconv = fixturePkgs.stdenv.mkDerivation {
+        name = "rust-iconv";
+        dontUnpack = true;
+        strictDeps = true;
+        nativeBuildInputs = [ fixturePkgs.buildPackages.rustc ];
+        buildPhase = ''
+          cat > main.rs <<'EOF'
+          use std::ffi::{c_char, c_int, c_void};
+          #[link(name = "iconv")]
+          unsafe extern "C" {
+              fn iconv_open(to: *const c_char, from: *const c_char) -> *mut c_void;
+              fn iconv_close(descriptor: *mut c_void) -> c_int;
+          }
+          fn main() {
+              let descriptor = unsafe { iconv_open(c"UTF-8".as_ptr(), c"UTF-16".as_ptr()) };
+              assert_ne!(descriptor as isize, -1);
+              assert_eq!(unsafe { iconv_close(descriptor) }, 0);
+          }
+          EOF
+          rustc --edition 2024 --target ${fixturePkgs.stdenv.hostPlatform.rust.rustcTargetSpec} \
+            -C linker=$CC main.rs -o rust-iconv
+        '';
+        installPhase = ''
+          install -Dm755 rust-iconv -t $out/bin
+        '';
+      };
     in
     {
       packages = {
@@ -63,11 +90,13 @@ let
           fix-hash
           abseil-cpp
           protobuf
+          zlib
           ;
         libprotoc-program = libprotocProgram;
         go-cgo = goCgo;
         go-pure = goPure;
         go-versioned = goVersioned;
+        rust-iconv = rustIconv;
       };
     }
   );
@@ -219,10 +248,10 @@ let
         touch $out
       '';
 
-  # Checks that a Mach-O file loads libresolv from the system and no libraries
+  # Checks that a Mach-O file loads the given library from the system and no libraries
   # from the store besides the given file names, so it runs on Macs without Nix
   checkDylibs =
-    name: file: allowedStoreLibraries:
+    name: file: systemLibrary: allowedStoreLibraries:
     pkgs.runCommand name
       {
         nativeBuildInputs = [ pkgs.llvmPackages_21.llvm ];
@@ -231,8 +260,8 @@ let
         dylibs=$(llvm-objdump --macho --dylibs-used ${file} | tail -n +2 | awk '{ print $1 }')
         echo "$dylibs"
 
-        if ! grep -qxF /usr/lib/libresolv.9.dylib <<< "$dylibs"; then
-          echo "expected /usr/lib/libresolv.9.dylib to be loaded" >&2
+        if ! grep -qxF /usr/lib/${systemLibrary} <<< "$dylibs"; then
+          echo "expected /usr/lib/${systemLibrary} to be loaded" >&2
           exit 1
         fi
 
@@ -551,12 +580,14 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
 
   darwin-go-cgo-dylibs =
     checkDylibs "mkFlake-darwin-go-cgo-dylibs" "${packages.go-cgo.${target}}/bin/flake-release"
+      "libresolv.9.dylib"
       # flake-release links xz through cgo
       [ "liblzma.5.dylib" ];
 
   darwin-go-pure-dylibs =
     checkDylibs "mkFlake-darwin-go-pure-dylibs"
       "${packages.go-pure.${target}}/bin/protoc-gen-connect-openapi"
+      "libresolv.9.dylib"
       [ ];
 
   # go's internal linker records every library with version 0.0.0, while lld
@@ -580,4 +611,13 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
       '';
 
   darwin-rust = checkMachO "mkFlake-darwin-rust" "${packages.fix-hash.${target}}/bin/fix-hash";
+
+  darwin-rust-dylibs =
+    checkDylibs "mkFlake-darwin-rust-dylibs" "${packages.rust-iconv.${target}}/bin/rust-iconv"
+      "libiconv.2.dylib"
+      [ ];
+
+  darwin-zlib = checkMachO "mkFlake-darwin-zlib" "${packages.zlib.${target}}/lib/libz.dylib";
+
+  darwin-protobuf = checkMachO "mkFlake-darwin-protobuf" "${packages.protobuf.${target}}/bin/protoc";
 }

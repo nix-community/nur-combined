@@ -61,7 +61,9 @@ let
                       esac
                     fi
                     ;;
-                  -lrt)
+                  # nixpkgs passes --undefined-version, an ELF option, to all LLVM
+                  # linkers in some packages, like zlib
+                  -lrt|--undefined-version)
                     shift
                     ;;
                   *)
@@ -186,6 +188,23 @@ let
               -id /usr/lib/libresolv.9.dylib "''${!outputLib}/lib/libresolv.9.dylib"
           '';
         });
+
+      # Same for libiconv, which Rust binaries link, and libcharset, which it
+      # re-exports. The re-export keeps its store path, so the linker can find it.
+      # Static builds don't have the dylibs.
+      fixLibiconv =
+        libiconv:
+        if libiconv.stdenv.hostPlatform.isStatic then
+          libiconv
+        else
+          libiconv.overrideAttrs (old: {
+            postFixup = (old.postFixup or "") + ''
+              for library in libiconv.2.dylib libcharset.1.dylib; do
+                ${prev.stdenv.cc.targetPrefix}install_name_tool \
+                  -id "/usr/lib/$library" "''${!outputLib}/lib/$library"
+              done
+            '';
+          });
     in
     lib.optionalAttrs involvesDarwin {
       apple-sdk = bootstrapAppleSdk;
@@ -195,6 +214,7 @@ let
     // lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
       darwin = prev.darwin.overrideScope (
         _darwinFinal: darwinPrev: {
+          libiconv = fixLibiconv darwinPrev.libiconv;
           libresolv = fixLibresolv darwinPrev.libresolv;
         }
       );
