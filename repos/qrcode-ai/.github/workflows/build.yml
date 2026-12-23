@@ -1,0 +1,73 @@
+name: build
+
+# Builds the package with Nix on each system, scans a photo with it, and evaluates the repository
+# the way the Nix User Repository and the flake search do.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and scan · ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            system: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            system: aarch64-linux
+          - runner: macos-26
+            system: aarch64-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: build
+        run: nix build --print-build-logs --no-write-lock-file
+      - name: scan a photo with five codes
+        run: |
+          set -euo pipefail
+          curl -fsSL -o market.jpg https://raw.githubusercontent.com/qrcode-ai-com/qrcode-barcode-scanner-rust/main/docs/assets/scenes/market.jpg
+          nix run --no-write-lock-file . -- --version
+          nix run --no-write-lock-file . -- --budget-ms 0 market.jpg |
+            jq -c '[.detections[] | [.symbology, .content.text]] | sort' >found.json
+          cat found.json
+          test "$(cat found.json)" = '[["aztec","PAID 14.50"],["code128","48120612"],["data_matrix","CRATE-07"],["ean13","2400612002405"],["qr_code","https://qrcode-ai.com"]]'
+
+  evaluate:
+    name: Evaluate for NUR and the flake search
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+      - name: the flake search builds nothing while it reads a flake
+        run: nix eval --json --no-allow-import-from-derivation --no-write-lock-file .#packages.x86_64-linux.default.meta.description
+      - name: the evaluation check of the Nix User Repository
+        run: |
+          set -euo pipefail
+          nix-env -f . -qa '*' --meta \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+            -I ./ \
+            --json | jq -r 'values | .[].name'
