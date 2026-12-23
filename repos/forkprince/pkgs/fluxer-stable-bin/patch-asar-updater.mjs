@@ -5,8 +5,8 @@ const HEADER_FIELDS_OFFSET = 4;
 const JSON_HEADER_OFFSET = 16;
 const PAYLOAD_RELATIVE_OFFSET = 8;
 
-const NEEDLE = Buffer.from('i.phase=d.CHECKING,y.setFeedURL({url:Y(),serverType:"json",headers:{"User-Agent":z()}}),y.checkForUpdates()');
-const REPLACEMENT = Buffer.from('i.phase=d.IDLE,e.settle({reason:"no-update",detail:null})');
+const NEEDLE = Buffer.from('updateCheckDisabled:O()');
+const REPLACEMENT = Buffer.from('updateCheckDisabled:!0 ');
 if (REPLACEMENT.length > NEEDLE.length) throw new Error('updater patch changes bundle length');
 
 function* walkFiles(files, parent = '') {

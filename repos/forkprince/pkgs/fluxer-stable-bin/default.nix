@@ -33,7 +33,7 @@ in
       ];
 
       postFixup = ''
-        app="$out/Applications/Fluxer Canary.app/Contents/Resources/app.asar"
+        app="$out/Applications/Fluxer.app/Contents/Resources/app.asar"
         node ${./patch-asar-updater.mjs} "$app"
       '';
     })
