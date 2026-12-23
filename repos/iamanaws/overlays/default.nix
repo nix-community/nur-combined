@@ -5,6 +5,32 @@ let
   # You can change versions, add patches, set compilation flags, anything really.
   # https://nixos.wiki/wiki/Overlays
   modifications = final: prev: {
+    # Avoid crashes and lost tabs during session restore with Forgetful Browsing.
+    # https://github.com/brave/brave-browser/issues/63000
+    brave =
+      let
+        version = "1.101.68";
+        hashes = {
+          x86_64-linux = "sha256-tCzUSlAAXEuul3nOY3YFEzZyLaPeBnL7UmDZxHKgyyU=";
+          aarch64-linux = "sha256-bujs+Vv76fengSdbsXp6XHgdnwcmi6wyChqm9qZA2FE=";
+        };
+        system = prev.stdenv.hostPlatform.system;
+      in
+      if
+        hashes ? ${system}
+        && lib.versionAtLeast prev.brave.version "1.101.63"
+        && lib.versionOlder prev.brave.version version
+      then
+        prev.brave.overrideAttrs (old: {
+          inherit version;
+          src = final.fetchurl {
+            url = builtins.replaceStrings [ old.version ] [ version ] old.src.url;
+            hash = hashes.${system};
+          };
+        })
+      else
+        prev.brave;
+
     # example = prev.example.overrideAttrs (oldAttrs: rec {
     # ...
     # });
