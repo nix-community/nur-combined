@@ -4,8 +4,8 @@
   ...
 }:
 let
-  # updated 2026-12-22
-  upstream = builtins.getFlake "github:nagy/org-jxl-images.el/deaedaff4d5c26be24133bbb404cec7f1f64fcc1";
+  # updated 2026-12-23
+  upstream = builtins.getFlake "github:nagy/org-jxl-images.el/ee8762057f62e78c6aee4efbc5c2be00cc16f43c";
 in
 (mkEmacsPackage {
   inherit emacs;

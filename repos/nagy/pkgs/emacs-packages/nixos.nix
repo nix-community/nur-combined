@@ -4,8 +4,8 @@
   nix-mode,
   ...
 }:
-# updated 2026-12-20
-(builtins.getFlake "github:nagy/nixos.el/c4b3f593ed76b9e19a5c06a55d7365424375bb6a")
+# updated 2026-12-23
+(builtins.getFlake "github:nagy/nixos.el/f7f12f283fe315619c9368254d019cc8cc2fb716")
 .packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
   {
     packageRequires = [
