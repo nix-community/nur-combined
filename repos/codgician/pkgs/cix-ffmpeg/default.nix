@@ -27,14 +27,27 @@ let
   };
   patch = "${patchesSrc}/debian/ffmpeg-5.1.7/patches/ffmpeg_5_1_7_for_cix_2025q4.patch";
 
-  # generic.nix only applies this for ffmpeg >= 6, but 5.1.7 fails the same
-  # way against SVT-AV1 >= 4.0. The change is guarded by
-  # SVT_AV1_CHECK_VERSION, so it is a no-op with older SVT-AV1.
-  svtAv1Compat = fetchpatch2 {
-    name = "svt-av1-4.0.0-compat.patch";
-    url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/a5d4c398b411a00ac09d8fe3b66117222323844c";
-    hash = "sha256-peIXXU5+5DRQc3Xdpz5V+xIN7Vohs0Dlal6mHiMryXc=";
-  };
+  # generic.nix only carries fixes for the ffmpeg versions nixpkgs still ships,
+  # so keep every one 5.1.7 needs here. Those generic.nix applies are skipped.
+  # Both SVT-AV1 changes are guarded by SVT_AV1_CHECK_VERSION.
+  backports = [
+    (fetchpatch2 {
+      name = "unbreak-svt-av1-3.0.0.patch";
+      url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/d1ed5c06e3edc5f2b5f3664c80121fa55b0baa95";
+      hash = "sha256-2NVkIhQVS1UQJVYuDdeH+ZvWYKVbtwW9Myu5gx7JnbA=";
+    })
+    (fetchpatch2 {
+      name = "svt-av1-4.0.0-compat.patch";
+      url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/a5d4c398b411a00ac09d8fe3b66117222323844c";
+      hash = "sha256-peIXXU5+5DRQc3Xdpz5V+xIN7Vohs0Dlal6mHiMryXc=";
+    })
+    # CVE-2026-125209
+    (fetchpatch2 {
+      name = "dvdsubenc-byte-alignment.patch";
+      url = "https://git.ffmpeg.org/gitweb/ffmpeg.git/patch/8702f12c9daa199cc4d7c17164b13c3cdcdc2436";
+      hash = "sha256-TxBJ8tZUILIbfcpt8PnRYj5uVFO3ZYafOx7PiV3fiuU=";
+    })
+  ];
 in
 (callPackage (path + "/pkgs/development/libraries/ffmpeg/generic.nix") {
   inherit (darwin) xcode;
@@ -45,10 +58,7 @@ in
 }).overrideAttrs
   (old: {
     pname = "cix-ffmpeg";
-    patches =
-      (old.patches or [ ])
-      ++ lib.optional (!lib.elem svtAv1Compat (old.patches or [ ])) svtAv1Compat
-      ++ [ patch ];
+    patches = old.patches ++ lib.subtractLists old.patches backports ++ [ patch ];
 
     # The CIX V4L2 M2M codec glue `#include "mvx-v4l2-controls.h"`,
     # which only lives in the VPU driver source tree. Drop a copy into
