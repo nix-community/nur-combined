@@ -428,6 +428,7 @@ durations
 Duvall
 Duwamish
 eBPF
+ECDSA
 Edmonds
 EEPROM
 EEPROMs
@@ -930,6 +931,8 @@ Mjolnir
 Mjölnir
 mjs
 mkdir
+ML-DSA
+ML-KEM
 MMS
 mocktail
 mocktails
@@ -1000,6 +1003,7 @@ Nicomen
 Nikkita
 Nilsimsa
 niri
+NIST
 nixops
 NixOS
 nixpkgs
@@ -1178,6 +1182,7 @@ postprocess
 Poulsbo
 PowerShell
 PPE
+PQC
 pragma
 prebuilt
 precompile

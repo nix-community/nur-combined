@@ -27,10 +27,10 @@ let
 
   # Repositories
   defaultExtra = genAttrs resolvedSearch.right (name: mkRepo name (findFile nixPath name));
-  fork = owner: rev: hash: mkRepo "pin ${rev}" (fetchFromGitHub { inherit hash owner rev; name = "nixpkgs-${owner}-${rev}"; repo = "nixpkgs"; });
-  mkNur = repo: (import nur { pkgs = repo; }) // { _local = true; _used = repoName repo; _name = "NUR packages${optionalString (! repoEq repo stable) " using ${repoName repo}"}"; };
-  pin = rev: hash: mkRepo "pin ${rev}" (fetchFromGitHub { inherit hash rev; name = "nixpkgs-pin-${rev}"; owner = "NixOS"; repo = "nixpkgs"; });
-  pr = id: hash: mkRepo "PR #${toString id}" (fetchFromGitHub { inherit hash; name = "nixpkgs-pr-${toString id}"; owner = "NixOS"; repo = "nixpkgs"; rev = "refs/pull/${toString id}/head"; });
+  fork = owner: rev: hash: let src = fetchFromGitHub { inherit hash owner rev; name = "nixpkgs-${owner}-${rev}"; repo = "nixpkgs"; }; in (mkRepo "pin ${rev}" src) // { _fetched = [ src ]; };
+  mkNur = repo: (import nur { pkgs = repo; }) // { _local = true; _used = repoName repo; _name = "NUR packages${optionalString (! repoEq repo stable) " using ${repoName repo}"}"; } // optionalAttrs (repo ? _fetched) { inherit (repo) _fetched; };
+  pin = rev: hash: let src = fetchFromGitHub { inherit hash rev; name = "nixpkgs-pin-${rev}"; owner = "NixOS"; repo = "nixpkgs"; }; in (mkRepo "pin ${rev}" src) // { _fetched = [ src ]; };
+  pr = id: hash: let src = fetchFromGitHub { inherit hash; name = "nixpkgs-pr-${toString id}"; owner = "NixOS"; repo = "nixpkgs"; rev = "refs/pull/${toString id}/head"; }; in (mkRepo "PR #${toString id}" src) // { _fetched = [ src ]; };
   resolvedSearch = partition (name: (tryEval (pathExists (findFile nixPath name))).value) search;
 
   # Compile cache
@@ -91,13 +91,8 @@ let
         })
         (defaultTo (const { }) overlay);
 
-      # Mode
-      doOverlay = gappsWrapperArgs != null || overlay' != null || patch != null;
-      doOverride = ! isEmpty override;
-      doPythonPackages = isPythonPackages scope;
-      doWrapper = ! isEmpty wrapperArgs;
-
       # Package selection
+      doPythonPackages = isPythonPackages scope;
       path = if doPythonPackages then [ pname ] else scope ++ [ pname ];
       fullName = showAttrPath (optional doPythonPackages "pythonPackages" ++ path);
       files = [ (library + "/${fullName}.local.pkg.nix") (library + "/${fullName}.pkg.nix") ];
@@ -135,24 +130,28 @@ let
       );
 
       # Package overlay
+      doOverlay = gappsWrapperArgs != null || overlay' != null || patch != null || repo ? _fetched;
       package_with_overlay =
         if doOverlay then
           package.${if doPythonPackages then "overridePythonAttrs" else "overrideAttrs"}
             (composeOverrides
               (a:
                 (optionalAttrs (patch != null) { patches = a.patches or [ ] ++ (toList patch); }) //
-                (optionalAttrs (gappsWrapperArgs != null) { preFixup = a.preFixup or "" + "\ngappsWrapperArgs+=(${gappsWrapperArgs})"; })
+                (optionalAttrs (gappsWrapperArgs != null) { preFixup = a.preFixup or "" + "\ngappsWrapperArgs+=(${gappsWrapperArgs})"; }) //
+                (optionalAttrs (repo ? _fetched) { PACKAGE_REPOSITORY_FETCHES = repo._fetched; }) # Prevent GC of repo
               )
               (defaultTo (const { }) overlay')
             )
         else package;
 
       # Package override
+      doOverride = ! isEmpty override;
       package_with_overlay_with_override =
         if doOverride then package_with_overlay.override override
         else package_with_overlay;
 
       # Wrapper
+      doWrapper = ! isEmpty wrapperArgs;
       wrapperArgs =
         (map (a: "--add-flags ${escapeShellArg a}") args)
         ++ (mapAttrsToList (k: v: "--set ${escapeShellArg k} ${escapeShellArg v}") env);

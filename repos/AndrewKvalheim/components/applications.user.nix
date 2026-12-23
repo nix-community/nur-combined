@@ -312,12 +312,12 @@ in
 
     # Clipboard handlers
     programs.process-clipboard.handlers = [
-      # Issue reference → GitHub URL (TODO: Handle other forges)
+      # Issue reference → open GitHub URL (TODO: Handle other forges)
       {
         condition = ''[[ "$text" =~ ^([^/#]*)/([^/#]*)#([[:digit:]]*)$ ]]'';
-        action = ''replace_with "https://github.com/''${BASH_REMATCH[1]}/''${BASH_REMATCH[2]}/issues/''${BASH_REMATCH[3]}"'';
+        action = ''xdg-open "https://github.com/''${BASH_REMATCH[1]}/''${BASH_REMATCH[2]}/issues/''${BASH_REMATCH[3]}"'';
       }
-      # Issue URL → markdown link
+      # Issue URL → copy markdown link
       {
         condition = ''[[ "$text" =~ ^(https://[^/]+/([^/]+/[^/]+)/(issues|pull|pulls)/([[:digit:]]+))$ ]]'';
         action = ''replace_with "[''${BASH_REMATCH[2]}#''${BASH_REMATCH[4]}](''${BASH_REMATCH[1]})"'';

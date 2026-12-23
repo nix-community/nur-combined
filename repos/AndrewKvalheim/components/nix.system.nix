@@ -12,21 +12,19 @@ in
   nix.daemonCPUSchedPolicy = "batch";
   nix.daemonIOSchedClass = "idle";
 
-  # Users
+  # Permissions
+  nix.settings.allowed-users = [ "@wheel" ];
   nix.settings.trusted-users = [ "@wheel" ];
 
   # Storage
   nix.settings.auto-optimise-store = true;
+  nix.settings.keep-outputs = true; # Recommended by nix-direnv
+  nix.settings.keep-derivations = true; # Recommended by nix-direnv
   nix.gc = { automatic = true; options = "--delete-older-than 7d"; };
   systemd.services.nix-gc = {
     unitConfig.ConditionACPower = true;
     serviceConfig = { Nice = 10; IOSchedulingClass = "idle"; };
   };
-  nix.extraOptions = ''
-    # Recommended by nix-direnv
-    keep-outputs = true
-    keep-derivations = true
-  '';
 
   # Binary cache
   nix.settings.trusted-public-keys = [
