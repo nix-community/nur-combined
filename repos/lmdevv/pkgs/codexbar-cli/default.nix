@@ -5,10 +5,10 @@
 }:
 
 let
-  version = "0.87.0";
+  version = "0.88.1";
   sha256BySystem = {
-    "x86_64-linux" = "sha256-QxnaWNET+BdI+xajbymoQdH4RxBtR3gDZycyF0JEKME=";
-    "aarch64-linux" = "sha256-oiNq2j6ShI5E5Y5NF07JCE64dSt7eEW/LSQd1fOna1w=";
+    "x86_64-linux" = "sha256-VuDPInFHj1iqEVbJJKkQWutwS+KiIgj4821yKMlBoVQ=";
+    "aarch64-linux" = "sha256-w8w0752CwWubqP2BdXfW6fvfKOHA3Ho2gq663ZZSWuw=";
   };
   system = stdenvNoCC.hostPlatform.system;
   arch = if system == "aarch64-linux" then "aarch64" else "x86_64";
