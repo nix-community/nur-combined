@@ -6,21 +6,21 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-claude-code-ui";
-  version = "1.0.117";
+  version = "1.0.118";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "FammasMaz";
-    repo = "pi-cc-tools";
-    rev = "6695c2793cf83b1a9511aa09d287310cb15bb327";
-    hash = "sha256-f6VDHtQvYxjW03cWncP1DG3o6hgcdsBj43WHL0QI5uY=";
+    repo = "pi-claude-code-ui";
+    rev = "0917a7035ba1f27c6a24c9b1bd185ceb0389df41";
+    hash = "sha256-NcBWuGS54gqkhuo6Sw8yWPptFplRBlvBDAA6/9daw0U=";
   };
 
   patches = [ ./package-lock.patch ];
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-tz2T0eyk3w7K/1jcm5fHVl+NDcl5w0kNKUsW7Nl+kZM=";
+  npmDepsHash = "sha256-R6NLF3knxDeLOfPCoMuQBIW9cJhPb2L7QckfbLUrIbQ=";
 
   npmInstallFlags = [ "--omit=dev" ];
 
@@ -33,8 +33,8 @@ buildNpmPackage (finalAttrs: {
 
   meta = {
     description = "Claude Code-style grouped tool rows for the Pi coding agent";
-    homepage = "https://github.com/FammasMaz/pi-cc-tools";
-    changelog = "https://github.com/FammasMaz/pi-cc-tools/blob/master/CHANGELOG.md";
+    homepage = "https://github.com/FammasMaz/pi-claude-code-ui";
+    changelog = "https://github.com/FammasMaz/pi-claude-code-ui/blob/master/CHANGELOG.md";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ prince213 ];
   };

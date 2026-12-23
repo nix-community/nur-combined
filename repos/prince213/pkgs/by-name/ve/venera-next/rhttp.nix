@@ -22,7 +22,7 @@ let
       runHook postUnpack
     '';
 
-    cargoHash = "sha256-pw15zdaSfxG2wyrxvm+k3PPLyJ4dgGpjSZmROjsa9yw=";
+    cargoHash = "sha256-1/I+gcrUz3cTWI3FVcZkjvkQazUrqppgBt58AlJjRiQ=";
 
     env.RUSTFLAGS = "--cfg reqwest_unstable";
 

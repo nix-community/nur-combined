@@ -17,13 +17,13 @@
 
 flutter341.buildFlutterApplication (finalAttrs: {
   pname = "venera-next";
-  version = "1.20.2";
+  version = "1.21.0";
 
   src = fetchFromGitHub {
     owner = "CyrilPeng";
     repo = "Venera-Next";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1v2Dp3d3uZAlrU6ZR9K2LDr/W7+eVASRIBw7+3EMKlY=";
+    hash = "sha256-Qti4q8FjvFI7GtHJesYQexYiAr4A0cEZ5TSJTuGRc0E=";
   };
 
   postPatch = ''
