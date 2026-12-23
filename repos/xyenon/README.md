@@ -141,7 +141,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>magpie</code></strong> — Manage models, providers, and accounts for AI coding agents in one place</summary>
 
-- **Version:** `0.1.6996`
+- **Version:** `0.1.7149`
 - **License:** MIT
 - **Homepage:** [https://github.com/yetone/magpie](https://github.com/yetone/magpie)
 - **Build:** `nix build github:XYenon/nur-packages#magpie`
@@ -335,7 +335,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>mpvScripts.modernx</code></strong> — A modern OSC UI replacement for MPV that retains the functionality of the default OSC</summary>
 
-- **Version:** `0.4.7`
+- **Version:** `0.4.8`
 - **License:** Unlicense
 - **Homepage:** [https://github.com/zydezu/ModernX](https://github.com/zydezu/ModernX)
 - **Build:** `nix build github:XYenon/nur-packages#mpvScripts.modernx`

@@ -10,12 +10,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "ModernX";
-  version = "0.4.7";
+  version = "0.4.8";
   src = fetchFromGitHub {
     owner = "zydezu";
     repo = "ModernX";
-    rev = finalAttrs.version;
-    hash = "sha256-EekTzSC2Komh3H18IK1xr5bpQuAlulsc6CnmGb4aZ+A=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-kUqwksdNf8xWmzF+ZRy1VZQ/tQWhEOC7TeyOoyrWsvg=";
   };
 
   dontBuild = true;
