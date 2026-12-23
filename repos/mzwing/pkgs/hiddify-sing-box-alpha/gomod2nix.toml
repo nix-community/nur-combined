@@ -60,8 +60,8 @@ go = '1.27'
     hash = 'sha256-3OHJ4RZAZX/wXGt815xV64fTAII3tdK1tCnQ95FA4W4='
 
   [mod.'github.com/Psiphon-Labs/psiphon-tunnel-core']
-    version = 'v0.0.0-20261212233921-18492d8796ee'
-    hash = 'sha256-okHhIR3Tq0JtHZKFutWdA5B4kBjMiqrCqs1h2CWzFuU='
+    version = 'v0.0.0-20261222001200-e8d22aefae0f'
+    hash = 'sha256-+95SAHVX5S8I0sVPgO5TgCnBoa3+LhvDpa0Jn/jpjyU='
     replaced = 'github.com/hiddify/psiphon-tunnel-core'
 
   [mod.'github.com/Psiphon-Labs/utls']

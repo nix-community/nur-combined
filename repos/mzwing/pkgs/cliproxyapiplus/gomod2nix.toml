@@ -11,8 +11,8 @@ go = '1.26.10'
     hash = 'sha256-tVNWDUMILZbJvarcl/E7tpSnkn7urqgSHa2Eaka5vSU='
 
   [mod.'github.com/MoeForge/moego']
-    version = 'v0.1.0-alpha.5'
-    hash = 'sha256-ssYC581WcoKE/2bkMN+AhXcQadQthrxASK94DgX3ncY='
+    version = 'v0.1.0-alpha.6'
+    hash = 'sha256-+DPfHfjQJZIVcTzYXZ8N6qf66STFCDxBXSQiBf6y2tc='
 
   [mod.'github.com/ProtonMail/go-crypto']
     version = 'v1.4.1'

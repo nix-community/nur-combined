@@ -3,13 +3,13 @@
 { fetchFromGitHub }:
 
 let
-  version = "1.15.0-beta.4-hiddify-6.1.1";
-  rev = "1d1db27bf3c6dbc52eed0ab9af3b4caee57f940d";
+  version = "1.15.0-beta.4-hiddify-6.2.1";
+  rev = "5a7894ca3148a27fc2eab43709dab7c6f13c63e8";
   src = fetchFromGitHub {
     owner = "hiddify";
     repo = "hiddify-sing-box";
     inherit rev;
-    hash = "sha256-A1AENXTx2oxuSX9vTDA9eeoy5gBYsxUqQYsC1yuCUZw=";
+    hash = "sha256-8n1StS9QCnZhnWp+i25BqdIJxv0QdGSdwm3Zqc402Bw=";
     fetchSubmodules = true;
   };
 in

@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "8.1.23-0";
-  rev = "v8.1.23-0";
+  version = "8.1.35-0";
+  rev = "v8.1.35-0";
   src = fetchzip {
-    url = "https://codeload.github.com/kaitranntt/CLIProxyAPIPlus/tar.gz/v8.1.23-0";
-    hash = "sha256-84zm1O8dv2mYl9pmozAE5m9Qu9ApgPlGX/Kx5S5xkGA=";
+    url = "https://codeload.github.com/kaitranntt/CLIProxyAPIPlus/tar.gz/v8.1.35-0";
+    hash = "sha256-ocqhoipSpZw/3BLuOLZhP61yDagH/n5b8CTPGOlKNyg=";
     extension = "tar.gz";
   };
 in
