@@ -1,8 +1,8 @@
 {
   "artcraft-launcher": {
-    "hash": "sha256-K0d3yHu0H2x4ePoHg/cSw4+mVZvXqwvWInjAxchoDGw=",
-    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.21.0/artcraft-launcher-0.21.0-linux-aarch64.tar.gz",
-    "version": "0.21.0"
+    "hash": "sha256-UCA4Spxe6D3MVukH5YuCMzWJ9XG/Fasi7yU6imtNadU=",
+    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.21.1/artcraft-launcher-0.21.1-linux-aarch64.tar.gz",
+    "version": "0.21.1"
   },
   "cadcraft": {
     "hash": "sha256-x21aXgFRpL7aH8hGTVTekmkopSQeuCSi89BhzhFAuvk=",

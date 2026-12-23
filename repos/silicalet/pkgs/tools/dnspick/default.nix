@@ -7,16 +7,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "dnspick";
-  version = "2.3.1";
+  version = "2.4.0";
 
   src = fetchFromGitHub {
     owner = "palemoky";
     repo = "dnspick";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Rv2e7oQMul2Ew8ELLRlF06tokYc/gRKJ7DqC4lok/p0=";
+    hash = "sha256-srNMLZwhafuNAOLAO2gS4ZOLgQWt3P2DVJoOJ6H83So=";
   };
 
-  vendorHash = "sha256-dIgeYos0Z9KavqwVyhN9q62WnPPOdEqdz70FuwbznUQ=";
+  vendorHash = "sha256-ydR0vpLCqHXs7K77Xj5A7JNOQkXtral5BedFXwyAPHo=";
 
   ldflags =
     let
