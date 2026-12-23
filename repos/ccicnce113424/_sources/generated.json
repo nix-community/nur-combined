@@ -250,7 +250,7 @@
     "open-orpheus-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-XpGdJOcFpQfSXXGtiyvzvUlcPkiousFEb_EyRyseO0c=/Cargo.lock",
+                "sha256-7G+adLas11E1kTqZda_k97BJ4sgGHPwhTkXjrVdirDM=/Cargo.lock",
                 {
                     "avs3a-0.1.0": "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=",
                     "font-kit-0.14.3": "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=",
@@ -258,7 +258,7 @@
                 }
             ]
         },
-        "date": "2026-12-20",
+        "date": "2026-12-22",
         "extract": null,
         "name": "open-orpheus-dev",
         "passthru": null,
@@ -270,12 +270,12 @@
             "name": null,
             "owner": "YUCLing",
             "repo": "open-orpheus",
-            "rev": "ac8e6f10b973ca553f9232f8226497bf7d7057b1",
-            "sha256": "sha256-XpGdJOcFpQfSXXGtiyvzvUlcPkiousFEb/EyRyseO0c=",
+            "rev": "e7dde511ccfc76f630c7b4d888656030ceba13bc",
+            "sha256": "sha256-7G+adLas11E1kTqZda/k97BJ4sgGHPwhTkXjrVdirDM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "ac8e6f10b973ca553f9232f8226497bf7d7057b1"
+        "version": "e7dde511ccfc76f630c7b4d888656030ceba13bc"
     },
     "pilinara": {
         "cargoLock": null,
@@ -325,7 +325,7 @@
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
-        "date": "2026-12-21",
+        "date": "2026-12-22",
         "extract": null,
         "name": "pipewire-bluez5-lhdc-git",
         "passthru": null,
@@ -335,13 +335,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "16f84d0ecc1e0af36d1d91d0029bbe946bd51ba6",
-            "sha256": "sha256-k+2A7P/DaIvAmpYYTAy9bsSfTngTQYCHgEef4MZzcKs=",
+            "rev": "3181412573359289be7f18a160dc1e702095608a",
+            "sha256": "sha256-F/uz7R/OWsp36k0ySTk7pWHv5wLLOTcwUzRDKz9IV2s=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "16f84d0ecc1e0af36d1d91d0029bbe946bd51ba6"
+        "version": "3181412573359289be7f18a160dc1e702095608a"
     },
     "pwasio": {
         "cargoLock": null,
@@ -393,11 +393,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-S30hcTi4hOWut4DRP5S3HUmg2jxTPPgNS4gbsnPFn4s=/Cargo.lock",
+                "sha256-WnkIBhPhxvtUGM96X+xSb82HcpLCEFrP4l4DpzphJEc=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-21",
+        "date": "2026-12-22",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -409,12 +409,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "f94a6d4123461e8d4103986524ef6134256aa15f",
-            "sha256": "sha256-S30hcTi4hOWut4DRP5S3HUmg2jxTPPgNS4gbsnPFn4s=",
+            "rev": "67d3abded8977cd59116d45893e1aefe4c902c0f",
+            "sha256": "sha256-WnkIBhPhxvtUGM96X+xSb82HcpLCEFrP4l4DpzphJEc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "f94a6d4123461e8d4103986524ef6134256aa15f"
+        "version": "67d3abded8977cd59116d45893e1aefe4c902c0f"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,

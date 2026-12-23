@@ -159,23 +159,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "ac8e6f10b973ca553f9232f8226497bf7d7057b1";
+    version = "e7dde511ccfc76f630c7b4d888656030ceba13bc";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "ac8e6f10b973ca553f9232f8226497bf7d7057b1";
+      rev = "e7dde511ccfc76f630c7b4d888656030ceba13bc";
       fetchSubmodules = true;
-      sha256 = "sha256-XpGdJOcFpQfSXXGtiyvzvUlcPkiousFEb/EyRyseO0c=";
+      sha256 = "sha256-7G+adLas11E1kTqZda/k97BJ4sgGHPwhTkXjrVdirDM=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-XpGdJOcFpQfSXXGtiyvzvUlcPkiousFEb_EyRyseO0c=/Cargo.lock";
+      lockFile = ./. + "/sha256-7G+adLas11E1kTqZda_k97BJ4sgGHPwhTkXjrVdirDM=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-20";
+    date = "2026-12-22";
   };
   pilinara = {
     pname = "pilinara";
@@ -207,17 +207,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "16f84d0ecc1e0af36d1d91d0029bbe946bd51ba6";
+    version = "3181412573359289be7f18a160dc1e702095608a";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "16f84d0ecc1e0af36d1d91d0029bbe946bd51ba6";
+      rev = "3181412573359289be7f18a160dc1e702095608a";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-k+2A7P/DaIvAmpYYTAy9bsSfTngTQYCHgEef4MZzcKs=";
+      sha256 = "sha256-F/uz7R/OWsp36k0ySTk7pWHv5wLLOTcwUzRDKz9IV2s=";
     };
-    date = "2026-12-21";
+    date = "2026-12-22";
   };
   pwasio = {
     pname = "pwasio";
@@ -250,21 +250,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "f94a6d4123461e8d4103986524ef6134256aa15f";
+    version = "67d3abded8977cd59116d45893e1aefe4c902c0f";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "f94a6d4123461e8d4103986524ef6134256aa15f";
+      rev = "67d3abded8977cd59116d45893e1aefe4c902c0f";
       fetchSubmodules = false;
-      sha256 = "sha256-S30hcTi4hOWut4DRP5S3HUmg2jxTPPgNS4gbsnPFn4s=";
+      sha256 = "sha256-WnkIBhPhxvtUGM96X+xSb82HcpLCEFrP4l4DpzphJEc=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-S30hcTi4hOWut4DRP5S3HUmg2jxTPPgNS4gbsnPFn4s=/Cargo.lock";
+      lockFile = ./. + "/sha256-WnkIBhPhxvtUGM96X+xSb82HcpLCEFrP4l4DpzphJEc=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-21";
+    date = "2026-12-22";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
