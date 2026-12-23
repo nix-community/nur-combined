@@ -12,7 +12,7 @@ let
 in
 (caddy.withPlugins {
   inherit plugins;
-  hash = "sha256-6tQVwBVN6HuvxXG3Tb9slQF3wYA/hL2NPjVRwZH2S/s=";
+  hash = "sha256-+ba/x6Pgnabr85a+16xCyng7bX99atu7Dz1eJ6v5uK8=";
 }).overrideAttrs
   (prev: {
     src = prev.src.overrideAttrs {

@@ -74,17 +74,17 @@
   };
   "mholt/caddy-l4" = {
     pname = "mholt/caddy-l4";
-    version = "83261eddca6a4a20bcdb8790f6393d9e6f140abf";
+    version = "dfd9bd8cac9f46f512d5383851a2a447629ea78b";
     src = fetchFromGitHub {
       owner = "mholt";
       repo = "caddy-l4";
-      rev = "83261eddca6a4a20bcdb8790f6393d9e6f140abf";
+      rev = "dfd9bd8cac9f46f512d5383851a2a447629ea78b";
       fetchSubmodules = false;
-      sha256 = "sha256-+HDU7zxD/bnmgEITgvQ/Egmwp616dXq3HNyb5YEiO3c=";
+      sha256 = "sha256-aDRu1oJnslqHf8TAn7FuB3suko7uvsgAFCvg+k3zrH8=";
     };
     isCaddyPlugin = "true";
     moduleName = "github.com/mholt/caddy-l4";
-    date = "20261203100202";
+    date = "20261223151903";
   };
   "mholt/caddy-webdav" = {
     pname = "mholt/caddy-webdav";
