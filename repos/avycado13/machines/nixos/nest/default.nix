@@ -14,7 +14,7 @@
   boot.loader.grub.enable = false;
 
   networking = {
-    hostName = "nest";
+    hostName = "avycado13"; # nest be funky. avycado13 is my username for nest
     useDHCP = true;
     hostId = "80bc3874";
     nameservers = [
