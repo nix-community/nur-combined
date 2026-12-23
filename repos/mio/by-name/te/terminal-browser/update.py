@@ -2,10 +2,12 @@
 """Update terminal-browser and the pins that must move with it.
 
 terminal-browser pins agent-browser in scripts/agent-browser.sh, requires a
-specific patched Electron release in pixel/packages/pixel/package.json, and
-ships two independent Cargo crates (pixel/engine and native). Keep the main
-source, pnpm dependencies, agent-browser, patched Electron, and vendor hashes
-in sync.
+specific patched Electron version in pixel/packages/pixel/package.json, and
+ships two independent Cargo crates (pixel/engine and native).  The
+from-source package also locks the Electron/Chromium source tree in
+electron-info.json, which must move with the Electron version.  Keep the main
+source, pnpm dependencies, agent-browser, Electron source pins, and vendor
+hashes in sync.
 """
 
 import base64
@@ -14,11 +16,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 PKG_REL = Path("by-name/te/terminal-browser/package.nix")
-ELECTRON_REL = Path("by-name/te/terminal-browser/electron.nix")
-ELECTRON_MIRROR = "https://github.com/zenbu-labs/terminal-browser/releases/download"
+ELECTRON_INFO_REL = Path("by-name/te/terminal-browser/electron-info.json")
 FAKE = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 GOT = re.compile(r"got:\s+(sha256-[A-Za-z0-9+/]{43}=)")
 
@@ -54,12 +57,14 @@ def github_archive(owner: str, repo: str, tag: str) -> tuple[str, Path]:
 
 
 def fetch_text(url: str) -> str:
-    proc = run(["curl", "-fsSL", url])
-    return proc.stdout
+    return run(["curl", "-fsSL", url]).stdout
 
 
-def hex_to_sri(value: str) -> str:
-    return "sha256-" + base64.b64encode(bytes.fromhex(value)).decode("ascii")
+def gitiles_text(url: str, rev: str, path: str) -> str:
+    data = base64.b64decode(
+        fetch_text(f"{url}/+/{rev}/{path}?format=TEXT")
+    )
+    return data.decode("utf-8")
 
 
 def host_system() -> str:
@@ -97,26 +102,124 @@ def set_block_hash(lines: list[str], start_marker: str, value: str, *, indent: s
     raise SystemExit(f"could not find {start_marker}")
 
 
-def set_electron_hash(lines: list[str], system: str, tag: str, value: str) -> None:
-    for index, line in enumerate(lines):
-        if line != f"    {system} = {{":
-            continue
-        for cursor in range(index + 1, min(index + 6, len(lines))):
-            if lines[cursor] == f'      tag = "{tag}";':
-                for target in range(cursor + 1, min(index + 6, len(lines))):
-                    if lines[target].startswith('      hash = "'):
-                        lines[target] = f'      hash = "{value}";'
-                        return
-        raise SystemExit(f"could not find hash for Electron {system} ({tag})")
-    raise SystemExit(f"could not find Electron platform {system}")
+def get_electron_yarn_data(tag: str) -> dict:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        lock = fetch_text(f"https://raw.githubusercontent.com/electron/electron/{tag}/yarn.lock")
+        lock_path = Path(tmp_dir) / "yarn.lock"
+        lock_path.write_text(lock)
+        missing = json.loads(
+            run(["yarn-berry-fetcher", "missing-hashes", str(lock_path)]).stdout
+        )
+        cmd = ["yarn-berry-fetcher", "prefetch", str(lock_path)]
+        data: dict = {}
+        if missing:
+            missing_path = Path(tmp_dir) / "missing-hashes.json"
+            missing_path.write_text(json.dumps(missing))
+            cmd.append(str(missing_path))
+            data["missing_hashes"] = missing
+        data["hash"] = run(cmd).stdout.strip()
+        return data
+
+
+def get_electron_info(electron_version: str, *, force: bool) -> dict:
+    info_path = repo_root() / ELECTRON_INFO_REL
+    old = json.loads(info_path.read_text())
+    if old.get("version") == electron_version and not force:
+        return old
+
+    releases = json.loads(fetch_text("https://releases.electronjs.org/releases.json"))
+    record = next(
+        (r for r in releases if r["version"] == electron_version),
+        None,
+    )
+    if record is None:
+        raise SystemExit(f"electron release {electron_version} not found in releases.json")
+
+    env = os.environ.copy()
+    if not env.get("NIX_PATH"):
+        raise SystemExit("NIX_PATH must point at nixpkgs for gclient2nix")
+    gclient_data = json.loads(
+        subprocess.check_output(
+            [
+                "gclient2nix",
+                "generate",
+                f"https://github.com/electron/electron@v{electron_version}",
+                "--root",
+                "src/electron",
+            ],
+            text=True,
+            env=env,
+        )
+    )
+    chromium_tag = gclient_data["src"]["args"]["tag"]
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        lock_path = Path(tmp_dir) / "package-lock.json"
+        lock_path.write_text(
+            gitiles_text(
+                "https://chromium.googlesource.com/chromium/src.git",
+                chromium_tag,
+                "third_party/node/package-lock.json",
+            )
+        )
+        chromium_npm_hash = run(
+            ["prefetch-npm-deps", str(lock_path)]
+        ).stdout.strip()
+
+    electron_yarn_data = get_electron_yarn_data(f"v{electron_version}")
+
+    chromium_deps = gitiles_text(
+        "https://chromium.googlesource.com/chromium/src.git",
+        chromium_tag,
+        "DEPS",
+    )
+    gn_commit = re.search(
+        r"'gn_version':\s*'git_revision:([0-9a-f]{40})'", chromium_deps
+    ).group(1)
+    gn_data = json.loads(
+        fetch_text(f"https://gn.googlesource.com/gn/+/{gn_commit}?format=json").split(")]}'\n")[1]
+    gn_time = datetime.strptime(
+        gn_data["committer"]["time"], "%a %b %d %H:%M:%S %Y %z"
+    )
+    gn_version = f"0-unstable-{gn_time.astimezone(UTC).date().isoformat()}"
+    gn_hash = run(
+        [
+            "nurl",
+            "--hash",
+            "--expr",
+            f'(import <nixpkgs> {{}}).gn.override {{ version = "{gn_version}"; rev = "{gn_commit}"; hash = ""; }}',
+        ]
+    ).stdout.strip()
+
+    return {
+        "version": record["version"],
+        "modules": record["modules"],
+        "chrome": record["chrome"],
+        "node": record["node"],
+        "deps": gclient_data,
+        "chromium": {
+            "version": record["chrome"],
+            "deps": {
+                "gn": {
+                    "version": gn_version,
+                    "rev": gn_commit,
+                    "hash": gn_hash,
+                }
+            },
+        },
+        "chromium_npm_hash": chromium_npm_hash,
+        "electron_yarn_data": electron_yarn_data,
+    }
 
 
 def main() -> int:
     root = repo_root()
     pkg = root / PKG_REL
-    electron_pkg = root / ELECTRON_REL
+    info_path = root / ELECTRON_INFO_REL
     os.chdir(root)
     os.environ.setdefault("UPDATE_NIX_ATTR_PATH", "terminal-browser")
+    force = "--force" in sys.argv[1:]
+    nix_update_args = [arg for arg in sys.argv[1:] if arg != "--force"]
 
     status = run(
         [
@@ -127,7 +230,7 @@ def main() -> int:
             "--version-regex",
             r"^v([0-9.]+)$",
             "terminal-browser",
-            *sys.argv[1:],
+            *nix_update_args,
         ],
         check=False,
     )
@@ -188,32 +291,9 @@ def main() -> int:
 
     pkg.write_text("\n".join(lines) + "\n")
 
-    # Refresh the patched Electron release pin and all four published archives.
-    lines = electron_pkg.read_text().splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith('  version = "'):
-            lines[index] = f'  version = "{electron_version}";'
-            break
-
-    shasums_url = f"{ELECTRON_MIRROR}/electron-v{electron_version}/SHASUMS256.txt"
-    shasums = {}
-    for line in fetch_text(shasums_url).splitlines():
-        columns = line.split()
-        if len(columns) == 2:
-            shasums[columns[1].removeprefix("*")] = columns[0]
-
-    for system, tag in {
-        "x86_64-linux": "linux-x64",
-        "aarch64-linux": "linux-arm64",
-        "x86_64-darwin": "darwin-x64",
-        "aarch64-darwin": "darwin-arm64",
-    }.items():
-        asset = f"electron-v{electron_version}-{tag}.zip"
-        if asset not in shasums:
-            raise SystemExit(f"{asset} missing from {shasums_url}")
-        set_electron_hash(lines, system, tag, hex_to_sri(shasums[asset]))
-
-    electron_pkg.write_text("\n".join(lines) + "\n")
+    # Refresh the from-source Electron/Chromium pins.
+    info = get_electron_info(electron_version, force=force)
+    info_path.write_text(json.dumps(info, indent=2) + "\n")
 
     # Resolve each vendor hash against its own fixed-output derivation so one
     # stale hash cannot mask another.

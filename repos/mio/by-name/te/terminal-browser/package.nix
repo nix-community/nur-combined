@@ -22,9 +22,20 @@
 }:
 
 let
-  # Upstream builds against its own patched Electron release (offscreen
-  # shared-memory frames, input routing, capture state).
-  electron = nixpkgs_pkgs.callPackage ./electron.nix { };
+  version = "0.19.0";
+
+  src = fetchFromGitHub {
+    owner = "zenbu-labs";
+    repo = "terminal-browser";
+    rev = "v${version}";
+    hash = "sha256-RBMQCo9hG7rdXdw9byTPr/wPo9E+FQ0Q4U/Ype5IaWE=";
+  };
+
+  # Build terminal-browser's patched Electron runtime from source.  The
+  # electron derivation applies the patch series from the pinned source tree.
+  electron = nixpkgs_pkgs.callPackage ./electron.nix {
+    inherit nixpkgs_pkgs src;
+  };
 
   # Keep the pinned upstream source directory around for the update script.
   agentBrowserPin = "v0.38.1";
@@ -70,14 +81,7 @@ let
 in
 (stdenv.mkDerivation (finalAttrs: {
   pname = "terminal-browser";
-  version = "0.19.0";
-
-  src = fetchFromGitHub {
-    owner = "zenbu-labs";
-    repo = "terminal-browser";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-RBMQCo9hG7rdXdw9byTPr/wPo9E+FQ0Q4U/Ype5IaWE=";
-  };
+  inherit version src;
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
@@ -222,7 +226,7 @@ in
   '';
 
   passthru = {
-    inherit agentBrowser;
+    inherit agentBrowser electron;
     inherit (electron) executable;
     inherit (finalAttrs) cargoDeps nativeCargoDeps pnpmDeps;
     updateScript = writeShellApplication {
@@ -235,16 +239,21 @@ in
         coreutils
         cacert
         curl
+        nixpkgs_pkgs.gclient2nix
+        nixpkgs_pkgs.prefetch-npm-deps
+        nixpkgs_pkgs.nurl
+        nixpkgs_pkgs."yarn-berry_4-fetcher".yarn-berry-fetcher
       ];
       text = ''
         export UPDATE_NIX_ATTR_PATH="terminal-browser"
+        export NIX_PATH="nixpkgs=${nixpkgs_pkgs.path}"
         exec python3 ${./update.py} "$@"
       '';
     };
   };
 
   meta = with lib; {
-    description = "Terminal Browser";
+    description = "Terminal Browser (built from source, including patched Electron)";
     homepage = "https://github.com/zenbu-labs/terminal-browser";
     license = licenses.mit;
     mainProgram = "terminal-browser";
