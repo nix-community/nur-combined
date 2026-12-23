@@ -23,8 +23,11 @@ jobs:
           nix-instantiate -I "nixpkgs=$nixpkgs" default.nix -A papilot -A papilot-cli
           nix-env -f . -qa '*' --meta --xml --drv-path --show-trace \
             --allowed-uris https://static.rust-lang.org \
-            --option restrict-eval true --option allow-import-from-derivation true \
+            --option restrict-eval true --option allow-import-from-derivation false \
             -I "nixpkgs=$nixpkgs" -I "$PWD"
+          nix-env -f . -qa '*' --meta --json --show-trace \
+            --option allow-import-from-derivation false \
+            -I "nixpkgs=$nixpkgs" >/dev/null
           nix-instantiate -I "nixpkgs=$nixpkgs" ci.nix -A cacheOutputs
       - name: Boot the packaged Electron app in NixOS
         run: nix build -L .#checks.x86_64-linux.papilot-vm

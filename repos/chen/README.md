@@ -35,6 +35,8 @@ installation folders. No agent is installed automatically. An explicit
 priority. Agent sign-in and subscriptions remain separate from this package.
 
 The source revision and content hash are pinned in `pkgs/papilot/source.nix`.
+When updating the pinned revision, run `pkgs/papilot/sync-manifests.sh` to keep
+the vendored lockfiles in sync without Import From Derivation (IFD).
 The Papilot workflow boots the actual package in an x86_64 NixOS VM and checks
 the desktop, SQLite, PDF compilation, SyncTeX and isolated user data. ARM Linux
 is declared as a supported build target but has not had native runtime testing.

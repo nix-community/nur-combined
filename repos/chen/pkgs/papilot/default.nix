@@ -1,8 +1,8 @@
 { lib, stdenv, callPackage, symlinkJoin }:
 let
   source = callPackage ./source.nix { };
-  cli = callPackage "${source}/nix/package.nix" { };
-  desktop = callPackage "${source}/nix/desktop.nix" { papilot = cli; };
+  cli = callPackage ./package.nix { inherit source; };
+  desktop = callPackage ./desktop.nix { papilot = cli; };
   combined = symlinkJoin {
     name = "papilot-${cli.version}";
     paths = [ cli desktop ];

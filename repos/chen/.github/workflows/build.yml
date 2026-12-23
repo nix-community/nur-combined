@@ -63,10 +63,13 @@ jobs:
         nix-env -f . -qa \* --meta --xml \
           --allowed-uris https://static.rust-lang.org \
           --option restrict-eval true \
-          --option allow-import-from-derivation true \
+          --option allow-import-from-derivation false \
           --drv-path --show-trace \
           -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
           -I $PWD
+        nix-env -f . -qa \* --meta --json --show-trace \
+          --option allow-import-from-derivation false \
+          -I nixpkgs=$(nix-instantiate --find-file nixpkgs) >/dev/null
     - name: Build nix packages
       run: nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
     - name: Trigger NUR update
