@@ -41,6 +41,7 @@ stdenv.mkDerivation (finalAttrs: {
             /TEST_DECL(test_TLSX_CA_NAMES_bad_extension)/d' tests/api.c
     sed -i '/quic/d' tests/include.am
     sed -i '/WOLFSSL_QUIC/,/#endif/d' tests/unit.c
+    sed -i '/test_tls13_quic_hrr_transport_params/d' tests/api/test_tls13.h
   '';
 
   configureFlags = [
