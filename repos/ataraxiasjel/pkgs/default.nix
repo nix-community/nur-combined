@@ -42,7 +42,11 @@ let
       prts-cursor = final.callPackage ./prts-cursor { };
       realrtcw = final.callPackage ./realrtcw { };
       reshade-shaders = final.callPackage ./reshade-shaders { };
-      rimstack = final.callPackage ./rimstack { };
+      rimstack = final.callPackage ./rimstack {
+        # gpui-fast 0.1.22 uses std::mem::DropGuard, stable only since Rust 1.100;
+        # nixos-26.11's default rust is still 1.99.
+        rustPlatform = final.rustPackages_1_100.rustPlatform;
+      };
       rustingstrata = final.callPackage ./rustingstrata { };
       seadrive-fuse = final.callPackage ./seadrive-fuse { };
       sing-box-beta = final.callPackage ./sing-box/beta.nix { };
