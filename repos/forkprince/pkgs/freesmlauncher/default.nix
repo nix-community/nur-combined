@@ -63,9 +63,13 @@ in
         nativeBuildInputs = [_7zz makeWrapper];
 
         postFixup = ''
-          wrapProgram "$out/Applications/Freesm Launcher.app/Contents/MacOS/freesmlauncher" \
+          app="$out/Applications/Freesm Launcher.app"
+
+          wrapProgram "$app/Contents/MacOS/freesmlauncher" \
             --prefix FREESMLAUNCHER_JAVA_PATHS : "${javaPaths}" \
-            --prefix PATH : "${javaBinPath}"
+            --prefix PATH : "${javaBinPath}" \
+            --set QT_PLUGIN_PATH "$app/Contents/PlugIns" \
+            --set QT_QPA_PLATFORM_PLUGIN_PATH "$app/Contents/PlugIns/platforms"
         '';
       })))
     // {inherit passthru;}
