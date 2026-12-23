@@ -1,0 +1,109 @@
+name: OCI image
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - .dockerignore
+      - nix/containers/**
+      - setup
+      - modot.cue
+      - modot.lock.json
+      - modules/**
+      - config/**
+      - bin/**
+      - flake.nix
+      - flake.lock
+      - nix/lib/**
+      - nix/overlay.nix
+      - .github/workflows/container.yml
+  pull_request:
+    paths:
+      - .dockerignore
+      - nix/containers/**
+      - setup
+      - modot.cue
+      - modot.lock.json
+      - modules/**
+      - config/**
+      - bin/**
+      - flake.nix
+      - flake.lock
+      - nix/lib/**
+      - nix/overlay.nix
+      - .github/workflows/container.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push dotfiles image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and load Nix base image
+        run: |
+          set -euo pipefail
+          base="$(nix build .#containers.dotfiles-base --accept-flake-config --no-link --print-out-paths)"
+          "$base" | docker load
+          docker image inspect dotfiles-base:latest >/dev/null
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        env:
+          DOCKER_BUILDKIT: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          LABELS: ${{ steps.meta.outputs.labels }}
+          PUSH: ${{ github.event_name != 'pull_request' }}
+        run: |
+          set -euo pipefail
+          build_args=()
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || build_args+=(-t "$tag")
+          done <<< "$TAGS"
+          while IFS= read -r label; do
+            [ -z "$label" ] || build_args+=(--label "$label")
+          done <<< "$LABELS"
+          docker build -f nix/containers/Dockerfile "${build_args[@]}" \
+            -t nixcfg-dotfiles:local \
+            --secret id=github_token,env=GITHUB_TOKEN .
+          if [ "$PUSH" != "true" ]; then
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || docker push "$tag"
+          done <<< "$TAGS"

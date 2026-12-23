@@ -1,0 +1,11 @@
+.git
+.github
+.codex
+.direnv
+.ruff_cache
+__pycache__
+modot
+out.nar
+result
+*.fd
+*.qcow2
