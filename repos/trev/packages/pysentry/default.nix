@@ -8,19 +8,22 @@
 
 buildRustPackage (finalAttrs: {
   pname = "pysentry";
-  version = "0.5.0";
+  version = "0.5.1";
 
   src = fetchFromGitHub {
     owner = "nyudenkov";
     repo = "pysentry";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-O1Y0tpNZo21WV9/qLAiONTfz1KUCoEOojkYK09ETd5Q=";
+    hash = "sha256-S/uDpdL+m26u0bOOzDBreGbkmY8abIu3mKguwGB8k8I=";
   };
 
-  cargoHash = "sha256-LXb1Tnl74q82ADO8U1dmTw9hq8gu/f6Sj4PPRFtnC8I=";
+  cargoHash = "sha256-flzDSelRnBkGOqGTeK/H9lCB76/X17GTCCUjIWvVBlE=";
 
   preCheck = ''
     export HOME="$TMPDIR"
+
+    # buildRustPackage sets an empty RUST_LOG, which overrides the -vvv that the tests pass
+    unset RUST_LOG
   '';
 
   passthru.updateScript = nix-update-script {
