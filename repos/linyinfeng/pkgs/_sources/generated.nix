@@ -401,17 +401,17 @@
   };
   rime-ice = {
     pname = "rime-ice";
-    version = "a324536f15d62f0f46315c4ee93f58d01d294342";
+    version = "1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9";
     src = fetchgit {
       url = "https://github.com/iDvel/rime-ice.git";
-      rev = "a324536f15d62f0f46315c4ee93f58d01d294342";
+      rev = "1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-OMnjYyg2Mi2wlTnSDJWrk4FnrtRiKGAxwzB0bWJepGo=";
+      sha256 = "sha256-JUNXD7Ln8ul8GjBjWc61DzkgSxX682Fd5am8Yr4yD/0=";
     };
-    date = "2026-12-14";
+    date = "2026-12-23";
   };
   rime-loengfan = {
     pname = "rime-loengfan";
