@@ -1,18 +1,18 @@
 {
     	"standardnotes-x64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "desktop@3.203.7",
+    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.203.7/standard-notes-3.203.7-mac-x64.dmg",
+    		"sha256": "53839830e5602109081b52ef8427d74518d2617d1e81c3b2c5fff832689fd0a8"
     	},
     	"standardnotes-arm64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "desktop@3.203.7",
+    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.203.7/standard-notes-3.203.7-mac-arm64.dmg",
+    		"sha256": "fcbb1237c76cc29692992bb12469332b6485ec98038f974d0b0371e3f11a9a22"
     	},
     	"whisky": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v2.3.5",
+    		"url": "https://github.com/Whisky-App/Whisky/releases/download/v2.3.5/Whisky.zip",
+    		"sha256": "62fce6aa7034cc84e4809a35cb46af37e7932368102450dd2b3d4a18cbc7b94e"
     	},
     	"librewolf-x64": {
     		"version": "146.0.1-1",
@@ -25,49 +25,49 @@
     		"sha256": "7f55e1c41634e02190d79653b9b07345645ca651d64855f96c7420668be3a23b"
     	},
     	"floorp": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v12.21.6",
+    		"url": "https://github.com/Floorp-Projects/Floorp/releases/download/v12.21.6/floorp-macOS-universal.dmg",
+    		"sha256": "d6af3595f501371c2f4512abe0f985bc85b067ae8d8ec796da9f62be7e52501d"
     	},
     	"lunarfyi": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v6.11.3",
+    		"url": "https://github.com/alin23/Lunar/releases/download/v6.11.3/Lunar-6.11.3.dmg",
+    		"sha256": "2fd0961e4d58ad95ee5529f2c6e05d6999cd3fb2d511b77d3cbcbfbdbb74d686"
     	},
     	"sol": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "2.1.365",
+    		"url": "https://github.com/ospfranco/sol/releases/download/2.1.365/2.1.365.zip",
+    		"sha256": "403225bf49228ba17bba78f7369b542fd91b60ec338be0a4bf9e0759e03dff5a"
     	},
     	"telegram-desktop": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v7.5.3",
+    		"url": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.5.3/td-setup-mac-7.5.3.dmg",
+    		"sha256": "b8a20a21bb48ec9d67aada4435dbe420e540dcbfd5745dae6987ba61cee8fc65"
     	},
 			"ungoogled-chromium-x64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "159.0.8154.112-1.1",
+    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/159.0.8154.112-1.1/ungoogled-chromium_159.0.8154.112-1.1_x86_64-macos.dmg",
+    		"sha256": "20404585203e09d88fe4244db1ce05dfbfce523b6adfae7454ad0e83b55302e8"
     	},
 			"ungoogled-chromium-arm64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "159.0.8154.112-1.1",
+    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/159.0.8154.112-1.1/ungoogled-chromium_159.0.8154.112-1.1_arm64-macos.dmg",
+    		"sha256": "fa9340288e7609d1d345ac5a35482aef088353e3fd5845c9fc708f92ffda7ee8"
     	},
 			"bambu-studio": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v02.09.02.65",
+    		"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.65/Bambu_Studio_v02.09.02.65-20261207204539.dmg",
+    		"sha256": "9e7b79a3f78fa1513fc9521db5f8d38b8d96140660b318cdfe978df53e02f1c8"
     	},
 			"kap-x64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v3.6.0",
+    		"url": "https://github.com/wulkano/Kap/releases/download/v3.6.0/Kap-3.6.0-x64.dmg",
+    		"sha256": "8086dd10963177b878bdc709081e4efbbc713baeacb64d962bcd081bd0bf780f"
     	},
 			"kap-arm64": {
-    		"version": "",
-    		"url": "",
-    		"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    		"version": "v3.6.0",
+    		"url": "https://github.com/wulkano/Kap/releases/download/v3.6.0/Kap-3.6.0-arm64.dmg",
+    		"sha256": "0f4b69d5fd4ec59da7b6e153722314c93dc263db2b81c0d0191e256360473ce3"
     	}
 
     }
