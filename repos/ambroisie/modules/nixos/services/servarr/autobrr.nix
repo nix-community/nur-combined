@@ -35,19 +35,17 @@ in
     };
 
     services.fail2ban.jails = {
-      autobrr = ''
-        enabled = true
-        filter = autobrr
-        action = iptables-allports
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/autobrr.conf".text = ''
-        [Definition]
-        failregex = "message":"Auth: Failed login attempt username: \[.*\] ip: <HOST>"
-        journalmatch = _SYSTEMD_UNIT=autobrr.service
-      '';
+      autobrr = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''"message":"Auth: Failed login attempt username: \[.*\] ip: <ADDR>"'';
+            journalmatch = "_SYSTEMD_UNIT=autobrr.service";
+          };
+        };
+      };
     };
   };
 }

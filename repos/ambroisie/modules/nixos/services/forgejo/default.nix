@@ -148,19 +148,17 @@ in
     };
 
     services.fail2ban.jails = {
-      forgejo = ''
-        enabled = true
-        filter = forgejo
-        action = iptables-allports
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/forgejo.conf".text = ''
-        [Definition]
-        failregex = ^.*(Failed authentication attempt|invalid credentials|Attempted access of unknown user).* from <HOST>$
-        journalmatch = _SYSTEMD_UNIT=forgejo.service
-      '';
+      forgejo = {
+        settings = {
+          banaction = "%(banaction_allports)s";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*(Failed authentication attempt|invalid credentials|Attempted access of unknown user).* from \[?<ADDR>\]?(?::\d+)?$'';
+            journalmatch = "_SYSTEMD_UNIT=forgejo.service";
+          };
+        };
+      };
     };
   };
 }

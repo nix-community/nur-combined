@@ -55,19 +55,17 @@ in
     };
 
     services.fail2ban.jails = {
-      stirling-pdf = ''
-        enabled = true
-        filter = stirling-pdf
-        port = http,https
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/stirling-pdf.conf".text = ''
-        [Definition]
-        failregex = ^.*Failed login attempt from IP: <HOST>$
-        journalmatch = _SYSTEMD_UNIT=stirling-pdf.service
-      '';
+      stirling-pdf = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*Failed login attempt from IP: <ADDR>$'';
+            journalmatch = "_SYSTEMD_UNIT=stirling-pdf.service";
+          };
+        };
+      };
     };
   };
 }

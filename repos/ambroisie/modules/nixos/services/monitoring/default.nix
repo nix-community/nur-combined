@@ -130,5 +130,20 @@ in
         inherit (cfg.grafana) port;
       };
     };
+
+    services.fail2ban.jails = {
+      # Named `grafana-login` to avoid colliding with fail2ban's outdated built-in `grafana.conf`
+      grafana-login = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^[^"]*logger=context[^"]*msg="Request Completed" method=POST path=/login status=401 remote_addr=\[?<ADDR>\]?(?:\s|$)'';
+            journalmatch = "_SYSTEMD_UNIT=grafana.service";
+          };
+        };
+      };
+    };
   };
 }

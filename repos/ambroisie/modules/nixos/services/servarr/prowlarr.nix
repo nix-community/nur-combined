@@ -35,19 +35,17 @@ in
     };
 
     services.fail2ban.jails = {
-      prowlarr = ''
-        enabled = true
-        filter = prowlarr
-        action = iptables-allports
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/prowlarr.conf".text = ''
-        [Definition]
-        failregex = ^.*\|Warn\|Auth\|Auth-Failure ip <HOST> username .*$
-        journalmatch = _SYSTEMD_UNIT=prowlarr.service
-      '';
+      prowlarr = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*?\|Warn\|Auth\|Auth-Failure ip <ADDR> username .*$'';
+            journalmatch = "_SYSTEMD_UNIT=prowlarr.service";
+          };
+        };
+      };
     };
   };
 }

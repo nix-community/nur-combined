@@ -40,20 +40,20 @@ in
     };
 
     services.fail2ban.jails = {
-      thelounge = ''
-        enabled = true
-        filter = thelounge
-        port = http,https
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/thelounge.conf".text = ''
-        [Definition]
-        failregex = Authentication failed for user .* from <HOST>$
-                    Authentication for non existing user attempted from <HOST>$
-        journalmatch = _SYSTEMD_UNIT=thelounge.service
-      '';
+      thelounge = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = [
+              ''Authentication failed for user .* from <ADDR>$''
+              ''Authentication for non existing user attempted from <ADDR>$''
+            ];
+            journalmatch = "_SYSTEMD_UNIT=thelounge.service";
+          };
+        };
+      };
     };
   };
 }

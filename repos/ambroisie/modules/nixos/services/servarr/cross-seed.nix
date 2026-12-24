@@ -78,19 +78,17 @@ in
     };
 
     services.fail2ban.jails = {
-      cross-seed = ''
-        enabled = true
-        filter = cross-seed
-        action = iptables-allports
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/cross-seed.conf".text = ''
-        [Definition]
-        failregex = ^.*Unauthorized API access attempt to .* from <HOST>$
-        journalmatch = _SYSTEMD_UNIT=cross-seed.service
-      '';
+      cross-seed = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*Unauthorized API access attempt to .* from <ADDR>$'';
+            journalmatch = "_SYSTEMD_UNIT=cross-seed.service";
+          };
+        };
+      };
     };
   };
 }

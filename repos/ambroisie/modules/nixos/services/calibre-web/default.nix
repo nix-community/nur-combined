@@ -54,19 +54,17 @@ in
     };
 
     services.fail2ban.jails = {
-      calibre-web = ''
-        enabled = true
-        filter = calibre-web
-        port = http,https
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/calibre-web.conf".text = ''
-        [Definition]
-        failregex = ^.*Login failed for user ".*" IP-address: <HOST>$
-        journalmatch = _SYSTEMD_UNIT=calibre-web.service
-      '';
+      calibre-web = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*Login failed for user ".*" IP-address: <ADDR>$'';
+            journalmatch = "_SYSTEMD_UNIT=calibre-web.service";
+          };
+        };
+      };
     };
   };
 }

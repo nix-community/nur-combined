@@ -132,19 +132,17 @@ in
     };
 
     services.fail2ban.jails = {
-      gitea = ''
-        enabled = true
-        filter = gitea
-        action = iptables-allports
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/gitea.conf".text = ''
-        [Definition]
-        failregex = ^.*(Failed authentication attempt|invalid credentials|Attempted access of unknown user).* from <HOST>$
-        journalmatch = _SYSTEMD_UNIT=gitea.service
-      '';
+      gitea = {
+        settings = {
+          banaction = "%(banaction_allports)s";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.*(Failed authentication attempt|invalid credentials|Attempted access of unknown user).* from \[?<ADDR>\]?(?::\d+)?$'';
+            journalmatch = "_SYSTEMD_UNIT=gitea.service";
+          };
+        };
+      };
     };
   };
 }

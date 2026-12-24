@@ -37,19 +37,17 @@ in
     };
 
     services.fail2ban.jails = {
-      komga = ''
-        enabled = true
-        filter = komga
-        port = http,https
-      '';
-    };
-
-    environment.etc = {
-      "fail2ban/filter.d/komga.conf".text = ''
-        [Definition]
-        failregex = ^.* ip=<HOST>,.*Bad credentials.*$
-        journalmatch = _SYSTEMD_UNIT=komga.service
-      '';
+      komga = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^.* ip=<ADDR>,.*Bad credentials.*$'';
+            journalmatch = "_SYSTEMD_UNIT=komga.service";
+          };
+        };
+      };
     };
   };
 }
