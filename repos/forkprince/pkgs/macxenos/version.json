@@ -1,0 +1,14 @@
+{
+  "name": "macXenos",
+  "source": {
+    "type": "github-release",
+    "repo": "bourbonicfisky/macXenos",
+    "skip_prerelease": true,
+    "tag_prefix": "macxenos-"
+  },
+  "version": "1.4",
+  "asset": {
+    "file": "macXenos-{version}.dmg",
+    "hash": "sha256-DtcX6/Nr2gsRteTkF0T37Qqe7ckU/GTx03gjMd5AeTw="
+  }
+}

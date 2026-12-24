@@ -125,6 +125,7 @@
     finetune = lib.callPackage ./pkgs/finetune {};
     opendisk = lib.callPackage ./pkgs/opendisk {};
     highball = lib.callPackage ./pkgs/highball {};
+    macxenos = lib.callPackage ./pkgs/macxenos {};
     openemu = lib.callPackage ./pkgs/openemu {};
     openmtp = lib.callPackage ./pkgs/openmtp {};
     puremac = lib.callPackage ./pkgs/puremac {};
