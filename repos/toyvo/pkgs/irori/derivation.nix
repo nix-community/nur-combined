@@ -155,8 +155,8 @@ rustPlatform'.buildRustPackage {
   # under target/<triple>/release, not target/release.
   postInstall = ''
     install -Dm755 target/${stdenv.hostPlatform.rust.cargoShortTarget}/release/irori target/${stdenv.hostPlatform.rust.cargoShortTarget}/release/irori-sign-in -t $out/bin
-    install -Dm644 packaging/irori.desktop -t $out/share/applications
-    install -Dm644 packaging/irori.svg -t $out/share/icons/hicolor/scalable/apps
+    install -Dm644 packaging/app.irori.Irori.desktop -t $out/share/applications
+    install -Dm644 packaging/app.irori.Irori.svg -t $out/share/icons/hicolor/scalable/apps
     install -Dm644 packaging/linux/app.irori.Irori.metainfo.xml -t $out/share/metainfo
     install -Dm644 LICENSE -t $out/share/licenses/irori
   '';
