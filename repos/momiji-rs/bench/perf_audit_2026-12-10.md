@@ -489,6 +489,6 @@ arena 欄在另一個只用於歸因的探針版讀取編譯結束時的游標�
 
 完整 sass-spec 各跑 14,258 個案例。普通版與 PGO 各自對照本輪起點，兩種格式的退出狀態、stdout 和 stderr 均相同。正式 ratchet 為 expanded 14,114、compressed 14,052，逐案新增或回歸均為零。兩個成品也通過 13 項工作量、兩種格式、開關內嵌 map 的 52 組逐位元比較。這組參考編譯器在舊版補上一行，在離開模組時還原已儲存的變數來源位置。Rust 1.74 lib/bin、rustfmt、Clippy、全功能測試 1,224 項及啟用 Dart Sass 1.104.1 的 624 項測試均通過。CodSpeed 的本機 Divan 套件執行了 20 個基準，包含新加入的轉匯函式案例。
 
-另外比對固定版 Dart 的完整框架輸出。每種格式下，Bulma 修正的 27 個位置、USWDS 修正的 42 個位置都與 Dart 相同。Bulma 的兩種完整 source map 和 USWDS 的 compressed map 都逐位元相同。USWDS expanded 的 22,776 個 Dart 映射都吻合，sasso 另在 41 個空行保留了原本就有的額外映射。另有 40 組作用域測試對照 CSS、映射、診斷和錯誤狀態全部相同。[回歸測試](../tests/integration.rs) · [已知來源映射差異](../docs/dart-sass-divergences.md#18-extra-source-map-segments-on-empty-lines-in-expanded-uswds)
+另外比對固定版 Dart 的完整框架輸出。每種格式下，Bulma 修正的 27 個位置、USWDS 修正的 42 個位置都與 Dart 相同。Bulma 的兩種完整 source map 和 USWDS 的 compressed map 都逐位元相同。USWDS expanded 的 22,776 個 Dart 映射都吻合，sasso 另在 41 個空行保留了原本就有的額外映射。另有 40 組作用域測試對照 CSS、映射、診斷和錯誤狀態全部相同。[回歸測試](../tests/integration.rs) · [已知來源映射差異](../CHANGELOG.md)
 
 最終配置取樣中，USWDS 帶 map 時把轉匯變數併入模組表約占 14.44 MiB，收集和寫回變數來源位置的兩處各占約 7.6 MiB。下一個可量測的改動，是讓只有轉匯成員的模組少建一份位置表，同時核對同名本地宣告、前綴、寫入目標和對外回傳的定義位置。Bulma 的最大剩餘項仍是小型 map 的淺合併，約 13.69 MiB。前一輪三個降低配置量的原型都有速度代價。[轉匯成員合併](../core/src/eval/modules.rs) · [map 合併](../core/src/builtins/map.rs)

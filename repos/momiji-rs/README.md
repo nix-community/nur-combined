@@ -430,7 +430,7 @@ Each run started a fresh process and wrote a CSS file.
 
 Against the pinned Dart Sass 1.104.1, sasso matched 20/20 expanded and
 18/20 compressed outputs byte-for-byte. Bootstrap and Nextcloud differed
-only in [license-comment indentation](docs/dart-sass-divergences.md#110-indentation-in-preserved-comments-in-compressed-css).
+only in [license-comment indentation](docs/dart-sass-divergences.md#19-indentation-in-preserved-comments-in-compressed-css).
 Grass compiled ten projects and used less peak memory on all ten, with
 different CSS bytes on each. On Bulma, sasso used 111.4 MiB against 75.5 MiB
 for Dart Sass 1.109.0.

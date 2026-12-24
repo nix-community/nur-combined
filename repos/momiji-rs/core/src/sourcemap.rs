@@ -184,9 +184,8 @@ pub(crate) struct RawEntry {
 #[derive(Default)]
 pub(crate) struct SmCollector {
     entries: Vec<RawEntry>,
-    /// Whether the output is compressed — i.e. whether every token lands on
-    /// generated line 0. See [`SmCollector::record`]: this is what decides
-    /// whether two consecutive tokens share a GENERATED line.
+    /// Compressed output uses a single logical line for duplicate detection.
+    /// Preserved comments can still span multiple physical lines.
     compressed: bool,
     /// The `(src_line, gen_line)` of the last recorded entry, for dart's
     /// redundancy rule. Generated lines are counted here (rather than resolved
@@ -227,12 +226,10 @@ impl SmCollector {
     /// where `.q1 { }` (file A line 0) followed by an `@import`ed `.p1 { }`
     /// (file B line 0) emits a single segment in compressed output.
     ///
-    /// This subsumes the old compressed-only heuristic: compressed output puts
-    /// everything on generated line 0, so "same generated line" is always true
-    /// there and the rule degenerates to "same source line as the previous
-    /// token". In expanded output it only fires WITHIN a line — which is
-    /// exactly where it matters now that a declaration emits a second entry for
-    /// its value.
+    /// In compressed mode, a preserved comment can contain newlines.
+    /// [`SmCollector::span_newlines`] records its continuation entries
+    /// directly, so the next token compares against the last continuation.
+    ///
     /// `body` is the output written so far; only the slice appended since the
     /// previous call is scanned (for newlines), so the whole emit stays linear.
     pub(crate) fn record(&mut self, body: &str, file_id: u32, src_line: u32, src_col: u32) {
@@ -260,7 +257,8 @@ impl SmCollector {
     /// that source map consumers can identify the line-spanning mappings". A
     /// multi-line selector list, a multi-line comment or a re-indented custom
     /// property value thus maps every one of its output lines back to the
-    /// construct's start. `from` is the body offset where the span's text
+    /// construct's start, except an empty line, which dart 1.104.1 leaves
+    /// unmapped. `from` is the body offset where the span's text
     /// began (just after its [`SmCollector::record`]); the caller has already
     /// appended the whole span. No-op with nothing recorded yet.
     pub(crate) fn span_newlines(&mut self, body: &str, from: usize) {
@@ -270,8 +268,14 @@ impl SmCollector {
         let mut added = false;
         for (i, b) in body[from..].bytes().enumerate() {
             if b == b'\n' {
+                // Dart Sass 1.104.1 drops a mapping at the end of an empty
+                // line. The whole span is available, so skip it up front.
+                let next = from + i + 1;
+                if body.as_bytes().get(next) == Some(&b'\n') {
+                    continue;
+                }
                 self.entries.push(RawEntry {
-                    byte_off: (from + i + 1) as u32,
+                    byte_off: next as u32,
                     ..last
                 });
                 added = true;
@@ -285,9 +289,9 @@ impl SmCollector {
         }
     }
 
-    /// The generated line the end of `body` falls on. Compressed output is a
-    /// single line; expanded output advances by the newlines appended since the
-    /// last call (the serializer only ever appends, so the walk is monotonic).
+    /// Logical line for duplicate detection. Only expanded output needs an
+    /// incremental newline count here. [`SmCollector::finalize`] resolves
+    /// physical lines from byte offsets in both styles.
     fn gen_line_at(&mut self, body: &str) -> u32 {
         if self.compressed {
             return 0;

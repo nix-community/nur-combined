@@ -24,6 +24,13 @@ Conformance is tracked separately as a ratchet against the official
   not taken: it saved more RSS but slowed that same `join` case
   (194.3 → 205.0 ms) and put an extra pointer chase on every unit read.
 
+### Fixed
+
+- Source maps give a blank line inside a line-spanning construct, such as the
+  empty line of a multi-line comment, no mapping, as Dart Sass 1.104.1 does.
+  sasso mapped it to the construct's start. This removes the 41 extra
+  segments on empty lines in expanded USWDS (formerly divergence 1.8).
+
 ## [0.23.3] - 2026-12-17
 
 ### Fixed

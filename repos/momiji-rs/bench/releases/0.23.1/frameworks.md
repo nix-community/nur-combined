@@ -29,7 +29,7 @@ Each cell gives median milliseconds / median peak RSS in MiB. A dash marks a com
 | grafana | 4.90 / 15.6 | 24.04 / 29.4 | 25.57 / 31.2 | — |
 | wagtail | 9.27 / 16.0 | 53.19 / 56.1 | 63.97 / 61.0 | — |
 
-The pinned Dart Sass 1.104.1 and sasso produced identical CSS on all 20 expanded inputs. In compressed mode the only differences were indentation in preserved comments on [Bootstrap and Nextcloud](../../../docs/dart-sass-divergences.md#110-indentation-in-preserved-comments-in-compressed-css), adding 8 and 9 bytes respectively. Dart Sass 1.109.0 differed from 1.104.1 on GOV.UK Frontend in both styles.
+The pinned Dart Sass 1.104.1 and sasso produced identical CSS on all 20 expanded inputs. In compressed mode the only differences were indentation in preserved comments on [Bootstrap and Nextcloud](../../../docs/dart-sass-divergences.md#19-indentation-in-preserved-comments-in-compressed-css), adding 8 and 9 bytes respectively. Dart Sass 1.109.0 differed from 1.104.1 on GOV.UK Frontend in both styles.
 
 Grass compiled ten entries in both styles. It used less memory on all ten, took longer by median time and produced different bytes from the pinned Dart compiler on each. Dart Sass 1.109.0 used less memory than sasso on five projects in each style.
 

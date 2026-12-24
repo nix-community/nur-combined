@@ -882,8 +882,10 @@ fn empty_stylesheet_has_no_sources() {
 /// at the same source position (`SourceMapBuffer.writeCharCode`: "so that
 /// source map consumers can identify the line-spanning mappings"). A rule maps
 /// to its selector's FIRST line (`node.selector.span.start`), not its brace
-/// line, and a comment's span opens before its indentation (column 0). Every
-/// `mappings` here is byte-identical to dart-sass 1.103.1's for the same input.
+/// line, and a comment's span opens before its indentation (column 0). An
+/// empty line inside the construct gets no entry (dart 1.104.1 `_writeLine`).
+/// Every `mappings` here is byte-identical to dart-sass 1.103.1's for the same
+/// input, and the empty-line cases to dart-sass 1.104.1's.
 #[test]
 fn line_spanning_constructs_map_every_generated_line_like_dart() {
     let cases = [
@@ -900,6 +902,23 @@ fn line_spanning_constructs_map_every_generated_line_like_dart() {
             "/* top\n   two */\n.a {\n  color: red;\n}\n",
             "AAAA;AAAA;AAEA;EACE",
         ),
+        // A blank line inside a multi-line comment gets no mapping (dart
+        // 1.104.1 `_writeLine` drops an entry that sits where its line ends).
+        (
+            "/* top\n\n   two */\n.a {\n  color: red;\n}\n",
+            "AAAA;;AAAA;AAGA;EACE",
+        ),
+        (
+            ".x {\n  /* one\n\n     two */\n  color: red;\n}\n",
+            "AAAA;AACE;;AAAA;EAGA",
+        ),
+        // Dart Sass 1.104.1 (2026-12-24): skip both empty lines after CRLF
+        // normalization, then resume mapping after the UTF-8 charset prefix.
+        ("/*! 🌱\r\n\r\n\r\n文 */.b{c:d}", ";AAAA;;;AAAA;AAGI;EAAG"),
+        // A trailing comment starts mid-line and resumes before the next rule.
+        (".a{a:b} /*!test\n\n*/.b{c:d}", "AAAA;EAAG;EAAK;;AAAA;AAEN;EAAG"),
+        // A generated line containing a space still has a mapping.
+        ("@foo a\n \nb;", "AAAA;AAAA;AAAA"),
         // A re-indented multi-line custom property value.
         (".x {\n  --v:\n    1px\n    2px;\n}\n", "AAAA;EACE;AAAA;AAAA"),
         // A trailing comment maps after the joining space.
@@ -954,6 +973,39 @@ fn line_spanning_constructs_map_every_generated_line_like_dart() {
             "mappings for {src:?}\ncss:\n{}",
             r.css
         );
+    }
+}
+
+/// The compressed style keeps a loud comment's line breaks, and a blank line
+/// inside it gets no mapping either. Byte-identical to dart-sass 1.104.1.
+#[test]
+fn a_blank_line_in_a_loud_comment_maps_nothing_when_compressed() {
+    let cases = [
+        (
+            "/*! a\n\n   b */\n.a {\n  color: red;\n}\n",
+            "/*! a\n\n   b */.a{color:red}",
+            "AAAA;;AAAA,OAGA,GACE",
+        ),
+        // The BOM shifts the first column. The next rule starts on the
+        // comment's closing line after two empty lines (2026-12-24).
+        (
+            "/*! 🌱\r\n\r\n\r\n文 */.b{c:d}",
+            "\u{feff}/*! 🌱\n\n\n文 */.b{c:d}",
+            "CAAA;;;AAAA,IAGI",
+        ),
+        (
+            "/*! one\n\n two\n\n three */.x{a:b}",
+            "/*! one\n\n two\n\n three */.x{a:b}",
+            "AAAA;;AAAA;;AAAA,SAIS",
+        ),
+    ];
+    let opts = Options::default()
+        .with_style(OutputStyle::Compressed)
+        .with_url("in.scss");
+    for (src, css, mappings) in cases {
+        let r = compile_with_source_map(src, &opts).expect("compile");
+        assert_eq!(r.css, css, "CSS for {src:?}");
+        assert_eq!(r.source_map.mappings, mappings, "mappings for {src:?}");
     }
 }
 
