@@ -33,6 +33,12 @@ let
   # UI.
   configPath = "${configDir}/config.dae";
 
+  defaultDatapath = "tc";
+  defaultNfqueue = cfg.datapath == defaultDatapath;
+  defaultTproxyPort = 12345;
+  defaultWanInterface = "auto";
+  defaultLanInterface = "";
+
   # honk resolves symlinks when it loads an `include` and refuses the whole
   # configuration unless every included file ends up inside the entry config's
   # own directory. A tree of store symlinks therefore only works while nothing
@@ -40,15 +46,16 @@ let
   # `environment.etc` entry whose mode is not "symlink" is copied on every
   # activation. They are copies of Nix-owned files, hence read-only, like the
   # store paths they come from.
-  # The startup-only settings and the native API live in one fragment; the
-  # entry config imports it.
   generatedConfigText = ''
     global {
         data_dir: '${cfg.dataDir}'
         tproxy_port: ${toString cfg.tproxyPort}
-        wan_interface: ${cfg.wanInterface}
-        ${lib.optionalString (cfg.lanInterface != "") "    lan_interface: ${cfg.lanInterface}"}
+        ${lib.optionalString (cfg.datapath == "tc") "wan_interface: ${cfg.wanInterface}"}
+        lan_interface: ${cfg.lanInterface}
         nfqueue_enable: ${lib.boolToString cfg.nfqueue}
+    }
+    datapath {
+        ${cfg.datapath} {}
     }
   ''
   + lib.optionalString cfg.doona.enable ''
@@ -76,7 +83,7 @@ let
   declaredFragments = lib.mapAttrs' (
     name: fragment:
     lib.nameValuePair "${configBaseName}/config.d/${name}" (
-      { mode = "0440"; } // lib.filterAttrs (_: value: value != null) fragment
+      { mode = "0440"; } // lib.filterAttrs (key: value: key != "restart" && value != null) fragment
     )
   ) allFragments;
 
@@ -115,15 +122,27 @@ in
 
     package = mkPackageOption pkgs "honk-core" { };
 
+    datapath = mkOption {
+      type = types.enum [
+        "tc"
+        "xdp"
+        "tun"
+      ];
+      default = defaultDatapath;
+      description = ''
+        Capture backend selected in `datapath`. XDP/TUN details are written by
+        the user in {option}`configFiles`; this option only selects the mode
+        and the TC-specific module defaults. Changing it requires a restart.
+      '';
+    };
+
     nfqueue = mkOption {
       type = types.bool;
-      default = true;
+      default = defaultNfqueue;
       description = ''
         Whether to enable honk's NFQUEUE staging (`global.nfqueue_enable`) and
-        load the `nfnetlink_queue` kernel module for it. The key is written
-        explicitly so the configuration never disagrees with the runtime —
-        a mismatch blocks configuration writes from the web UI. See
-        <https://github.com/Glassyiris/honk/blob/main/doc/en/reference/global.md>.
+        load the `nfnetlink_queue` kernel module for it. Defaults to true on TC
+        and false on XDP/TUN; true is rejected on XDP/TUN.
       '';
     };
 
@@ -172,6 +191,11 @@ in
               default = null;
               description = "Contents of the fragment, used when no {option}`source` is set.";
             };
+            restart = mkOption {
+              type = types.bool;
+              default = false;
+              description = "Restart honk-core instead of reloading when this fragment changes.";
+            };
           };
         }
       );
@@ -188,7 +212,8 @@ in
         of that directory in name order, so a key another fragment also sets
         wins if it sorts later. Fragments are copied on every activation:
         runtime edits belong in {file}`/etc/honk/config.dae`, and a file dropped
-        into that directory by hand is imported too, but unmanaged.
+        into that directory by hand is imported too, but unmanaged. Set
+        `restart = true` for startup-only fragments such as a `datapath` block.
       '';
     };
 
@@ -231,38 +256,41 @@ in
 
     tproxyPort = mkOption {
       type = types.port;
-      default = 12345;
+      default = defaultTproxyPort;
       description = ''
         Port honk's transparent proxy listens on for TCP and UDP traffic,
-        written to `global.tproxy_port` in the generated entry config.
+        written to `global.tproxy_port` in the generated entry config. TC-only;
+        must stay at its default for XDP/TUN.
       '';
     };
 
     wanInterface = mkOption {
       type = types.commas;
-      default = "auto";
+      default = defaultWanInterface;
       example = "eth0, eth1";
       description = ''
         Interfaces carrying this host's own traffic (`global.wan_interface`);
-        `auto` follows the IPv4 default-route interface. Startup-only: honk
-        refuses to change it through the API.
+        `auto` follows the IPv4 default-route interface. TC-only; must stay at
+        its default for XDP/TUN. Startup-only: honk refuses to change it
+        through the API.
       '';
     };
 
     lanInterface = mkOption {
       type = types.commas;
-      default = "";
+      default = defaultLanInterface;
       example = "eth1, eth2";
       description = ''
         Interfaces receiving forwarded LAN traffic (`global.lan_interface`).
-        Empty by default, which leaves honk a host-only proxy. Startup-only.
+        Empty by default, which leaves honk a host-only proxy. TC-only; must
+        stay at its default for XDP/TUN. Startup-only.
       '';
     };
 
-    openFirewall = mkEnableOption "opening the transparent proxy port in the firewall";
+    openFirewall = mkEnableOption "opening the transparent proxy port in the firewall (TC only)";
 
     disableTxChecksumIpGeneric = mkEnableOption "" // {
-      description = "See <https://github.com/daeuniverse/dae/issues/43>.";
+      description = "TC-only workaround, see <https://github.com/daeuniverse/dae/issues/43>.";
     };
   };
 
@@ -301,9 +329,25 @@ in
           fragment, not both.
         '';
       }
+      {
+        assertion =
+          cfg.datapath == defaultDatapath
+          || (
+            cfg.wanInterface == defaultWanInterface
+            && cfg.lanInterface == defaultLanInterface
+            && cfg.nfqueue == defaultNfqueue
+            && cfg.tproxyPort == defaultTproxyPort
+            && !cfg.openFirewall
+            && !cfg.disableTxChecksumIpGeneric
+          );
+        message = ''
+          services.honk-core: wanInterface, lanInterface, nfqueue, tproxyPort,
+          openFirewall, and disableTxChecksumIpGeneric are TC-only; leave them
+          at their defaults when datapath is "xdp" or "tun".
+        '';
+      }
     ];
 
-    # NFQUEUE staging needs the netlink family (see the `nfqueue` option).
     boot.kernelModules = lib.optional cfg.nfqueue "nfnetlink_queue";
 
     networking.firewall = {
@@ -327,8 +371,6 @@ in
       # inside, that decides whether somebody can replace them.
       "d ${configDir} 0700 root root - -"
       "d ${configFragmentDir} 0700 root root - -"
-      # Created once and never overwritten: the entry config belongs to
-      # whoever edits it by hand or through the web UI.
       "C ${configPath} 0600 root root - ${entrySeed}"
     ];
 
@@ -338,13 +380,17 @@ in
 
     systemd.services.honk-core = {
       wantedBy = [ "multi-user.target" ];
-      # The generated fragment carries the startup-only settings, so changing
-      # it restarts the unit. Everything else — the entry config and the user
-      # fragments — is picked up by honk's reload.
-      restartTriggers = [ generatedConfig ];
+      # The generated fragment carries the startup-only settings; fragments
+      # marked restart are also startup-only. Everything else reloads.
+      restartTriggers = [
+        generatedConfig
+      ]
+      ++ lib.mapAttrsToList (
+        name: _: config.environment.etc."${configBaseName}/config.d/${name}".source
+      ) (lib.filterAttrs (_: fragment: fragment.restart) cfg.configFiles);
       reloadTriggers = lib.mapAttrsToList (
         name: _: config.environment.etc."${configBaseName}/config.d/${name}".source
-      ) cfg.configFiles;
+      ) (lib.filterAttrs (_: fragment: !fragment.restart) cfg.configFiles);
       serviceConfig = {
         # A drop-in replaces Exec* only after an empty assignment clears the
         # unit's /usr/bin entries.

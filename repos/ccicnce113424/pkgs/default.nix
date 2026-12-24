@@ -77,7 +77,12 @@ lib.makeScope pkgs.newScope (
       inherit (pkgs) nix-update-script;
     };
 
-    honk-core = self.callPackage ./honk-core/package.nix { };
+    honk-core = self.callPackage ./honk-core/package.nix {
+      # honk-core needs Rust 1.100 (`Default for Once`)
+      # eBPF stays on the default platform to match the shared rust-src
+      rustPlatform = pkgs.rust_1_100.packages.stable.rustPlatform;
+      ebpfRustPlatform = pkgs.rustPlatform;
+    };
 
     jj-lsp = self.callPackage ./jj-lsp rec {
       sources = fetchedSrc.jj-lsp;
@@ -174,10 +179,6 @@ lib.makeScope pkgs.newScope (
     reboot-to-windows = self.callPackage ./reboot-to-windows rec {
       sources = fetchedSrc.reboot-to-windows;
       version = unstableVersion sources 0;
-    };
-
-    rustLibVendorSrc = self.callPackage ./rust-lib-vendor-src/rust-lib-vendor-src.nix {
-      inherit (pkgs.rustPlatform) rustLibSrc;
     };
 
     shijima-qt = self.callPackage ./shijima-qt { };

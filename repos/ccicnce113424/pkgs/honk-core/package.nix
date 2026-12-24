@@ -2,9 +2,9 @@
   lib,
   stdenv,
   rustPlatform,
+  ebpfRustPlatform ? rustPlatform,
   cargo,
   rustc,
-  rustLibVendorSrc,
   fetchFromGitHub,
   bpf-linker,
   cmake,
@@ -22,64 +22,53 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "honk-core";
-  version = "0.1.0-beta.7";
+  version = "0.1.0-beta.8";
   src = fetchFromGitHub {
     owner = "daeuniverse";
     repo = "honk";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-SDrsnFTFgwAVh1s7NpBQ0cLngQBdb0mZg2eNpMTf0oA=";
+    hash = "sha256-JEaJnjV4dro6gBapDr7Nq71KUaIDQ3zDpdTO5LvB6t4=";
   };
 
-  # crates/honk-ebpf is excluded from the workspace and pins its own toolchain
-  # in crates/honk-ebpf/rust-toolchain.toml, so it has its own Cargo.lock and
-  # builds standalone. honk-core's build.rs embeds the resulting object.
+  # crates/honk-ebpf is outside the workspace with its own toolchain and Cargo.lock
   honk-ebpf = stdenv.mkDerivation (finalAttrs': {
     pname = "honk-ebpf";
     inherit (finalAttrs) version src;
 
     __structuredAttrs = true;
     strictDeps = true;
-    # The output is an eBPF object: strip/patchelf/audit-tmpdir must not touch
-    # it. Skip the whole fixup phase rather than each individual step.
+    # Fixup must not strip or patchelf the eBPF objects
     dontFixup = true;
 
     cargoRoot = "crates/honk-ebpf";
-    cargoDeps = rustPlatform.fetchCargoVendor {
+    cargoDeps = ebpfRustPlatform.fetchCargoVendor {
       inherit (finalAttrs')
         pname
         version
         src
         cargoRoot
         ;
-      hash = "sha256-IQl1dBhyjAJ5a+ehuid4uJxoxKgrsQx3TtZ9wSYhr7o=";
+      hash = "sha256-1LXe/083TMQlmdyS8gIKzrCdbHEolvGOdI6EWSOwVhY=";
     };
 
     nativeBuildInputs = [
-      rustPlatform.cargoSetupHook
+      ebpfRustPlatform.cargoSetupHook
       cargo
       rustc
       bpf-linker
     ];
 
-    # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
-    # and path dependencies such as compiler-builtins are canonicalised to
-    # rustLibSrc. Both prefixes reach panic locations / debug info, so remap
-    # them to one stable tree. Use NIX_RUSTFLAGS, which the nixpkgs rustc
-    # wrapper appends: RUSTFLAGS would replace cargo's target-specific
-    # rustflags (here `-C debuginfo=2 -C link-arg=--btf`), and it is
-    # whitespace-split without shell unquoting.
+    # -Z build-std paths reach debug info and panic locations, so remap rustLibSrc
+    # NIX_RUSTFLAGS appends to cargo's target rustflags while RUSTFLAGS replaces them
     env = {
-      __CARGO_TESTS_ONLY_SRC_ROOT = rustPlatform.rustLibSrc;
-      NIX_RUSTFLAGS = "--remap-path-prefix=${rustPlatform.rustLibSrc}=/";
+      __CARGO_TESTS_ONLY_SRC_ROOT = ebpfRustPlatform.rustLibSrc;
+      NIX_RUSTFLAGS = "--remap-path-prefix=${ebpfRustPlatform.rustLibSrc}=/";
       RUSTC_BOOTSTRAP = "1";
     };
 
-    # `-Z build-std` resolves the standard library's dependencies through the
-    # app-level vendored-sources directory, so expose the rust-src vendor
-    # subset there. Symlink instead of copying the 2.4G compiler vendor tree;
-    # library/vendor already contains exactly the crates std locks.
+    # -Z build-std resolves std deps through vendored-sources, so symlink the rust-src subset
     postPatch = ''
-      for crate in ${rustLibVendorSrc}/*; do
+      for crate in ${ebpfRustPlatform.rustLibVendorSrc}/*; do
         name=$(basename "$crate")
         [ -e "$cargoDepsCopy/source-registry-0/$name" ] ||
           ln -s "$crate" "$cargoDepsCopy/source-registry-0/$name"
@@ -89,45 +78,61 @@ rustPlatform.buildRustPackage (finalAttrs: {
     buildPhase = ''
       runHook preBuild
 
+      export CARGO_TARGET_DIR="$PWD/crates/honk-ebpf/target"
       pushd crates/honk-ebpf
-      cargo build --offline --release -Zbuild-std=core --target bpfel-unknown-none
+      cargo build --release -Zbuild-std=core --target bpfel-unknown-none \
+        --bin honk-ebpf --bin honk-host --bin honk-tun
       popd
 
       runHook postBuild
     '';
 
-    doCheck = true;
-
-    checkPhase = ''
-      runHook preCheck
-
-      # aya refuses objects without .BTF ("no BTF parsed for object")
-      readelf -S crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf | grep -q '\.BTF'
-
-      runHook postCheck
-    '';
-
     installPhase = ''
       runHook preInstall
 
-      install -Dm444 crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf $out/honk-ebpf
+      objDir=crates/honk-ebpf/target/bpfel-unknown-none/release
+      sysroot=$(rustc --print sysroot)
+      host=$(rustc --print host-tuple)
+      objcopy="$sysroot/lib/rustlib/$host/bin/rust-objcopy"
+
+      install -d "$out"
+      for name in honk-ebpf honk-host honk-tun; do
+        "$objcopy" --strip-debug "$objDir/$name" "$out/$name"
+        chmod 444 "$out/$name"
+      done
 
       runHook postInstall
     '';
+
+    doInstallCheck = true;
+    installCheckPhase = ''
+      runHook preInstallCheck
+
+      for name in honk-ebpf honk-host honk-tun; do
+        readelf -SW "$out/$name" | grep -Eq '[[:space:]]\.BTF[[:space:]]+PROGBITS'
+      done
+
+      runHook postInstallCheck
+    '';
   });
 
-  cargoHash = "sha256-DzVEg+CUkbfq0i5oidq5VNc1InPC6Gf/Vqee2TJ2Um8=";
+  cargoHash = "sha256-LFdWmwWBvBlq3RrqCp/R4qTNNVhezofB0cGT3cudzwA=";
 
   __structuredAttrs = true;
   strictDeps = true;
 
-  # `[profile.release] strip = true` does not survive nixpkgs' auditable-cargo
-  # link post-processing, and the default fixup strip only removes debug info
-  # (-S). Strip symbols too (~7.7 MiB); same hook as nixos-init/userborn.
+  # Cargo's release strip does not survive auditable-cargo and fixup removes only debug info
+  # Strip symbols too (~7.7 MiB)
   stripAllList = [ "bin" ];
 
-  # `native-ui` would embed a doona build (HONK_DOONA_DIR) into the binary;
-  # the UI is served from the doona-web package via `ui: <directory>` instead.
+  # build.rs runs ci/ebpf-objects.sh but only checks its exit status
+  # Objects come from honk-ebpf via HONK_*_EBPF_OBJECT, so blank the script
+  postPatch = ''
+    rm -f ci/ebpf-objects.sh
+    : > ci/ebpf-objects.sh
+  '';
+
+  # native-ui would embed doona via HONK_DOONA_DIR, so the UI comes from doona-web instead
   buildFeatures = [
     "honk-core/ebpf"
     "honk-core/native-api"
@@ -156,49 +161,34 @@ rustPlatform.buildRustPackage (finalAttrs: {
     rust-jemalloc-sys
   ];
 
-  # boring-sys builds its vendored crypto library through cmake; on the
-  # vendored sources at 8 jobs the ninja generator beats the default Unix
-  # Makefiles one for its crypto+ssl targets (42.7s -> 27.7s). Only ninja
-  # needs guarding: buildRustPackage sets configurePhase itself, while
-  # buildPhase/checkPhase/installPhase come from the cargo hooks and ninja's
-  # setup hook would otherwise claim them first.
+  # boring-sys builds vendored crypto through cmake, where ninja beats make
+  # Keep ninja's setup hook off cargo-hook phases as buildRustPackage owns configurePhase
   dontUseNinjaBuild = true;
   dontUseNinjaCheck = true;
   dontUseNinjaInstall = true;
 
-  # honk-core's build.rs stamps HONK_VERSION from the release ref
-  env.GITHUB_REF = "refs/tags/v${finalAttrs.version}";
+  # build.rs stamps HONK_VERSION from the release ref
+  env = {
+    GITHUB_REF = "refs/tags/v${finalAttrs.version}";
+    HONK_EBPF_OBJECT = "${finalAttrs.honk-ebpf}/honk-ebpf";
+    HONK_HOST_EBPF_OBJECT = "${finalAttrs.honk-ebpf}/honk-host";
+    HONK_TUN_EBPF_OBJECT = "${finalAttrs.honk-ebpf}/honk-tun";
+    # cmake-rs passes this to cmake -G
+    CMAKE_GENERATOR = "Ninja";
+  };
 
-  # boring-sys reaches cmake through cmake-rs, which forwards this to `cmake -G`.
-  env.CMAKE_GENERATOR = "Ninja";
-
-  preBuild = ''
-    # honk-core's build.rs embeds the eBPF object and rejects one that is stale
-    # or not stamped with the toolchain pin of crates/honk-ebpf.
-    objDir=crates/honk-ebpf/target/bpfel-unknown-none/release
-    mkdir -p $objDir
-    cp ${finalAttrs.honk-ebpf}/honk-ebpf $objDir/honk-ebpf
-    channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' crates/honk-ebpf/rust-toolchain.toml)
-    printf %s "$channel" > $objDir/honk-ebpf.toolchain
-    touch $objDir/honk-ebpf $objDir/honk-ebpf.toolchain
-  '';
-
-  # Installed as honk-core.service — the name doona's restart notice uses.
-  # The NixOS module consumes it through systemd.packages.
+  # doona's restart notice and the module's systemd.packages expect honk-core.service
   postInstall = ''
     install -Dm444 install/honk-core.service $out/lib/systemd/system/honk-core.service
   '';
 
-  # honk-tool's `diagnose` shells out to `ip netns exec`; keep iproute2 on
-  # its PATH so the subcommand works in a bare environment. The module adds
-  # the deployment-specific DAE_LOCATION_ASSET on top of this wrapper.
+  # honk-tool diagnose runs ip netns exec, so keep iproute2 on PATH
   postFixup = lib.optionalString withTool ''
     wrapProgram $out/bin/honk-tool \
       --prefix PATH : "${lib.makeBinPath [ iproute2 ]}"
   '';
 
-  # The test suite exercises eBPF, network namespaces and live endpoints
-  # (see the upstream Justfile's test-* recipes).
+  # Upstream tests need eBPF, network namespaces and live endpoints
   doCheck = false;
 
   doInstallCheck = true;

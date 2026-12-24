@@ -6,7 +6,6 @@
   rustc,
   rustPlatform,
   cargo,
-  rustLibVendorSrc,
 }:
 let
   uefiTarget = "${stdenv.hostPlatform.rust.platform.arch}-unknown-uefi";
@@ -32,7 +31,7 @@ stdenv.mkDerivation {
   # there. Symlink instead of copying; library/vendor already contains exactly
   # the crates the std workspace locks, unlike the 2.4G compiler vendor tree.
   postPatch = ''
-    for crate in ${rustLibVendorSrc}/*; do
+    for crate in ${rustPlatform.rustLibVendorSrc}/*; do
       name=$(basename "$crate")
       [ -e "$cargoDepsCopy/$name" ] || ln -s "$crate" "$cargoDepsCopy/$name"
     done
