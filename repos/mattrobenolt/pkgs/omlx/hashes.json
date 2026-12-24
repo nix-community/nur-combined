@@ -1,7 +1,7 @@
 {
   "hashes": {
-    "aarch64-darwin": "sha256-z+haP9fwIu1GeoDEBvooRHvv3ZDXKImh12Hw715GFN4=",
-    "aarch64-darwin-sequoia": "sha256-TLPbWySfuBL4mf6lu8uZzucZOgJaLmJiqLG3Im2fMaU="
+    "aarch64-darwin": "sha256-qNSKduvwJTzqC7ymHr6NPDmvDBmHe2P/ynZ2CApiZPk=",
+    "aarch64-darwin-sequoia": "sha256-m6VEQ9grYYDTOW62icCYsCapsVsetZnYhKBpjdi49BI="
   },
-  "version": "0.8.8"
+  "version": "0.8.9"
 }
