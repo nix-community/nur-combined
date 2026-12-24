@@ -27,7 +27,7 @@ stdenvNoCC.mkDerivation (
       inherit (finalAttrs) version src;
       inherit pnpm;
       fetcherVersion = 5;
-      hash = "sha256-EjSTa6KBQKqJunz/5r51DbkxvNnmDRx7WSmhZCxKTNo=";
+      hash = "sha256-uHd1/zbTwy2H62i65DO7JzlVPuQCyg/uH7/C/IJkYMs=";
     };
 
     litePnpmDeps = fetchPnpmDeps {
@@ -36,18 +36,18 @@ stdenvNoCC.mkDerivation (
       src = "${finalAttrs.src}/${liteRoot}";
       inherit pnpm;
       fetcherVersion = 5;
-      hash = "sha256-82eIKB4DtO4x3INls04jBJLNzNylgTmCCp8q6HUGPfY=";
+      hash = "sha256-Hv0bhNPsx/UfrBmUtlTe+wUp03/V2v2SYOBDMoPWyOg=";
     };
   in
   {
     pname = "doona-${if isLite then "lite" else "web"}";
-    version = "0.1.0-rc.8";
+    version = "0.1.0-rc.10";
 
     src = fetchFromGitHub {
       owner = "Zakkaus";
       repo = "doona";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-IqJlaEhStWD/+a+iiPv72pL4aoGc3RiLfSipQxg5l1w=";
+      hash = "sha256-eZWwUCjBFUVgKNNFYPEsgIHav6oj6FQyM7xb9X/579s=";
     };
 
     __structuredAttrs = true;
