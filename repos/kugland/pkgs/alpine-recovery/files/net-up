@@ -1,0 +1,43 @@
+#!/bin/sh
+# Get an address by DHCP on the wired interfaces.
+fail() {
+  echo "net-up: no wired connection" >&2
+  exit 1
+}
+
+interfaces=
+for path in /sys/class/net/*; do
+  [ -e "$path/device" ] || continue
+  interfaces="$interfaces ${path##*/}"
+  ip link set "${path##*/}" up
+done
+[ -n "$interfaces" ] || fail
+
+# Links take a few seconds to negotiate.
+tries=0
+connected=
+while [ -z "$connected" ]; do
+  for name in $interfaces; do
+    [ "$(cat "/sys/class/net/$name/carrier" 2>/dev/null)" = 1 ] &&
+      connected="$connected $name"
+  done
+  [ -n "$connected" ] && break
+  tries=$((tries + 1))
+  [ "$tries" -lt 10 ] || fail
+  sleep 1
+done
+
+# Stop an earlier instance, so that running this again starts afresh.
+dhcpcd -x >/dev/null 2>&1
+# Without --noipv4ll a made-up 169.254 address would count as success.
+# shellcheck disable=SC2086
+dhcpcd --quiet --noipv4ll --waitip=4 --timeout 15 $connected
+
+# dhcpcd exits with 0 even if it timed out, so look for an address.
+addresses=$(ip -4 addr show scope global)
+if [ -z "$addresses" ]; then
+  dhcpcd -x >/dev/null 2>&1
+  echo "net-up: no DHCP answer on$connected" >&2
+  exit 1
+fi
+echo "$addresses"

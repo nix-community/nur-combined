@@ -1,0 +1,52 @@
+#!/bin/sh
+# Discard the session that a hibernated NixOS saved in its swap, so that the
+# next boot starts afresh. Without DEVICE, use this machine's swap, unlocking it
+# if needed. Nothing is mounted.
+. /usr/lib/nixos-disks.sh
+
+usage() {
+  echo "usage: discard-hibernation [DEVICE]" >&2
+  echo "  DEVICE  unlocked swap (default: the swap of this machine's NixOS)" >&2
+  exit 2
+}
+
+case $# in
+  0) devices=$(awk '$1 !~ /^#/ && $3 == "swap" { print $1 }' "$fstab") ;;
+  1)
+    case $1 in "" | -*) usage ;; esac
+    devices=$1
+    ;;
+  *) usage ;;
+esac
+[ -n "$devices" ] || fail "this image does not know the machine's swap; name the device"
+
+status=0
+for device in $devices; do
+  case $device in
+    /dev/mapper/*) [ -b "$device" ] || unlock "${device##*/}" ;;
+  esac
+  if ! node=$(resolve "$device"); then
+    warn "$device not found"
+    status=1
+    continue
+  fi
+  # The last 10 bytes of the first page tell a plain swap area from a saved
+  # session. Putting the plain signature back is also what swapon does, and it
+  # keeps the UUID and label.
+  case $(dd if="$node" bs=1 skip=4086 count=10 2>/dev/null | tr -d '\0') in
+    S1SUSPEND)
+      if printf SWAPSPACE2 | dd of="$node" bs=1 seek=4086 conv=notrunc,fsync 2>/dev/null; then
+        echo "Discarded the saved session in $device"
+      else
+        warn "cannot write to $device"
+        status=1
+      fi
+      ;;
+    SWAPSPACE2) echo "No saved session in $device" ;;
+    *)
+      warn "$device is not a swap area"
+      status=1
+      ;;
+  esac
+done
+exit $status

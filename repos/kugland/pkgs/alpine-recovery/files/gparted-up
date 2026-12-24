@@ -1,0 +1,41 @@
+#!/bin/sh
+# Download GParted and an X server into RAM, and run GParted. They are too large
+# to be in the image.
+log=/run/gparted-up.log
+
+fail() {
+  echo "gparted-up: $*" >&2
+  exit 1
+}
+
+# libinput finds keyboards and mice through udev.
+packages="xorg-server xinit xf86-input-libinput eudev openbox font-dejavu"
+# The programs GParted needs for filesystems, besides those in the image.
+packages="$packages gparted ntfs-3g-progs xfsprogs xfsprogs-extra exfatprogs f2fs-tools mtools"
+
+# shellcheck disable=SC2086
+if ! apk info -e $packages >/dev/null 2>&1; then
+  [ -n "$(ip route show default)" ] || net-up || exit 1
+  apk add $packages || fail "cannot install the packages"
+fi
+
+[ -e /etc/X11/xorg.conf.d/00-keyboard.conf ] ||
+  echo "gparted-up: warning: no X layout is known for this keymap, using us" >&2
+
+modprobe evdev
+# Only while X runs: mdev takes care of devices otherwise.
+udevd --daemon || fail "cannot start udevd"
+udevadm trigger --action=add
+udevadm settle --timeout=10
+
+# The session ends when GParted is closed. Openbox is for its dialogs.
+xinit /bin/sh -c 'openbox & exec gparted' -- /usr/bin/X -nolisten tcp >$log 2>&1
+status=$?
+
+udevadm control --exit
+# The partitions may have changed.
+disk-links
+if [ $status -ne 0 ]; then
+  tail -n 20 $log >&2
+  fail "GParted or X failed; see $log and /var/log/Xorg.0.log"
+fi

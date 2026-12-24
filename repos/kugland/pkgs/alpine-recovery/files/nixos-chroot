@@ -1,0 +1,61 @@
+#!/bin/sh
+# Enter the NixOS system mounted at DIR (default /mnt).
+#
+# Everything is mounted in a private mount namespace, so it is gone as soon as
+# the shell exits, whatever happened inside.
+dir=${1:-/mnt}
+dir=${dir%/}
+system=/nix/var/nix/profiles/system
+
+# The link is absolute, so it does not resolve from out here.
+if [ -z "$dir" ] || ! [ -L "$dir$system" ]; then
+  echo "nixos-chroot: no NixOS system at ${dir:-/} (run nixos-mount first?)" >&2
+  exit 1
+fi
+
+if [ -z "$NIXOS_CHROOT_PRIVATE" ]; then
+  NIXOS_CHROOT_PRIVATE=1 exec unshare -m "$0" "$dir"
+fi
+unset NIXOS_CHROOT_PRIVATE
+
+# The system's fstab refers to disks by these.
+disk-links
+
+for name in dev proc sys run; do
+  mkdir -p "$dir/$name"
+  mount --rbind "/$name" "$dir/$name" || exit 1
+done
+
+chroot=$(command -v chroot)
+
+# On NixOS this is a chain of absolute links, usually ending in /run, so it has
+# to be followed from inside.
+if [ -s /etc/resolv.conf ]; then
+  target=$("$chroot" "$dir" "$system/sw/bin/readlink" -m /etc/resolv.conf)
+  {
+    case $target in
+      /run/*)
+        # /run is shared, so this lands in RAM.
+        mkdir -p "${target%/*}" && cp /etc/resolv.conf "$target"
+        ;;
+      /*)
+        { [ -e "$dir$target" ] || touch "$dir$target"; } &&
+          mount --bind /etc/resolv.conf "$dir$target"
+        ;;
+      *) false ;;
+    esac
+  } || echo "nixos-chroot: warning: DNS may not work" >&2
+fi
+
+export PATH="$system/sw/bin:/run/wrappers/bin:/run/current-system/sw/bin"
+# No daemon is running in here, so Nix has to open the store itself.
+export NIX_REMOTE=local
+# Activation points this at the Nix store, but the kernel looks it up in the
+# recovery system, where that path does not exist. Autoloading would then fail,
+# for instance when mounting /boot needs a character set.
+# PATH is already the one for inside, so use only builtins here.
+read -r modprobe </proc/sys/kernel/modprobe
+"$chroot" "$dir" "$system/activate" </dev/null ||
+  echo "nixos-chroot: warning: activation failed; continuing" >&2
+echo "$modprobe" >/proc/sys/kernel/modprobe
+exec "$chroot" "$dir" "$system/sw/bin/bash" -l

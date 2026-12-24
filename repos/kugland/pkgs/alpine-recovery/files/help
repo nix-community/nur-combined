@@ -1,0 +1,27 @@
+
+  Alpine recovery system. It runs from RAM; no disk has been touched.
+
+  If NixOS is hibernated, do not mount its disks read-write: resuming it
+  afterwards can corrupt them.
+
+  Discard hibernation     discard-hibernation (before mounting)
+  Unlock NixOS disks      nixos-unlock
+  Mount NixOS             nixos-mount /mnt    (unlock the disks first)
+  Enter NixOS             nixos-chroot /mnt   (mount it first)
+
+  Find volumes            blkid
+  Unlock LUKS             cryptsetup open /dev/sdXN root
+  Mount btrfs             mount -o subvol=@root /dev/mapper/root /mnt
+  Mount NTFS              ntfs-3g /dev/sdXN /mnt
+  Copy a bad disk         ddrescue /dev/sdX IMAGE MAPFILE
+
+  Wired network           net-up
+  Graphical partitioning  gparted-up          (needs the network; kept in RAM)
+  Search for a program    apk search -U NAME  (needs the network)
+  Install a program       apk add PACKAGE     (needs the network; kept in RAM)
+
+  Edit a file             nano FILE
+  Copy and paste          select with the left button, paste with the middle
+
+  Reboot                  reboot
+  Power off               poweroff

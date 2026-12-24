@@ -7,6 +7,8 @@
 
 # Packages
 
+- [alpine-recovery](./pkgs/alpine-recovery/): Alpine recovery system in a unified kernel image. See
+  the [module](./modules/alpine-recovery/) of the same name. **(Written by me)**
 - [auditok](./pkgs/auditok/): An audio/acoustic activity detection and audio segmentation tool.
 - [bip39](./pkgs/bip39/): Generate BIP-0039 mnemonic phrases. **(Written by me)**
 - [bop](./pkgs/bop/): Friendly modules for Pure Data vanilla, suited to embedded, distributed and
@@ -36,6 +38,9 @@ Each module's directory has a README with its options and more details.
 - [adblock](./modules/adblock/) (`networking.adblock`): Blocks ads and other unwanted hosts using
   [StevenBlack's hosts](https://github.com/StevenBlack/hosts) lists, in `/etc/hosts` and/or
   `unbound`.
+- [alpineRecovery](./modules/alpine-recovery/) (`boot.alpineRecovery`): Keeps an Alpine recovery
+  image on the ESP, next to the generations of lanzaboote or systemd-boot. It can unlock, mount and
+  enter the host's NixOS.
 - [autossh-tunnels](./modules/autossh-tunnels/) (`services.autosshTunnels`): Keeps SSH port
   forwards alive with `autossh`, in sandboxed systemd services.
 - [bindMounts](./modules/bind-mounts/) (`systemd.bindMounts`): Declares bind mounts as systemd

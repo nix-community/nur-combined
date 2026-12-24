@@ -11,7 +11,18 @@
       ...
     }@inputs:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = [ ./modules ];
+      imports = [
+        flake-parts.flakeModules.partitions
+        ./modules
+      ];
+
+      # The inputs in ./dev are only for the checks, and do not end up in the
+      # lock files of flakes that use this one.
+      partitionedAttrs.checks = "dev";
+      partitions.dev = {
+        extraInputsFlake = ./dev;
+        module = ./dev/checks.nix;
+      };
 
       systems = [
         "x86_64-linux"

@@ -1,0 +1,3 @@
+# Static programs from nixpkgs. Those installed with apk come first.
+export PATH="$PATH:/opt/static/bin"
+cat /etc/recovery-help

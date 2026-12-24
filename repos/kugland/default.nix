@@ -3,6 +3,7 @@
   ...
 }:
 rec {
+  alpine-recovery = pkgs.callPackage ./pkgs/alpine-recovery { };
   auditok = pkgs.callPackage ./pkgs/auditok { };
   bip39 = pkgs.callPackage ./pkgs/bip39 { };
   bop = pkgs.callPackage ./pkgs/bop { };

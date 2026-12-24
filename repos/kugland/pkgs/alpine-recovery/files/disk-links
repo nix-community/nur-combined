@@ -1,0 +1,37 @@
+#!/bin/sh
+# Make the /dev/disk/by-* links that udev would make, for the block devices
+# named in the arguments or for all of them.
+#
+# mdev runs this when a disk comes or goes. It does not notice a filesystem
+# appearing on an existing device, as when a LUKS volume is unlocked, so
+# nixos-chroot runs it again.
+dir=/dev/disk
+mkdir -p $dir/by-partuuid $dir/by-partlabel $dir/by-uuid $dir/by-label
+
+# Drop links to devices that are gone.
+for link in $dir/by-*/*; do
+  [ -L "$link" ] && ! [ -e "$link" ] && rm -f "$link"
+done
+
+add() {
+  # Names come from the disks, so accept only harmless ones.
+  case $2 in
+    "" | .* | *[!A-Za-z0-9_.+-]*) return ;;
+  esac
+  ln -sfn "../../$name" "$dir/$1/$2"
+}
+
+# shellcheck disable=SC2046 # device names have no spaces
+[ $# -gt 0 ] || set -- $(ls /sys/class/block)
+for name; do
+  case $name in
+    loop* | ram*) continue ;;
+  esac
+  [ -b "/dev/$name" ] || continue
+  add by-partuuid "$(sed -n 's/^PARTUUID=//p' "/sys/class/block/$name/uevent")"
+  add by-partlabel "$(sed -n 's/^PARTNAME=//p' "/sys/class/block/$name/uevent")"
+  info=$(blkid "/dev/$name" 2>/dev/null)
+  add by-uuid "$(echo "$info" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')"
+  add by-label "$(echo "$info" | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')"
+done
+exit 0

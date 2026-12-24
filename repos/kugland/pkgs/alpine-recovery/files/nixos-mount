@@ -1,0 +1,49 @@
+#!/bin/sh
+# Mount this machine's NixOS system at DIR (default /mnt). LUKS volumes must be
+# unlocked already.
+. /usr/lib/nixos-disks.sh
+
+usage() {
+  echo "usage: nixos-mount [DIR]" >&2
+  echo "  DIR  where to mount it (default /mnt)" >&2
+  exit 2
+}
+
+root=
+for arg; do
+  case $arg in
+    "" | -*) usage ;;
+    *)
+      [ -z "$root" ] || usage
+      root=$arg
+      ;;
+  esac
+done
+grep -qE '^[^#[:space:]]+[[:space:]]+/[[:space:]]' "$fstab" 2>/dev/null ||
+  fail "this image does not know the machine's disks; mount them by hand"
+
+root=${root:-/mnt}
+{ mkdir -p "$root" && root=$(cd "$root" && pwd -P); } || fail "cannot use $root"
+[ "$root" != / ] || fail "cannot mount over the recovery system"
+! mountpoint -q "$root" ||
+  fail "something is already mounted at $root; unmount it, or enter it with: nixos-chroot $root"
+
+status=0
+while read -r device dir fstype options _; do
+  case $device in "" | "#"*) continue ;; esac
+  [ "$fstype" = swap ] && continue
+  target=$root${dir%/}
+  problem="cannot mount $dir from $device"
+  if ! node=$(resolve "$device"); then
+    problem="$problem: not found"
+    ! has_volumes || problem="$problem; if it is encrypted, run nixos-unlock first"
+  elif mkdir -p "$target" && mount -t "$fstype" -o "$options" "$node" "$target"; then
+    echo "Mounted $dir"
+    continue
+  fi
+  # Without it, the others would land in RAM.
+  [ "$dir" != / ] || fail "$problem"
+  warn "$problem"
+  status=1
+done <"$fstab"
+exit $status

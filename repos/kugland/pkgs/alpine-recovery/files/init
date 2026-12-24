@@ -1,0 +1,68 @@
+#!/bin/sh
+# Set up the RAM system, then hand over to busybox init. A failed step warns
+# and carries on, so that a shell always appears.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/static/bin
+
+warn() { echo "init: warning: $*" >&2; }
+
+mount -t proc proc /proc || warn "cannot mount /proc"
+mount -t sysfs sysfs /sys || warn "cannot mount /sys"
+mount -t devtmpfs devtmpfs /dev || warn "cannot mount /dev"
+exec </dev/console >/dev/console 2>&1
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=620,ptmxmode=666 devpts /dev/pts || warn "cannot mount /dev/pts"
+# Usually made by udev. Bash needs /dev/fd for <(...), also in the chroot.
+ln -s /proc/self/fd /dev/fd
+ln -s /proc/self/fd/0 /dev/stdin
+ln -s /proc/self/fd/1 /dev/stdout
+ln -s /proc/self/fd/2 /dev/stderr
+mount -t tmpfs -o mode=1777 tmpfs /dev/shm || warn "cannot mount /dev/shm"
+mount -t tmpfs -o mode=755 tmpfs /run || warn "cannot mount /run"
+
+hostname -F /etc/hostname
+ip link set lo up
+
+# The daemon loads drivers for devices that appear from now on, including
+# those behind the controllers found below.
+mdev -d || warn "cannot start mdev"
+mdev -s
+# shellcheck disable=SC2038 # these are module aliases, not file names
+find /sys/devices -name modalias -exec sort -u {} + | xargs modprobe -abq
+while read -r module; do
+  modprobe "$module" || warn "cannot load $module"
+done </etc/modules-load
+
+if [ -d /sys/firmware/efi/efivars ]; then
+  mount -t efivarfs efivarfs /sys/firmware/efi/efivars || warn "cannot mount efivarfs"
+fi
+
+if loadkmap </etc/keymap.bmap; then
+  touch /run/keymap-loaded
+else
+  warn "cannot load the keymap"
+fi
+
+# After the drivers, because a new framebuffer resets the font. Without a font,
+# the kernel's own stays. Serial consoles have none.
+if [ -e /etc/font.psf ]; then
+  font_ok=1
+  for tty in $(sed -n 's/^\(tty[0-9][0-9]*\)::respawn:.*/\1/p' /etc/inittab); do
+    setfont -C "/dev/$tty" /etc/font.psf || font_ok=
+  done
+  if [ -n "$font_ok" ]; then
+    touch /run/font-loaded
+  else
+    warn "cannot load the font"
+  fi
+fi
+
+# Copy and paste with the mouse. /dev/input/mice combines all mice, including
+# those plugged in later.
+gpm -m /dev/input/mice -t exps2 || warn "cannot start gpm"
+
+# In a shell of its own, so that not even a syntax error stops the boot.
+if [ -e /etc/init-extra ]; then
+  sh /etc/init-extra || warn "extra commands failed"
+fi
+
+exec /sbin/init

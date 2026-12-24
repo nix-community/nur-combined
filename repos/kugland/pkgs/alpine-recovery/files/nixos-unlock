@@ -1,0 +1,11 @@
+#!/bin/sh
+# Unlock the LUKS volumes of this machine's NixOS. Nothing is mounted.
+. /usr/lib/nixos-disks.sh
+
+if [ $# -gt 0 ]; then
+  echo "usage: nixos-unlock" >&2
+  exit 2
+fi
+has_volumes || fail "this image knows no LUKS volumes; unlock them by hand"
+
+unlock
