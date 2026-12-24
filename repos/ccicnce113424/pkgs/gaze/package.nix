@@ -29,16 +29,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gaze";
-  version = "0.6.2";
+  version = "0.7.0";
 
   src = fetchFromGitHub {
     owner = "GunduLabs";
     repo = "gaze";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-KpwP9gBh0RqTn9jWu9FALAEC/HK5veU0HgN+anQipXM=";
+    hash = "sha256-L8C4xNe2EXG/jW58JTcOfOlVwdKsEtV24DgMqgP+IGQ=";
   };
 
-  cargoHash = "sha256-hXS6W4ujd7QbVQ+6W+/nyYjwJ7s181uDvs9HTdYR8hw=";
+  cargoHash = "sha256-qz1Debj7fvB5PuIFJYi97icinBCNbltblX2TiktkrcI=";
 
   strictDeps = true;
   __structuredAttrs = true;
