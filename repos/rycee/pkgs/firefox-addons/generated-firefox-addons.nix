@@ -3150,10 +3150,10 @@
     };
     "dark-mode-webextension" = buildMozillaXpiAddon {
       pname = "dark-mode-webextension";
-      version = "0.5.9";
+      version = "0.6.0";
       addonId = "{174b2d58-b983-4501-ab4b-07e71203cb43}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5059935/dark_mode_webextension-0.5.9.xpi";
-      sha256 = "263f6fff2d95cb7aae8419f7d07178800474fa8b2eb6ae6d609e6036c7430cba";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5454755/dark_mode_webextension-0.6.0.xpi";
+      sha256 = "94aafb729597bca96e53d1a58a69c392469f78e2f647d7e523c1b2081b87e432";
       meta = with lib;
       {
         homepage = "https://mybrowseraddon.com/dark-mode.html";
@@ -4067,10 +4067,10 @@
     };
     "enhancer-for-youtube" = buildMozillaXpiAddon {
       pname = "enhancer-for-youtube";
-      version = "2.0.136";
+      version = "2.0.136.1";
       addonId = "enhancerforyoutube@maximerf.addons.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4933627/enhancer_for_youtube-2.0.136.xpi";
-      sha256 = "38a0420804d08224fc44e838aec432e947eb688b1300f423eeecbb44d33037fa";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5455482/enhancer_for_youtube-2.0.136.1.xpi";
+      sha256 = "1f64a68e3e3d576f82c2f01a7c1f100efab71941de5e92cfaf424cef475969f6";
       meta = with lib;
       {
         homepage = "https://www.mrfdev.com/enhancer-for-youtube";
@@ -13819,10 +13819,10 @@
     };
     "remove-youtube-s-suggestions" = buildMozillaXpiAddon {
       pname = "remove-youtube-s-suggestions";
-      version = "4.7.4";
+      version = "4.7.5";
       addonId = "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5379346/remove_youtube_s_suggestions-4.7.4.xpi";
-      sha256 = "7b91a4e579e5bab3f0e16e7855b035d0487bc64486fa1becaf9aa9b0b549fa5e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5460270/remove_youtube_s_suggestions-4.7.5.xpi";
+      sha256 = "d0dcf30de22bd85e826b97ae30246c4f9e3b60fb39a640e976976f4673c16a13";
       meta = with lib;
       {
         homepage = "https://lawrencehook.com/rys/";
@@ -14602,10 +14602,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.8.0";
+      version = "3.8.1";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5439622/simplifygmail-3.8.0.xpi";
-      sha256 = "2dfdfdb31c93d2209b0b8e77a9b79321020c7932ea89a5caca2efa84f7cc5401";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5454709/simplifygmail-3.8.1.xpi";
+      sha256 = "f08b853b9b713c77c0a7287dd7b82a0c1dcaf4774c6c2597ae566afb988b131f";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -14627,10 +14627,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.48.0";
+      version = "1.48.1";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5430066/single_file-1.48.0.xpi";
-      sha256 = "b5b1c21c116d23eb45d4f72d1fea81ab275c11d5e072872aa329fd8d8e067d2d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5457563/single_file-1.48.1.xpi";
+      sha256 = "d761e6b25841df1ba897f3b3869277e500cc10c7f6eb9a78e7b2dfd7232e06af";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14913,10 +14913,10 @@
     };
     "startpage-private-search" = buildMozillaXpiAddon {
       pname = "startpage-private-search";
-      version = "2.1.1";
+      version = "2.1.4";
       addonId = "{20fc2e06-e3e4-4b2b-812b-ab431220cada}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4783898/startpage_private_search-2.1.1.xpi";
-      sha256 = "660d16d1f9ecbde5f4db6ade380b7de77b3a922c98f236c49cec5ea19a751e88";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5388614/startpage_private_search-2.1.4.xpi";
+      sha256 = "1feefdc42c8e33a142d25a050a0a608d8a74d97789ad26454b10c0d141ae69a9";
       meta = with lib;
       {
         description = "This extension protects users from being tracked while allowing them to search the web in complete private mode.";
@@ -16688,10 +16688,10 @@
     };
     "ublock-origin" = buildMozillaXpiAddon {
       pname = "ublock-origin";
-      version = "1.78.0";
+      version = "1.78.2";
       addonId = "uBlock0@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5440433/ublock_origin-1.78.0.xpi";
-      sha256 = "47351e2b1a14e7843153a2b8a7dc16d58b9152348abbf81562b631c818d06c2d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5456990/ublock_origin-1.78.2.xpi";
+      sha256 = "8e2ab7a53250b3543318fe5bf98c5017333296b5d24d6070add67142818d10fe";
       meta = with lib;
       {
         homepage = "https://github.com/gorhill/uBlock#ublock-origin";
