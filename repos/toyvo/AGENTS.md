@@ -29,11 +29,9 @@ nix build .#darwinConfigurations.MacBook-Pro.config.system.build.toplevel
 nix build .#nixosConfigurations.nas.config.system.build.toplevel
 
 # Build specific packages
-nix build .#setup-sops
 nix build .#packages.x86_64-linux.fabricServers.fabric-1-21-4
 
 # Build and run
-nix run .#setup-sops
 ```
 
 ### Development Environment
@@ -133,7 +131,7 @@ stdenv.mkDerivation rec {
 
 ### Naming Conventions
 
-- **Files/Directories**: `kebab-case` (e.g., `fabric-servers`, `setup-sops`)
+- **Files/Directories**: `kebab-case` (e.g., `fabric-servers`, `k3s-edge`)
 - **Nix Attributes**: `camelCase` (e.g., `nixosConfigurations`, `darwinConfigurations`)
 - **Module Options**: `camelCase` (e.g., `containerPresets`, `programs.bat`)
 - **Packages**: match upstream naming where possible
@@ -147,11 +145,11 @@ stdenv.mkDerivation rec {
 
 ### Secrets Management
 
-- Uses `sops-nix` with age encryption
-- `.sops.yaml` defines per-machine age keys
-- `secrets.yaml` contains encrypted secrets
-- **Never commit unencrypted secrets**
-- Use `setup-sops` command to generate age keys
+- Uses SecretSpec (cachix/secretspec PR #569 Nix integration) with Proton Pass as the value store; sops-nix was fully removed 2026-12-23
+- Per-host value-free manifests (`systems/<host>/secretspec.toml`, `toyvo-secretspec.toml` for HM) via `pkgs.writeText`; root `secretspec.toml` is the canonical key registry
+- Each machine has an imperative PAT file (root `/var/lib/secretspec/proton-pass-pat`, toyvo `~/.local/state/protonpass/proton-pass-pat`, both 0600) — never in git/Nix store; PAT sessions expire after 2h and are lazily renewed by login hooks
+- **Never commit unencrypted secrets**; seed vault items programmatically (`secretspec set --from-file`), never by paste (PEM whitespace mangling)
+- nas additionally syncs vault → k8s Secrets hourly (`secretspec-k8s-sync` unit)
 
 ## Architecture
 

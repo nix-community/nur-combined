@@ -35,7 +35,6 @@ in
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
-    inputs.sops-nix.nixosModules.sops
     inputs.secretspec.nixosModules.default
     inputs.preservation.nixosModules.preservation
   ];
@@ -199,10 +198,7 @@ in
     system.enable = true;
     boot.enable = true;
   };
-  sops.useSystemdActivation = true;
-  sops.secrets."k3s-token" = { };
   # NOTE: the Proton Pass PAT is NOT in sops. Like the age key at
-  # /persistent/var/sops/age/keys.txt, it is an imperative per-machine file
   # at /var/lib/secretspec/proton-pass-pat (0600 root), provisioned by hand
   # on the host. See the ExecStartPre hook below.
   # Protectli pilot: provision k3s-token from Proton Pass at runtime.
@@ -744,11 +740,6 @@ in
         file = "/etc/rancher/node/password";
         mode = "0600";
       }
-      # sops-nix age key (private key, must not be world-readable)
-      {
-        file = "/var/sops/age/keys.txt";
-        mode = "0600";
-      }
       # SSH host keys as files (not the whole /etc/ssh dir,
       # which would hide NixOS-generated sshd_config)
       {
@@ -792,13 +783,6 @@ in
         # Imperative per-user Proton Pass PAT for HM secretspec lazy re-login
         ".local/state/protonpass"
       ];
-      files = [
-        # sops-nix age key (private key, must not be world-readable)
-        {
-          file = ".config/sops/age/keys.txt";
-          mode = "0600";
-        }
-      ];
     };
   };
 
@@ -807,8 +791,6 @@ in
     "d /persistent/etc/ssh 0755 root root -"
     "d /persistent/var/lib/kea 0755 kea kea -"
     "d /persistent/var/log 0755 root root -"
-    "d /persistent/var/sops/age 0755 root root -"
-    "d /persistent/home/toyvo/.config/sops/age 0755 toyvo toyvo -"
     "d /persistent/home/toyvo/nixcfg 0755 toyvo toyvo -"
     "d /persistent/home/toyvo/.local/state/protonpass 0700 toyvo toyvo -"
     "d /var/lib/secretspec/pass-session 0700 root root -"

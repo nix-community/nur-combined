@@ -27,7 +27,6 @@
     inputs.mac-app-util.darwinModules.default
     inputs.nix-index-database.darwinModules.nix-index
     inputs.nur.modules.darwin.default
-    inputs.sops-nix.darwinModules.sops
   ];
   nixcfg = {
     nix.enable = true;

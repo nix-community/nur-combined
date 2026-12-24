@@ -14,7 +14,6 @@ in
     ../catppuccin.nix
     ../shells.nix
     ../session.nix
-    ../sops.nix
     ../programs/editors/helix.nix
   ];
   options.nixcfg.users.root.enable = lib.mkEnableOption "Enable root profile";

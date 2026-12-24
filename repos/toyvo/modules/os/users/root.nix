@@ -27,7 +27,6 @@ in
       home.homeDirectory = rootHomeDirectory;
       nixcfg.shells.enable = true;
       nixcfg.session.enable = true;
-      nixcfg.sops-home.enable = true;
       programs.zsh.enableCompletion = false;
     };
   };

@@ -29,7 +29,6 @@
   k3s-starr = ./k3s-starr.nix;
   gaming = ./gaming.nix;
   monitoring = ./monitoring/default.nix;
-  grafana = ./monitoring/grafana.nix;
   internet = ./monitoring/internet.nix;
   loki = ./monitoring/loki.nix;
   prometheus = ./monitoring/prometheus.nix;

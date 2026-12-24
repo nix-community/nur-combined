@@ -13,7 +13,6 @@ in
     ../gui.nix
     ../shells.nix
     ../session.nix
-    ../sops.nix
   ];
 
   options.nixcfg.users.chloe.enable = lib.mkEnableOption "Enable chloe profile";

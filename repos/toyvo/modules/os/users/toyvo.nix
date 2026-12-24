@@ -140,7 +140,6 @@ let
       rustup
       sd
       secretspec
-      sops
       sqlite
       systemfd
       tlrc
@@ -267,7 +266,6 @@ in
       nixcfg = {
         shells.enable = true;
         session.enable = true;
-        sops-home.enable = true;
         gui.enable = config.nixcfg.gui.enable;
         users.toyvo.enable = true;
       };

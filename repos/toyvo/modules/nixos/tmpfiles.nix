@@ -104,10 +104,6 @@ in
                   find "${directory}" -type d -exec ${pkgs.acl}/bin/setfacl -d -m m::rwx,u:${toString uid}:rwx {} + || true
                   find "${directory}" -type d -name ".ssh" -exec ${pkgs.acl}/bin/setfacl -R -x u:${toString uid} {} + || true
                   find "${directory}" -type d -name ".ssh" -exec ${pkgs.acl}/bin/setfacl -R -d -x u:${toString uid} {} + || true
-                  find "${directory}" -type d -path "*/.config/sops" -exec ${pkgs.acl}/bin/setfacl -R -x u:${toString uid} {} + || true
-                  find "${directory}" -type d -path "*/.config/sops" -exec ${pkgs.acl}/bin/setfacl -R -d -x u:${toString uid} {} + || true
-                  find "${directory}" -type d -path "*/.config/sops-nix" -exec ${pkgs.acl}/bin/setfacl -R -x u:${toString uid} {} + || true
-                  find "${directory}" -type d -path "*/.config/sops-nix" -exec ${pkgs.acl}/bin/setfacl -R -d -x u:${toString uid} {} + || true
                 fi
               '') uids
             ) cfg

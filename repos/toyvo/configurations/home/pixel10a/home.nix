@@ -6,7 +6,7 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
     inputs.nvf.homeModules.nvf
-    inputs.sops-nix.homeManagerModules.sops
+    ./secretspec-hm.nix
   ];
   nixpkgs = {
     overlays = [
@@ -26,7 +26,6 @@
   nixcfg = {
     shells.enable = true;
     session.enable = true;
-    sops-home.enable = true;
     users.toyvo.enable = true;
   };
 }

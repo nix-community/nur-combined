@@ -105,14 +105,9 @@ in
 
     nix.optimise.automatic = true;
 
-    environment.systemPackages =
-      with pkgs;
-      [
-        cifs-utils
-        ghostty.terminfo
-      ]
-      ++ lib.optionals (config.system.activationScripts ? setupSecrets) [
-        (writeShellScriptBin "sops-nix-system" "${config.system.activationScripts.setupSecrets.text}")
-      ];
+    environment.systemPackages = with pkgs; [
+      cifs-utils
+      ghostty.terminfo
+    ];
   };
 }

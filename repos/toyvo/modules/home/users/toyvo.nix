@@ -8,15 +8,10 @@
 }:
 let
   cfg = config.nixcfg;
-  # Dual-source secret paths: prefer Home Manager SecretSpec when it is
-  # enabled (Protectli pilot), fall back to sops-nix everywhere else. The
-  # `?` guard keeps hosts that don't import the secretspec HM module working.
-  secretPath =
-    ssName: sopsName:
-    if config.services ? secretspec && config.services.secretspec.enable then
-      config.services.secretspec.secrets.${ssName}.path
-    else
-      config.sops.secrets.${sopsName}.path;
+  # Secret paths come from the Home Manager SecretSpec module, which
+  # every host using this profile must enable (with a manifest declaring
+  # the referenced keys). Second argument kept for call-site stability.
+  secretPath = ssName: _sopsName: config.services.secretspec.secrets.${ssName}.path;
   # ssh signing (git + jj) expects `.pub`-sibling layout: jj derives the
   # private key by stripping `.pub`. Secretspec's `_PUB` naming breaks
   # that, so expose a stable dot-convention farm regardless of which
@@ -26,12 +21,7 @@ let
   # final newline — all possible in vault-sourced PEM values.
   signingKeyDir = "${config.home.homeDirectory}/.local/state/secretspec-keys";
   signingKeyPub = "${signingKeyDir}/git_toyvo_sign_rsa4096.pub";
-  farmSecretPath =
-    ssName: sopsName:
-    if config.services ? secretspec && config.services.secretspec.enable then
-      "${signingKeyDir}/${ssName}"
-    else
-      config.sops.secrets.${sopsName}.path;
+  farmSecretPath = ssName: _sopsName: "${signingKeyDir}/${ssName}";
   # SSH auth keys keep their secretspec names in the farm. The signing
   # key is handled separately below: its farm names must be lowercase
   # dot-convention (`git_toyvo_sign_rsa4096`[.pub]) for jj's stripping.
@@ -53,7 +43,6 @@ in
     ../gui.nix
     ../shells.nix
     ../session.nix
-    ../sops.nix
     ../programs/git.nix
     ../programs/herdr.nix
     ../programs/jujutsu.nix
@@ -81,37 +70,29 @@ in
           (pkgs.callPackage ../../../pkgs/infinity-agent-cli { }).infinity-agent-cli
           proton-pass-cli
           ripgrep
-          sops
         ]
         ++ lib.optionals (!(config.services ? secretspec && config.services.secretspec.enable)) [
           pkgs.secretspec
         ];
       # Normalized real copies of private keys (+ signing pubkey). Must
-      # run after whichever backend (secretspec refresh / sops-nix)
-      # materialized the source files.
-      activation.secretspec-keys =
-        lib.hm.dag.entryAfter
-          (
-            [ "sops-nix" ]
-            ++ lib.optional (config.services ? secretspec && config.services.secretspec.enable) "secretspec"
-          )
-          ''
-            run mkdir -p ${signingKeyDir}
-            ${farmCopyScript}
-            run rm -f ${signingKeyDir}/git_toyvo_sign_rsa4096
-            run ${lib.getExe pkgs.gawk} '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096"} > ${signingKeyDir}/git_toyvo_sign_rsa4096
-            run chmod 0400 ${signingKeyDir}/git_toyvo_sign_rsa4096
-            run rm -f ${signingKeyPub}
-            run ${lib.getExe pkgs.gawk} '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub"} > ${signingKeyPub}
-            run chmod 0400 ${signingKeyPub}
-          '';
+      # run after the secretspec refresh materialized the source files.
+      activation.secretspec-keys = lib.hm.dag.entryAfter [ "secretspec" ] ''
+        run mkdir -p ${signingKeyDir}
+        ${farmCopyScript}
+        run rm -f ${signingKeyDir}/git_toyvo_sign_rsa4096
+        run ${lib.getExe pkgs.gawk} '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096"} > ${signingKeyDir}/git_toyvo_sign_rsa4096
+        run chmod 0400 ${signingKeyDir}/git_toyvo_sign_rsa4096
+        run rm -f ${signingKeyPub}
+        run ${lib.getExe pkgs.gawk} '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub"} > ${signingKeyPub}
+        run chmod 0400 ${signingKeyPub}
+      '';
       sessionVariables.EDITOR = "nvim";
     };
     programs = {
       bash.initExtra = ''
-        if [ -e ${config.sops.templates."shell-secrets.env".path} ]; then
+        if [ -e ${config.services.secretspec.templates."shell-secrets.env".path} ]; then
           set -a
-          source ${config.sops.templates."shell-secrets.env".path}
+          source ${config.services.secretspec.templates."shell-secrets.env".path}
           set +a
         fi
       '';
@@ -162,15 +143,15 @@ in
         nix-direnv.enable = true;
       };
       fish.interactiveShellInit = ''
-        if test -e ${config.sops.templates."shell-secrets.env".path}
-          sourceenv ${config.sops.templates."shell-secrets.env".path} > /dev/null 2>&1
+        if test -e ${config.services.secretspec.templates."shell-secrets.env".path}
+          sourceenv ${config.services.secretspec.templates."shell-secrets.env".path} > /dev/null 2>&1
         end
       '';
       git = {
         enable = true;
         signing = {
           # TODO: when github/forgejo/tangled all support pq signing/auth keys
-          # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
+          # key = config.services.secretspec.secrets.GIT_TOYVO_SIGN_MLDSA44_ED25519.path;
           key = signingKeyPub;
           format = "ssh";
           signByDefault = true;
@@ -210,7 +191,7 @@ in
             backend = "ssh";
             behavior = "own";
             # TODO: when github/forgejo/tangled all support pq signing/auth keys
-            # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
+            # key = config.services.secretspec.secrets.GIT_TOYVO_SIGN_MLDSA44_ED25519.path;
             key = signingKeyPub;
           };
         };
@@ -318,39 +299,19 @@ in
         };
       zed-editor.enable = cfg.gui.enable;
       zsh.initContent = ''
-        if [ -e ${config.sops.templates."shell-secrets.env".path} ]; then
+        if [ -e ${config.services.secretspec.templates."shell-secrets.env".path} ]; then
           set -a
-          source ${config.sops.templates."shell-secrets.env".path}
+          source ${config.services.secretspec.templates."shell-secrets.env".path}
           set +a
         fi
       '';
     };
     services.easyeffects.enable = pkgs.stdenv.hostPlatform.isLinux && cfg.gui.enable;
-    sops = {
-      secrets = {
-        github_toyvo_pat = { };
-        "git_toyvo_sign_rsa4096.pub".mode = "0644";
-        git_toyvo_sign_rsa4096.mode = "0600";
-        "github_toyvo_auth_rsa4096.pub".mode = "0644";
-        github_toyvo_auth_rsa4096.mode = "0600";
-        "git_toyvo_sign_mldsa44_ed25519.pub".mode = "0644";
-        git_toyvo_sign_mldsa44_ed25519.mode = "0600";
-        "github_toyvo_auth_mldsa44_ed25519.pub".mode = "0644";
-        github_toyvo_auth_mldsa44_ed25519.mode = "0600";
-        "ssh_toyvo_auth_mldsa44_ed25519.pub".mode = "0644";
-        ssh_toyvo_auth_mldsa44_ed25519.mode = "0600";
-        opencode_api_key = { };
-        openrouter_api_key = { };
-        hf_token = { };
-      };
-      templates = {
-        "shell-secrets.env".content = ''
-          HF_TOKEN=${config.sops.placeholder.hf_token}
-          OPENCODE_API_KEY=${config.sops.placeholder.opencode_api_key}
-          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
-          ZED_OPEN_AI_COMPATIBLE_EDIT_PREDICTION_API_KEY=${config.sops.placeholder.opencode_api_key}
-        '';
-      };
-    };
+    services.secretspec.templates."shell-secrets.env".content = ''
+      HF_TOKEN=${config.services.secretspec.secrets.HF_TOKEN.placeholder}
+      OPENCODE_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
+      OPENROUTER_API_KEY=${config.services.secretspec.secrets.OPENROUTER_API_KEY.placeholder}
+      ZED_OPEN_AI_COMPATIBLE_EDIT_PREDICTION_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
+    '';
   };
 }

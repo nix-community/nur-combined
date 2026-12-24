@@ -62,7 +62,7 @@ in
     environmentFile = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
-      description = "Environment file supplying FORGEJO_TOKEN (and model API keys), e.g. a sops secret";
+      description = "Environment file supplying FORGEJO_TOKEN (and model API keys), e.g. a secretspec template";
     };
   };
 

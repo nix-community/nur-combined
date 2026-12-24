@@ -32,7 +32,6 @@
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
-    inputs.sops-nix.nixosModules.sops
   ];
   catppuccin = {
     enable = true;

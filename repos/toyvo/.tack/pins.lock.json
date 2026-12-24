@@ -294,15 +294,6 @@
     "lastModified": 1797708641,
     "public": true
   },
-  "sops-nix": {
-    "type": "github",
-    "owner": "Mic92",
-    "repo": "sops-nix",
-    "rev": "031cadb3ecf121a36c6808fd920bc7475e4215e7",
-    "narHash": "sha256-aE8NIdGrZ/b9c6htSyYU7kl9tEXyLayCduCYMewX1Yw=",
-    "lastModified": 1796704025,
-    "public": true
-  },
   "treefmt-nix": {
     "type": "github",
     "owner": "numtide",

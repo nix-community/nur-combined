@@ -23,7 +23,6 @@ in
     ../gui.nix
     ../shells.nix
     ../session.nix
-    ../sops.nix
     ../programs/git.nix
     ../programs/editors/helix.nix
   ];

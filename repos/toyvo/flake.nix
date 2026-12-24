@@ -195,11 +195,6 @@
             devshells.default = {
               # Bun runs the per-package `update.ts` scripts (`bun ./update.ts`).
               packages = [ pkgs.bun ];
-              commands = [
-                {
-                  package = self'.packages.setup-sops;
-                }
-              ];
               imports = [ "${inputs.devshell}/extra/git/hooks.nix" ];
               git.hooks = {
                 enable = true;

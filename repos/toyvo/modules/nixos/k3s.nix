@@ -37,7 +37,7 @@ in
       type = lib.types.nullOr lib.types.path;
       default = null;
       example = "/run/secrets/k3s-token";
-      description = "Path to file containing the shared cluster token (sops-managed, never plaintext in store).";
+      description = "Path to file containing the shared cluster token (secretspec-managed, never plaintext in store).";
     };
 
     extraSANs = lib.mkOption {
@@ -137,7 +137,7 @@ in
       }
       {
         assertion = cfg.tokenFile != null;
-        message = "nixcfg.k3s: tokenFile is required (sops-managed k3s-token); without it joins silently break.";
+        message = "nixcfg.k3s: tokenFile is required (secretspec-managed K3S_TOKEN); without it joins silently break.";
       }
       {
         assertion = cfg.clusterInit -> (cfg.role == "server" && cfg.serverAddr == null);

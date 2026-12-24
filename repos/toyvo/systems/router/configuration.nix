@@ -174,7 +174,6 @@ in
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
-    inputs.sops-nix.nixosModules.sops
     inputs.secretspec.nixosModules.default
   ];
   catppuccin = {
@@ -779,11 +778,6 @@ in
         };
       };
     };
-  sops.secrets = {
-    cloudflare_w_dns_r_zone_token = { };
-    technitium_api_key = { };
-    "k3s-token" = { };
-  };
   # Provision router secrets from Proton Pass at runtime (Protectli/nas
   # pattern). sops secrets retained as instant rollback during the pilot.
   # NOTE: the Proton Pass PAT is NOT in sops — imperative per-machine file

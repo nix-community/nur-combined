@@ -28,7 +28,6 @@
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixpkgs-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
-    inputs.sops-nix.nixosModules.sops
     inputs.secretspec.nixosModules.default
   ];
 
@@ -109,7 +108,6 @@
     autoEnable = true;
   };
   services.openssh.enable = true;
-  sops.secrets."k3s-token" = { };
   # Provision k3s-token from Proton Pass at runtime (Protectli/nas
   # pattern). sops secret retained as instant rollback during the pilot.
   # NOTE: the Proton Pass PAT is NOT in sops — imperative per-machine file

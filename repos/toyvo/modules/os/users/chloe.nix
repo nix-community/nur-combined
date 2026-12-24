@@ -57,7 +57,6 @@ in
         users.chloe.enable = true;
         shells.enable = true;
         session.enable = true;
-        sops-home.enable = true;
         gui.enable = enableGui;
       };
     };

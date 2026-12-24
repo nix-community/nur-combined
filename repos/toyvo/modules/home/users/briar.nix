@@ -13,7 +13,6 @@ in
     ../gui.nix
     ../shells.nix
     ../session.nix
-    ../sops.nix
   ];
 
   options.nixcfg.users.briar.enable = lib.mkEnableOption "Enable briar profile";

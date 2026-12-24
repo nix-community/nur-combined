@@ -34,7 +34,6 @@
   root = ./users/root.nix;
   session = ./session.nix;
   shells = ./shells.nix;
-  sops = ./sops.nix;
   ssh = ./programs/ssh.nix;
   toyvo = ./users/toyvo.nix;
   volta = ./programs/volta.nix;

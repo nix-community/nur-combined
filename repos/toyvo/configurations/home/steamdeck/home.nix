@@ -7,7 +7,6 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
     inputs.nvf.homeModules.nvf
-    inputs.sops-nix.homeManagerModules.sops
   ];
   nixpkgs = {
     overlays = [
@@ -42,7 +41,6 @@
     gui.enable = true;
     shells.enable = true;
     session.enable = true;
-    sops-home.enable = true;
     users.chloe.enable = true;
   };
 }

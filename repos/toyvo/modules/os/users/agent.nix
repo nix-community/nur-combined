@@ -63,7 +63,6 @@ in
         users.agent.enable = true;
         shells.enable = true;
         session.enable = true;
-        sops-home.enable = true;
         gui.enable = false;
       };
     };

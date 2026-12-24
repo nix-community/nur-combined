@@ -58,7 +58,6 @@ in
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
-    inputs.sops-nix.nixosModules.sops
     inputs.secretspec.nixosModules.default
   ];
   home-manager = {
@@ -621,58 +620,6 @@ in
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
 
-  sops = {
-    secrets = {
-      authentik-bootstrap-password.mode = "0444";
-      authentik-db-password = {
-        mode = "0444";
-        owner = "postgres";
-      };
-      authentik-ldap-token.mode = "0444";
-      authentik-secret-key.mode = "0444";
-      "cache-priv-key.pem" = { };
-      forgejo-runner-token-nas = { };
-      grafana-admin-password.mode = "0444";
-      grafana-secret-key.mode = "0444";
-      hermes_dashboard_oidc_client_secret = { };
-      homeassistant_api_key = { };
-      k3s-token = { };
-      opencode_api_key = { };
-      openrouter_api_key = { };
-      protonmail-bridge-smtp-password.mode = "0444";
-      forgejo_toyvo_token = { };
-      signal_agent_account = { };
-      signal_toyvo_account = { };
-    };
-    templates = {
-      "agent.env" = {
-        content = ''
-          API_SERVER_ENABLED=true
-          API_SERVER_KEY=your-secret-key
-          HASS_TOKEN=${config.sops.placeholder.homeassistant_api_key}
-          HASS_URL=https://home-assistant.diekvoss.net
-          HERMES_DASHBOARD_OIDC_CLIENT_SECRET=${config.sops.placeholder.hermes_dashboard_oidc_client_secret}
-          HERMES_MAX_ITERATIONS=90
-          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
-          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
-          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
-          SIGNAL_ALLOWED_USERS=+${config.sops.placeholder.signal_toyvo_account}
-          SIGNAL_HTTP_URL=http://127.0.0.1:8181
-        '';
-        owner = "agent";
-      };
-      "repo-maintainer.env".content = ''
-        FORGEJO_TOKEN=${config.sops.placeholder.forgejo_toyvo_token}
-        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
-      '';
-      "signal-cli.env" = {
-        content = ''
-          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
-        '';
-        owner = "signal-cli";
-      };
-    };
-  };
 
   # Set ACLs so container users can access external storage directories.
   # systemd-tmpfiles handles default ACLs (for new files); the apply-generated-acls
