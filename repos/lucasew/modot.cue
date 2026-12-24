@@ -230,11 +230,6 @@ lazy_tools: {
 		global: true
 		bins: ["zword", "zword-mcp"]
 	}
-	blood: {
-		ref: "github:anomalyco/blood"
-		global: true
-		bins: ["blood"]
-	}
 }
 
 modules: {
