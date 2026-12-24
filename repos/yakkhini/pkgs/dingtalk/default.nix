@@ -3,6 +3,7 @@
   stdenv,
   callPackage,
   autoPatchelfHook,
+  wrapGAppsHook3,
   lib,
   makeDesktopItem,
   copyDesktopItems,
@@ -84,11 +85,11 @@
 ################################################################################
 let
   pname = "dingtalk";
-  version = "9.0.0.261105002";
+  version = "9.0.0.261201001";
 
   src = fetchurl {
     url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_${version}_amd64.deb";
-    hash = "sha256-mg6eWTA/zl2Ggt4Q7PyCHHpgP4iSQjYpFEn+LAiQ0fU=";
+    hash = "sha256-tjuLR9EzbYPTAJXi3dn95RCL2cYDUTqEdFYByoMqr50=";
   };
 
   dingtalk-wayland-screenshare = callPackage ./wayland-screenshare.nix {};
@@ -174,13 +175,15 @@ in
     nativeBuildInputs = [
       autoPatchelfHook
       qt5.wrapQtAppsHook
+      wrapGAppsHook3
       copyDesktopItems
       dpkg
     ];
     buildInputs = libraries;
 
-    # We will append QT wrapper args to our own wrapper
+    # The GTK file chooser needs GSettings schemas in the same wrapper as Qt.
     dontWrapQtApps = true;
+    dontWrapGApps = true;
 
     unpackPhase = ''
       runHook preUnpack
@@ -236,7 +239,15 @@ in
       EOF
       chmod +x $out/bin/dingtalk
 
+      # App Menu
+      install -Dm644 $out/lib/Resources/image/common/about/logo.png $out/share/pixmaps/dingtalk.png
+
+      runHook postInstall
+    '';
+
+    preFixup = ''
       wrapProgram $out/bin/dingtalk \
+        "''${gappsWrapperArgs[@]}" \
         "''${qtWrapperArgs[@]}" \
         --chdir $out/lib \
         --unset WAYLAND_DISPLAY \
@@ -244,11 +255,6 @@ in
         --set QT_AUTO_SCREEN_SCALE_FACTOR 1 \
         --prefix LD_PRELOAD : "${dingtalk-wayland-screenshare}/lib/libdingtalkhook.so" \
         --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath libraries}"
-
-      # App Menu
-      install -Dm644 $out/lib/Resources/image/common/about/logo.png $out/share/pixmaps/dingtalk.png
-
-      runHook postInstall
     '';
 
     desktopItems = [
