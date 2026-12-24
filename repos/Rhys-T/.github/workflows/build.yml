@@ -68,7 +68,7 @@ jobs:
             
             [
               "nixpkgs-unstable",
-              "nixos-unstable",
+              # "nixos-unstable",
               "nixos-\(($beta, $stable, $oldStable) | select(. != null))",
             empty] as $nixpkgss |
             
@@ -95,6 +95,7 @@ jobs:
                 "?ref=b676082bd0b5c4042ca1279ae69709c6b3c69179"
               else "" end) as $nixFastBuildFlakeArgs |
               $nixpkgss[] as $nixpkgs |
+              select(($system | endswith("-linux")) or ($nixpkgs | startswith("nixos") | not)) |
               (if ($system | endswith("-darwin")) then
                 $nixpkgs | gsub("^nixos-(?<version>[0-9]+\\.[0-9]+)$"; "nixpkgs-\(.version)\(if .version >= "26.11" then "" else "-darwin" end)")
               else $nixpkgs end) as $nixpkgs |
