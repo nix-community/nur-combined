@@ -5,10 +5,6 @@
       name = "brcmfmac-bcm43342";
       patch = ./bcm43342.patch;
     }
-    {
-      name = "sunxi-musb-dma";
-      patch = ./sunxi-musb-dma.patch;
-    }
   ];
 })).overrideAttrs (old: {
   meta = (old.meta or { }) // {
