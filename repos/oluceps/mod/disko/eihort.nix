@@ -141,10 +141,6 @@
         device = "pool0/storage";
         fsType = "zfs";
       };
-      "/var/lib/clickhouse" = {
-        device = "pool0/clickhouse";
-        fsType = "zfs";
-      };
       # Tablespace pii_ts for the PII database `pii`. pool0/enc is a native
       # encryption root (aes-256-gcm, raw key); its key lives on the LUKS root
       # and is loaded by zfs-import-pool0.

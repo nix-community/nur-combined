@@ -100,6 +100,7 @@
           ".npm"
           ".pip"
           ".pi"
+          ".fx"
           ".cache"
           ".local"
           ".mc"

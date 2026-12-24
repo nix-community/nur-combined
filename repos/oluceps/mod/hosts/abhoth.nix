@@ -240,6 +240,13 @@
         i2pd = {
           enable = true;
           settings = {
+            # i2pd picks one URL at random per update. Keep reg.i2p for regular updates too.
+            addressbook.subscriptions = lib.concatStringsSep "," [
+              "http://reg.i2p/hosts.txt"
+              "http://stats.i2p/cgi-bin/newhosts.txt"
+              "http://inr.i2p/export/alive-hosts.txt"
+              "http://skank.i2p/hosts.txt"
+            ];
             http.enabled = false;
             httpproxy = {
               enabled = true;

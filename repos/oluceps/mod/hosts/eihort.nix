@@ -322,7 +322,8 @@
             arcMinGiB = 2;
             arcMaxGiB = 8;
             aggressiveL2ARC = true;
-            disablePrefetch = true;
+            # PostgreSQL index builds scan large tables on the HDD mirrors.
+            disablePrefetch = false;
           };
         };
         rsyncd = {

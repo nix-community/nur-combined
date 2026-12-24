@@ -289,6 +289,12 @@
           IOSchedulingClass = "idle";
           Nice = 19;
         };
+        services.iscsid = {
+          # iscsid.conf is provided declaratively in the read-only /etc overlay.
+          preStart = lib.mkForce "";
+          serviceConfig.StateDirectory = "iscsi";
+        };
+        services.iscsi.serviceConfig.StateDirectory = "iscsi";
         services.hastur-rgb-off = {
           description = "Turn off motherboard and DDR5 RGB lighting";
           wantedBy = [ "multi-user.target" ];
@@ -368,8 +374,39 @@
           };
         };
       };
+      environment.etc."iscsi/iscsid.conf".source =
+        config.environment.etc."iscsi/iscsid.conf.fragment".source;
+      fileSystems."/home/riro/Games/ntfs" = {
+        device = "/dev/disk/by-uuid/3F45A9955497B07B";
+        fsType = "ntfs3";
+        noCheck = true;
+        options = [
+          "uid=1000"
+          "gid=100"
+          "umask=022"
+          "_netdev"
+          "nofail"
+          "x-systemd.automount"
+          "x-systemd.requires=iscsi.service"
+          "x-systemd.after=iscsi.service"
+          "x-systemd.requires-mounts-for=/home/riro/Games"
+          "x-systemd.device-timeout=15s"
+        ];
+      };
       realm.observability.endpoints.syncthing.port = 8384;
       services = {
+        openiscsi = {
+          enable = true;
+          enableAutoLoginOut = true;
+          discoverPortal = "192.168.0.20:3260";
+          name = "iqn.2005-10.org.nixos.ctl:initiator01";
+          # /etc is a read-only overlay on this host, so keep the iSCSI DB under /var/lib/iscsi.
+          package = pkgs.openiscsi.overrideAttrs (old: {
+            mesonFlags = map (
+              f: if lib.hasPrefix "-Ddbroot=" f then "-Ddbroot=/var/lib/iscsi" else f
+            ) old.mesonFlags;
+          });
+        };
         scx-loader.config = {
           default_sched = lib.mkForce "scx_flash";
           default_mode = lib.mkForce "LowLatency";

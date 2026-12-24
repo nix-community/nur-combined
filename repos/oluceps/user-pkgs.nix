@@ -9,6 +9,7 @@ with pkgs;
   amberol
   google-colab-cli
   nix-weather
+  herdr-annotate-native-plugin
   # mako
   # qq
   # chromium
