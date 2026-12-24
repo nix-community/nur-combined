@@ -264,12 +264,12 @@ in {
         inherit (pkgs) lib fetchFromGitHub;
         inherit (if myLib.isDeprecated.picolisp then pkgs else self) picolisp;
         picolisp' = picolisp.overrideAttrs (old: {
-            version = "26.12.16";
+            version = "26.12.24-unstable-2026-12-24";
             src = fetchFromGitHub {
                 owner = "picolisp";
                 repo = "pil21";
-                rev = "9e7335ccb4eca57f44ed0555a197b3e9ef56d066";
-                hash = "sha256-rOEDuy5ucQiOzumCeAynatENXPLdi5/vsxgEULGdcDA=";
+                rev = "249d085a86b0a76e2b0d19215fbd8177cca755e0";
+                hash = "sha256-5U3r2al2W/94HDSxu8UO4IWeFI68CvuMBGI78WgOdJo=";
             };
             sourceRoot = null;
             passthru = (old.passthru or {}) // {
