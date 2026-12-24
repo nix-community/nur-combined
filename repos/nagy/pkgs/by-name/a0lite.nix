@@ -8,14 +8,14 @@
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "a0lite";
-  version = "0.19.0";
+  version = "0.20.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "agent0ai";
     repo = "a0lite";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-NY6Q71hM7qH0xXBTDvxed9M0AVm85N+5pSrBVrYYZ6g=";
+    hash = "sha256-zvkUU2i7TYgWuGTymPpQPqlbuKdvw3OZnU37FxnVmq0=";
   };
 
   build-system = [
