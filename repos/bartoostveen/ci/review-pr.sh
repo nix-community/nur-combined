@@ -80,6 +80,7 @@ Options:
   -j, --jobs N            Maximum number of parallel builds (default: nproc)
       --base REF          Override the base git ref
       --head REF          Override the head git ref
+      --additional-package PKG  Additional package to build (repeatable)
       --print-result      Print the Markdown report
       --post              Post the report on the PR as a review comment
       --review            Post the report as an approval or a change request
@@ -92,6 +93,7 @@ EOF
 
 pr="" remote=origin system="" attr="" jobs="$(nproc)"
 base_override="" head_override=""
+additional_packages=()
 print_result=0 post=0 review=0 shell=1
 command_line="ci/review-pr.sh${*:+ $*}"
 
@@ -104,6 +106,7 @@ while (( $# > 0 )); do
     -j | --jobs) jobs=${2:?missing value for $1}; shift ;;
     --base) base_override=${2:?missing value for $1}; shift ;;
     --head) head_override=${2:?missing value for $1}; shift ;;
+    --additional-package) additional_packages+=("${2:?missing value for $1}"); shift ;;
     --print-result) print_result=1 ;;
     --post) post=1 ;;
     --review) review=1 post=1 ;;
@@ -202,6 +205,21 @@ mapfile -t eval_failed < <(jq -r '.errors[].attr' "$eval_json")
 
 # Build every changed derivation, at most $jobs at a time.
 mapfile -t builds < <(jq -r '.build[] | [.attr, .drvPath, .label] | @tsv' "$eval_json")
+
+if (( ${#crashed[@]} == 0 && ${#additional_packages[@]} > 0 )); then
+  extra_json="$(printf '%s\n' "${additional_packages[@]}" | jq -R . | jq -s .)"
+  mapfile -t -O "${#builds[@]}" builds < <(
+    jq -rn --slurpfile head "$head_jsonl" --argjson extra "$extra_json" --slurpfile eval "$eval_json" '
+      ($eval[0].build | map(.drvPath)) as $seen
+      | $head as $h
+      | $extra[] as $pkg
+      | ($h | map(select((.attr // (.attrPath // [] | join("."))) == $pkg)) | first) // empty
+      | select(.error == null and (.drvPath as $d | $seen | index($d) | not))
+      | [(.attr // (.attrPath // [] | join("."))), .drvPath, (.attr // (.attrPath // [] | join(".")))]
+      | @tsv
+    ' || true
+  )
+fi
 
 if (( ${#builds[@]} > 0 )); then
   printf 'Building %d derivation(s) with %d job(s)...\n' "${#builds[@]}" "$jobs" >&2
