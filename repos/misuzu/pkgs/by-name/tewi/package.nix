@@ -14,7 +14,7 @@ let
   };
 in
 python.pkgs.buildPythonApplication rec {
-  pname = "tewi";
+  pname = "tewi-torrent";
   version = "6.0.0";
   pyproject = true;
 
