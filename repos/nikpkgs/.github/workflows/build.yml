@@ -12,6 +12,9 @@ on:
     - cron:  '51 2 * * *'
 jobs:
   tests:
+    # PRs and other branches only read from Cachix. Pushing is restricted to
+    # the default branch via the "Build" environment secret in the push job.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +25,72 @@ jobs:
         #
         # `nixPath` selects the channel that `<nixpkgs>` points at for the
         # evaluation check below.
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
+    runs-on: ${{ matrix.runner }}
+    env:
+      # Set this to cache your build results in cachix for faster builds
+      # in CI and for everyone who uses your cache.
+      #
+      # Format: Your cachix cache host name without the ".cachix.org" suffix.
+      # Example: mycache (for mycache.cachix.org)
+      CACHIX_NAME: nikpkgs
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+    - name: Install nix
+      uses: cachix/install-nix-action@v32
+      with:
+        nix_path: "${{ matrix.nixPath }}"
+        extra_nix_config: |
+          experimental-features = nix-command flakes
+          access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+    - name: Show nixpkgs version
+      run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+    - name: Setup cachix (read-only)
+      uses: cachix/cachix-action@v18
+      # Don't replace <YOUR_CACHIX_NAME> here!
+      if: ${{ env.CACHIX_NAME != '<YOUR_CACHIX_NAME>' }}
+      with:
+        name: ${{ env.CACHIX_NAME }}
+        skipPush: true
+    - name: Check evaluation
+      run: |
+        nix-env -f . -qa \* --meta --xml \
+          --allowed-uris https://static.rust-lang.org \
+          --option restrict-eval true \
+          --option allow-import-from-derivation true \
+          --drv-path --show-trace \
+          -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+          -I $PWD
+    - name: Build nix packages
+      run: nix build ".#checks.${{ matrix.system }}.packages"
+
+  push:
+    # Only the default branch (and scheduled runs on it) may push to Cachix.
+    # The "Build" environment must be restricted to the default branch.
+    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    environment: Build
+    strategy:
+      fail-fast: false
+      matrix:
         include:
           - system: x86_64-linux
             runner: ubuntu-latest
@@ -55,10 +124,8 @@ jobs:
       # Format: Your cachix cache host name without the ".cachix.org" suffix.
       # Example: mycache (for mycache.cachix.org)
       #
-      # For this to work, you also need to set the CACHIX_SIGNING_KEY or
-      # CACHIX_AUTH_TOKEN secret in your repository secrets settings in
-      # Github found at
-      # https://github.com/<your_githubname>/nur-packages/settings/secrets
+      # For this to work, set the CACHIX_AUTH_TOKEN secret in the "Build"
+      # environment (restricted to the default branch).
       CACHIX_NAME: nikpkgs
     steps:
     - name: Checkout repository
@@ -97,7 +164,7 @@ jobs:
 
   notify:
     name: Notify failed build
-    needs: [tests]
+    needs: [tests, push]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:

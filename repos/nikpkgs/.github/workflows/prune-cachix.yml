@@ -1,0 +1,108 @@
+name: "Prune old Cachix cache paths"
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list cache paths older than 6 months, do not delete them"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Weekly on Sunday at 03:23 UTC
+    - cron: '23 3 * * 0'
+permissions:
+  contents: read
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    # Only run for the default branch; the "Build" environment also restricts
+    # CACHIX_AUTH_TOKEN to this branch.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: Build
+    env:
+      CACHIX_NAME: nikpkgs
+      MAX_AGE_DAYS: 180
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run || false }}
+    steps:
+      - name: Drop Cachix cache paths older than 6 months
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CACHIX_AUTH_TOKEN:-}" ]; then
+            echo "::error::CACHIX_AUTH_TOKEN secret is not set"
+            exit 1
+          fi
+
+          api="https://app.cachix.org/api/v1/cache/${CACHIX_NAME}"
+          auth=(-H "Authorization: Bearer ${CACHIX_AUTH_TOKEN}")
+
+          cutoff=$(date -u -d "${MAX_AGE_DAYS} days ago" +%s)
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          # List every store path in the cache, then look up each path's
+          # last-access time (the search endpoint caps results at 100).
+          curl -fsS --retry 3 "${auth[@]}" "${api}/contents" > "$tmp/paths.json"
+          jq -r '.[]' "$tmp/paths.json" \
+            | sed -E 's#^/nix/store/([^-]+)-.*#\1#' \
+            | sort -u > "$tmp/hashes"
+
+          export CACHIX_API="$api"
+          : > "$tmp/results.ndjson"
+          xargs -P 8 -I{} sh -c '
+            curl -fsS --retry 3 -H "Authorization: Bearer ${CACHIX_AUTH_TOKEN}" \
+              "${CACHIX_API}/search/$1" | jq -c ".[]?"
+          ' _ {} < "$tmp/hashes" >> "$tmp/results.ndjson"
+
+          jq -s --arg cache "$CACHIX_NAME" --argjson cutoff "$cutoff" '
+            def ts: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
+            unique_by(.storeHash)
+            | map(select(
+                .sourceCacheName == $cache
+                and (.lastAccessedTime == null or ((.lastAccessedTime | ts) < $cutoff))
+              ))
+          ' "$tmp/results.ndjson" > "$tmp/expired.json"
+
+          # Pinned roots must not be deleted.
+          curl -fsS --retry 3 "${auth[@]}" "${api}/pin" \
+            | jq -r '.[].lastRevision.storePath // empty' > "$tmp/pinned"
+
+          old_count=$(jq 'length' "$tmp/expired.json")
+          echo "Cache paths older than ${MAX_AGE_DAYS} days: ${old_count}"
+
+          deleted=0
+          skipped=0
+          while IFS=$'\t' read -r hash suffix accessed; do
+            path="/nix/store/${hash}-${suffix}"
+            if grep -qxF "$path" "$tmp/pinned"; then
+              echo "Skipping pinned path: ${path}"
+              skipped=$((skipped + 1))
+              continue
+            fi
+
+            echo "Expired path: ${path} (last accessed: ${accessed:-unknown})"
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "  dry run: not deleted"
+              continue
+            fi
+
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+              "${auth[@]}" "${api}/${hash}.narinfo")
+            if [ "$status" -ge 200 ] && [ "$status" -lt 300 ]; then
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::Failed to delete ${path} (HTTP ${status})"
+            fi
+          done < <(jq -r '
+            .[] | [.storeHash, .storeSuffix, (.lastAccessedTime // "unknown")] | @tsv
+          ' "$tmp/expired.json")
+
+          {
+            echo "### Cachix cache pruning (${CACHIX_NAME})"
+            echo ""
+            echo "- Paths older than ${MAX_AGE_DAYS} days: ${old_count}"
+            echo "- Deleted: ${deleted}"
+            echo "- Pinned/skipped: ${skipped}"
+            echo "- Dry run: ${DRY_RUN}"
+          } >> "$GITHUB_STEP_SUMMARY"

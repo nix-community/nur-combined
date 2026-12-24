@@ -7,6 +7,8 @@
 
 [![Cachix Cache](https://img.shields.io/badge/cachix-nikpkgs-blue.svg)](https://nikpkgs.cachix.org)
 
+> **Cachix cache disclaimer:** The `nikpkgs` Cachix cache is pruned automatically every week. Store paths that have not been accessed in the last 6 months are deleted and may need to be rebuilt locally. Pinned paths are kept.
+
 # How do I set this up? (NixOS with flakes)
 
 Put this in your ``flake.nix``:
