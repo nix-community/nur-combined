@@ -56,11 +56,15 @@ jobs:
             "26.05" as $oldStable |
             
             [
-              "Lnx x64/ubuntu-latest",
-              "Lnx A64/ubuntu-24.04-arm",
-              "Mac x64/macos-15-intel",
-              "Mac A64/macos-latest",
-            empty] as $runners |
+              # "Lnx x64/ubuntu-latest",
+              # "Lnx A64/ubuntu-24.04-arm",
+              # "Mac x64/macos-15-intel",
+              # "Mac A64/macos-latest",
+              "Lnx x64/x86_64-linux",
+              "Lnx A64/aarch64-linux",
+              "Mac x64/x86_64-darwin",
+              "Mac A64/aarch64-darwin",
+            empty] as $systems |
             
             [
               "nixpkgs-unstable",
@@ -70,35 +74,31 @@ jobs:
             
             [
               "base",
-              # "mame",
               "hbmame",
               "qemu-screamer",
-              # "lix-game-darwin",
             empty] as $subsets |
             
             {include: [
-              $runners[] as $runner |
-              ($runner | split("/")) as [$displayRunner, $runner] |
-              (if ($runner | startswith("macos") and endswith("intel")) then [
+              $systems[] as $systemSpec |
+              ($systemSpec | split("/")) as [$displaySystem, $system] |
+              {
+                "x86_64-linux": "ubuntu-latest",
+                "aarch64-linux": "ubuntu-24.04-arm",
+                "x86_64-darwin": "macos-15-intel",
+                "aarch64-darwin": ["macos-latest", "macos-15"],
+              }[$system] // error("No runners defined for \($system)") as $runner |
+              (if $runner | type == "array" then $runner[(${{ github.run_attempt }} - 1) % ($runner | length)] else $runner end) as $runner |
+              (if $system == "x86_64-darwin" then [
                 "nixpkgs-26.05-darwin",
-                # "e48b5f12dbcc02fe43d5c0a9f36b569981f41b45", # last commit on unstable before x86_64-darwin was removed
               empty] else $nixpkgss end) as $nixpkgss |
-              (if ($runner | startswith("macos") and endswith("intel")) then
+              (if $system == "x86_64-darwin" then
                 "?ref=b676082bd0b5c4042ca1279ae69709c6b3c69179"
               else "" end) as $nixFastBuildFlakeArgs |
               $nixpkgss[] as $nixpkgs |
-              (if ($runner | startswith("macos")) then
+              (if ($system | endswith("-darwin")) then
                 $nixpkgs | gsub("^nixos-(?<version>[0-9]+\\.[0-9]+)$"; "nixpkgs-\(.version)\(if .version >= "26.11" then "" else "-darwin" end)")
               else $nixpkgs end) as $nixpkgs |
-              select(($runner | startswith("ubuntu")) or ($nixpkgs | startswith("nixos") | not)) |
-              ($runner | split("+qemu-")) as [$runner, $qemuSystem] |
-              (if $qemuSystem then {
-                "aarch64-linux": "arm64",
-              }[$qemuSystem] else null end) as $qemuSystemForAction |
-              # (if $qemuSystem then $subsets[] else "all" end) as $subset |
               $subsets[] as $subset |
-              # select(($runner | startswith("macos")) or ($subset != "mame")) |
-              select(($runner | startswith("macos")) or ($subset != "lix-game-darwin")) |
               (if $nixpkgs | test("^[0-9a-f]{40}$") then $nixpkgs else "refs/heads/\($nixpkgs)" end) as $nixpkgsPath |
               ($nixpkgs |
                 gsub("^nixpkgs-"; "NP-") |
@@ -107,10 +107,8 @@ jobs:
                 gsub("-darwin$"; "-D") |
                 gsub("^(?<short>[0-9a-f]{8})[0-9a-f]{32}$"; "\(.short)") |
               .) as $displayNixpkgs |
-              ("\($displayRunner)-\($displayNixpkgs)-\($subset)" | gsub(" "; "-")) as $cacheName |
-              (if $qemuSystem then "TODO make qemu builds work again" | error else . end) |
-              ($subset == "lix-game-darwin") as $flaky |
-              {$displayRunner, $runner, $qemuSystem, $qemuSystemForAction, $displayNixpkgs, $nixpkgs, $nixpkgsPath, $subset, $nurRepo, $cachixName, $cacheName, $flaky, $nixFastBuildFlakeArgs}
+              ("\($displaySystem)-\($displayNixpkgs)-\($subset)" | gsub(" "; "-")) as $cacheName |
+              {$displaySystem, $system, $runner, $displayNixpkgs, $nixpkgs, $nixpkgsPath, $subset, $nurRepo, $cachixName, $cacheName, $nixFastBuildFlakeArgs}
               ${{ github.event.inputs.jobfilter != '' && format(' | {0}', github.event.inputs.jobfilter) || '' }}
             ]}
             
@@ -183,11 +181,10 @@ jobs:
     strategy:
       matrix: ${{ fromJson(needs.define-matrix.outputs.matrix) }}
       fail-fast: false
-    name: ${{ matrix.displayRunner }} ${{ matrix.displayNixpkgs }} ${{ matrix.subset }}
+    name: ${{ matrix.displaySystem }} ${{ matrix.displayNixpkgs }} ${{ matrix.subset }}
     runs-on: ${{ matrix.runner }}
     outputs:
       nurRepo: ${{ steps.outputs.outputs.nurRepo }}
-    continue-on-error: ${{ matrix.flaky }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,24 +192,14 @@ jobs:
       id: outputs
       run: |
         echo 'nurRepo=${{ matrix.nurRepo }}' >> "$GITHUB_OUTPUT"
-    - name: Install qemu-user-static
-      if: ${{ matrix.qemuSystem != null }}
-      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      with:
-        platforms: ${{ matrix.qemuSystemForAction }}
     - name: Install Nix on Intel macOS
-      if: matrix.runner == 'macos-15-intel'
+      if: matrix.system == 'x86_64-darwin'
       uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       with:
         nix_version: '2.35.6'
-        nix_conf: |
-          ${{ matrix.qemuSystem && format('extra-platforms = {0}', matrix.qemuSystem) || '' }}
     - name: Install Nix on anything else
-      if: matrix.runner != 'macos-15-intel'
+      if: matrix.system != 'x86_64-darwin'
       uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
-      with:
-        nix_conf: |
-          ${{ matrix.qemuSystem && format('extra-platforms = {0}', matrix.qemuSystem) || '' }}
     - name: Restore Nixpkgs cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -241,7 +228,7 @@ jobs:
         signingKey: '${{ secrets.CACHIX_SIGNING_KEY }}'
         authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
         pushFilter: 'fpc-binary'
-        installCommand: "${{ matrix.runner == 'macos-15-intel' && 'nix-env --quiet -j8 -iA cachix -f \"<nixpkgs>\"' || '' }}"
+        installCommand: "${{ matrix.system == 'x86_64-darwin' && 'nix-env --quiet -j8 -iA cachix -f \"<nixpkgs>\"' || '' }}"
     - name: Check evaluation
       run: |
         nix-env -f . -qa \* --meta --xml \
@@ -260,7 +247,7 @@ jobs:
         restore-keys:
           buildFailures-
     - name: Run Upterm
-      if: "${{ !cancelled() && matrix.runner == 'ubuntu-latest' && matrix.nixpkgs == 'nixpkgs-unstable' && matrix.subset == 'base' && github.event.inputs.upterm == 'true' }}"
+      if: "${{ !cancelled() && matrix.system == 'x86_64-linux' && matrix.nixpkgs == 'nixpkgs-unstable' && matrix.subset == 'base' && github.event.inputs.upterm == 'true' }}"
       uses: owenthereal/action-upterm@6c2d60e09009f59cb4c45c88767c78701f14d121 # v2.8.1
       with:
         limit-access-to-actor: true
@@ -309,7 +296,7 @@ jobs:
       if: 'always()'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: Rhys-T-nur-packages-build-logs-${{ matrix.runner }}${{ matrix.qemuSystem && format('+qemu-{0}', matrix.qemuSystem) || '' }}-${{ matrix.nixpkgs }}-${{ matrix.subset }}
+        name: Rhys-T-nur-packages-build-logs-${{ matrix.system }}-${{ matrix.nixpkgs }}-${{ matrix.subset }}
         path: |
           /tmp/tempFlake
           /tmp/build-status.json
@@ -318,11 +305,11 @@ jobs:
           !/nix/var/log/nix/drvs/*/*user-environment*
         if-no-files-found: ignore
     - name: Find build failures for subset
-      if: ${{ !cancelled() && steps.build.outcome == 'failure' && !matrix.flaky }}
+      if: ${{ !cancelled() && steps.build.outcome == 'failure' }}
       run: |
         mv /tmp/buildFailures{,-old} || true
         mkdir /tmp/buildFailures
-        job_id=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs --jq '.jobs[] | select(.name == "${{ matrix.displayRunner }} ${{ matrix.displayNixpkgs }} ${{ matrix.subset }}") | .id')
+        job_id=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs --jq '.jobs[] | select(.name == "${{ matrix.displaySystem }} ${{ matrix.displayNixpkgs }} ${{ matrix.subset }}") | .id')
         grep -E 'error:.*/nix/store/[^/]*\.drv' /tmp/build-uncached.log | \
           grep -Fv 'some substitutes for the outputs of derivation' | \
           grep -Eo '/nix/store/[^/]*\.drv' | \
@@ -345,7 +332,7 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ github.token }}
     - name: Upload build failures for subset
-      if: ${{ !cancelled() && steps.build.outcome == 'failure' && !matrix.flaky }}
+      if: ${{ !cancelled() && steps.build.outcome == 'failure' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: buildFailures-${{ matrix.cacheName }}
