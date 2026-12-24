@@ -511,7 +511,7 @@
     },
     "uosc-danmaku-git": {
         "cargoLock": null,
-        "date": "2026-11-25",
+        "date": "2026-12-24",
         "extract": null,
         "name": "uosc-danmaku-git",
         "passthru": null,
@@ -523,12 +523,12 @@
             "name": null,
             "owner": "Tony15246",
             "repo": "uosc_danmaku",
-            "rev": "74ade6cbed91bd58aee219010ded9d96598262cf",
-            "sha256": "sha256-b8CLOHc9Nje03Q6ePAwrNdqCBFKyyGXj251Clt2XoZQ=",
+            "rev": "b1d98d3de600c9e1ecbad5c50d9b4aaa82afa203",
+            "sha256": "sha256-67kYXXt++u0RaoLC5PHRMmcRuxnZonB4Dxqcc4rQe+o=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "74ade6cbed91bd58aee219010ded9d96598262cf"
+        "version": "b1d98d3de600c9e1ecbad5c50d9b4aaa82afa203"
     },
     "waywallen-bin": {
         "cargoLock": null,
