@@ -57,7 +57,21 @@
  				(request->actual < request->length)) {
  
  				struct dma_controller *c;
-@@ -857,7 +858,7 @@
+@@ -699,8 +700,11 @@
+ 							(unsigned)fifo_count);
+ 
+ 				csr &= ~MUSB_RXCSR_DMAMODE;
+-				csr |= (MUSB_RXCSR_DMAENAB |
+-					MUSB_RXCSR_AUTOCLEAR);
++				if (!musb_ep->hb_mult && hw_ep->rx_double_buffered)
++					csr |= MUSB_RXCSR_AUTOCLEAR;
++				else
++					csr &= ~MUSB_RXCSR_AUTOCLEAR;
++				csr |= MUSB_RXCSR_DMAENAB;
+ 
+ 				musb_writew(epio, MUSB_RXCSR, csr);
+ 
+@@ -857,7 +861,7 @@
  		request->actual += musb_ep->dma->actual_len;
  
  #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA) || \
@@ -66,7 +80,7 @@
  		/* Autoclear doesn't clear RxPktRdy for short packets */
  		if ((dma->desired_mode == 0 && !hw_ep->rx_double_buffered)
  				|| (dma->actual_len
-@@ -897,7 +898,7 @@
+@@ -897,7 +901,7 @@
  			return;
  	}
  #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA) || \
