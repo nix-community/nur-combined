@@ -8,13 +8,13 @@
 {
   aws-sigv4-proxy = {
     pname = "aws-sigv4-proxy";
-    version = "v1.13.1";
+    version = "v1.14";
     src = fetchFromGitHub {
       owner = "awslabs";
       repo = "aws-sigv4-proxy";
-      rev = "v1.13.1";
+      rev = "v1.14";
       fetchSubmodules = false;
-      sha256 = "sha256-+O/9aP+QLwir56lXw1doZIaV24fqkhDg16FSMTFRzLQ=";
+      sha256 = "sha256-nW1B4q5XA9Z5mDyUUhu+dgCE7QQKxEIXwZ67LqZxvAA=";
     };
   };
   baibot = {
