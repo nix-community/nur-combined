@@ -7,6 +7,7 @@ import socket
 import subprocess
 import tempfile
 import time
+from pathlib import PurePosixPath
 
 import pexpect
 
@@ -19,21 +20,28 @@ class VM:
 
     The kernel may find the disks in any order, so /dev/vdb and so on are not
     fixed. The serial numbers tell them apart.
+
+    The firmware starts image. esp_files has more files for the ESP, as a
+    mapping from their paths there to local paths.
     """
 
-    def __init__(self, image, disks=(), netdev=True, secure_vars=None):
+    def __init__(self, image, disks=(), netdev=True, secure_vars=None, esp_files=None):
         self.dir = tempfile.mkdtemp()
         self.output = ""
         self.child = None
         self.disks = []
         self.disk_count = len(disks)
         esp = f"{self.dir}/esp.img"
-        size = os.path.getsize(image) // 2**20 + 16
+        files = {"EFI/BOOT/BOOTX64.EFI": image, **(esp_files or {})}
+        size = sum(os.path.getsize(path) for path in files.values()) // 2**20 + 16
         with open(esp, "wb") as f:
             f.truncate(max(size, 64) * 2**20)
         subprocess.run(["mkfs.vfat", "-F", "32", esp], check=True, stdout=subprocess.DEVNULL)
-        subprocess.run(["mmd", "-i", esp, "::EFI", "::EFI/BOOT"], check=True)
-        subprocess.run(["mcopy", "-i", esp, image, "::EFI/BOOT/BOOTX64.EFI"], check=True)
+        # Parents sort before their children.
+        for parent in sorted({str(p) for name in files for p in PurePosixPath(name).parents} - {"."}):
+            subprocess.run(["mmd", "-i", esp, f"::{parent}"], check=True)
+        for name, path in files.items():
+            subprocess.run(["mcopy", "-i", esp, path, f"::{name}"], check=True)
 
         nvram = f"{self.dir}/vars.fd"
         shutil.copyfile(secure_vars or os.environ["OVMF_VARS"], nvram)
@@ -116,6 +124,20 @@ class VM:
         if self.child:
             self.child.close(force=True)
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def make_secure_vars():
+    """Make db.key and db.pem, and vars.fd with Secure Boot on that trusts them."""
+    subprocess.run(
+        "openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=test/ -days 30"
+        " -keyout db.key -out db.pem", shell=True, check=True,
+    )
+    guid = "a2f3e9c4-5d0b-4e7e-9c55-3f1f0c1d2b6a"
+    subprocess.run([
+        "virt-fw-vars", "--input", os.environ["OVMF_VARS"], "--output", "vars.fd", "--secure-boot",
+        "--set-pk", guid, "db.pem", "--add-kek", guid, "db.pem", "--add-db", guid, "db.pem",
+    ], check=True)
+    return "vars.fd"
 
 
 def blank_disk(size_mb):

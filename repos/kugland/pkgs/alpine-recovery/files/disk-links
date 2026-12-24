@@ -30,7 +30,8 @@ for name; do
   [ -b "/dev/$name" ] || continue
   add by-partuuid "$(sed -n 's/^PARTUUID=//p' "/sys/class/block/$name/uevent")"
   add by-partlabel "$(sed -n 's/^PARTNAME=//p' "/sys/class/block/$name/uevent")"
-  info=$(blkid "/dev/$name" 2>/dev/null)
+  # Without the cache, which can be out of date just after formatting.
+  info=$(blkid -c /dev/null "/dev/$name" 2>/dev/null)
   add by-uuid "$(echo "$info" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')"
   add by-label "$(echo "$info" | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')"
 done

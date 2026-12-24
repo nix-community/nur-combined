@@ -27,7 +27,7 @@ rec {
   ];
 
   # The path of a device as the image knows it, or null if it does not. There
-  # is no udev, so there are no links by ID or path, and no LVM.
+  # is no udev, so there are no links by ID or path, and LVM is not activated.
   normalizeDevice =
     device:
     let
@@ -63,9 +63,18 @@ rec {
         reason = "the scripts in the image cannot handle spaces and backslashes";
         byHand = true;
       }
+    else if lib.hasPrefix "/dev/md" device then
+      {
+        reason = "it seems to be on RAID, which the image does not support";
+        byHand = false;
+      }
+    else if lib.hasPrefix "/dev/zvol/" device then
+      {
+        reason = "the image has no ZFS support";
+        byHand = false;
+      }
     else if
-      lib.hasPrefix "/dev/md" device
-      || (mapped != null && volumes != null && !lib.elem (lib.head mapped) volumes)
+      (mapped != null && volumes != null && !lib.elem (lib.head mapped) volumes)
       || (
         other != null
         && !lib.elem (lib.head other) [
@@ -75,8 +84,8 @@ rec {
       )
     then
       {
-        reason = "it seems to be on LVM or RAID, which the image does not support";
-        byHand = false;
+        reason = "it seems to be on LVM, which only works by hand, after vgchange -ay";
+        byHand = true;
       }
     else if normalizeDevice device == null then
       {

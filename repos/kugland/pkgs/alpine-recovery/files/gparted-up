@@ -12,6 +12,11 @@ fail() {
 packages="xorg-server xinit xf86-input-libinput eudev openbox font-dejavu"
 # The programs GParted needs for filesystems, besides those in the image.
 packages="$packages gparted ntfs-3g-progs xfsprogs xfsprogs-extra exfatprogs f2fs-tools mtools"
+packages="$packages btrfs-progs-extra udftools hfsprogs"
+# GParted finds open LUKS volumes with dmsetup. While udevd runs, cryptsetup and
+# lvm wait for it to handle new volumes, and hang without these rules. apk adds
+# both along with eudev anyway, but only as a side effect.
+packages="$packages device-mapper device-mapper-udev"
 
 # shellcheck disable=SC2086
 if ! apk info -e $packages >/dev/null 2>&1; then

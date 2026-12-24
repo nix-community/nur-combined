@@ -31,6 +31,7 @@ Here `inputs.kugland` is this repository added as a flake input
 | `pkgs/alpine-recovery/apks.nix`       | All packages on the ISO, without most firmware                       |
 | `pkgs/alpine-recovery/rootfs.nix`     | Root tree: core packages, kernel modules, firmware                   |
 | `pkgs/alpine-recovery/default.nix`    | Arguments of the image, initramfs and UKI, static tools from nixpkgs |
+| `pkgs/alpine-recovery/stub.nix`       | systemd-stub, patched to accept only signed contents                 |
 | `pkgs/alpine-recovery/disks.nix`      | Generates the crypttab and fstab                                     |
 | `pkgs/alpine-recovery/install.nix`    | Copies the image to the ESP, signed if there is a key                |
 | `pkgs/alpine-recovery/files/`         | Init, helper commands and shell config of the image                  |
@@ -46,6 +47,12 @@ Here `inputs.kugland` is this repository added as a flake input
 - **Signing**: `signing.enable` is on with lanzaboote, using its keys, and off otherwise. Hosts with
   plain systemd-boot and their own Secure Boot keys can turn it on and set `signing.keyFile` and
   `signing.certFile`.
+- **Only signed contents**: the signature covers the kernel, its parameters, the initramfs and the
+  microcode. The original systemd-stub also adds unsigned files from the ESP to the initramfs: an
+  `initrd` from a boot entry, credentials and extensions. With them, anyone who can write to the ESP
+  could run commands as root in the signed image. `stub.nix` removes that, and the
+  `alpine-recovery-unsigned-initrd` check tries it. If a new systemd changes that code, the stub
+  does not build until its patch is adapted.
 - **Skipping**: `alpine-recovery.stamp`, next to the image, records the image's store path and the
   certificate's hash, or `unsigned`. While it matches and the image is intact, the image is not
   written again.
@@ -58,8 +65,9 @@ Here `inputs.kugland` is this repository added as a flake input
   tmpfs, bind mounts, swap files, and filesystems without a driver in the image. The rebuild warns,
   with the reason, if that affects `/`, `/nix`, a LUKS volume, or any other disk that should be in
   the tables. For `/`, the warning also says whether mounting by hand works instead. It cannot tell
-  if a filesystem given by UUID is on LVM or RAID. Setting `crypttab` or `fstab` replaces the
-  generated text and turns its warnings off.
+  if a filesystem given by UUID is on LVM or RAID. LVM volumes can still be activated by hand, with
+  `vgchange -ay`. Setting `crypttab` or `fstab` replaces the generated text and turns its warnings
+  off.
 - **Package source**: Alpine deletes superseded packages from its mirrors but keeps the release
   ISOs, so packages come from the Extended ISO. `apks.nix` is a fixed-output derivation, and the
   system closure keeps its output (about 260 MB, see `keepPackages`), so updating nixpkgs does not
@@ -162,3 +170,11 @@ The checks build most variants of the image with `compressionLevel = 1`, which i
 
 Disabling `boot.alpineRecovery.enable` leaves `alpine-recovery.efi` and `alpine-recovery.stamp` in
 `/boot/EFI/Linux`. Delete them by hand.
+
+## Revoking old images
+
+An image that was signed once stays valid for Secure Boot, even if it is deleted or replaced: anyone
+who can write to the ESP can put a copy back. Images built before `stub.nix` was added accept
+unsigned files, so hosts that installed one signed should revoke it. Either add the hash of each such
+image to the firmware's `dbx`, or replace the `db` key, sign everything again and remove the old
+certificate from the firmware.

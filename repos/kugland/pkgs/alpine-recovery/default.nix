@@ -111,6 +111,8 @@ let
   ]
   ++ extraTools;
 
+  stub = callPackage ./stub.nix { };
+
   initExtra = writeText "init-extra" extraInitCommands;
 
   initrd =
@@ -247,6 +249,7 @@ runCommand "alpine-recovery-${iso.version}"
         iso
         microcode
         rootfs
+        stub
         ;
       # Only for ci.nix, which would otherwise push the image and the 1.5 GB ISO
       # to the binary cache.
@@ -261,7 +264,7 @@ runCommand "alpine-recovery-${iso.version}"
     mkdir $out
     ${lib.optionalString (microcode != [ ]) "cat ${lib.escapeShellArgs microcode} > microcode.img"}
     ukify build \
-      --stub ${systemd}/lib/systemd/boot/efi/linuxx64.efi.stub \
+      --stub ${stub}/linuxx64.efi.stub \
       --linux ${rootfs}/vmlinuz \
       ${lib.optionalString (microcode != [ ]) "--microcode microcode.img"} \
       --initrd ${initrd} \

@@ -33,6 +33,12 @@ let
     "parted"
     "sfdisk"
     "cfdisk"
+    # mkswap and swaplabel, which GParted needs. BusyBox's mkswap cannot set a UUID.
+    "util-linux-misc"
+    # BusyBox's blkid ignores the options GParted uses, and does not tell FAT16
+    # from FAT32.
+    "blkid"
+    "lvm2"
     "efibootmgr"
     "dhcpcd"
     "openssh-client-default"

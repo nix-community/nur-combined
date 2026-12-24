@@ -86,6 +86,7 @@ let
         {
           nativeBuildInputs = with pkgs; [
             (python3.withPackages (p: [ p.pexpect ]))
+            cpio
             dosfstools
             exfatprogs
             f2fs-tools
@@ -94,6 +95,7 @@ let
             openssl
             python3Packages.virt-firmware
             qemu_kvm
+            sbsigntool
             xfsprogs
           ];
           requiredSystemFeatures = [ "kvm" ];
@@ -144,6 +146,10 @@ import ./options.nix { inherit pkgs image; }
 
   alpine-recovery-secureboot = vmCheck "alpine-recovery-secureboot" ./secureboot.py {
     INSTALLER = pkgs.lib.getExe install.installer;
+  };
+
+  alpine-recovery-unsigned-initrd = vmCheck "alpine-recovery-unsigned-initrd" ./unsigned-initrd.py {
+    SYSTEMD_BOOT = "${pkgs.systemd}/lib/systemd/boot/efi/systemd-bootx64.efi";
   };
 
   alpine-recovery-install =

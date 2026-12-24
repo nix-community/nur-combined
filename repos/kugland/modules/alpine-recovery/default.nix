@@ -313,7 +313,7 @@ in
           {option}`boot.alpineRecovery.extraMountPoints`, except those that the
           image cannot mount. Setting this replaces it.
 
-          The image supports neither LVM nor RAID. A warning says so if a device
+          `nixos-mount` supports neither LVM nor RAID. A warning says so if a device
           is recognizable as such, but not if it is given by UUID.
         '';
       };

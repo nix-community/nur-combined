@@ -196,15 +196,11 @@ in
 
       unsupportedRoots = [
         {
-          device = "/dev/mapper/vg-root";
-          fsType = "btrfs";
-        }
-        {
-          device = "/dev/vg/root";
-          fsType = "btrfs";
-        }
-        {
           device = "/dev/md0";
+          fsType = "btrfs";
+        }
+        {
+          device = "/dev/md/root";
           fsType = "btrfs";
         }
         {
@@ -217,7 +213,7 @@ in
         }
       ];
       reasons = {
-        btrfs = "it seems to be on LVM or RAID, which the image does not support";
+        btrfs = "it seems to be on RAID, which the image does not support";
         zfs = "the image has no ZFS support";
         bcachefs = "the image has no driver for bcachefs";
       };
@@ -429,7 +425,38 @@ in
             boot.initrd.luks.devices.root.device = "/dev/vg/crypt";
           });
           expected = [
-            "boot.alpineRecovery: nixos-unlock will not unlock root (/dev/vg/crypt): it seems to be on LVM or RAID, which the image does not support."
+            "boot.alpineRecovery: nixos-unlock will not unlock root (/dev/vg/crypt): it seems to be on LVM, which only works by hand, after vgchange -ay."
+          ];
+        };
+        testLvmRoot = {
+          expr =
+            map
+              (
+                device:
+                warnings (withSystemdBoot {
+                  fileSystems."/" = { inherit device; };
+                })
+              )
+              [
+                "/dev/mapper/vg-root"
+                "/dev/vg/root"
+              ];
+          expected =
+            map
+              (device: [
+                "boot.alpineRecovery: nixos-mount will not work on this host, because the image cannot mount / (btrfs from ${device}): it seems to be on LVM, which only works by hand, after vgchange -ay. Mount the disks by hand and use nixos-chroot."
+              ])
+              [
+                "/dev/mapper/vg-root"
+                "/dev/vg/root"
+              ];
+        };
+        testZvolSwap = {
+          expr = warnings (withSystemdBoot {
+            swapDevices = [ { device = "/dev/zvol/rpool/swap"; } ];
+          });
+          expected = [
+            "boot.alpineRecovery: discard-hibernation will not find the swap /dev/zvol/rpool/swap: the image has no ZFS support."
           ];
         };
         testXbootldr = {

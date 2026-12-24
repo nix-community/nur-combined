@@ -28,6 +28,25 @@ for part, mkfs, fsck in [
 blkid = vm.run("blkid")
 assert 'TYPE="vfat"' in blkid and 'TYPE="ext4"' in blkid
 
+# Swap, the way GParted resizes and relabels it. BusyBox's mkswap has no -U.
+swap, swap_uuid = f"{gpt}2", "66666666-6666-4666-8666-666666666666"
+vm.run(f"mkswap -L old -U {swap_uuid} {swap} && swaplabel -L new {swap}")
+label = vm.run(f"swaplabel {swap}")
+assert "new" in label and swap_uuid in label, label
+vm.run(f"swapon {swap} && swapoff {swap}")
+
+# GParted tells FAT16 from FAT32 by SEC_TYPE, and reads labels like this.
+# BusyBox's blkid does neither.
+vm.run(f"mkfs.fat -F 16 -n SIXTEEN {gpt}1")
+assert 'SEC_TYPE="msdos"' in vm.run(f"blkid {gpt}1")
+assert vm.run(f"blkid -o value -s LABEL {gpt}1").strip() == "SIXTEEN"
+
+# LVM by hand.
+vm.run(f"pvcreate -ff -y {gpt}2 && vgcreate vg {gpt}2 && lvcreate -y -L 100M -n lv vg")
+vm.run("mkfs.ext4 -q /dev/vg/lv && mount /dev/vg/lv /mnt && echo ok > /mnt/f && umount /mnt")
+vm.run("vgchange -an vg && test ! -e /dev/vg/lv && vgchange -ay vg")
+vm.run("mount /dev/vg/lv /mnt && grep -qx ok /mnt/f && umount /mnt && vgchange -an vg")
+
 # NTFS, through the program and through mount.
 vm.run(f"ntfs-3g {ntfs} /mnt && echo ok > /mnt/f && umount /mnt")
 vm.run(f"mount -t ntfs-3g {ntfs} /mnt")
