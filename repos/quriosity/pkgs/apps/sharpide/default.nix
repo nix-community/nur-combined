@@ -34,11 +34,11 @@
 
 let
   pname = "sharpide";
-  version = "0.1.36";
+  version = "0.1.37";
 
   src = fetchurl {
     url = "https://github.com/MattParkerDev/SharpIDE/releases/download/v${version}/sharpide-linux-x64-${version}.tar.gz";
-    hash = "sha256-aNHcJIKUfjY+VM6FgvJrD1IC0KpRQtM6qvu81IPbB2o=";
+    hash = "sha256-Y1TpVzIJGtvVVRAfFKF6VwVb7O97r5itwHqjj14r1bY=";
   };
 
   desktopItem = makeDesktopItem {

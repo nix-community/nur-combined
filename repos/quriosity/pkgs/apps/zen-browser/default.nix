@@ -2,11 +2,11 @@
 
 let
   pname = "zen-browser";
-  version = "1.27.1b";
+  version = "1.28b";
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/${version}/zen-x86_64.AppImage";
-    hash = "sha256-iP34effB4sFEpU6Wveq9BfoYhXABIr/omr2EM3/ig7k=";
+    hash = "sha256-CG61kKS6rAhrZc+T5XKszPyHf8PuxOzJJVv/VFigHzM=";
   };
 
   appimageContents = appimageTools.extract {
