@@ -12,11 +12,11 @@
     "npmDepsHash": "sha256-dUaGrvB7WR47LMnEYtNXvmNszMdn5UfEneQNxfcFRy0="
   },
   "github:kingcharleslzy-ai/dsh-purge": {
-    "version": "1.8.20",
-    "rev": "f6ad9b8001f2f908e22e4ac19766fb18902d5133",
-    "url": "https://codeload.github.com/kingcharleslzy-ai/dsh-purge/tar.gz/f6ad9b8001f2f908e22e4ac19766fb18902d5133",
-    "hash": "sha256-7jxQSM6AqNffeB81vCd3kYHSxUihwY3HwG1sjH12FKc=",
-    "npmDepsHash": "sha256-kmJ423ElsLwuMNIh/6euTVUCJ0R2dtdrJd68M9kOXyA="
+    "version": "1.8.22",
+    "rev": "25ac881d8edd4227bf8755758beb829079156a48",
+    "url": "https://codeload.github.com/kingcharleslzy-ai/dsh-purge/tar.gz/25ac881d8edd4227bf8755758beb829079156a48",
+    "hash": "sha256-etuPVcAWktFX4ompT5y/j5Fgs98/ogxLAt5kcPxtXFk=",
+    "npmDepsHash": "sha256-xM8sfHoSF63xft95ynjH2hCZc6Rv/09xshYcP+15pNI="
   },
   "npm:@anionex/dsh-turn-rewind": {
     "version": "0.3.17",
