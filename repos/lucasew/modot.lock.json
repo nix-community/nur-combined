@@ -395,7 +395,7 @@
       "kind": "tool",
       "ref": "registry:android-platform-tools",
       "depName": "",
-      "currentValue": "37.0.1",
+      "currentValue": "37.0.4",
       "datasource": "",
       "versioning": "semver"
     },
