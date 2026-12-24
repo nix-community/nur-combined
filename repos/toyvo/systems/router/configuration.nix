@@ -133,6 +133,54 @@ let
         svcTargetName = ".";
         svcParams = "alpn|h2";
       }
+      # Tangled knot/spindle: same A/AAAA/HTTPS triplet pattern as git/cache
+      # above (LAN edge at the router, no ECH param; public DNS via dyndns).
+      {
+        name = "knot";
+        ttl = "300";
+        type = "A";
+        value = "10.1.0.1";
+        zone = "toyvo.dev";
+      }
+      {
+        name = "spindle";
+        ttl = "300";
+        type = "A";
+        value = "10.1.0.1";
+        zone = "toyvo.dev";
+      }
+      {
+        name = "knot";
+        ttl = "300";
+        type = "AAAA";
+        value = "${ipv6NetworkPrefix}::1";
+        zone = "toyvo.dev";
+      }
+      {
+        name = "spindle";
+        ttl = "300";
+        type = "AAAA";
+        value = "${ipv6NetworkPrefix}::1";
+        zone = "toyvo.dev";
+      }
+      {
+        name = "knot";
+        ttl = "300";
+        type = "HTTPS";
+        zone = "toyvo.dev";
+        svcPriority = "1";
+        svcTargetName = ".";
+        svcParams = "alpn|h2";
+      }
+      {
+        name = "spindle";
+        ttl = "300";
+        type = "HTTPS";
+        zone = "toyvo.dev";
+        svcPriority = "1";
+        svcTargetName = ".";
+        svcParams = "alpn|h2";
+      }
     ];
   blocklistUrls = [
     "https://big.oisd.nl/domainswild2"
@@ -241,6 +289,8 @@ in
         allowedTCPPorts = [
           # this is NOT ssh into the router, but the relay to git
           22
+          # tangled knot git-over-SSH relay (2223 -> nas:2222)
+          2223
           80
           443
         ];
@@ -252,6 +302,7 @@ in
         allowedTCPPorts = [
           53
           22
+          2223
           2222
           80
           443
@@ -574,6 +625,8 @@ in
         "toyvo.dev"
         "cache.toyvo.dev"
         "git.toyvo.dev"
+        "knot.toyvo.dev"
+        "spindle.toyvo.dev"
       ];
       proxied = true;
       apiTokenFile = config.services.secretspec.secrets.CLOUDFLARE_W_DNS_R_ZONE_TOKEN.path;
@@ -593,6 +646,22 @@ in
       RestartSec = "5s";
       DynamicUser = true;
       # port 22 is privileged
+      AmbientCapabilities = "CAP_NET_BIND_SERVICE";
+      CapabilityBoundingSet = "CAP_NET_BIND_SERVICE";
+    };
+  };
+  # knot.toyvo.dev SSH: relay TCP/2223 on the router to the knot's SSH on the
+  # nas (2222; nas sshd owns 22, router sshd owns 2222). Clone form:
+  # ssh://git@knot.toyvo.dev:2223/<did>/<repo>. Mirrors git-ssh-relay above.
+  systemd.services.knot-ssh-relay = {
+    description = "Relay SSH (port 2223) to nas knot git-over-SSH";
+    after = [ "network.target" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:2223,bind=${homelab.router.ip},fork,reuseaddr TCP:${homelab.nas.ip}:2222";
+      Restart = "on-failure";
+      RestartSec = "5s";
+      DynamicUser = true;
       AmbientCapabilities = "CAP_NET_BIND_SERVICE";
       CapabilityBoundingSet = "CAP_NET_BIND_SERVICE";
     };

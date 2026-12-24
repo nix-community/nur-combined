@@ -31,6 +31,7 @@
     "secretspec": "github:cachix/secretspec?ref=pull/569/head",
     "sops-nix": "github:Mic92/sops-nix",
     "treefmt-nix": "github:numtide/treefmt-nix",
+    "tangled": "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is",
     "zed": "github:zed-industries/zed"
   },
   "apple-silicon-support": {
@@ -302,6 +303,14 @@
     "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
     "lastModified": 1796678579,
     "public": true
+  },
+  "tangled": {
+    "type": "git",
+    "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is",
+    "ref": "refs/heads/master",
+    "rev": "85469490e1e20fcee211372a3286d925fcd62b4e",
+    "narHash": "sha256-xvsSZrxm8vDixnF10zksamrrz3f013vvQ+6HhEOYb60=",
+    "lastModified": 1798077537
   },
   "zed": {
     "type": "github",

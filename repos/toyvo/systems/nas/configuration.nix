@@ -59,6 +59,8 @@ in
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
     inputs.secretspec.nixosModules.default
+    inputs.tangled.nixosModules.knot-rs
+    inputs.tangled.nixosModules.spindle
   ];
   home-manager = {
     extraSpecialArgs = {
@@ -97,6 +99,7 @@ in
         5432
         8080
         3000 # forgejo
+        6555 # tangled spindle (spindle.toyvo.dev via Traefik)
         8642 # hermes-agent API
         9119 # hermes-dashboard
         2049 # NFSv4 for k3s shared storage
@@ -216,6 +219,10 @@ in
     };
   };
   users.users.agent.home = lib.mkForce "/mnt/POOL/agent";
+  # The tangled spindle module unconditionally enables virtualisation.docker,
+  # which conflicts with podman dockerCompat above. We run spindle's microVM
+  # engine (no docker needed); podman's compat socket remains for anything else.
+  virtualisation.docker.enable = lib.mkForce false;
   services = {
     cockpit = {
       enable = true;
@@ -279,6 +286,49 @@ in
           wget
         ];
       };
+    };
+    # Tangled knot (git storage for did:plc:fc23twplb6c5tpvq72eokesv),
+    # alongside Forgejo for now; SSH stays on 2222 (nas sshd owns 22).
+    tangled.knot-rs = {
+      enable = true;
+      stateDir = "/mnt/POOL/tangled/knot";
+      environmentFile = config.services.secretspec.templates."knot.env".path;
+      settings = {
+        server = {
+          hostname = "knot.toyvo.dev";
+          admins = [ "did:plc:fc23twplb6c5tpvq72eokesv" ];
+          # Module default is 127.0.0.1:5555; the Traefik edge dials nas:5555.
+          listen_addr = "0.0.0.0:5555";
+        };
+        atproto.plc_directory = "https://plc.directory";
+        contact.email = "toyvo@toyvo.dev";
+        # Explicit even though it's the module default: one-way door per repo.
+        git.object_format = "sha256";
+        xrpc = {
+          trusted_proxy_header = "x-forwarded-for";
+          trusted_proxies = [ "10.1.0.1" ]; # router Traefik edge
+        };
+      };
+    };
+    # Tangled spindle (CI): standalone, microVM engine, local-disk artifacts.
+    tangled.spindle = {
+      enable = true;
+      server = {
+        hostname = "spindle.toyvo.dev";
+        owner = "did:plc:fc23twplb6c5tpvq72eokesv";
+        # Keep the state that matters (db/secrets, checkouts, hydrant) on the POOL;
+        # artifact disk.dir stays at the module default /var/log/spindle.
+        dbPath = "/mnt/POOL/tangled/spindle/spindle.db";
+        repoDir = "/mnt/POOL/tangled/spindle/repos";
+        hydrant.dir = "/mnt/POOL/tangled/spindle/hydrant";
+      };
+      keyPath = config.services.secretspec.secrets.TANGLED_SPINDLE_KEY_PEM.path;
+      contact.email = "toyvo@toyvo.dev";
+      artifactStores.s3.bucket = ""; # local disk only; module default is Tangled's bucket
+      pipelines.nixCache.readUrls = [
+        "https://cache.nixos.org"
+        "https://cache.toyvo.dev"
+      ]; # read-only: no uploadUrl (upstream: uploads are trusted by later runs)
     };
     harmonia.cache = {
       enable = true;
@@ -557,6 +607,8 @@ in
       GRAFANA_ADMIN_PASSWORD.mode = "0444";
       GRAFANA_SECRET_KEY.mode = "0444";
       PROTONMAIL_BRIDGE_SMTP_PASSWORD.mode = "0444";
+      TANGLED_KNOT_MASTER_KEY.mode = "0444";
+      TANGLED_SPINDLE_KEY_PEM.mode = "0444";
     };
     templates = {
       "agent.env" = {
@@ -584,6 +636,13 @@ in
         content = ''
           FORGEJO_TOKEN=${config.services.secretspec.secrets.FORGEJO_TOYVO_TOKEN.placeholder}
           OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
+        '';
+      };
+      "knot.env" = {
+        owner = "knot";
+        units = [ "knot-rs.service" ];
+        content = ''
+          KNOT_MASTER_KEY=${config.services.secretspec.secrets.TANGLED_KNOT_MASTER_KEY.placeholder}
         '';
       };
       "signal-cli.env" = {
@@ -616,10 +675,13 @@ in
   systemd.tmpfiles.rules = [
     "d /var/lib/secretspec/pass-session 0700 root root -"
     "d /var/lib/secretspec/home 0700 root root -"
+    # Tangled spindle state on the POOL (service runs as root) + microVM image
+    # symlink per upstream docs (module imageDir default is /var/lib/spindle/images).
+    "d /mnt/POOL/tangled/spindle 0750 root root -"
+    "L+ /var/lib/spindle/images/nixos - - - - ${inputs.tangled.packages.${system}.spindle-nixos-image}"
   ];
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
-
 
   # Set ACLs so container users can access external storage directories.
   # systemd-tmpfiles handles default ACLs (for new files); the apply-generated-acls

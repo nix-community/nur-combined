@@ -113,6 +113,19 @@ Outstanding work and follow-up items for this repository.
 - [ ] setup forwarding to binary cache/nas with nix.settings.post-build-hook
 - [ ] Jellyfin LDAP: `ldap.diekvoss.net` resolves to router (10.1.0.1) with nothing on 6636; Jellyfin `LDAP-Auth.xml` manually pointed at `10.200.0.16:6636`. Decide durable fix: Technitium split-horizon override for `ldap.diekvoss.net` -> `10.200.0.16`, router TCP proxy for 6636, or document direct-IP convention
 
+## Tangled knot/spindle on nas (2026-12-24; design `docs/superpowers/specs/2026-12-24-tangled-nas-design.md`, plan `docs/superpowers/plans/2026-12-24-tangled-nas.md`)
+
+Config landed (native tangled modules, SHA-256 repos, POOL state, relay 2223). Manual rollout — **order matters: seed vault BEFORE the first nas switch that references the keys** (missing item aborts secretspec activation host-wide):
+
+- [ ] Generate keys on nas, back both up OFF-host first: `openssl rand -base64 32` (knot master key; loss = knot signing keys unreadable forever) and `openssl ecparam -name prime256v1 -genkey -noout -out spindle-key.pem` (spindle did:web key; loss = trust reset).
+- [ ] Seed vault programmatically (`secretspec set TANGLED_KNOT_MASTER_KEY -p protonpass --from-file <file>`, same for `TANGLED_SPINDLE_KEY_PEM`; nas fs-login env per `systems/nas/secretspec-login.nix`). Never paste.
+- [ ] Deploy: `deploy .#nas` + `deploy .#router` (DNS/dyndns/relay). Verify `knot-rs.service` + `spindle.service` active and `secretspec.service` clean — if secretspec failed, fix seeding before anything else.
+- [ ] Health/crawl: `curl https://knot.toyvo.dev/xrpc/_health`, `curl https://spindle.toyvo.dev/_health`, `knot-server doctor` on nas (relay crawl active; `requestCrawl` POST if lagging), `dig +short knot.toyvo.dev @1.1.1.1` = WAN IP.
+- [ ] App smoke tests: tangled.org Settings → Knots → add `knot.toyvo.dev`; scratch repo is SHA-256; push via HTTPS and `ssh://git@knot.toyvo.dev:2223/<did>/<repo>`; repo Settings → Pipelines → spindle `spindle.toyvo.dev`, trivial `.tangled/workflows/` run green in microVM; homepage shows both; `git.toyvo.dev` still answers.
+- [ ] Follow-up: knot SSH port-22 reshuffle (move nas sshd / router relay) when Tangled becomes primary — Tangled client assumes 22, right now it's 2223 via relay.
+- [ ] Follow-up: migrate Forgejo/GitHub repos into SHA-256 knot repos + port CI (`.forgejo/workflows` → `.tangled/workflows`) repo by repo.
+- [ ] Follow-up: periodic backup of `/mnt/POOL/tangled` (same pending pattern as Forgejo `services.forgejo.dump`).
+
 ## Forgejo (git.toyvo.dev) Enhancements
 
 ## Forgejo Actions Enhancements (CI runner on the nas) (git.toyvo.dev)

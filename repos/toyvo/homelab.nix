@@ -95,6 +95,27 @@
         category = "Nas";
         icon = "sh-forgejo";
       };
+      knot = {
+        port = 5555;
+        subdomain = "knot";
+        domain = "toyvo.dev";
+        # ATProto clients/relays need direct access; knot handles its own auth
+        forwardAuthGate = false;
+        displayName = "Tangled Knot";
+        description = "Git Hosting (AT Protocol)";
+        category = "Nas";
+        icon = "sh-git";
+      };
+      spindle = {
+        port = 6555;
+        subdomain = "spindle";
+        domain = "toyvo.dev";
+        forwardAuthGate = false;
+        displayName = "Tangled Spindle";
+        description = "CI for Tangled (AT Protocol)";
+        category = "Nas";
+        # no icon: selfh.st has no tangled/spindle glyph
+      };
       cockpit = {
         port = 9091;
         selfSigned = true;

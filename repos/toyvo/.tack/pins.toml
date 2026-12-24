@@ -54,4 +54,5 @@ preservation = { url = "github:nix-community/preservation" }
 rust-overlay = { url = "github:oxalica/rust-overlay" }
 secretspec = { url = "github:cachix/secretspec?ref=pull/569/head" }
 treefmt-nix = { url = "github:numtide/treefmt-nix" }
+tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is" }
 zed = { url = "github:zed-industries/zed" }
