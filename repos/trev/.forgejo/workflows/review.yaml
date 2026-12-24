@@ -30,7 +30,7 @@ jobs:
       # Without api, pi-action picks the API from the endpoint's model list:
       # anthropic-messages for Claude models, openai-completions otherwise.
       - name: Review pull request
-        uses: trev-zip/pi-action@dd0fdfa2ec2fe32e178882ccc1c42b3ef08c331e # v0.6.1
+        uses: trev-zip/pi-action@5c861870b1c64f2a689e2c3672a54a76495ea276 # v0.6.3
         with:
           token: ${{ secrets.PI_TOKEN }}
           base-url: ${{ secrets.PI_ACTION_BASE_URL }}
