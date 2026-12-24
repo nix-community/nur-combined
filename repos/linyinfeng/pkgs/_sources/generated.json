@@ -311,11 +311,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Y9Q0+XbfM99wiL/7qBWLmSIeBOt0el0d4WtGFkcIPE0=",
+            "sha256": "sha256-JKaiDsqgaL6B6fGgTgIVE3B63i6gEOkmXAiis8TvXXo=",
             "type": "url",
-            "url": "https://github.com/iAJue/MoeKoeMusic/releases/download/v1.7.3/MoeKoe_Music_v1.7.3-x86_64.AppImage"
+            "url": "https://github.com/iAJue/MoeKoeMusic/releases/download/v1.7.4/MoeKoe_Music_v1.7.4-x86_64.AppImage"
         },
-        "version": "v1.7.3"
+        "version": "v1.7.4"
     },
     "mstickereditor": {
         "cargoLock": {
@@ -537,7 +537,7 @@
     },
     "rime-cantonese": {
         "cargoLock": null,
-        "date": "2026-12-23",
+        "date": "2026-12-24",
         "extract": null,
         "name": "rime-cantonese",
         "passthru": null,
@@ -547,13 +547,13 @@
             "fetchSubmodules": true,
             "leaveDotGit": false,
             "name": null,
-            "rev": "408663cda1ca1a48eeadef4ad41a1ecac1886ca1",
-            "sha256": "sha256-CWfwQS5J4lRQOGB36clPijg5ZZTL52/1jIFREvUi2LI=",
+            "rev": "9aa2d8c7bb570501f7f4f8dd26d46f51e3182e9f",
+            "sha256": "sha256-HI+tQN+6vrLs7JDq8zl8oNVbGKRdpqL433JwOZnJl38=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/rime/rime-cantonese.git"
         },
-        "version": "408663cda1ca1a48eeadef4ad41a1ecac1886ca1"
+        "version": "9aa2d8c7bb570501f7f4f8dd26d46f51e3182e9f"
     },
     "rime-double-pinyin": {
         "cargoLock": null,
