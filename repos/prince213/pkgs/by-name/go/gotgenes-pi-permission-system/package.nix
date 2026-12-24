@@ -13,7 +13,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "gotgenes-pi-permission-system";
-  version = "57.0.0";
+  version = "58.0.0";
 
   __structuredAttrs = true;
 
@@ -21,7 +21,7 @@ buildNpmPackage (finalAttrs: {
     owner = "gotgenes";
     repo = "pi-packages";
     tag = "pi-permission-system-v${finalAttrs.version}";
-    hash = "sha256-53f+H1jVwF6GIKYvsRcvEuLvYiNMI6TdRYSMW3LZOMA=";
+    hash = "sha256-GGpnejDba0flcHK+FbcPi3Khn/jkFo7lt7e78xApqBs=";
   };
 
   pnpmWorkspaces = [ "@gotgenes/pi-permission-system" ];

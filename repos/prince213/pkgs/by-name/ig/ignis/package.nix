@@ -16,7 +16,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "ignis";
-  version = "0.9.1";
+  version = "0.9.2";
 
   __structuredAttrs = true;
 
@@ -24,10 +24,10 @@ buildNpmPackage (finalAttrs: {
     owner = "Nystik-gh";
     repo = "ignis";
     tag = "v${finalAttrs.version}+obsidian.${finalAttrs.passthru.obsidianAssets.version}";
-    hash = "sha256-O8Ywhb+Em8VNxCDv3K68ZT4Q7G7B9yxq2eXtx2KC4aY=";
+    hash = "sha256-TdIitli8jcL/oJg6xrYAJRW8yyHVnaV4+Je2WYMxtLA=";
   };
 
-  npmDepsHash = "sha256-CD6JRaCHmaq6kC9HBrzRja733DvMVXAnqmw3Ste8kbQ=";
+  npmDepsHash = "sha256-13s7hniq1b2Pj3Pu/p1/VHpeoIfQ/rLrNsi6k4qC67M=";
 
   nativeBuildInputs = [ makeBinaryWrapper ];
 
