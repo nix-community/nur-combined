@@ -24,7 +24,7 @@
 }:
 
 let
-  version = "0.2.2";
+  version = "0.3.0";
 
   # cmake/Dependencies.cmake fetches libchdr at configure time; the sandbox has
   # no network, so it gets the same pinned source tree GT3 Revisited's package
@@ -44,6 +44,28 @@ let
     tag = "Speex-1.2.1";
     hash = "sha256-DOGUcvkvYCJ5OqNrMEncVpJf+tgf8CfNuZfb7dzoDzs=";
   };
+
+  # zstd fetched through FetchContent since this revision.
+  zstdSrc = fetchFromGitHub {
+    owner = "facebook";
+    repo = "zstd";
+    tag = "v1.5.7";
+    hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
+  };
+
+  # And the shader-mod compilers.
+  glslangSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "glslang";
+    tag = "16.6.0";
+    hash = "sha256-Dg51nelPWj19Ug1Eo2NFerDoSxEB0mo8VWsRWkNgcn8=";
+  };
+  spirvCrossSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "SPIRV-Cross";
+    tag = "vulkan-sdk-1.4.363.0";
+    hash = "sha256-9ET3qtdCeCUC069lAtEhDCUi85qedllOncwn7Hx6zJk=";
+  };
 in
 stdenv.mkDerivation {
   inherit pname;
@@ -53,14 +75,13 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT4-revisited";
     tag = "v${version}";
-    hash = "sha256-caf58swMXfKNBVZJLcHtkWBPDZcYEZaWOrKTPm/Wz80=";
+    hash = "sha256-fPbpDDGkLeO0WqYO3eTr48Yyrv/iaGLAako9TnjcdF0=";
     fetchSubmodules = true;
   };
 
   # gt4r_diff passes fixed-text messages to a printf wrapper with no
   # arguments; Nix's format hardening makes that an error.
   patches = [
-    ./0001-print-fixed-text-with-fputs.patch
     # Nix owns package updates; the app must not offer the upstream download.
     ./0002-disable-update-download.patch
     # Camera look also on I / J / K / L, as Project Dodo has it.
@@ -83,6 +104,9 @@ stdenv.mkDerivation {
   cmakeFlags = [
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
     "-DFETCHCONTENT_SOURCE_DIR_SPEEX=${speex}"
+    "-DFETCHCONTENT_SOURCE_DIR_ZSTD_UPSTREAM=${zstdSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_GLSLANG=${glslangSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirvCrossSrc}"
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     "-DGT4R_MAC_BUNDLE=ON"

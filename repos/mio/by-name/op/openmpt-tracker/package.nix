@@ -16,9 +16,16 @@ let
   pname = "openmpt-tracker";
 
   # The MSVC toolchain is a package of this repository, not of nixpkgs, so it
-  # has to be handed to the nested callPackage explicitly.
+  # has to be handed to the nested callPackage explicitly. This package is a
+  # real MSVC+MFC build, so accept the non-redistributable toolchain license
+  # here, the same way orbiter does.
   openmptWindows = pkgs.callPackage ./windows.nix {
-    inherit wine msvc-wine-toolchain;
+    inherit wine;
+    msvc-wine-toolchain = msvc-wine-toolchain.override {
+      config = pkgs.config // {
+        microsoftVisualStudioLicenseAccepted = true;
+      };
+    };
   };
 
   meta = with lib; {

@@ -21,6 +21,8 @@ namespace Telegram.Controls
 {
     public partial class FormattedTextInputHost
     {
+        public object Input { get; set; }
+
         public bool CanPasteClipboardContent => Input is FormattedTextBox box && box.CanPasteClipboardContent;
     }
 

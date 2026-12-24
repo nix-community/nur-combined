@@ -135,7 +135,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-22";
+  version = "0.1.20260608-unstable-2026-12-23";
 
   src = fetchgit {
     # The swift submodule stores its prebuilt libraries through Git LFS, and
@@ -144,10 +144,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "1d117fbceb4cbb8a8e677ed1491f17f2bf710b52";
+    rev = "0ce1e45b26a99ec73ffb46ee2bbb6031589797e1";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-i4PJN7TelGKla67ctuQHug5mTFE5Bh5tV9h4/BfR73k=";
+    hash = "sha256-IbssIFHVxBZSYwbQeXm9SiWkTtZr6PU9Yr1C2/Yr3wI=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
@@ -311,11 +311,12 @@ stdenv.mkDerivation (finalAttrs: {
     echo "Checking for references to $NIX_STORE in Darling root..."
 
     # The Linux binfmt helper and the host CLT linker legitimately link
-    # against the Nix store, as does mldr.
+    # against the Nix store, as do mldr and the host-side SANE shim it loads.
     storeRefs=$(grep -rl --exclude=mldr --exclude=darpath "$NIX_STORE" $out/libexec/darling \
       | grep -vxF \
         -e "$out/libexec/darling/bin/darling-binfmt" \
-        -e "$out/libexec/darling/Library/Developer/DarlingCLT/usr/bin/ld" || true)
+        -e "$out/libexec/darling/Library/Developer/DarlingCLT/usr/bin/ld" \
+        -e "$out/libexec/darling/lib/libdarling-sane.so" || true)
 
     if [[ -n $storeRefs ]]; then
       echo "$storeRefs"

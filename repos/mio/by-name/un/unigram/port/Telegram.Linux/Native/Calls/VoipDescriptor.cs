@@ -114,6 +114,10 @@ namespace Telegram.Native.Calls
         public string AudioOutputId { get; set; }
 
         public VoipCaptureBase VideoCapture { get; set; }
+
+        public string OpusDnnWeightsPath { get; set; }
+
+        public int DredFixedPacketLossPercent { get; set; }
     }
 
     public sealed partial class VoipGroupDescriptor
@@ -135,5 +139,9 @@ namespace Telegram.Native.Calls
         public bool IsNoiseSuppressionEnabled { get; set; }
 
         public long AudioProcessId { get; set; }
+
+        public string OpusDnnWeightsPath { get; set; }
+
+        public int DredFixedPacketLossPercent { get; set; }
     }
 }

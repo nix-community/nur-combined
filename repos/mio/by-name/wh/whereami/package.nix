@@ -15,13 +15,13 @@ stdenv.mkDerivation (
   finalAttrs:
   {
     pname = "whereami";
-    version = "0.4.0";
+    version = "0.5.0";
 
     src = fetchFromGitHub {
       owner = "georgemandis";
       repo = "whereami";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-LDY9HEFhFTWTsYK8Ugh7K8GOxpYIlQRHBbydXcOk63c=";
+      hash = "sha256-2RU44S9oxRYmnkmqT0cssmF2lTqfkFYITjlXNsl3/6Y=";
     };
 
     # Upstream requires Zig 0.16; Linux builds against libdbus-1, macOS links

@@ -47,7 +47,7 @@ namespace Telegram.Controls.Messages.Content
         {
         }
 
-        public void UpdateView(IClientService clientService, IReadOnlyList<PageBlock> blocks, bool animate)
+        public void UpdateView(IClientService clientService, IReadOnlyList<PageBlock> blocks, bool animate = false)
         {
         }
 

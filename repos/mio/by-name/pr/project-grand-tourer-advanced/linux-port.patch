@@ -1,8 +1,9 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 7834bd7..052b32a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -302,13 +302,22 @@ set(GT6_MENU_SOURCES
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -577,8 +577,18 @@
      third_party/imgui/imgui.cpp
      third_party/imgui/imgui_draw.cpp
      third_party/imgui/imgui_tables.cpp
@@ -23,20 +24,23 @@ index 7834bd7..052b32a 100644
  set_source_files_properties(${GT6_MENU_SOURCES} PROPERTIES
      INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
  
+@@ -802,7 +812,6 @@
+ endif()
+ 
  add_executable(${PROJECT_NAME}
 -    "${GT6_SRC_DIR}/gt6_cpu_check.c"
      "${GT6_SRC_DIR}/main.cpp"
      "${GT6_SRC_DIR}/stubs.cpp"
      "${GT6_SRC_DIR}/gt6_host.cpp"
-@@ -319,7 +328,6 @@ add_executable(${PROJECT_NAME}
-     "${GT6_SRC_DIR}/gt6_upscale_host.cpp"
+@@ -821,7 +830,6 @@
+     "${GT6_SRC_DIR}/gt6_vehicle_hub.cpp"
      "${GT6_SRC_DIR}/gt6_shds_scanner.cpp"
      "${GT6_SRC_DIR}/gt6_patch_caves.cpp"
 -    "${GT6_SRC_DIR}/gt6_menu_engine.cpp"
      ${GT6_MENU_SOURCES}
      ${PS3RECOMP_SCAFFOLD}
      ${HLE_NID_TABLE}
-@@ -583,6 +591,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
+@@ -1116,6 +1124,9 @@
  # anything a POSIX linker can find; the D3D12 backend's own imports come in
  # through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
  if(WIN32)
@@ -46,7 +50,7 @@ index 7834bd7..052b32a 100644
      # Decode the game's H.264 access units with the Windows hardware video
      # decoder. Guest APIs retain their PS3 memory/PTS contracts.
      target_sources(ps3recomp_runtime PRIVATE "${PS3RECOMP_DIR}/libs/codec/vdec_mf.cpp")
-@@ -596,6 +607,22 @@ if(WIN32)
+@@ -1129,6 +1140,26 @@
      )
  endif()
  
@@ -63,13 +67,17 @@ index 7834bd7..052b32a 100644
 +        "#  define __try if (1)\n"
 +        "#  define __except(x) else if (0)\n"
 +        "#endif\n")
++    file(WRITE "${CMAKE_BINARY_DIR}/gt6_posix/intrin.h"
++        "#pragma once\n"
++        "#include \"gt6_posix_compat.h\"\n")
 +    target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}/gt6_posix")
++    target_compile_options(ps3recomp_runtime PRIVATE -fdeclspec)
 +endif()
 +
  # ---------------------------------------------------------------------------
  # Compiler-specific flags
  # ---------------------------------------------------------------------------
-@@ -603,6 +630,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+@@ -1136,6 +1164,10 @@
      target_compile_options(${PROJECT_NAME} PRIVATE
          -Wall -Wextra -Wno-unused-parameter
          -fno-strict-aliasing
@@ -80,7 +88,7 @@ index 7834bd7..052b32a 100644
          # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
          # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
          -fwrapv
-@@ -645,7 +676,14 @@ set(GT6_PPU_ARCH "OFF" CACHE STRING "Instruction set of the lifted PPU code and
+@@ -1178,7 +1210,14 @@
  set(_gt6_tuned_targets ${PROJECT_NAME} ps3recomp_runtime)
  if(GT6_PPU_ARCH STREQUAL "V3" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
      foreach(_t ${_gt6_tuned_targets})
@@ -370,3 +378,48 @@ index 28f7279..3d4495c 100644
      gt6_install_fatal_handlers();
      ps3_stdio_init();
  
+
+--- a/src/gt6_native_smoothmesh.c
++++ b/src/gt6_native_smoothmesh.c
+@@ -7,10 +7,8 @@
+ #include <string.h>
+ #ifdef GT6_UPPER188_LINK
+ #include "gt6_upper_0188.h"
+-#ifdef GT6_JOB189_LINK
+-#include "gt6_job_0189.h"
+-#endif
+ #endif
++#include "gt6_job_0189.h"
+ 
+ #ifdef GT6_JOB189_LINK
+ SPU_THREAD_LOCAL uint32_t gt6_job200_split;
+@@ -2632,6 +2630,13 @@
+ }
+ #endif
+ #endif
++#ifndef GT6_JOB189_LINK
++void gt6_job189_set_enter_obs_hook(gt6_job189_enter_obs_fn fn) { (void)fn; }
++void gt6_job189_enter(spu_context* ctx) { (void)ctx; }
++void gt6_job200_ready(spu_context* ctx, uint32_t loop) { (void)ctx; (void)loop; }
++void gt6_job189_select(spu_context* ctx) { (void)ctx; }
++void gt6_job189_leave(spu_context* ctx) { (void)ctx; }
++#endif
+ 
+ static inline int sm_xform_14480(spu_context* ctx, int options)
+ {
+@@ -3696,14 +3701,12 @@
+ #else
+ #ifdef GT6_UPPER188_LINK
+ void gt6_native_smoothmesh_upper_0188(spu_context* ctx) { (void)ctx; }
+-#ifdef GT6_JOB189_LINK
++#endif
+ void gt6_job189_set_enter_obs_hook(gt6_job189_enter_obs_fn fn) { (void)fn; }
+ void gt6_job189_enter(spu_context* ctx) { (void)ctx; }
+ void gt6_job200_ready(spu_context* ctx, uint32_t loop) { (void)ctx; (void)loop; }
+ void gt6_job189_select(spu_context* ctx) { (void)ctx; }
+ void gt6_job189_leave(spu_context* ctx) { (void)ctx; }
+-#endif
+-#endif
+ int gt6_native_smoothmesh_11B30(spu_context* ctx) { (void)ctx; return 0; }
+ int gt6_native_smoothmesh_0C250(spu_context* ctx) { (void)ctx; return 0; }
+ int gt6_native_smoothmesh_14480(spu_context* ctx) { (void)ctx; return 0; }

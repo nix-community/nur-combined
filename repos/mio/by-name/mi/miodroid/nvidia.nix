@@ -43,14 +43,14 @@
 }:
 
 let
-  version = "0.2.0";
+  version = "0.4.0";
   tag = "v${version}";
 
   waydroidNvidiaSrc = fetchFromGitHub {
     owner = "Shiro836";
     repo = "waydroid-nvidia";
     inherit tag;
-    hash = "sha256-4crDAMPDrF5UD3IjbGx6F7Gl/Mgb0jT3gqOuxSi3g1s=";
+    hash = "sha256-l/EPBmGjZ5Vuaz88ZD5bwWiiso7/Gx5iEN7NF8YJXkI=";
   };
 
   virglrendererNvidia = stdenv.mkDerivation {
@@ -121,31 +121,31 @@ let
   guestTarball = fetchurl {
     name = "waydroid-nvidia-guest-android-x86_64-${tag}.tar.zst";
     url = "https://github.com/Shiro836/waydroid-nvidia/releases/download/${tag}/waydroid-nvidia-guest-android-x86_64-${tag}.tar.zst";
-    hash = "sha256-e1enSUC7Hl2xBWoBVNKHXztJjrarZFZl9vbpCGn5Brc=";
+    hash = "sha256-bCVG7xCwjd+yuX7hNKCLryDwYANVC3jnDW0haUxPuwM=";
   };
 
   guestPrebuiltsTarball = fetchurl {
     name = "waydroid-nvidia-guest-prebuilts-${tag}.tar.zst";
     url = "https://github.com/Shiro836/waydroid-nvidia/releases/download/${tag}/waydroid-nvidia-guest-prebuilts-${tag}.tar.zst";
-    hash = "sha256-fdCYwB4AFZ2mazJJhy1IdzvTRJqq536sI6uR/Kvjztw=";
+    hash = "sha256-r82Hjf4X+CIgWqGAOke3HhmCcfnb7Ep8fpF6xWt0YpA=";
   };
 
   nativeBundleTarball = fetchurl {
     name = "waydroid-nvidia-native-x86_64-${tag}.tar.zst";
     url = "https://github.com/Shiro836/waydroid-nvidia/releases/download/${tag}/waydroid-nvidia-native-x86_64-${tag}.tar.zst";
-    hash = "sha256-M8n3X6IWxTgo6T6PsqTmNWLjqyeyTIEmiHnuSDkPzPg=";
+    hash = "sha256-tu5QPHdRjicjJY8MuchZooH3CCyuVZrcygHMYDl0xIo=";
   };
 
   vendorZip = fetchurl {
     name = "waydroid-nvidia-vendor-x86_64-${tag}.zip";
     url = "https://github.com/Shiro836/waydroid-nvidia/releases/download/${tag}/waydroid-nvidia-vendor-x86_64-${tag}.zip";
-    hash = "sha256-aSoO60XCiEkvZt26W3fqFfAPiOylNUsEjsSx51Ku4ps=";
+    hash = "sha256-xImZXA8Hn0ICVxzMeROQlTYWG4DIB8GXI5QKCSCo5W0=";
   };
 
   vendorChannel = fetchurl {
     name = "waydroid-nvidia-vendor-ota-${tag}.json";
     url = "https://github.com/Shiro836/waydroid-nvidia/releases/download/${tag}/waydroid-nvidia-vendor-ota-${tag}.json";
-    hash = "sha256-KUCgTXG6JuMvhexyI7GTRKicueyq/eSnFar5z/TuPGA=";
+    hash = "sha256-JMKh5swRmHoqmsxxb2psBp0DmbJMZPJapdKXzcBlXXk=";
   };
 
   # Unpack and hash-verify the prebuilt Android guest + nvidia-prolapse release
@@ -285,7 +285,9 @@ let
 
       echo "Updating miodroid-nvidia: v$current -> v$latest"
       pins_env=$(curl -fsSL "https://raw.githubusercontent.com/Shiro836/waydroid-nvidia/$latest_tag/packaging/ci/pins.env")
-      virgl_rev=$(printf '%s\n' "$pins_env" | sed -n 's/^VIRGLRENDERER_COMMIT=\([0-9a-f]\{40\}\).*/\1/p' | head -n1)
+      virgl_rev=$(printf '%s\n' "$pins_env" \
+        | sed -n -e 's/^VIRGLRENDERER_COMMIT=\([0-9a-f]\{40\}\).*/\1/p' -e 's/^VIRGL_SHA=\([0-9a-f]\{40\}\).*/\1/p' \
+        | head -n1)
       if [ -z "$virgl_rev" ]; then
         echo "Could not parse VIRGLRENDERER_COMMIT from packaging/ci/pins.env" >&2
         exit 1
@@ -446,7 +448,6 @@ in
       'After=sys-subsystem-miodroid_nvidia-render.device' \
       "" \
       '[Service]' \
-      'ExecStartPre=' \
       "ExecStartPre=${wdPython}/bin/python3 $out/lib/miodroid-nvidia/native/dev/driver-mode verify-active")
     if [ "$(cat "$dropin")" != "$expected" ]; then
       echo "render_override() output drifted from modules/miodroid.nix:" >&2

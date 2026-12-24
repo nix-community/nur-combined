@@ -178,6 +178,7 @@ def get_electron_info(electron_version: str, *, force: bool) -> dict:
     ).group(1)
     gn_data = json.loads(
         fetch_text(f"https://gn.googlesource.com/gn/+/{gn_commit}?format=json").split(")]}'\n")[1]
+    )
     gn_time = datetime.strptime(
         gn_data["committer"]["time"], "%a %b %d %H:%M:%S %Y %z"
     )

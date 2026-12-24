@@ -60,11 +60,11 @@ let
 
   l20-nvidia = mkImageBundle {
     pname = "miodroid-l20-nvidia";
-    version = "20260927-v0.2.0";
+    version = "20260927-v0.4.0";
     systemUrl = "https://sourceforge.net/projects/waydroid/files/images/system/lineage/waydroid_x86_64/lineage-20.0-20260927-VANILLA-waydroid_x86_64-system.zip/download";
     systemHash = "sha256-BTVSclv0riXi0/fm8ZRyAylKqdc9wX/h86vmRuXTvYo=";
-    vendorUrl = "https://github.com/Shiro836/waydroid-nvidia/releases/download/v0.2.0/waydroid-nvidia-vendor-x86_64-v0.2.0.zip";
-    vendorHash = "sha256-aSoO60XCiEkvZt26W3fqFfAPiOylNUsEjsSx51Ku4ps=";
+    vendorUrl = "https://github.com/Shiro836/waydroid-nvidia/releases/download/v0.4.0/waydroid-nvidia-vendor-x86_64-v0.4.0.zip";
+    vendorHash = "sha256-xImZXA8Hn0ICVxzMeROQlTYWG4DIB8GXI5QKCSCo5W0=";
   };
 in
 a16.overrideAttrs (oldAttrs: {

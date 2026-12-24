@@ -26,7 +26,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "Mathics3-Frontend-CLI";
-  version = "0-unstable-2026-12-09";
+  version = "10.0.0";
   pyproject = true;
 
   src = fetchFromGitHub {

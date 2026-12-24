@@ -6,6 +6,7 @@
 //
 
 using Microsoft.UI.Xaml;
+using Telegram.Td.Api;
 using Windows.UI.Text.Core;
 
 namespace Telegram.Controls.RichEditor
@@ -30,6 +31,8 @@ namespace Telegram.Controls.RichEditor
         {
             PlaceholderText = hint;
         }
+
+        public FormattedText PeekFormattedText() => GetFormattedText(false, false);
     }
 
     public sealed partial class RichEditorView : Microsoft.UI.Xaml.Controls.TextBox

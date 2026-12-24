@@ -161,6 +161,7 @@
     <Page Include="..\Telegram\Controls\Messages\MessageReply.xaml" Link="Controls/Messages/MessageReply.xaml" />
     <Page Include="..\Telegram\Controls\Messages\MessageSelector.xaml" Link="Controls/Messages/MessageSelector.xaml" />
     <Page Include="..\Telegram\Controls\Messages\ReactionsMenuFlyout.xaml" Link="Controls/Messages/ReactionsMenuFlyout.xaml" />
+    <Page Include="..\Telegram\Controls\Gifts\GiftRecipientsView.xaml" Link="Controls/Gifts/GiftRecipientsView.xaml" />
     <Page Include="..\Telegram\Controls\Messages\Service\MessageChatHasProtectedContentDisableRequestedContent.xaml" Link="Controls/Messages/Service/MessageChatHasProtectedContentDisableRequestedContent.xaml" />
     <Page Include="..\Telegram\Controls\Messages\Service\MessageChatSetBackgroundContent.xaml" Link="Controls/Messages/Service/MessageChatSetBackgroundContent.xaml" />
     <Page Include="..\Telegram\Controls\Messages\Service\MessageGiftContent.xaml" Link="Controls/Messages/Service/MessageGiftContent.xaml" />
@@ -192,6 +193,7 @@
     <Page Include="..\Telegram\Themes\RadioButton_themeresources.xaml" Link="Themes/RadioButton_themeresources.xaml" />
     <Page Include="..\Telegram\Themes\ScrollBar_themeresources.xaml" Link="Themes/ScrollBar_themeresources.xaml" />
     <Page Include="..\Telegram\Themes\TextBox_themeresources.xaml" Link="Themes/TextBox_themeresources.xaml" />
+    <Page Include="..\Telegram\Themes\ScrollViewer_themeresources.xaml" Link="Themes/ScrollViewer_themeresources.xaml" />
     <Page Include="..\Telegram\Views\Authorization\AuthorizationCodePage.xaml" Link="Views/Authorization/AuthorizationCodePage.xaml" />
     <Page Include="..\Telegram\Views\Authorization\AuthorizationEmailAddressPage.xaml" Link="Views/Authorization/AuthorizationEmailAddressPage.xaml" />
     <Page Include="..\Telegram\Views\Authorization\AuthorizationEmailCodePage.xaml" Link="Views/Authorization/AuthorizationEmailCodePage.xaml" />
@@ -1678,9 +1680,16 @@
       <DependentUpon>BaseThemeCell.xaml</DependentUpon>
     </Compile>
     <Compile Include="..\Telegram\Controls\CodeTextBox.cs" Link="Controls/CodeTextBox.cs" />
-    <Compile Include="..\Telegram\Controls\FormattedTextInputHost.cs" Link="Controls/FormattedTextInputHost.cs" />
     <Compile Include="..\Telegram\Controls\Gallery\GalleryAlbumStrip.cs" Link="Controls/Gallery/GalleryAlbumStrip.cs" />
     <Compile Include="..\Telegram\Controls\HeaderGrid.cs" Link="Controls/HeaderGrid.cs" />
+    <Compile Include="..\Telegram\Common\PlaceholderListHandler.cs" Link="Common/PlaceholderListHandler.cs" />
+    <Compile Include="..\Telegram\Controls\TopicIcon.cs" Link="Controls/TopicIcon.cs" />
+    <Compile Include="..\Telegram\Services\Settings\NewsSettings.cs" Link="Services/Settings/NewsSettings.cs" />
+    <Compile Include="..\Telegram\Services\Calls\VoipGroupCallInvitations.cs" Link="Services/Calls/VoipGroupCallInvitations.cs" />
+    <Compile Include="..\Telegram\Td\Api\CommunityChatType.cs" Link="Td/Api/CommunityChatType.cs" />
+    <Compile Include="..\Telegram\Controls\Gifts\GiftRecipientsView.xaml.cs" Link="Controls/Gifts/GiftRecipientsView.xaml.cs">
+      <DependentUpon>GiftRecipientsView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="..\Telegram\Controls\IFormattedTextInput.cs" Link="Controls/IFormattedTextInput.cs" />
     <Compile Include="..\Telegram\Controls\ITextPresenter.cs" Link="Controls/ITextPresenter.cs" />
     <Compile Include="..\Telegram\Controls\ITrimmableText.cs" Link="Controls/ITrimmableText.cs" />
@@ -1760,6 +1769,53 @@
     <Page Include="..\Telegram\Controls\Calls\CallTitleBarIndicator.xaml" Link="Controls/Calls/CallTitleBarIndicator.xaml" />
     <Page Include="..\Telegram\Controls\Cells\BaseThemeCell.xaml" Link="Controls/Cells/BaseThemeCell.xaml" />
     <Page Include="..\Telegram\Controls\Stories\ActiveStoriesAvatar.xaml" Link="Controls/Stories/ActiveStoriesAvatar.xaml" />
+    <Compile Include="..\Telegram\Common\CommunityHelper.cs" Link="Common/CommunityHelper.cs" />
+    <Compile Include="..\Telegram\Common\ToggleHelper.cs" Link="Common/ToggleHelper.cs" />
+    <Compile Include="..\Telegram\Common\WebAppLaunchConfirmation.cs" Link="Common/WebAppLaunchConfirmation.cs" />
+    <Compile Include="..\Telegram\Services\Calls\OpusDnnWeights.cs" Link="Services/Calls/OpusDnnWeights.cs" />
+    <Compile Include="..\Telegram\Td\Api\UpdateSupergroupIsMember.cs" Link="Td\Api\UpdateSupergroupIsMember.cs" />
+    <Compile Include="..\Telegram\ViewModels\DialogViewModel.Suggestions.cs" Link="ViewModels/DialogViewModel.Suggestions.cs" />
+    <Compile Include="..\Telegram\Controls\CommunityCards.cs" Link="Controls/CommunityCards.cs" />
+    <Compile Include="..\Telegram\Controls\ChatCommunityPanel.xaml.cs" Link="Controls/ChatCommunityPanel.xaml.cs" />
+    <Compile Include="..\Telegram\Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml.cs" Link="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityPopup.xaml.cs" Link="Views/Popups/CommunityPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityAddPopup.xaml.cs" Link="Views/Popups/CommunityAddPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\LandingPage.xaml.cs" Link="Views/LandingPage.xaml.cs" />
+    <Compile Include="..\Telegram\Controls\LandingTips.xaml.cs" Link="Controls/LandingTips.xaml.cs" />
+    <Page Include="..\Telegram\Controls\ChatCommunityPanel.xaml" Link="Controls/ChatCommunityPanel.xaml" />
+    <Page Include="..\Telegram\Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml" Link="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityPopup.xaml" Link="Views/Popups/CommunityPopup.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityAddPopup.xaml" Link="Views/Popups/CommunityAddPopup.xaml" />
+    <Page Include="..\Telegram\Views\LandingPage.xaml" Link="Views/LandingPage.xaml" />
+    <Page Include="..\Telegram\Controls\LandingTips.xaml" Link="Controls/LandingTips.xaml" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityAdministratorsViewModel.cs" Link="ViewModels/Communities/CommunityAdministratorsViewModel.cs" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityBannedViewModel.cs" Link="ViewModels/Communities/CommunityBannedViewModel.cs" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityEditViewModel.cs" Link="ViewModels/Communities/CommunityEditViewModel.cs" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityRequestsViewModel.cs" Link="ViewModels/Communities/CommunityRequestsViewModel.cs" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityViewModelBase.cs" Link="ViewModels/Communities/CommunityViewModelBase.cs" />
+    <Compile Include="..\Telegram\ViewModels\Communities\CommunityViewModel.cs" Link="ViewModels/Communities/CommunityViewModel.cs" />
+    <Compile Include="..\Telegram\Views\Communities\CommunityAdministratorsPage.xaml.cs" Link="Views/Communities/CommunityAdministratorsPage.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Communities\CommunityBannedPage.xaml.cs" Link="Views/Communities/CommunityBannedPage.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Communities\CommunityEditPage.xaml.cs" Link="Views/Communities/CommunityEditPage.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityAddChatPopup.xaml.cs" Link="Views/Popups/CommunityAddChatPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityAddOptionsPopup.xaml.cs" Link="Views/Popups/CommunityAddOptionsPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityBanPopup.xaml.cs" Link="Views/Popups/CommunityBanPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityEditAdministratorPopup.xaml.cs" Link="Views/Popups/CommunityEditAdministratorPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Popups\CommunityRequestsPopup.xaml.cs" Link="Views/Popups/CommunityRequestsPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Views\Supergroups\Popups\SupergroupBroadcastGroupPopup.xaml.cs" Link="Views/Supergroups/Popups/SupergroupBroadcastGroupPopup.xaml.cs" />
+    <Compile Include="..\Telegram\Controls\PremiumLock.cs" Link="Controls/PremiumLock.cs" />
+    <Page Include="..\Telegram\Views\Communities\CommunityAdministratorsPage.xaml" Link="Views/Communities/CommunityAdministratorsPage.xaml" />
+    <Page Include="..\Telegram\Views\Communities\CommunityBannedPage.xaml" Link="Views/Communities/CommunityBannedPage.xaml" />
+    <Page Include="..\Telegram\Views\Communities\CommunityEditPage.xaml" Link="Views/Communities/CommunityEditPage.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityAddChatPopup.xaml" Link="Views/Popups/CommunityAddChatPopup.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityAddOptionsPopup.xaml" Link="Views/Popups/CommunityAddOptionsPopup.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityBanPopup.xaml" Link="Views/Popups/CommunityBanPopup.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityEditAdministratorPopup.xaml" Link="Views/Popups/CommunityEditAdministratorPopup.xaml" />
+    <Page Include="..\Telegram\Views\Popups\CommunityRequestsPopup.xaml" Link="Views/Popups/CommunityRequestsPopup.xaml" />
+    <Page Include="..\Telegram\Views\Supergroups\Popups\SupergroupBroadcastGroupPopup.xaml" Link="Views/Supergroups/Popups/SupergroupBroadcastGroupPopup.xaml" />
+    <Compile Include="..\Telegram\Controls\Chats\AutocompleteCollection.cs" Link="Controls/Chats/AutocompleteCollection.cs" />
+    <Compile Include="..\Telegram\Views\Popups\WebAppLaunchPopup.xaml.cs" Link="Views/Popups/WebAppLaunchPopup.xaml.cs" />
+    <Page Include="..\Telegram\Views\Popups\WebAppLaunchPopup.xaml" Link="Views/Popups/WebAppLaunchPopup.xaml" />
   </ItemGroup>
 
   <!-- buildDotnetModule installs with dotnet publish (no-build), which skips

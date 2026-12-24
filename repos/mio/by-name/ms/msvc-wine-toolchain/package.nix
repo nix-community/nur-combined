@@ -86,7 +86,9 @@ stdenv.mkDerivation {
       --replace-fail 'mv HostX64 Hostx64' 'mv HostX64 HostX64.renaming && mv HostX64.renaming Hostx64' \
       --replace-fail 'mv HostARM64 Hostarm64' 'mv HostARM64 HostARM64.renaming && mv HostARM64.renaming Hostarm64' \
       --replace-fail 'mv HostArm64 Hostarm64' 'mv HostArm64 HostArm64.renaming && mv HostArm64.renaming Hostarm64' \
-      --replace-fail 'mv Hostarm64/ARM64 Hostarm64/arm64' 'mv Hostarm64/ARM64 Hostarm64/ARM64.renaming && mv Hostarm64/ARM64.renaming Hostarm64/arm64'
+      --replace-fail 'mv Hostarm64/ARM64 Hostarm64/arm64' 'mv Hostarm64/ARM64 Hostarm64/ARM64.renaming && mv Hostarm64/ARM64.renaming Hostarm64/arm64' \
+      --replace-fail '"$ORIG"/lowercase' 'perl "$ORIG"/lowercase' \
+      --replace-fail '"$ORIG"/fixinclude' 'perl "$ORIG"/fixinclude'
   '';
 
   buildPhase = ''
@@ -130,7 +132,7 @@ stdenv.mkDerivation {
     # No wine in PATH here, so install.sh skips building msvctricks.exe (its
     # pretty-printer for wine output); the wrappers fall back to plain wine
     # invocation, which is what the tracker build uses.
-    PATH="$PWD/uname-shim:$PATH" ./install.sh "$TMPDIR/msvc"
+    PATH="$PWD/uname-shim:$PATH" bash ./install.sh "$TMPDIR/msvc"
 
     runHook postBuild
   '';
@@ -169,7 +171,7 @@ stdenv.mkDerivation {
   # ~4 GiB of unpacked toolchain: only build this when it is actually needed.
   outputHashMode = "recursive";
   outputHashAlgo = "sha256";
-  outputHash = "sha256-a2QQjdhmkx9E/EtHz6M7joag4Z7peeIUe6EOOfDgIOg=";
+  outputHash = "sha256-+4PgY0VPG+3rtfQ2Wdz/az7tSgO/2jUaIISlQlXihjg=";
   passthru = {
     inherit msvcVersion msvcToolsetVersion sdkVersion;
   };

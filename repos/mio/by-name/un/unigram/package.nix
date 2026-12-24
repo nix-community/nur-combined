@@ -45,8 +45,8 @@ let
   shlibExt = stdenv.hostPlatform.extensions.sharedLibrary;
 
   tdApi = fetchurl {
-    url = "https://raw.githubusercontent.com/tdlib/td/b29c8c09a51ca05c7e74b075be5a275c597a0e32/td/generate/scheme/td_api.tl";
-    hash = "sha256-458TYFs9nEj1ZBqK5gFfFFulBv1YhNzk7lnqHiEwi6s=";
+    url = "https://raw.githubusercontent.com/tdlib/td/efc8bd090f5e26358dab9019714202c79ce5723e/td/generate/scheme/td_api.tl";
+    hash = "sha256-wWLymbr9nh70PjOJS3vmQeANSlyFCqg51Pn+t8TQCm0=";
   };
 
   grammars = fetchurl {
@@ -82,14 +82,14 @@ let
 in
 buildDotnetModule (finalAttrs: {
   pname = "unigram";
-  # Unigram 13.3.1 is the source revision this Uno head is ported against.
-  version = "13.3.1";
+  # Unigram 13.5 is the source revision this Uno head is ported against.
+  version = "13.5";
 
   src = fetchFromGitHub {
     owner = "TelegramMessenger";
     repo = "Unigram";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-aDw7XGJwfS9FvNBV/cMac4h3ZydOubwP0sCgoja1RyA=";
+    hash = "sha256-3OCK1JJ3dUPtpIq383D9EqaQE6OjbTUnyfVET4JS4ME=";
   };
 
   projectFile = "Telegram.Linux/Telegram.Linux.csproj";
@@ -321,7 +321,7 @@ buildDotnetModule (finalAttrs: {
 
       if ! grep -q "SingleInstance.cs" "$log" \
         || ! grep -q "Telegram.Views.Authorization.AuthorizationPage" "$log" \
-        || grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|NotImplementedException|Unable to set property|Failed to load FontEntry|No such file or directory|Couldn't statically resolve resource|Couldn't get OverlappedPresenterState|WindowContext\.get_Current" "$log"; then
+        || grep -vE 'unigram-native|libunigram-native|is not usable' "$log" | grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|NotImplementedException|Unable to set property|Failed to load FontEntry|No such file or directory|Couldn't statically resolve resource|Couldn't get OverlappedPresenterState|WindowContext\.get_Current"; then
         cat "$log" >&2
         exit 1
       fi

@@ -19,13 +19,13 @@ stdenv.mkDerivation (
   finalAttrs:
   {
     pname = "openmpt-tracker-windows";
-    version = "0.8.10";
+    version = "0.8.11";
 
     src = fetchFromGitHub {
       owner = "OpenMPT";
       repo = "openmpt";
       rev = "libopenmpt-${finalAttrs.version}";
-      hash = "sha256-N7EZqfM9U+1F0R4S0kT6MTbWxVTH2T7NE7nuKEaKl5s=";
+      hash = "sha256-9MzE0PaHcIGO+/U5FoakrTSmP2nh2vwjtOUWhmN8gCc=";
     };
 
     # MSBuild drives upstream's committed .vcxproj files; the tools it invokes
@@ -56,7 +56,22 @@ stdenv.mkDerivation (
       # Serial on purpose: with /m the concurrent cl.exe instances under Wine
       # die and MSBuild reports an empty "0 Error(s) ... FAILED", which reads as
       # a build error in projects that build fine on their own.
-      export PATH="${msvc-wine-toolchain}/bin/x64:$PATH"
+      # The toolchain wrappers carry /usr/bin/env shebangs (the fixed-output
+      # toolchain leaves them untouched). The sandbox has no /usr/bin/env, so
+      # copy the small bin/x64 directory and rewrite every shebang in place.
+      bash_path=$(command -v bash)
+      shim_dir="$TMPDIR/msvc-shims"
+      rm -rf "$shim_dir"
+      cp -a "${msvc-wine-toolchain}/bin/x64" "$shim_dir"
+      chmod -R u+w "$shim_dir"
+      # The copy moved the wrappers out of the toolchain tree, which would make
+      # msvcenv.sh compute BASE_UNIX from $TMPDIR. Point it back at the store
+      # toolchain so INCLUDE/LIB/MSBUILDBINDIR keep their real locations.
+      sed -i 's|^BASE_UNIX=.*|BASE_UNIX="${msvc-wine-toolchain}"|' "$shim_dir/msvcenv.sh"
+      find "$shim_dir" -type f -exec sed -i "1s|^#! */usr/bin/env .*|#!$bash_path|" {} +
+      chmod +x "$shim_dir"/* 2>/dev/null || true
+
+      export PATH="$shim_dir:$PATH"
       msbuild build/vs2022win10/OpenMPT.vcxproj \
         /nologo \
         /p:Configuration=Release \

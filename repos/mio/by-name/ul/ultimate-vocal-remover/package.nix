@@ -261,14 +261,14 @@ let
 in
 py.buildPythonApplication rec {
   pname = "ultimate-vocal-remover";
-  version = "5.6";
+  version = "6.0.3";
   format = "other";
 
   src = fetchFromGitHub {
     owner = "Anjok07";
     repo = "ultimatevocalremovergui";
-    rev = "v5.6";
-    hash = "sha256-2FV7qO40LcyJTrHiWeCzAPvelcgGc+InrsXv9/QGLkA=";
+    rev = "v6.0.3";
+    hash = "sha256-eTSjVdq8dsPXTB7at/M/XgtBpmVdfWdFFDKXJS5jJEY=";
   };
 
   patches = [ ./uvr-data-dirs.patch ];

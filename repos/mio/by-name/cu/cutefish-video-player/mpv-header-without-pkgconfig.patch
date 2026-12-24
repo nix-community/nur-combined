@@ -1,0 +1,23 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -13,10 +13,13 @@
+ 
+ find_package(CutefishToolkit REQUIRED)
+ find_package(PkgConfig REQUIRED)
+-pkg_check_modules(Mpv REQUIRED IMPORTED_TARGET mpv>=2.0)
++# libmpv is dlopened at runtime, so only its headers are needed. mpv.pc
++# carries mpv's whole private dependency closure, so locate the header
++# directly instead of resolving it through pkg-config.
++find_path(Mpv_INCLUDE_DIR mpv/client.h REQUIRED)
+ pkg_check_modules(ICU REQUIRED IMPORTED_TARGET icu-uc icu-i18n)
+ pkg_check_modules(FFmpeg REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+ find_package(PNG REQUIRED)
+ 
+ add_executable(cutefish-video-thumbnailer src/filethumbnailer.cpp)
+ target_link_libraries(cutefish-video-thumbnailer PRIVATE PkgConfig::FFmpeg PNG::PNG)
+@@ -44,4 +47,4 @@
+ target_include_directories(player-backend PUBLIC src)
+ # libmpv is opened on first use (src/mpvlibrary.cpp); only its headers are needed here.
+-target_include_directories(player-backend PUBLIC ${Mpv_INCLUDE_DIRS})
++target_include_directories(player-backend PUBLIC ${Mpv_INCLUDE_DIR})
+ target_link_libraries(player-backend PUBLIC Cutefish::Toolkit ${CMAKE_DL_LIBS} PRIVATE PkgConfig::ICU)

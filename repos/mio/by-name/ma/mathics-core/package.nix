@@ -26,7 +26,7 @@ let
   };
   scanner = buildPythonPackage {
     pname = "Mathics3_Scanner";
-    version = "10.0.2-unstable-2026-12-11";
+    version = "10.0.2.dev0";
     pyproject = true;
     src = fetchFromGitHub {
       owner = "Mathics3";
@@ -61,7 +61,7 @@ let
 in
 buildPythonPackage rec {
   pname = "Mathics3";
-  version = "0-unstable-2026-12-11";
+  version = "10.0.2.dev0";
   pyproject = true;
 
   src = fetchFromGitHub {
@@ -70,6 +70,10 @@ buildPythonPackage rec {
     rev = "43fd9bd70c1c884c2d21b9dd61e256b31d79f4fc";
     hash = "sha256-AiX/EctRtKZjrLkqY1z1sUazL5MdbcyPFnFSqBppI3k=";
   };
+
+  postPatch = ''
+    substituteInPlace mathics/version.py --replace-fail "10.0.2dev0" "${version}"
+  '';
 
   build-system = with python3Packages; [
     setuptools

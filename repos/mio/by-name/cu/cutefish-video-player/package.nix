@@ -2,16 +2,22 @@
   lib,
   mkCutefishDerivation,
   cutefish-toolkit,
+  ffmpeg,
   icu,
+  libpng,
   mpv,
 }:
 
 mkCutefishDerivation {
   pname = "cutefish-video-player";
 
+  patches = [ ./mpv-header-without-pkgconfig.patch ];
+
   extraBuildInputs = [
     cutefish-toolkit
+    ffmpeg
     icu
+    libpng
     mpv
   ];
 

@@ -81,6 +81,10 @@ namespace Telegram.Controls.Chats
         public void UpdateButtonRadius(CornerRadius radius)
         {
         }
+
+        public void Deactivate()
+        {
+        }
         private ChatView _chatView;
 
         private long _chatId;

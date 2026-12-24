@@ -329,8 +329,8 @@ let
   zlib = fetchFromGitHub {
     owner = "madler";
     repo = "zlib";
-    rev = "da607da739fa6047df13e66a2af6b8bec7c2a498";
-    hash = "sha256-Sthd9RsydSLaITNlBp6g1X35WKZdS4h7gr0QhRqdGoI=";
+    rev = "99623ef7097352da7993ba614161fd6a311e046e";
+    hash = "sha256-o76Z0bX0K9gEm83ANQaEmlac6WfeBg4hLRzfJESU5sg=";
   };
 
   zstd = fetchFromGitHub {

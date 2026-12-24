@@ -38,7 +38,7 @@
 }:
 
 let
-  version = "0.1.25";
+  version = "0.1.27";
   isDarwin = stdenv.hostPlatform.isDarwin;
   python = python314.withPackages (ps: [
     ps.fonttools
@@ -66,7 +66,7 @@ let
     owner = "adriadam10";
     repo = "mkw-recomp";
     tag = "v${version}";
-    hash = "sha256-jPOoqWLXY+a43eWPPSE0R62y86EP9GfLA2OvvpEyT5c=";
+    hash = "sha256-vQJ+tFAPVMRQCYIbuPngi5UINTmEF0V2AslIpJtghFo=";
   };
   macosSource = applyPatches {
     name = "mkw-recomp-macos-source";

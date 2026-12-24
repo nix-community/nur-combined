@@ -6,7 +6,7 @@ Waydroid. The runtime is based on Waydroid 1.6.3, with the community
 multi-instance and Android 13–16 vendor-detection patches attributed in
 `package.nix`, Valve Lepton-style rootless container support, and optional
 NVIDIA GPU acceleration from
-[Shiro836/waydroid-nvidia](https://github.com/Shiro836/waydroid-nvidia) (`v0.2.0`).
+[Shiro836/waydroid-nvidia](https://github.com/Shiro836/waydroid-nvidia) (`v0.4.0`).
 
 ## Rootful
 
@@ -93,7 +93,7 @@ state directory. Every instance must have its own directory. Host rootful and
 rootless NixOS modes are mutually exclusive; upstream Waydroid remains separately
 named.
 
-## NVIDIA GPU Acceleration (`Shiro836/waydroid-nvidia` `v0.2.0`)
+## NVIDIA GPU Acceleration (`Shiro836/waydroid-nvidia` `v0.4.0`)
 
 NVIDIA acceleration supports **LineageOS 20 (Android 13, `x86_64-linux`)** in
 **both rootful and rootless modes** across all three upstream driver modes

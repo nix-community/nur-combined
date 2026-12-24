@@ -9,13 +9,13 @@ let
 in
 mingwStdenv.mkDerivation (finalAttrs: {
   pname = "openmpt123-windows";
-  version = "0.8.10";
+  version = "0.8.11";
 
   src = fetchFromGitHub {
     owner = "OpenMPT";
     repo = "openmpt";
     rev = "libopenmpt-${finalAttrs.version}";
-    hash = "sha256-N7EZqfM9U+1F0R4S0kT6MTbWxVTH2T7NE7nuKEaKl5s=";
+    hash = "sha256-9MzE0PaHcIGO+/U5FoakrTSmP2nh2vwjtOUWhmN8gCc=";
   };
 
   enableParallelBuilding = true;

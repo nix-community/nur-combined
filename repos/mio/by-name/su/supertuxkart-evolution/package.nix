@@ -60,14 +60,14 @@ in
 stdenv.mkDerivation {
 
   pname = "supertuxkart-evolution";
-  version = "1.5-unstable-2026-09-23";
+  version = "1.5-unstable-2026-12-11";
 
   src = fetchFromGitHub {
     owner = "supertuxkart";
     repo = "stk-code";
     # BalanceSTK2 branch commit
-    rev = "bb0439d62e0cec65c133090171a06fa2d32d9aa9";
-    hash = "sha256-tKbp7ezNKCEwA3Yr3tKT+n1bOVuPLbvvHU8PB21/z68=";
+    rev = "76b1b5f1aebe25649e6f54de5312a315fe9d61ef";
+    hash = "sha256-KZFC+Fl9mH72xJG2poH4EJWXG9BmDSCkqMycbkbcdlY=";
   };
 
   postPatch = ''

@@ -101,7 +101,7 @@ let
 in
 buildDunePackage rec {
   pname = "opengrep";
-  version = "2.1.0";
+  version = "2.2.0";
 
   # The language grammars (languages/*/tree-sitter/*) and
   # libs/ocaml-tree-sitter-core are git submodules; dune compiles all of them.
@@ -110,7 +110,7 @@ buildDunePackage rec {
     repo = "opengrep";
     tag = "v${version}";
     fetchSubmodules = true;
-    hash = "sha256-oLZ62bBOui/mZLo7DBSXxkwFkwOffxvqjs4T8gOjz9E=";
+    hash = "sha256-ee0YCls7IXoFuZIdgXcMFqDZUc5YYwDgKMzR56TJbtc=";
   };
 
   # flags.sh tries to statically link against Homebrew paths on macOS; this is

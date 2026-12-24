@@ -10,9 +10,9 @@
     versión pasa a un esquema propio y monótono: major*10000 + minor*100 + patch.
   -->
   <PropertyGroup>
-    <UnigramLinuxVersion>13.3.1</UnigramLinuxVersion>
-    <UnigramLinuxVersionCode>130301</UnigramLinuxVersionCode>
-    <UnigramLinuxReleaseDate>2026-12-07</UnigramLinuxReleaseDate>
+    <UnigramLinuxVersion>13.5</UnigramLinuxVersion>
+    <UnigramLinuxVersionCode>130500</UnigramLinuxVersionCode>
+    <UnigramLinuxReleaseDate>2026-12-22</UnigramLinuxReleaseDate>
     <ApplicationDisplayVersion>$(UnigramLinuxVersion)</ApplicationDisplayVersion>
     <ApplicationVersion>$(UnigramLinuxVersionCode)</ApplicationVersion>
   </PropertyGroup>

@@ -1,14 +1,14 @@
 {
   "reef": {
     "amd64": {
-      "version": "0.1-unstable-2026-12-14",
-      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261214064352.c026d54+ci20261214080408_amd64.deb",
-      "hash": "sha256-qSVg3MVHA3i8rN7Tgoy/NXK71XqxGcEj44hkb2pHy4E="
+      "version": "0.1-unstable-2026-12-22",
+      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261222161638.2861f27+ci20261222234500_amd64.deb",
+      "hash": "sha256-t4ReFdxXDnwh9rqcyROM+OSbWWZk9G1Q6L/9bXo0VCU="
     },
     "arm64": {
-      "version": "0.1-unstable-2026-12-14",
-      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261214064352.c026d54+ci20261214080408_arm64.deb",
-      "hash": "sha256-7+1serLYXkQXz/WxSlHyo1j8G2SVLt+bZMVEeHJdCQc="
+      "version": "0.1-unstable-2026-12-22",
+      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261222161638.2861f27+ci20261222234500_arm64.deb",
+      "hash": "sha256-ppkRJ+J/pzxLwUaKH0ZAsoOJi3T+tCzCXBZFNnjqxtY="
     }
   },
   "webkit": {

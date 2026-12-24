@@ -10,7 +10,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "Mathics3-Frontend-jupyter";
-  version = "0-unstable-2026-11-29";
+  version = "0.9.0";
   pyproject = true;
 
   src = fetchFromGitHub {

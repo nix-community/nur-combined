@@ -9,6 +9,8 @@ namespace Telegram.Services.Settings
 {
     public partial class DiagnosticsSettings
     {
+        public bool ConnectedAnimationsDebug { get; set; }
+
         public bool ForceWebView2 { get; set; }
 
         public bool VideoPreloadDebug { get; set; }

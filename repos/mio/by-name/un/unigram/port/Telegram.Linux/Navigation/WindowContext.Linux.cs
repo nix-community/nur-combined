@@ -87,7 +87,7 @@ namespace Telegram.Navigation
 
         public bool IsCompactOverlay => false;
 
-        public Task<bool> TryExitCompactOverlayAsync() => Task.FromResult(false);
+        public Task<bool> TryExitCompactOverlayAsync(Windows.Foundation.Size size) => Task.FromResult(false);
 
         public static Windows.Media.SystemMediaTransportControls GetSystemMediaTransportControls() => null;
 
@@ -452,17 +452,6 @@ namespace Telegram.Navigation
             {
                 _contentMaterial = true;
                 BackdropMaterial.SetApplyToRootOrPageBackground(_content, true);
-            }
-        }
-
-        private void OnLoading(FrameworkElement sender, object args)
-        {
-            sender.Loading -= OnLoading;
-
-            lock (_allLock)
-            {
-                _xamlRoot = sender.XamlRoot;
-                _mapping.AddOrUpdate(sender.XamlRoot, this);
             }
         }
 

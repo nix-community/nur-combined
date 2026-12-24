@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Adapt Shiro836/waydroid-nvidia (v0.2.0) host scripts and generator for Miodroid on NixOS.
+"""Adapt Shiro836/waydroid-nvidia (v0.4.0) host scripts and generator for Miodroid on NixOS.
 
 Covers:
   - N1: NixOS /run/opengl-driver{,-32}/lib discovery when /etc/ld.so.cache is absent
@@ -747,7 +747,7 @@ HOOK = Path('/etc/pacman.d/hooks/90-waydroid-nvidia-prolapse.hook')
 PACKAGED_HOOK = Path('/usr/share/libalpm/hooks/90-waydroid-nvidia-prolapse.hook')
 LEGACY_SETUP = '/usr/bin/waydroid-nvidia-prolapse-setup'
 PYTHON = '/usr/bin/python3'
-RUNNER = REPO / 'tools/native-vulkan-regression.py'
+RUNNER = DRIVER / 'tests/vulkan/run.py'   # its programs: <driver>/tests/vulkan/build.py
 RUNNER_ARGS = ('--run', '--target', 'all', '--suite', 'all')
 LXC_PATH = ('-P', '/var/lib/waydroid/lxc', '-n', 'waydroid')
 UNIT = 'waydroid-container.service'
@@ -758,10 +758,16 @@ FORBIDDEN_MAPS = ('libnvidia-', 'libEGL_nvidia', 'libnvglibc')
 REQUIRED_MAPS = ('libvulkan_nouveau.so', 'libnv_bionic_native.so')
 NVRM_REQUIRED_MAPS = ('libgallium_dri_nvrm.so', 'libnv_bionic_native.so')
 MANIFEST = 'source-rm.json'   # == nvidia_native.SOURCE_RM_MANIFEST; the hook works without that module
-MEDIA = REPO / 'nvidia-prolapse/media'
-MEDIA_OUT = REPO / 'build/media-c2/out'
+MEDIA = DRIVER / 'media'
+MEDIA_OUT = DRIVER / 'build/media-c2/out'
 MEDIA_SERVICE_BIN = MEDIA_OUT / 'bin/android.hardware.media.c2@1.2-service-nvprolapse'
-IMAGES = Path('/var/lib/waydroid/images')""",
+IMAGES = Path('/var/lib/waydroid/images')
+VNDK_APEX = '/system/apex/com.android.vndk.current/lib64'
+# LLNDK libraries the vendor namespace reaches in /system/lib64 (same list as media/vndk/build.sh verify)
+LLNDK = ('libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libnativewindow.so', 'libsync.so', 'libvndksupport.so',
+         'libandroid_net.so', 'libbinder_ndk.so', 'libmediandk.so', 'libvulkan.so', 'libEGL.so', 'libGLESv1_CM.so',
+         'libGLESv2.so', 'libGLESv3.so', 'libselinux.so')
+""",
         f"""def _boot_native():
     spec = importlib.util.spec_from_file_location('nvidia_native_sn', REPO / 'waydroid/nvidia_native.py')
     mod = importlib.util.module_from_spec(spec)
@@ -778,7 +784,7 @@ HOOK = _STATE_DIR / 'pacman.d/hooks/90-miodroid-nvidia-prolapse.hook'
 PACKAGED_HOOK = Path('{nv_lib}/hooks/90-miodroid-nvidia-prolapse.hook')
 LEGACY_SETUP = '{out}/bin/miodroid-nvidia-setup'
 PYTHON = '{wd_python}'
-RUNNER = REPO / 'tools/native-vulkan-regression.py'
+RUNNER = DRIVER / 'tests/vulkan/run.py'
 RUNNER_ARGS = ('--run', '--target', 'all', '--suite', 'all')
 LXC_PATH = ('-P', str(_WORK_DIR / 'lxc'), '-n', 'miodroid')
 UNIT = 'miodroid-container.service'
@@ -788,10 +794,14 @@ FORBIDDEN_MAPS = ('libnvidia-', 'libEGL_nvidia', 'libnvglibc')
 REQUIRED_MAPS = ('libvulkan_nouveau.so', 'libnv_bionic_native.so')
 NVRM_REQUIRED_MAPS = ('libgallium_dri_nvrm.so', 'libnv_bionic_native.so')
 MANIFEST = 'source-rm.json'
-MEDIA = REPO / 'nvidia-prolapse/media'
-MEDIA_OUT = REPO / 'build/media-c2/out'
+MEDIA = DRIVER / 'media'
+MEDIA_OUT = DRIVER / 'build/media-c2/out'
 MEDIA_SERVICE_BIN = MEDIA_OUT / 'bin/android.hardware.media.c2@1.2-service-nvprolapse'
-IMAGES = Path(_BOOT_NV.IMAGES_PATH)""",
+IMAGES = Path(_BOOT_NV.IMAGES_PATH)
+VNDK_APEX = '/system/apex/com.android.vndk.current/lib64'
+LLNDK = ('libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libnativewindow.so', 'libsync.so', 'libvndksupport.so',
+         'libandroid_net.so', 'libbinder_ndk.so', 'libmediandk.so', 'libvulkan.so', 'libEGL.so', 'libGLESv1_CM.so',
+         'libGLESv2.so', 'libGLESv3.so', 'libselinux.so')""",
     )
     replace_exact(
         sn_path,

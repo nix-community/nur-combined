@@ -1,6 +1,6 @@
 --- a/Telegram/Navigation/NavigationFrame.cs
 +++ b/Telegram/Navigation/NavigationFrame.cs
-@@ -495,6 +495,15 @@
+@@ -545,6 +545,15 @@
  
          private PageTransition Resolve(PageTransition transition, NavigationMode mode, NavigationPage previous, NavigationPage page)
          {
@@ -16,7 +16,7 @@
              if (previous == null || PowerSavingPolicy.AreSmoothTransitionsEnabled is false)
              {
                  return PageTransition.None;
-@@ -522,6 +531,7 @@
+@@ -572,6 +581,7 @@
                  PageTransition.Entrance => PageTransition.Entrance,
                  _ => PageTransition.Forward
              };
@@ -26,10 +26,10 @@
          private void Show(NavigationPage previous, NavigationPage page, PageTransition transition)
 --- a/Telegram/Views/Authorization/AuthorizationPage.xaml.cs
 +++ b/Telegram/Views/Authorization/AuthorizationPage.xaml.cs
-@@ -113,6 +113,13 @@
- 
-         private async void Switch1_Click(object sender, RoutedEventArgs e)
+@@ -115,6 +115,13 @@
          {
+             Logger.Info();
+ 
 +#if LINUX
 +            // CompositionScopedBatch.Completed never fires on Uno, and default-duration
 +            // KeyFrameAnimations snap immediately on frame 0 without collapsing the old panel.
@@ -40,7 +40,7 @@
              _waiting = false;
              TokenPanel.Visibility = Visibility.Visible;
              PhonePanel.Visibility = Visibility.Visible;
-@@ -199,12 +206,18 @@
+@@ -201,6 +208,7 @@
              inner2.StartAnimation("Opacity", opacity5);
  
              batch.End();
@@ -48,7 +48,8 @@
          }
  
          private async void Switch2_Click(object sender, RoutedEventArgs e)
-         {
+@@ -209,6 +217,11 @@
+ 
              ViewModel.Switch();
  
 +#if LINUX
@@ -59,7 +60,7 @@
              _waiting = true;
              TokenPanel.Visibility = Visibility.Visible;
              PhonePanel.Visibility = Visibility.Visible;
-@@ -291,6 +304,7 @@
+@@ -295,6 +308,7 @@
              inner2.StartAnimation("Opacity", opacity5);
  
              batch.End();
@@ -67,7 +68,7 @@
          }
  
          public void UpdateQrCodeMode(QrCodeMode mode)
-@@ -329,6 +343,9 @@
+@@ -335,6 +349,9 @@
                  return;
              }
  
@@ -77,7 +78,7 @@
              var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
              batch.Completed += (s, args) =>
              {
-@@ -347,6 +364,7 @@
+@@ -353,6 +370,7 @@
              placeholder.StartAnimation("Opacity", opacity);
  
              batch.End();
@@ -95,8 +96,8 @@
 -                             PlaceholderText="{x:Bind ViewModel.PasswordHint}"
 +                             PlaceholderText="{x:Bind ViewModel.PasswordHint, Mode=OneWay}"
                               KeyDown="PasswordBox_KeyDown"
+                              Padding="10,5,36,6"
                               Grid.Row="3" />
-                 <ToggleButton x:Name="RevealButton"
 --- a/Telegram/Controls/ModalPopup.cs
 +++ b/Telegram/Controls/ModalPopup.cs
 @@ -729,6 +729,12 @@
@@ -120,7 +121,7 @@
          }
  
          private void Dismiss()
-@@ -1198,6 +1205,7 @@
+@@ -1216,6 +1223,7 @@
              EnsureCardGeometry();
              UpdateCardGeometry(next, next.Y);
  
@@ -128,7 +129,7 @@
              // Nothing to grow from on the way in, nothing to grow to on the way out, and a card
              // told to fill the window never changes height by itself.
              if (previous.Y == 0 || next.Y == 0 || previous.Y == next.Y
-@@ -1207,6 +1215,7 @@
+@@ -1225,6 +1233,7 @@
              }
  
              PlayResizeAnimation(previous, next);

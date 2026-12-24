@@ -72,3 +72,63 @@ static inline int MultiByteToWideChar(unsigned int cp, DWORD flags, const char* 
 static inline HANDLE CreateFileW(LPCWSTR name, DWORD access, DWORD share, void* sa, DWORD disp, DWORD flags, HANDLE tmpl) { (void)name;(void)access;(void)share;(void)sa;(void)disp;(void)flags;(void)tmpl; return NULL; }
 #endif /* GT6_POSIX_STUBS_20261218 */
 #endif /* !_WIN32 */
+
+#ifndef _WIN32
+/* ---- Stubs for POSIX compatibility of the 2026-12-23 upstream ---- */
+#ifndef GT6_POSIX_STUBS_20261223
+#define GT6_POSIX_STUBS_20261223
+static inline int fopen_s(FILE** fp, const char* path, const char* mode)
+{
+    if (!fp) return -1;
+    *fp = fopen(path, mode);
+    return *fp ? 0 : -1;
+}
+#ifndef CpuSetInformation
+typedef enum { CpuSetInformation = 0 } GT6_CPU_SET_INFORMATION_TYPE;
+#endif
+typedef struct {
+    DWORD Size;
+    DWORD Type;
+    struct {
+        DWORD Id;
+        WORD Group;
+        BYTE LogicalProcessorIndex;
+        BYTE CoreIndex;
+        BYTE LastLevelCacheIndex;
+        BYTE NumaNodeIndex;
+        BYTE EfficiencyClass;
+        union { BYTE AllFlags; struct { BYTE Parked:1; BYTE Allocated:1; BYTE AllocatedToTargetProcess:1; BYTE RealTime:1; BYTE ReservedFlags:4; }; };
+        DWORD Reserved;
+        DWORD64 AllocationTag;
+    } CpuSet;
+} SYSTEM_CPU_SET_INFORMATION;
+typedef SYSTEM_CPU_SET_INFORMATION* PSYSTEM_CPU_SET_INFORMATION;
+#ifndef RelationProcessorCore
+typedef enum { RelationProcessorCore = 0 } GT6_LOGICAL_PROCESSOR_RELATIONSHIP;
+#endif
+typedef struct {
+    WORD GroupCount;
+    struct { DWORD_PTR Mask; WORD Group; WORD Reserved[3]; } GroupMask[64];
+} GT6_PROCESSOR_INFO;
+typedef struct {
+    DWORD Size;
+    DWORD Relationship;
+    union {
+        GT6_PROCESSOR_INFO Processor;
+    };
+} SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
+typedef SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
+static inline BOOL GetProcessGroupAffinity(HANDLE process, USHORT* count, USHORT* groups)
+{ (void)process; (void)count; (void)groups; return FALSE; }
+static inline BOOL GetProcessAffinityMask(HANDLE process, DWORD_PTR* mask, DWORD_PTR* system)
+{ (void)process; (void)mask; (void)system; return FALSE; }
+static inline BOOL GetProcessDefaultCpuSets(HANDLE process, ULONG* ids, ULONG count, ULONG* needed)
+{ (void)process; (void)ids; (void)count; (void)needed; return FALSE; }
+static inline BOOL GetSystemCpuSetInformation(PSYSTEM_CPU_SET_INFORMATION info, ULONG size, ULONG* returned, HANDLE process, ULONG flags)
+{ (void)info; (void)size; (void)returned; (void)process; (void)flags; return FALSE; }
+static inline BOOL GetLogicalProcessorInformationEx(int relationship, PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info, DWORD* size)
+{ (void)relationship; (void)info; (void)size; return FALSE; }
+static inline BOOL GetSystemTimes(FILETIME* idle, FILETIME* kernel, FILETIME* user)
+{ (void)idle; (void)kernel; (void)user; return FALSE; }
+#endif /* GT6_POSIX_STUBS_20261223 */
+#endif /* !_WIN32 */

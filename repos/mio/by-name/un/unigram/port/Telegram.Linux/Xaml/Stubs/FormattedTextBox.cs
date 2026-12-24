@@ -20,37 +20,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Telegram.Controls
 {
-    [Flags]
-    public enum FormattedTextEntity
-    {
-        None = 0,
-        Bold = 1,
-        Italic = 2,
-        Underline = 4,
-        Strikethrough = 8,
-        Mono = 16,
-        Spoiler = 32,
-        Quote = 64,
-        TextUrl = 128,
-        CustomEmoji = 256,
-        Mention = 512,
-        Date = 1024,
-        All = Bold | Italic | Underline | Strikethrough | Mono | Spoiler | Quote | TextUrl | CustomEmoji | Mention | Date,
-        Checklist = Bold | Italic | Underline | Strikethrough | Spoiler | CustomEmoji
-    }
-
-    public partial class PreparedText : FormattedText
-    {
-        public PreparedText(FormattedText formattedText, bool updateOrderOfInstalledStickerSets)
-        {
-            Text = formattedText?.Text ?? string.Empty;
-            Entities = formattedText?.Entities;
-            UpdateOrderOfInstalledStickerSets = updateOrderOfInstalledStickerSets;
-        }
-
-        public bool UpdateOrderOfInstalledStickerSets { get; }
-    }
-
     // Plain TextBox stub for FormattedTextBox: upstream derives from RichEditBox with custom emoji
     // and rich text document formatting, neither of which Uno Skia implements.
     // CaptionTextBox derives from this (matching upstream's inheritance hierarchy).

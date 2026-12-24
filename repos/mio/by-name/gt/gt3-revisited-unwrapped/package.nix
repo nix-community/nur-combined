@@ -12,7 +12,7 @@
 }:
 
 let
-  version = "0.9.7";
+  version = "0.10.0";
 
   # cmake/Dependencies.cmake fetches libchdr from git at configure time; the
   # sandbox has no network, so it gets this pinned source tree instead.
@@ -21,6 +21,28 @@ let
     repo = "libchdr";
     tag = "v0.3.0";
     hash = "sha256-jBk3Kd4q3HO3i2SxS0mBpQ80Vfm8vj1PQMXouK6Y/+k=";
+  };
+
+  # Likewise zstd, fetched through FetchContent since this revision.
+  zstdSrc = fetchFromGitHub {
+    owner = "facebook";
+    repo = "zstd";
+    tag = "v1.5.7";
+    hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
+  };
+
+  # And the shader-mod compilers.
+  glslangSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "glslang";
+    tag = "16.6.0";
+    hash = "sha256-Dg51nelPWj19Ug1Eo2NFerDoSxEB0mo8VWsRWkNgcn8=";
+  };
+  spirvCrossSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "SPIRV-Cross";
+    tag = "vulkan-sdk-1.4.363.0";
+    hash = "sha256-9ET3qtdCeCUC069lAtEhDCUi85qedllOncwn7Hx6zJk=";
   };
 in
 stdenv.mkDerivation {
@@ -31,7 +53,7 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT3-revisited";
     tag = "v${version}";
-    hash = "sha256-YQaATt3dlAjXfAhbq/+slkMMeX7pB5QS+ZVEfNUYV54=";
+    hash = "sha256-7/WleJn8s8F3GqltpB54f/BV3AJsMCZBYZsrWM4lpa0=";
   };
 
   patches = [
@@ -57,6 +79,9 @@ stdenv.mkDerivation {
     # and icon, avoiding upstream's sips/iconutil/codesign bundle phase.
     "-DGT3R_DARWIN_BUNDLE=OFF"
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
+    "-DFETCHCONTENT_SOURCE_DIR_ZSTD_UPSTREAM=${zstdSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_GLSLANG=${glslangSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirvCrossSrc}"
   ];
 
   # The game reads the disc image at run time; nothing from it is built in.
