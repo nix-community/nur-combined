@@ -39,7 +39,7 @@ stdenvNoCC.mkDerivation {
     homepage = "https://github.com/HuangJian/librime-qjs";
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ xyenon ];
-    # librime-qjs still uses glog, which librime replaced in 1.18.0.
-    broken = lib.versionAtLeast librime.version "1.18.0";
+    # librime-qjs uses the logging facade introduced in librime 1.18.0.
+    broken = lib.versionOlder librime.version "1.18.0";
   };
 }
