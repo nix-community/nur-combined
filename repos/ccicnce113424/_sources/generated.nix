@@ -179,16 +179,16 @@
   };
   pilinara = {
     pname = "pilinara";
-    version = "2.2.1";
+    version = "2.2.2";
     src = fetchFromGitHub {
       owner = "Starfallan";
       repo = "PiliNara";
-      rev = "2.2.1";
+      rev = "2.2.2";
       fetchSubmodules = false;
-      sha256 = "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=";
+      sha256 = "sha256-jfSYloXRav3IkS8CunAMvRHkdzXSMF2yTVscPkD+WiY=";
     };
     extract = {
-      "pubspec.lock" = ./. + "/sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=/pubspec.lock";
+      "pubspec.lock" = ./. + "/sha256-jfSYloXRav3IkS8CunAMvRHkdzXSMF2yTVscPkD+WiY=/pubspec.lock";
     };
   };
   piliplus = {

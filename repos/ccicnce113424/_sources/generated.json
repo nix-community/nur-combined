@@ -281,7 +281,7 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "pubspec.lock": "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=/pubspec.lock"
+            "pubspec.lock": "sha256-jfSYloXRav3IkS8CunAMvRHkdzXSMF2yTVscPkD+WiY=/pubspec.lock"
         },
         "name": "pilinara",
         "passthru": null,
@@ -293,12 +293,12 @@
             "name": null,
             "owner": "Starfallan",
             "repo": "PiliNara",
-            "rev": "2.2.1",
-            "sha256": "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=",
+            "rev": "2.2.2",
+            "sha256": "sha256-jfSYloXRav3IkS8CunAMvRHkdzXSMF2yTVscPkD+WiY=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "2.2.1"
+        "version": "2.2.2"
     },
     "piliplus": {
         "cargoLock": null,

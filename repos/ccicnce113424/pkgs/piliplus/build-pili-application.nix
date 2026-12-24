@@ -4,6 +4,7 @@
 {
   lib,
   flutter347,
+  flutterSdk ? flutter347,
   gitMinimal,
   powershell,
   makeDesktopItem,
@@ -20,7 +21,7 @@
   libxi,
 }:
 let
-  flutter = flutter347;
+  flutter = flutterSdk;
 in
 lib.extendMkDerivation {
   constructDrv = flutter.buildFlutterApplication;

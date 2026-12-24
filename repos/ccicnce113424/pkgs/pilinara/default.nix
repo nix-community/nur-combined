@@ -6,8 +6,10 @@
   gitHashes,
   lib,
   callPackage,
+  flutter350,
 }:
-callPackage ../piliplus/build-pili-application.nix { } {
+# PiliNara tracks a newer Flutter than PiliPlus (see pubspec.yaml `flutter:`).
+callPackage ../piliplus/build-pili-application.nix { flutterSdk = flutter350; } {
   inherit (sources) pname src;
   inherit
     version
