@@ -21,8 +21,8 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2-cix";
-    rev = "813788478dd24c147b1d886f1fb7d30ebbed5bd6";
-    hash = "sha256-o1VDlIvCkoN47q9zeppR56KYRGsnfO7+Fv/v5V0oqKc=";
+    rev = "f21acb5be0ddadb71d170e24b501fd0d13055b8d";
+    hash = "sha256-yK5g4+deI5YVIwsXw7o0k60GrDwrE3+RzvdB5d44gR4=";
   };
 
   edk2 = fetchFromGitHub {
