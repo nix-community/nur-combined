@@ -1,0 +1,408 @@
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -828,6 +828,14 @@
+ 			phys = <&usbphy 0>;
+ 			phy-names = "usb";
+ 			extcon = <&usbphy 0>;
++			dmas = <&dma 30>, <&dma 30>,
++			       <&dma 31>, <&dma 31>,
++			       <&dma 32>, <&dma 32>,
++			       <&dma 33>, <&dma 33>;
++			dma-names = "ep1out", "ep1in",
++				    "ep2out", "ep2in",
++				    "ep3out", "ep3in",
++				    "ep4out", "ep4in";
+ 			status = "disabled";
+ 		};
+ 
+--- a/drivers/usb/musb/musb_core.h
++++ b/drivers/usb/musb/musb_core.h
+@@ -143,6 +143,7 @@
+  */
+ struct musb_platform_ops {
+ 
++#define MUSB_DMA_SUNXI		BIT(10)
+ #define MUSB_G_NO_SKB_RESERVE	BIT(9)
+ #define MUSB_DA8XX		BIT(8)
+ #define MUSB_PRESERVE_SESSION	BIT(7)
+--- a/drivers/usb/musb/musb_dma.h
++++ b/drivers/usb/musb/musb_dma.h
+@@ -73,6 +73,8 @@
+ #define musb_dma_inventra(musb)		0
+ #endif
+ 
++#define musb_dma_sunxi(musb)		((musb)->ops->quirks & MUSB_DMA_SUNXI)
++
+ #if defined(CONFIG_USB_TI_CPPI41_DMA)
+ #define	is_cppi_enabled(musb)		musb_dma_cppi41(musb)
+ #else
+--- a/drivers/usb/musb/musb_gadget.c
++++ b/drivers/usb/musb/musb_gadget.c
+@@ -281,7 +281,8 @@
+ 
+ 		/* MUSB_TXCSR_P_ISO is still set correctly */
+ 
+-		if (musb_dma_inventra(musb) || musb_dma_ux500(musb)) {
++		if (musb_dma_inventra(musb) || musb_dma_ux500(musb) ||
++		    musb_dma_sunxi(musb)) {
+ 			if (request_size < musb_ep->packet_sz)
+ 				musb_ep->dma->desired_mode = 0;
+ 			else
+@@ -674,7 +675,7 @@
+ 					return;
+ 			}
+ 
+-			if ((musb_dma_ux500(musb)) &&
++			if ((musb_dma_ux500(musb) || musb_dma_sunxi(musb)) &&
+ 				(request->actual < request->length)) {
+ 
+ 				struct dma_controller *c;
+@@ -857,7 +858,7 @@
+ 		request->actual += musb_ep->dma->actual_len;
+ 
+ #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA) || \
+-	defined(CONFIG_USB_UX500_DMA)
++	defined(CONFIG_USB_UX500_DMA) || defined(CONFIG_USB_MUSB_SUNXI)
+ 		/* Autoclear doesn't clear RxPktRdy for short packets */
+ 		if ((dma->desired_mode == 0 && !hw_ep->rx_double_buffered)
+ 				|| (dma->actual_len
+@@ -897,7 +898,7 @@
+ 			return;
+ 	}
+ #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA) || \
+-	defined(CONFIG_USB_UX500_DMA)
++	defined(CONFIG_USB_UX500_DMA) || defined(CONFIG_USB_MUSB_SUNXI)
+ exit:
+ #endif
+ 	/* Analyze request */
+--- a/drivers/usb/musb/sunxi.c
++++ b/drivers/usb/musb/sunxi.c
+@@ -9,6 +9,8 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/dma-mapping.h>
++#include <linux/dmaengine.h>
+ #include <linux/err.h>
+ #include <linux/extcon.h>
+ #include <linux/io.h>
+@@ -18,6 +20,7 @@
+ #include <linux/phy/phy-sun4i-usb.h>
+ #include <linux/platform_device.h>
+ #include <linux/reset.h>
++#include <linux/slab.h>
+ #include <linux/soc/sunxi/sunxi_sram.h>
+ #include <linux/usb/musb.h>
+ #include <linux/usb/of.h>
+@@ -316,14 +319,301 @@
+ 	clear_bit(SUNXI_MUSB_FL_ENABLED, &glue->flags);
+ }
+ 
++#define SUNXI_MUSB_DMA_MAX_EPS		4
++#define SUNXI_MUSB_DMA_CHANNELS		(SUNXI_MUSB_DMA_MAX_EPS * 2)
++
++static const char * const sunxi_musb_dma_names[SUNXI_MUSB_DMA_CHANNELS] = {
++	"ep1out", "ep1in",
++	"ep2out", "ep2in",
++	"ep3out", "ep3in",
++	"ep4out", "ep4in",
++};
++
++struct sunxi_musb_dma;
++
++struct sunxi_musb_dma_chan {
++	struct sunxi_musb_dma	*dma;
++	struct dma_channel	channel;
++	struct dma_chan		*dchan;
++	struct dma_async_tx_descriptor *tx;
++	u32			epnum;
++	u32			len;
++	u32			packet_sz;
++	bool			transmit;
++	bool			allocated;
++	bool			active;
++};
++
++struct sunxi_musb_dma {
++	struct dma_controller	controller;
++	struct musb		*musb;
++	void __iomem		*base;
++	dma_addr_t		fifo_phys_base;
++	struct sunxi_musb_dma_chan chans[SUNXI_MUSB_DMA_CHANNELS];
++};
++
++static void sunxi_musb_dma_callback(void *param)
++{
++	struct sunxi_musb_dma_chan *sc = param;
++	struct sunxi_musb_dma *dma = sc->dma;
++	struct musb *musb = dma->musb;
++	unsigned long flags;
++	u8 epnum = sc->epnum;
++	bool transmit = sc->transmit;
++
++	if (!sc->active)
++		return;
++
++	sc->active = false;
++	sc->tx = NULL;
++	sc->channel.actual_len = sc->len;
++	sc->channel.status = MUSB_DMA_STATUS_FREE;
++
++	spin_lock_irqsave(&musb->lock, flags);
++
++	if (transmit && (!sc->channel.desired_mode ||
++			 (sc->len % sc->packet_sz))) {
++		void __iomem *epio = musb->endpoints[epnum].regs;
++		u16 csr;
++
++		musb_ep_select(musb->mregs, epnum);
++		csr = musb_readw(epio, MUSB_TXCSR);
++		if (sc->channel.desired_mode == 1) {
++			csr &= ~(MUSB_TXCSR_DMAENAB | MUSB_TXCSR_AUTOSET);
++			musb_writew(epio, MUSB_TXCSR, csr);
++			csr &= ~MUSB_TXCSR_DMAMODE;
++			csr |= MUSB_TXCSR_DMAENAB;
++		}
++		csr |= MUSB_TXCSR_TXPKTRDY;
++		musb_writew(epio, MUSB_TXCSR, csr);
++	}
++
++	musb_dma_completion(musb, epnum, transmit);
++
++	spin_unlock_irqrestore(&musb->lock, flags);
++}
++
++static struct dma_channel *
++sunxi_musb_dma_channel_alloc(struct dma_controller *c,
++			     struct musb_hw_ep *hw_ep, u8 is_tx)
++{
++	struct sunxi_musb_dma *dma = container_of(c, struct sunxi_musb_dma,
++						  controller);
++	struct musb *musb = dma->musb;
++	struct sunxi_musb_dma_chan *sc;
++	int idx;
++
++	/* Only use DMA for the peripheral/gadget role. */
++	if (musb->is_host)
++		return NULL;
++
++	if (hw_ep->epnum < 1 || hw_ep->epnum > SUNXI_MUSB_DMA_MAX_EPS)
++		return NULL;
++
++	idx = (hw_ep->epnum - 1) * 2 + (is_tx ? 1 : 0);
++	sc = &dma->chans[idx];
++	if (!sc->dchan || sc->allocated)
++		return NULL;
++
++	sc->allocated = true;
++	sc->active = false;
++	sc->tx = NULL;
++	sc->epnum = hw_ep->epnum;
++	sc->transmit = is_tx;
++	sc->channel.private_data = sc;
++	sc->channel.max_len = 0x100000;
++	sc->channel.actual_len = 0;
++	sc->channel.status = MUSB_DMA_STATUS_FREE;
++	sc->channel.desired_mode = is_tx;
++	sc->channel.rx_packet_done = false;
++
++	return &sc->channel;
++}
++
++static void
++sunxi_musb_dma_channel_release(struct dma_channel *channel)
++{
++	struct sunxi_musb_dma_chan *sc = channel->private_data;
++
++	if (sc->dchan && (sc->active ||
++			  channel->status == MUSB_DMA_STATUS_BUSY))
++		dmaengine_terminate_async(sc->dchan);
++
++	sc->active = false;
++	sc->tx = NULL;
++	sc->allocated = false;
++	channel->actual_len = 0;
++	channel->status = MUSB_DMA_STATUS_UNKNOWN;
++}
++
++static int
++sunxi_musb_dma_channel_abort(struct dma_channel *channel)
++{
++	struct sunxi_musb_dma_chan *sc = channel->private_data;
++
++	if (channel->status == MUSB_DMA_STATUS_BUSY) {
++		if (sc->dchan)
++			dmaengine_terminate_async(sc->dchan);
++		sc->active = false;
++		sc->tx = NULL;
++		channel->status = MUSB_DMA_STATUS_FREE;
++	}
++
++	return 0;
++}
++
++static int
++sunxi_musb_dma_channel_program(struct dma_channel *channel,
++			       u16 packet_sz, u8 mode,
++			       dma_addr_t dma_addr, u32 len)
++{
++	struct sunxi_musb_dma_chan *sc = channel->private_data;
++	struct dma_slave_config cfg = { };
++	struct dma_async_tx_descriptor *tx;
++	enum dma_transfer_direction dir;
++	enum dma_slave_buswidth width;
++	dma_addr_t fifo_addr;
++	dma_cookie_t cookie;
++
++	if (!sc->dchan || !sc->allocated || !len)
++		return false;
++	if (mode && len < packet_sz)
++		return false;
++	if (sc->active || channel->status == MUSB_DMA_STATUS_BUSY)
++		return false;
++
++	if ((dma_addr & 3) || (len & 3))
++		width = ((dma_addr & 1) || (len & 1)) ?
++			DMA_SLAVE_BUSWIDTH_1_BYTE :
++			DMA_SLAVE_BUSWIDTH_2_BYTES;
++	else
++		width = DMA_SLAVE_BUSWIDTH_4_BYTES;
++
++	fifo_addr = sc->dma->fifo_phys_base + sc->epnum * 4;
++
++	if (sc->transmit) {
++		dir = DMA_MEM_TO_DEV;
++		cfg.src_addr = dma_addr;
++		cfg.dst_addr = fifo_addr;
++	} else {
++		dir = DMA_DEV_TO_MEM;
++		cfg.src_addr = fifo_addr;
++		cfg.dst_addr = dma_addr;
++	}
++	cfg.direction = dir;
++	cfg.src_addr_width = width;
++	cfg.dst_addr_width = width;
++	cfg.src_maxburst = 8;
++	cfg.dst_maxburst = 8;
++
++	if (dmaengine_slave_config(sc->dchan, &cfg))
++		return false;
++
++	tx = dmaengine_prep_slave_single(sc->dchan, dma_addr, len, dir,
++					 DMA_PREP_INTERRUPT | DMA_CTRL_ACK);
++	if (!tx)
++		return false;
++
++	tx->callback = sunxi_musb_dma_callback;
++	tx->callback_param = sc;
++
++	sc->tx = tx;
++	sc->len = len;
++	sc->packet_sz = packet_sz;
++	sc->active = true;
++	channel->actual_len = 0;
++	channel->desired_mode = mode;
++
++	cookie = dmaengine_submit(tx);
++	if (dma_submit_error(cookie)) {
++		sc->active = false;
++		sc->tx = NULL;
++		return false;
++	}
++
++	channel->status = MUSB_DMA_STATUS_BUSY;
++	dma_async_issue_pending(sc->dchan);
++
++	return true;
++}
++
+ static struct dma_controller *
+ sunxi_musb_dma_controller_create(struct musb *musb, void __iomem *base)
+ {
+-	return NULL;
++	struct device *dev = musb->controller->parent;
++	struct resource *res;
++	struct sunxi_musb_dma *dma;
++	int i, requested = 0;
++
++	res = platform_get_resource(to_platform_device(musb->controller),
++				    IORESOURCE_MEM, 0);
++	if (!res)
++		return NULL;
++
++	dma = kzalloc(sizeof(*dma), GFP_KERNEL);
++	if (!dma)
++		return NULL;
++
++	dma->musb = musb;
++	dma->base = base;
++	dma->fifo_phys_base = res->start;
++	dma->controller.musb = musb;
++	dma->controller.channel_alloc = sunxi_musb_dma_channel_alloc;
++	dma->controller.channel_release = sunxi_musb_dma_channel_release;
++	dma->controller.channel_program = sunxi_musb_dma_channel_program;
++	dma->controller.channel_abort = sunxi_musb_dma_channel_abort;
++
++	for (i = 0; i < SUNXI_MUSB_DMA_CHANNELS; i++) {
++		struct sunxi_musb_dma_chan *sc = &dma->chans[i];
++		struct dma_chan *chan;
++
++		sc->dma = dma;
++		chan = dma_request_chan(dev, sunxi_musb_dma_names[i]);
++		if (IS_ERR(chan)) {
++			int err = PTR_ERR(chan);
++
++			if (err == -EPROBE_DEFER) {
++				while (--i >= 0)
++					if (dma->chans[i].dchan)
++						dma_release_channel(dma->chans[i].dchan);
++				kfree(dma);
++				return ERR_PTR(err);
++			}
++
++			dev_dbg(dev, "sunxi musb: no DMA channel %s (%d)\n",
++				sunxi_musb_dma_names[i], err);
++			continue;
++		}
++		sc->dchan = chan;
++		requested++;
++	}
++
++	if (!requested) {
++		kfree(dma);
++		return NULL;
++	}
++
++	dev_info(dev, "sunxi musb DMA enabled (%d channels)\n", requested);
++	return &dma->controller;
+ }
+ 
+ static void sunxi_musb_dma_controller_destroy(struct dma_controller *c)
+ {
++	struct sunxi_musb_dma *dma = container_of(c, struct sunxi_musb_dma,
++						  controller);
++	int i;
++
++	for (i = 0; i < SUNXI_MUSB_DMA_CHANNELS; i++) {
++		struct sunxi_musb_dma_chan *sc = &dma->chans[i];
++
++		if (!sc->dchan)
++			continue;
++		dmaengine_terminate_sync(sc->dchan);
++		dma_release_channel(sc->dchan);
++		sc->dchan = NULL;
++	}
++
++	kfree(dma);
+ }
+ 
+ static int sunxi_musb_set_mode(struct musb *musb, u8 mode)
+@@ -605,7 +895,7 @@
+ }
+ 
+ static const struct musb_platform_ops sunxi_musb_ops = {
+-	.quirks		= MUSB_INDEXED_EP,
++	.quirks		= MUSB_INDEXED_EP | MUSB_DMA_SUNXI,
+ 	.init		= sunxi_musb_init,
+ 	.exit		= sunxi_musb_exit,
+ 	.enable		= sunxi_musb_enable,

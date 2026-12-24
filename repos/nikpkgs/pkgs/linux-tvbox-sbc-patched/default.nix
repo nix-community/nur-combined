@@ -6,8 +6,8 @@
       patch = ./bcm43342.patch;
     }
     {
-      name = "musb-sunxi-larger-fifos";
-      patch = ./musb-sunxi-larger-fifos.patch;
+      name = "sunxi-musb-dma";
+      patch = ./sunxi-musb-dma.patch;
     }
   ];
 })).overrideAttrs (old: {
