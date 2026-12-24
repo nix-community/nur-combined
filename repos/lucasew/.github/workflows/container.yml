@@ -98,12 +98,15 @@ jobs:
           while IFS= read -r label; do
             [ -z "$label" ] || build_args+=(--label "$label")
           done <<< "$LABELS"
-          docker build -f nix/containers/Dockerfile "${build_args[@]}" \
+          docker build --provenance=false -f nix/containers/Dockerfile "${build_args[@]}" \
             -t nixcfg-dotfiles:local \
             --secret id=github_token,env=GITHUB_TOKEN .
           if [ "$PUSH" != "true" ]; then
             exit 0
           fi
           while IFS= read -r tag; do
-            [ -z "$tag" ] || docker push "$tag"
+            if [ -n "$tag" ]; then
+              echo "Pushing $tag"
+              docker push "$tag"
+            fi
           done <<< "$TAGS"

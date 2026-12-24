@@ -27,7 +27,7 @@
       "kind": "tool",
       "ref": "github:anomalyco/blood",
       "depName": "anomalyco/blood",
-      "currentValue": "v0.0.19",
+      "currentValue": "v0.0.21",
       "datasource": "github-releases"
     },
     {
