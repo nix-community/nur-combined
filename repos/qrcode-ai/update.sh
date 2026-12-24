@@ -5,7 +5,7 @@
 set -euo pipefail
 
 if [[ $# -ne 1 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Usage: $0 VERSION, for example $0 0.14.1" >&2
+  echo "Usage: $0 VERSION, for example $0 0.14.2" >&2
   exit 2
 fi
 
