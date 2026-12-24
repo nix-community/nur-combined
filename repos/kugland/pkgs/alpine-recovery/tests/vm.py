@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -122,6 +123,12 @@ class VM:
 
     def stop(self):
         if self.child:
+            # close() fails if QEMU is not gone 0.1 s after each signal, which can
+            # be too short while other checks run.
+            self.child.kill(signal.SIGTERM)
+            deadline = time.time() + 30
+            while self.child.isalive() and time.time() < deadline:
+                time.sleep(0.1)
             self.child.close(force=True)
         shutil.rmtree(self.dir, ignore_errors=True)
 
