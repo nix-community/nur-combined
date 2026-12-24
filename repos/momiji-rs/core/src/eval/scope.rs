@@ -231,20 +231,22 @@ impl<'a> Evaluator<'a> {
     /// AST keeps the original spelling for plain-CSS fallback and messages).
     pub(super) fn define_function(&mut self, name: &str, c: Rc<UserCallable>) {
         if let Some(frame) = self.functions.last_mut() {
-            frame
-                .get_or_insert_with(new_fn_scope)
-                .borrow_mut()
-                .insert(normalize_arg_name(name).into_owned(), c);
+            let name = normalize_arg_name(name);
+            let mut frame = frame.get_or_insert_with(new_fn_scope).borrow_mut();
+            let new = frame.insert(name.clone().into_owned(), c).is_none();
+            drop(frame);
+            self.record_callable(MemberKind::Function, &name, new);
         }
     }
 
     /// Define a user `@mixin` in the innermost frame (dart `visitMixinRule`).
     pub(super) fn define_mixin(&mut self, name: &str, c: Rc<UserCallable>) {
         if let Some(frame) = self.mixins.last_mut() {
-            frame
-                .get_or_insert_with(new_fn_scope)
-                .borrow_mut()
-                .insert(normalize_arg_name(name).into_owned(), c);
+            let name = normalize_arg_name(name);
+            let mut frame = frame.get_or_insert_with(new_fn_scope).borrow_mut();
+            let new = frame.insert(name.clone().into_owned(), c).is_none();
+            drop(frame);
+            self.record_callable(MemberKind::Mixin, &name, new);
         }
     }
 
@@ -316,7 +318,10 @@ impl<'a> Evaluator<'a> {
             }
         }
         if let Some(scope) = self.scopes.last() {
-            scope.borrow_mut().insert(name.to_owned(), val);
+            let new = scope.borrow_mut().insert(name.to_owned(), val).is_none();
+            if self.scopes.len() == 1 {
+                self.record_global_variable(name, new);
+            }
         }
         if let Some(frame) = self.var_spans.last() {
             frame.borrow_mut().insert(name.to_owned(), span);
@@ -359,21 +364,8 @@ impl<'a> Evaluator<'a> {
         // expression). Evaluating it would surface errors from an expression
         // that is never actually used, e.g. Bootstrap's
         // `$x: 1rem + .5em !default` after `$x` was already set to a `rem`.
-        if v.is_default {
-            if let Some(existing) = self.lookup(&v.name) {
-                if !matches!(existing, Value::Null) {
-                    return Ok(());
-                }
-            } else {
-                if let Some(variable) = self
-                    .star_variable(&v.name, v.span.0)
-                    .map_err(|e| e.with_length(v.span.1))?
-                {
-                    if !matches!(variable.value(&v.name, v.span.0)?, Value::Null) {
-                        return Ok(());
-                    }
-                }
-            }
+        if v.is_default && self.default_is_set(v)? {
+            return Ok(());
         }
         let val = self.eval_expr(&v.value)?;
         // dart `visitVariableDeclaration` stores `_expressionNode(node
@@ -384,6 +376,23 @@ impl<'a> Evaluator<'a> {
         // evaluation order.
         let span = self.expression_node(&v.value, v.value_pos);
         self.set_declared_variable(v, val, span)
+    }
+
+    /// A guarded declaration only skips a visible, non-null value. A local
+    /// null also shadows any starred variable of the same name.
+    pub(super) fn default_is_set(&self, v: &VarDecl) -> Result<bool, Error> {
+        for scope in self.scopes.iter().rev() {
+            if let Some(value) = scope.borrow().get(&v.name) {
+                return Ok(!matches!(value, Value::Null));
+            }
+        }
+        let Some(variable) = self
+            .star_variable(&v.name, v.span.0)
+            .map_err(|e| e.with_length(v.span.1))?
+        else {
+            return Ok(false);
+        };
+        Ok(!matches!(variable.value(&v.name, v.span.0)?, Value::Null))
     }
 
     /// Store an evaluated declaration or a configured default. Both resolve
@@ -407,7 +416,8 @@ impl<'a> Evaluator<'a> {
         }
         if v.is_global {
             if let Some(g) = self.scopes.first_mut() {
-                g.borrow_mut().insert(v.name.clone(), val);
+                let new = g.borrow_mut().insert(v.name.clone(), val).is_none();
+                self.record_global_variable(&v.name, new);
             }
             if let Some(g) = self.var_spans.first_mut() {
                 g.borrow_mut().insert(v.name.clone(), span);

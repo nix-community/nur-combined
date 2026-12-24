@@ -30,6 +30,17 @@ Conformance is tracked separately as a ratchet against the official
   empty line of a multi-line comment, no mapping, as Dart Sass 1.104.1 does.
   sasso mapped it to the construct's start. This removes the 41 extra
   segments on empty lines in expanded USWDS (formerly divergence 1.8).
+- `meta.module-variables()`, `meta.module-functions()` and
+  `meta.module-mixins()` list a user module's members in the order dart-sass
+  does, by declaration and with forwarded members first, instead of sorted by
+  name. A stylesheet that loops over a module to emit custom properties now
+  emits them in the same order as dart-sass (`#209`).
+- Unassigned `!global` variables from functions, mixins and content blocks
+  become `null` when their stylesheet finishes. At module level, a later
+  assignment keeps the variable's position in `meta.module-variables()`.
+  Inside a rule, an imported stylesheet can create a local binding even
+  when an outer variable is `null`. If a mixin saved from that import later
+  creates module variables, the live map lists them in assignment order.
 
 ## [0.23.3] - 2026-12-17
 

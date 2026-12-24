@@ -34,6 +34,7 @@ mod binop;
 mod calc;
 mod control_flow;
 mod expr;
+mod member_order;
 mod meta;
 mod modules;
 mod plain_css;
@@ -41,6 +42,7 @@ mod scope;
 
 use binop::*;
 use expr::InterpBounds;
+use member_order::{ForwardView, ModuleOrder, OrderRecorder};
 // `eval_div` is part of the crate-internal surface (`crate::eval::eval_div`,
 // called from `builtins::math`); re-export it so that path still resolves.
 pub(crate) use binop::eval_div;
@@ -1399,6 +1401,9 @@ pub(crate) struct Evaluator<'a> {
     /// Members re-exported from the module currently being evaluated, collected
     /// from its `@forward` rules. Empty when not evaluating a module.
     forwarded: Forwarded,
+    /// What the module currently being evaluated has declared so far, in order.
+    /// `None` in the entry stylesheet, whose members nothing can list.
+    member_order: Option<OrderRecorder>,
     /// Configuration (`@use/@forward ... with`) supplied for the module
     /// currently being evaluated, consumed by its `!default` declarations.
     /// Maps variable name -> (value, is_default_override).
@@ -1528,6 +1533,8 @@ struct Module {
     /// Built-in `sass:*` modules re-exported via `@forward`. A `ns.member` that
     /// misses every captured member is retried against these.
     forwarded_builtins: Vec<ForwardedBuiltin>,
+    /// The order `meta.module-*` lists the members in.
+    order: ModuleOrder,
     /// For members re-exported via `@forward`, the module they actually live
     /// in (the variable entry also carries the ORIGINAL name): reads, writes
     /// and calls route there so the defining module's environment is live.
@@ -1819,6 +1826,8 @@ struct Forwarded {
     mixin_origins: HashMap<String, Rc<Module>>,
     /// Built-in `sass:*` modules re-exported via `@forward "sass:x"`.
     builtins: Vec<ForwardedBuiltin>,
+    /// Every `@forward` of a user module, for the order its members list in.
+    views: Vec<ForwardView>,
 }
 
 /// A built-in module re-exported via `@forward "sass:x" [as p-*] [show|hide ...]`,
@@ -2064,6 +2073,7 @@ impl<'a> Evaluator<'a> {
             star_user_modules: Rc::default(),
             module_cache: Rc::new(RefCell::new(HashMap::default())),
             forwarded: Forwarded::default(),
+            member_order: None,
             pending_config: HashMap::default(),
             pending_config_id: 0,
             config_id_counter: std::cell::Cell::new(0),
@@ -4460,20 +4470,6 @@ impl<'a> Evaluator<'a> {
                             let saved_star = std::mem::take(&mut self.star_modules);
                             let saved_used_user = std::mem::take(&mut self.used_user_modules);
                             let saved_star_user = std::mem::take(&mut self.star_user_modules);
-                            // Nested `$var: ... !global` declarations in the
-                            // imported sheet register null slots in the
-                            // importing module too (dart-sass: members are
-                            // statically visible).
-                            {
-                                let mut slots: Vec<String> = Vec::new();
-                                collect_global_var_decls(&sheet.stmts, &mut slots);
-                                if let Some(g) = self.scopes.first() {
-                                    let mut g = g.borrow_mut();
-                                    for name in slots {
-                                        g.entry(name).or_insert(Value::Null);
-                                    }
-                                }
-                            }
                             // The imported file's own `@forward`s expose members
                             // as if defined in the importer; collect them
                             // separately, then merge into the current scope.
@@ -4542,6 +4538,8 @@ impl<'a> Evaluator<'a> {
                             // frame from above is still on the stack).
                             let result = self
                                 .exec(&sheet.stmts, parents, sink)
+                                .and_then(|_| self.settle_global_slots(&sheet.stmts))
+                                .map(|_| self.forwarded.finish_variable_views())
                                 .map_err(|e| self.finalize_error(e));
                             self.leave_call(saved_member);
                             self.current_url = saved_import_url;
@@ -4615,6 +4613,7 @@ impl<'a> Evaluator<'a> {
                                         g.insert(k, val);
                                     }
                                 }
+                                self.import_forward_views(imported_fwd.views);
                             } else {
                                 // A nested `@import`'s forwarded variables join
                                 // the enclosing rule's scope (so a following
@@ -4711,37 +4710,6 @@ fn expr_contains_calc_substitution(e: &Expr) -> bool {
         Expr::Calc { inner } => expr_contains_calc_substitution(inner),
         Expr::List { items, .. } => items.iter().any(expr_contains_calc_substitution),
         _ => false,
-    }
-}
-
-/// Collect the names of every `$var: ... !global` declaration nested inside
-/// block statements (rules, conditionals, loops, mixins are NOT entered —
-/// dart-sass registers slots for statically visible nested globals in rules
-/// and control flow). Top-level declarations register themselves on
-/// evaluation.
-fn collect_global_var_decls(stmts: &[Stmt], out: &mut Vec<String>) {
-    for stmt in stmts {
-        match stmt {
-            Stmt::VarDecl(v) if v.is_global && v.namespace.is_none() => out.push(v.name.clone()),
-            Stmt::Rule(r) => collect_global_var_decls(&r.body, out),
-            Stmt::If(branches) => {
-                for b in branches.iter() {
-                    collect_global_var_decls(&b.body, out);
-                }
-            }
-            Stmt::For(f) => collect_global_var_decls(&f.body, out),
-            Stmt::Each(e) => collect_global_var_decls(&e.body, out),
-            Stmt::While { body, .. } | Stmt::AtRoot { body, .. } => collect_global_var_decls(body, out),
-            Stmt::Media(m) => collect_global_var_decls(&m.body, out),
-            Stmt::Supports(s) => collect_global_var_decls(&s.body, out),
-            Stmt::Keyframes(k) => collect_global_var_decls(&k.body, out),
-            Stmt::AtRule(ar) => {
-                if let Some(b) = &ar.body {
-                    collect_global_var_decls(b, out);
-                }
-            }
-            _ => {}
-        }
     }
 }
 

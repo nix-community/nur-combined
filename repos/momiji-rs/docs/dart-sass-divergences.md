@@ -14,7 +14,6 @@ design work or affect compiled output are tracked as issues
 ([#63](https://github.com/momiji-rs/sasso/issues/63),
 [#66](https://github.com/momiji-rs/sasso/issues/66),
 [#148](https://github.com/momiji-rs/sasso/issues/148),
-[#209](https://github.com/momiji-rs/sasso/issues/209),
 [#215](https://github.com/momiji-rs/sasso/issues/215),
 [#220](https://github.com/momiji-rs/sasso/issues/220),
 [#224](https://github.com/momiji-rs/sasso/issues/224),
@@ -427,26 +426,20 @@ dart-sass 1.104.1:        sasso:
 
 With LF endings the same file matches exactly.
 
-## 4. Module member enumeration ([#209](https://github.com/momiji-rs/sasso/issues/209))
+## 4. Module member enumeration
 
-The BUILT-IN half is fixed (#64, #202): all seven modules enumerate, in dart's
-declaration order, and the counts agree — 116 functions, 2 mixins, 7 variables,
-re-measured 2026-09-29.
-
-A USER module still diverges. `meta.module-*` returns a map, a Sass map keeps
-insertion order, and dart returns members as DECLARED while sasso sorts them by
-name. For a module declaring `zzz, alpha, mid`:
+The members a module declares, and those it forwards from user modules, are
+listed in dart's order (#64 and #202 for the built-in modules, #209 for user
+modules). What is still missing is a built-in module's members reached through a
+user module's `@forward`. They resolve when used, but `meta.module-*` does not
+list them. With `_other.scss` holding `@forward "sass:math" show $pi, div; $z: 9;`:
 
 | input | dart-sass 1.104.1 | sasso |
 |---|---|---|
-| `map.keys(meta.module-functions("other"))` | `"zzz", "alpha", "mid"` | `"alpha", "mid", "zzz"` |
+| `map.keys(meta.module-variables("other"))` | `"pi", "z"` | `"z"` |
+| `map.keys(meta.module-functions("other"))` | `"div"` | none |
 
-All three kinds, every member present in both — only the order differs. Sorting
-is not an arbitrary choice there: the member scopes are `HashMap`s, so
-declaration order is unrecoverable and sorting was the only deterministic answer
-available. The `@forward` half is measured on #209: forwarded members come
-first, in `@forward` order, and `show` uses the CLAUSE's order where `hide`
-keeps the source's. Measured 2026-09-28.
+Measured 2026-12-24.
 
 dart's eager `Two forwarded modules both define a function named length.` check
 needs the same table and is

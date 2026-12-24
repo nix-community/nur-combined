@@ -1586,20 +1586,8 @@ impl<'a> Evaluator<'a> {
         let saved_at_root_hoist = std::mem::take(&mut self.at_root_hoist);
         self.loading.push(key.to_string());
 
-        // A `$var: ... !global` anywhere in the module — even in a branch that
-        // never evaluates — creates a variable slot defaulting to null, so the
-        // module always exposes the same members regardless of how it's
-        // evaluated (dart-sass).
-        if !css {
-            let mut slots: Vec<String> = Vec::new();
-            collect_global_var_decls(&sheet.stmts, &mut slots);
-            if let Some(g) = self.scopes.first() {
-                let mut g = g.borrow_mut();
-                for name in slots {
-                    g.entry(name).or_insert(Value::Null);
-                }
-            }
-        }
+        let recorder = self.scopes.first().map(OrderRecorder::new);
+        let saved_order = std::mem::replace(&mut self.member_order, recorder);
 
         // A plain-CSS module preserves its nesting (no Sass flattening, `&` kept
         // literal); a Sass module runs the normal evaluator — after its own
@@ -1609,11 +1597,14 @@ impl<'a> Evaluator<'a> {
         } else {
             self.warn_import_rules(&sheet.stmts);
             self.exec(&sheet.stmts, &[], sink)
+                .and_then(|_| self.settle_global_slots(&sheet.stmts))
+                .map(|_| self.forwarded.finish_variable_views())
         };
         // Render a body error NOW, while the module's url/source and the
         // loader's `@use`/`@forward` frame are still current — after the
         // restores below, finalize would name the caller's file instead.
         let result = result.map_err(|e| self.finalize_error(e));
+        let own_order = std::mem::replace(&mut self.member_order, saved_order);
 
         self.loading.pop();
         // Capture this module's evaluated members before restoring the caller's
@@ -1768,6 +1759,7 @@ impl<'a> Evaluator<'a> {
                 functions,
                 mixins,
                 forwarded_builtins: forwarded.builtins,
+                order: ModuleOrder::new(own_order.map(|o| o.names).unwrap_or_default(), forwarded.views),
                 var_origins,
                 var_write_origins,
                 fn_origins,
@@ -2083,6 +2075,12 @@ impl<'a> Evaluator<'a> {
                 self.forwarded.mixin_origins.insert(key, origin);
             }
         }
+        self.forwarded.views.push(ForwardView::new(
+            Rc::clone(&module),
+            prefix,
+            show.as_deref(),
+            hide.as_deref(),
+        ));
         // A built-in this module re-exports is re-exported again: its members
         // are as public here as the module's own. Each inner filter is re-based
         // under this forward's prefix and this forward's own `show`/`hide` is

@@ -952,22 +952,15 @@ impl<'a> Evaluator<'a> {
     /// value (variables) or a first-class reference (functions/mixins).
     ///
     /// The order is observable — the result is a map, and a Sass map keeps
-    /// insertion order — and the two branches below order differently on
-    /// purpose:
+    /// insertion order — and it is dart's DECLARATION order in both branches
+    /// below. Sorting either is a bug that sass-spec does not catch: its
+    /// modules happen to declare their members alphabetically.
     ///
-    /// - a BUILT-IN module answers in dart's DECLARATION order, from the member
-    ///   table in `builtins`. `sass:math` ends with `div`, not `unit`, and
+    /// - a BUILT-IN module answers from the member table in `builtins`.
+    ///   `sass:math` ends with `div`, not `unit`, and
     ///   `sass:meta` begins `feature-exists, inspect, type-of` (#64).
-    /// - a USER module answers SORTED BY NAME, and dart uses declaration order
-    ///   there too, so this one still diverges (#209). It is not a choice so
-    ///   much as what the data allows: the member scopes are `HashMap`s, whose
-    ///   iteration order is randomized, so sorting is the only deterministic
-    ///   answer available until the order is recorded. The reason no test
-    ///   notices is that every spec module happens to declare its members
-    ///   alphabetically — a property of the corpus, not of the compiler.
-    ///
-    /// So do NOT unify these by sorting both: that would undo #64. Unifying
-    /// them the other way is #209.
+    /// - a USER module answers from the order recorded while it was evaluated
+    ///   (#209, see `member_order`).
     fn meta_module_members(
         &self,
         pos_args: &[Value],
@@ -1046,21 +1039,15 @@ impl<'a> Evaluator<'a> {
                 return Ok(Value::Map(Map::new(entries)));
             }
         };
-        let mut names: Vec<String> = match kind {
-            MemberKind::Variable => module.vars.borrow().keys().cloned().collect(),
-            MemberKind::Function => module.functions.borrow().keys().cloned().collect(),
-            MemberKind::Mixin => module.mixins.borrow().keys().cloned().collect(),
-        };
-        names.retain(|n| !is_private_member(n));
-        names.sort();
+        let names = module.listed_members(kind);
         let entries: Vec<(Value, Value)> = names
             .into_iter()
             .map(|name| {
-                // Member names are canonicalized to the dashed form for the map
-                // key (dart-sass: `$e_f` is keyed `"e-f"`); the value keeps the
-                // variable's own value verbatim.
+                // Listed in the canonical dashed form (dart-sass: `$e_f` is
+                // keyed `"e-f"`), which the lookups below accept for any
+                // spelling.
                 let key = Value::Str(SassStr {
-                    text: name.replace('_', "-").into(),
+                    text: name.as_str().into(),
                     quoted: true,
                 });
                 let val = match kind {

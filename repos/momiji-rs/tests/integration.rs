@@ -3375,6 +3375,419 @@ fn a_callable_value_is_named_by_its_declaration() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Dart Sass 1.104.1 (2026-12-24). List twice to exercise cached keys with live values.
+fn module_globals(module: &str, action: &str) -> Result<String, sasso::Error> {
+    let importer = MemImporter(HashMap::from([
+        ("o".into(), format!("@use 'sass:meta'; {module}")),
+        ("extra".into(), "@mixin t { $y: 1 !global; } $p: 3;".into()),
+    ]));
+    let entry = format!(
+        "@use 'sass:meta'; @use 'o'; {action} .after {{ v: meta.inspect(meta.module-variables('o')); }}"
+    );
+    compile(&entry, &Options::default().with_importer(&importer))
+}
+
+#[test]
+fn module_globals_keep_their_positions_after_a_callable_runs() {
+    for (definition, call) in [
+        ("@mixin m { $b: 2 !global; }", "@include o.m;"),
+        ("@function m() { $b: 2 !global; @return 1; }", "$x: o.m();"),
+    ] {
+        let module = format!("$a: 1; {definition} @if false {{ $c: 3 !global; }}");
+        let action = format!(".before {{ v: meta.inspect(meta.module-variables('o')); }} {call}");
+        assert_eq!(
+            module_globals(&module, &action).unwrap(),
+            ".before {\n  v: (\"a\": 1, \"b\": null, \"c\": null);\n}\n\n.after {\n  v: (\"a\": 1, \"b\": 2, \"c\": null);\n}",
+            "{definition}"
+        );
+    }
+}
+
+#[test]
+fn module_globals_become_visible_on_assignment_or_at_sheet_end() {
+    for (module, expected) in [
+        (
+            "@mixin m { $b: 2 !global; } $seen: meta.global-variable-exists('b'); @if true { $b: 3 } $a: 1;",
+            ".after {\n  v: (\"seen\": false, \"a\": 1, \"b\": null);\n}",
+        ),
+        (
+            "@mixin m { $b: 2 !global; } $b: 3 !default; $a: 1;",
+            ".after {\n  v: (\"b\": 3, \"a\": 1);\n}",
+        ),
+        (
+            "@mixin m { @if false { @content } } @include m { $x: 1 !global; } $z: 4;",
+            ".after {\n  v: (\"z\": 4, \"x\": null);\n}",
+        ),
+        (
+            "$z: 1; @import 'extra'; $a: 4;",
+            ".after {\n  v: (\"z\": 1, \"p\": 3, \"y\": null, \"a\": 4);\n}",
+        ),
+    ] {
+        assert_eq!(module_globals(module, "").unwrap(), expected, "{module}");
+    }
+    let err = module_globals("@mixin m { $b: 2 !global; } $x: $b;", "").unwrap_err();
+    assert_eq!(err.message, "Undefined variable.");
+}
+
+#[test]
+fn module_globals_do_not_shadow_a_starred_variable() {
+    for (declaration, expected) in [
+        (
+            "$b: 2 !global;",
+            ".after {\n  v: (\"z\": 1, \"a\": 3);\n  d: 2;\n}",
+        ),
+        (
+            "@if false { $b: 2 !global; }",
+            ".after {\n  v: (\"z\": 1, \"a\": 3);\n  d: 9;\n}",
+        ),
+    ] {
+        let importer = MemImporter(HashMap::from([
+            ("dep".into(), "$b: 9;".into()),
+            (
+                "o".into(),
+                format!("@use 'dep' as *; $z: 1; {declaration} $a: 3;"),
+            ),
+        ]));
+        let entry = "@use 'sass:meta'; @use 'o'; @use 'dep'; .after { v: meta.inspect(meta.module-variables('o')); d: dep.$b; }";
+        let css = compile(entry, &Options::default().with_importer(&importer)).unwrap();
+        assert_eq!(css, expected, "{declaration}");
+    }
+}
+
+/// Load bottom-up so only the first listing traverses the entire chain.
+/// Dart Sass 1.104.1, 2026-12-24.
+#[test]
+fn module_members_walk_deep_forwards_and_reuse_intermediate_keys() {
+    let mut files = HashMap::new();
+    let mut entry = String::from("@use 'sass:map'; @use 'sass:meta'; @use 'm0';\n");
+    files.insert(
+        "m0".into(),
+        "@function z(){@return 1} @function a(){@return 2}".into(),
+    );
+    for i in 1..=256 {
+        files.insert(format!("m{i}"), format!("@forward 'm{}';", i - 1));
+        entry.push_str(&format!("@use 'm{i}';\n"));
+    }
+    entry.push_str(
+        "a { f: map.keys(meta.module-functions('m256')); again: map.keys(meta.module-functions('m128')); }",
+    );
+    let importer = MemImporter(files);
+    let css = compile(&entry, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(css, "a {\n  f: \"z\", \"a\";\n  again: \"z\", \"a\";\n}");
+}
+
+/// An imported forward can be redeclared twice without moving its first
+/// own position. The last definition supplies the value (Dart Sass 1.104.1, 2026-12-24).
+#[test]
+fn module_members_redeclared_after_an_import_keep_their_first_own_position() {
+    let importer = MemImporter(HashMap::from([
+        (
+            "dep".into(),
+            "@function z(){@return 1} @mixin z {a:b} @function a(){@return 2} @mixin a {c:d}".into(),
+        ),
+        ("f".into(), "@forward 'dep';".into()),
+        (
+            "mid".into(),
+            "@import 'f'; @function z(){@return 3} @function b(){@return 4} @function z(){@return 5}
+                        @mixin z{a:e} @mixin c{a:f} @mixin z{a:g}"
+                .into(),
+        ),
+        ("o".into(), "@forward 'mid';".into()),
+    ]));
+    let entry = "@use 'sass:meta'; @use 'sass:map'; @use 'o';
+        a { f:map.keys(meta.module-functions('o')); m:map.keys(meta.module-mixins('o')); v:o.z(); @include o.z; }";
+    let css = compile(entry, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(
+        css,
+        "a {\n  f: \"z\", \"b\", \"a\";\n  m: \"z\", \"c\", \"a\";\n  v: 5;\n  a: g;\n}"
+    );
+}
+
+/// Dart Sass 1.104.1, 2026-12-24. Each owning key replays its map, so the
+/// last occurrence of a part determines ownership on the next forward.
+#[test]
+fn module_members_replay_nonconsecutive_owners() {
+    fn declare(names: &str) -> String {
+        names
+            .chars()
+            .map(|n| format!("${n}:1; @function {n}() {{@return 1}} @mixin {n} {{a:b}}"))
+            .collect()
+    }
+    let importer = MemImporter(HashMap::from([
+        ("m0".into(), declare("abc")),
+        ("m1".into(), format!("@forward 'm0'; {}", declare("acd"))),
+        ("m2".into(), "@forward 'm1';".into()),
+        ("o".into(), "@forward 'm2';".into()),
+    ]));
+    let entry = "@use 'sass:meta'; @use 'sass:map'; @use 'o';
+        a { v:map.keys(meta.module-variables('o')); f:map.keys(meta.module-functions('o')); m:map.keys(meta.module-mixins('o')); }";
+    let css = compile(entry, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(css, "a {\n  v: \"a\", \"c\", \"d\", \"b\";\n  f: \"a\", \"c\", \"d\", \"b\";\n  m: \"a\", \"c\", \"d\", \"b\";\n}");
+}
+
+/// An imported sheet finishes in the import site's scope (Dart Sass
+/// 1.104.1, 2026-12-24). Only an executed global write escapes the rule.
+#[test]
+fn module_globals_from_nested_imports_settle_locally() {
+    for (partial, expected) in [
+        ("@mixin init { $late:1 !global; }", ".r {\n  here: true;\n  global: false;\n}\n\n.out {\n  exists: false;\n}\n\na {\n  v: ();\n}"),
+        ("$late:7 !global;", ".r {\n  here: true;\n  global: true;\n}\n\n.out {\n  exists: true;\n}\n\na {\n  v: (\"late\": 7);\n}"),
+    ] {
+        let importer = MemImporter(HashMap::from([
+            ("late".into(), partial.into()),
+            ("o".into(), "@use 'sass:meta'; .r { @import 'late'; here:meta.variable-exists('late'); global:meta.global-variable-exists('late'); }
+                .out { exists:meta.global-variable-exists('late'); }".into()),
+        ]));
+        let entry = "@use 'sass:meta'; @use 'o'; a { v:meta.inspect(meta.module-variables('o')); }";
+        let css = compile(entry, &Options::default().with_importer(&importer)).unwrap();
+        assert_eq!(css, expected, "{partial}");
+    }
+}
+
+/// Dart Sass 1.104.1 (2026-12-24) treats the synthetic declaration at
+/// import completion like !default. A null outer binding permits a local.
+#[test]
+fn module_globals_nested_import_checks_the_value_of_outer_bindings() {
+    for (outer, star, expected) in [
+        ("$late: null;", "", ".r {\n  value: 7;\n}"),
+        ("$late: 4;", "", ".r {\n  value: 4;\n}"),
+        ("", "@use 'dep' as *;", ".r {\n  value: 7;\n}"),
+    ] {
+        let importer = MemImporter(HashMap::from([
+            ("dep".into(), "$late: null;".into()),
+            (
+                "late".into(),
+                format!("{star} @mixin init {{ $late: 1 !global; }}"),
+            ),
+            (
+                "o".into(),
+                format!("{outer} .r {{ @import 'late'; @if true {{ $late: 7; }} value: $late; }}"),
+            ),
+        ]));
+        let css = compile("@use 'o';", &Options::default().with_importer(&importer)).unwrap();
+        assert_eq!(css, expected, "{outer} {star}");
+    }
+}
+
+/// A mixin captured from a rule-local import can create module variables
+/// after the first listing. Dart Sass 1.104.1, 2026-12-24.
+#[test]
+fn module_members_escaped_mixin_extends_only_live_variable_maps() {
+    let holder = "@use 'sass:meta'; .r { @import 'exp'; $handler: meta.get-mixin('init') !global; }";
+    let entry = "@use 'sass:meta'; @use 'sass:map'; @use 'o';
+        .before { v: map.keys(meta.module-variables('o')) }
+        @include meta.apply(o.$handler);
+        .after { v: map.keys(meta.module-variables('o')) }
+        @include meta.apply(o.$handler);
+        .again { v: map.keys(meta.module-variables('o')) }";
+    let run = |module: &str, src: &str| {
+        let importer = MemImporter(HashMap::from([
+            (
+                "exp".into(),
+                "@mixin init { $z: 1 !global; $a: 2 !global; }".into(),
+            ),
+            ("dep".into(), "$d: 9;".into()),
+            ("merged".into(), format!("@forward 'dep'; {holder}")),
+            (
+                "write".into(),
+                "@use 'merged'; @use 'sass:meta'; @include meta.apply(merged.$handler);".into(),
+            ),
+            ("source".into(), holder.into()),
+            (
+                "caller".into(),
+                "@use 'source'; @use 'sass:meta'; @include meta.apply(source.$handler);".into(),
+            ),
+            ("o".into(), module.into()),
+        ]));
+        compile(src, &Options::default().with_importer(&importer)).unwrap()
+    };
+    assert_eq!(
+        run(holder, entry),
+        ".before {\n  v: \"handler\";\n}\n\n.after {\n  v: \"handler\", \"z\", \"a\";\n}\n\n.again {\n  v: \"handler\", \"z\", \"a\";\n}"
+    );
+    // A merged map fixes its keys at construction, even for its own declarations.
+    assert_eq!(
+        run(&format!("@forward 'dep'; {holder}"), entry),
+        ".before {\n  v: \"d\", \"handler\";\n}\n\n.after {\n  v: \"d\", \"handler\";\n}\n\n.again {\n  v: \"d\", \"handler\";\n}"
+    );
+    assert_eq!(
+        run("@forward 'source';", entry),
+        ".before {\n  v: \"handler\";\n}\n\n.after {\n  v: \"handler\";\n}\n\n.again {\n  v: \"handler\";\n}"
+    );
+    // A forward made after the writes includes the newly added keys.
+    assert_eq!(
+        run(
+            "@use 'caller'; @forward 'source';",
+            "@use 'sass:meta'; @use 'sass:map'; @use 'o'; a { v: map.keys(meta.module-variables('o')) }"
+        ),
+        "a {\n  v: \"handler\", \"z\", \"a\";\n}"
+    );
+    // An unfiltered forward replays the underlying parts of a merged map.
+    assert_eq!(
+        run(
+            "@use 'write'; @forward 'merged';",
+            "@use 'sass:meta'; @use 'sass:map'; @use 'o'; a { v: map.keys(meta.module-variables('o')) }"
+        ),
+        "a {\n  v: \"d\", \"handler\", \"z\", \"a\";\n}"
+    );
+    // Plain and prefixed views can acquire keys until the forwarding
+    // stylesheet finishes. A filtered view has already selected its keys.
+    assert_eq!(
+        run("@forward 'source' as p-*; @use 'source'; @use 'sass:meta'; @include meta.apply(source.$handler);",
+            "@use 'sass:meta'; @use 'sass:map'; @use 'o'; a { v: map.keys(meta.module-variables('o')); z: o.$p-z; a: o.$p-a }"),
+        "a {\n  v: \"p-handler\", \"p-z\", \"p-a\";\n  z: 1;\n  a: 2;\n}"
+    );
+    assert_eq!(
+        run("@forward 'source' hide $z; @use 'source'; @use 'sass:meta'; @include meta.apply(source.$handler);",
+            "@use 'sass:meta'; @use 'sass:map'; @use 'o'; a { v: meta.inspect(map.keys(meta.module-variables('o'))) }"),
+        "a {\n  v: (\"handler\",);\n}"
+    );
+}
+
+/// Dart Sass 1.104.1 (CLI and JS API, 2026-12-24) moves the imported
+/// forward to the end even when its module was also used as a star.
+#[test]
+fn module_members_reimport_a_starred_forward() {
+    let importer = MemImporter(HashMap::from([
+        ("a".into(), "$a:1;".into()),
+        ("b".into(), "$b:2;".into()),
+        ("fa".into(), "@forward 'a';".into()),
+        (
+            "o".into(),
+            "@use 'a' as *; @forward 'a'; @forward 'b'; @import 'fa';".into(),
+        ),
+    ]));
+    let entry = "@use 'sass:meta'; @use 'sass:map'; @use 'o'; a { v:map.keys(meta.module-variables('o')); }";
+    let css = compile(entry, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(css, "a {\n  v: \"b\", \"a\";\n}");
+}
+
+/// `meta.module-*` lists a user module's members in dart's order, which is not
+/// alphabetical (#209). Every expected list is the pinned dart-sass 1.104.1's,
+/// measured on 2026-12-24.
+#[test]
+fn module_members_list_in_declaration_order() {
+    // The same names as a variable, a function and a mixin, in this order.
+    fn declare(names: &[&str]) -> String {
+        let one = |n: &&str| format!("${n}: 1;\n@function {n}() {{@return 1}}\n@mixin {n} {{a: b}}\n");
+        names.iter().map(one).collect()
+    }
+    let keys = |kind: &str, module: String| {
+        let imp = MemImporter(HashMap::from([
+            ("o".into(), module),
+            ("in1".into(), declare(&["zzz", "mmm", "aaa"])),
+            ("in2".into(), declare(&["yy", "mmm", "bb"])),
+            (
+                "mid".into(),
+                format!("@forward 'in1';\n{}", declare(&["zzz", "bbb"])),
+            ),
+            ("fwd1".into(), "@forward 'in1';".into()),
+            ("fwd2".into(), "@forward 'in2';".into()),
+            (
+                "slots".into(),
+                "$zp: 1; @if false { $gg: 1 !global } $ap: 1;".into(),
+            ),
+            ("va".into(), "$z: 1; $a: 2;".into()),
+            ("vb".into(), "$z: 9; $b: 3;".into()),
+            ("fvb".into(), "@forward 'vb';".into()),
+        ]));
+        let entry = format!(
+            "@use 'sass:map'; @use 'sass:meta'; @use 'o'; a {{ b: map.keys(meta.module-{kind}('o')) }}"
+        );
+        compile(&entry, &Options::default().with_importer(&imp)).expect("compile")
+    };
+
+    // The same answer for all three kinds.
+    for (rules, own, expected) in [
+        (
+            "",
+            &["zeta", "alpha", "mid", "zeta"][..],
+            "a {\n  b: \"zeta\", \"alpha\", \"mid\";\n}",
+        ),
+        // Forwarded members come first, each module's in its own order.
+        (
+            "@forward \"in1\";",
+            &["z", "a"],
+            "a {\n  b: \"zzz\", \"mmm\", \"aaa\", \"z\", \"a\";\n}",
+        ),
+        (
+            "@forward \"in1\" as p_*;",
+            &["b"],
+            "a {\n  b: \"p-zzz\", \"p-mmm\", \"p-aaa\", \"b\";\n}",
+        ),
+        // `hide` filters; `show` lists in the clause's order.
+        (
+            "@forward \"in1\" hide mmm, $mmm;",
+            &["b"],
+            "a {\n  b: \"zzz\", \"aaa\", \"b\";\n}",
+        ),
+        (
+            "@forward \"in1\" show mmm, $mmm, zzz, $zzz, aaa, $aaa;",
+            &["b"],
+            "a {\n  b: \"mmm\", \"zzz\", \"aaa\", \"b\";\n}",
+        ),
+        // A redeclared member keeps the forwarded position...
+        (
+            "@forward \"in1\";",
+            &["mmm", "b"],
+            "a {\n  b: \"zzz\", \"mmm\", \"aaa\", \"b\";\n}",
+        ),
+        // ...until the module that did it is forwarded in turn: dart regroups
+        // the keys by the module each is read from, unless a prefix or a
+        // filter is in the way.
+        (
+            "@forward \"mid\";",
+            &["c"],
+            "a {\n  b: \"zzz\", \"bbb\", \"mmm\", \"aaa\", \"c\";\n}",
+        ),
+        (
+            "@forward \"mid\" as q-*;",
+            &["c"],
+            "a {\n  b: \"q-zzz\", \"q-mmm\", \"q-aaa\", \"q-bbb\", \"c\";\n}",
+        ),
+        // An `@import`ed forward is a forward, and takes over earlier names.
+        (
+            "@import \"fwd1\", \"fwd2\";",
+            &["a"],
+            "a {\n  b: \"zzz\", \"aaa\", \"yy\", \"mmm\", \"bb\", \"a\";\n}",
+        ),
+    ] {
+        for kind in ["variables", "functions", "mixins"] {
+            let module = format!("{rules}\n{}", declare(own));
+            assert_eq!(keys(kind, module), expected, "{kind}: {rules} {own:?}");
+        }
+    }
+
+    // A nested `!global` is declared when it is assigned, or as null at the end
+    // of the file that mentions it.
+    for (module, expected) in [
+        (
+            "$z: 1; @if false {$g: 1 !global} $b: 1;",
+            "a {\n  b: \"z\", \"b\", \"g\";\n}",
+        ),
+        (
+            "$z: 1; @mixin m {$g: 1 !global} $b: 1; @include m; $a: 1;",
+            "a {\n  b: \"z\", \"b\", \"g\", \"a\";\n}",
+        ),
+        (
+            "$z: 1; @if false {$h: 1 !global} @import \"slots\"; $a: 1;",
+            "a {\n  b: \"z\", \"zp\", \"ap\", \"gg\", \"a\", \"h\";\n}",
+        ),
+    ] {
+        assert_eq!(keys("variables", module.to_string()), expected, "{module}");
+    }
+
+    // Variable-only `@import`ed `@forward` shadows a direct `@forward` even
+    // when variables, functions and mixins do not share names.
+    assert_eq!(
+        keys(
+            "variables",
+            "@forward \"va\";\n@import \"fvb\";\n$own: 4;\n".to_string()
+        ),
+        "a {\n  b: \"a\", \"z\", \"b\", \"own\";\n}"
+    );
+}
+
 /// Every style rule is an `@extend` target, whether or not it emits anything
 /// (#286): dart registers a rule's selector before it knows the rule is empty.
 /// A keyframe stop is not a style rule. Measured against dart-sass 1.105.1 on
