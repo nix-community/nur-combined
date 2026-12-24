@@ -94,7 +94,52 @@
  #include <linux/soc/sunxi/sunxi_sram.h>
  #include <linux/usb/musb.h>
  #include <linux/usb/of.h>
-@@ -316,14 +319,301 @@
+@@ -246,15 +249,21 @@
+ 
+ 	writeb(SUNXI_MUSB_VEND0_PIO_MODE, musb->mregs + SUNXI_MUSB_VEND0);
+ 
+-	/* Register notifier before calling phy_init() */
+-	ret = devm_extcon_register_notifier(glue->dev, glue->extcon,
+-					EXTCON_USB_HOST, &glue->host_nb);
++	/*
++	 * Register notifier before calling phy_init().  This must not use the
++	 * devm variant: the notifier lives on glue->dev (the parent USB
++	 * platform device), so a failed/deferred musb-hdrc probe would not
++	 * release it.  A retried probe would then fail with -EEXIST.  It is
++	 * explicitly unregistered in sunxi_musb_exit() and on init error.
++	 */
++	ret = extcon_register_notifier(glue->extcon, EXTCON_USB_HOST,
++				       &glue->host_nb);
+ 	if (ret)
+ 		goto error_reset_assert;
+ 
+ 	ret = phy_init(glue->phy);
+ 	if (ret)
+-		goto error_reset_assert;
++		goto error_extcon_unregister;
+ 
+ 	musb->isr = sunxi_musb_interrupt;
+ 
+@@ -263,6 +272,9 @@
+ 
+ 	return 0;
+ 
++error_extcon_unregister:
++	extcon_unregister_notifier(glue->extcon, EXTCON_USB_HOST,
++				   &glue->host_nb);
+ error_reset_assert:
+ 	if (test_bit(SUNXI_MUSB_FL_HAS_RESET, &glue->flags))
+ 		reset_control_assert(glue->rst);
+@@ -280,6 +292,8 @@
+ 
+ 	pm_runtime_put(musb->controller);
+ 
++	extcon_unregister_notifier(glue->extcon, EXTCON_USB_HOST,
++				   &glue->host_nb);
+ 	cancel_work_sync(&glue->work);
+ 	if (test_bit(SUNXI_MUSB_FL_PHY_ON, &glue->flags))
+ 		phy_power_off(glue->phy);
+@@ -316,14 +330,301 @@
  	clear_bit(SUNXI_MUSB_FL_ENABLED, &glue->flags);
  }
  
@@ -397,7 +442,7 @@
  }
  
  static int sunxi_musb_set_mode(struct musb *musb, u8 mode)
-@@ -605,7 +895,7 @@
+@@ -605,7 +906,7 @@
  }
  
  static const struct musb_platform_ops sunxi_musb_ops = {
