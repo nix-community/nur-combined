@@ -76,10 +76,10 @@ fn fn_to_space(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Resul
     let space = space_arg(require(&params, pos_args, named, 1, pos)?, pos)?;
     let mc = legacy_to_modern(&c);
     if mc.space == space {
-        return Ok(Value::Color(c));
+        return Ok(Value::color(c));
     }
     let out = convert_to_space(&mc, space);
-    Ok(Value::Color(make_modern_in(out, space)))
+    Ok(Value::color(make_modern_in(out, space)))
 }
 
 fn fn_color_channel(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Result<Value, Error> {
@@ -256,7 +256,7 @@ fn fn_to_gamut(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Resul
     };
     // dart returns the color untouched when the target space is unbounded.
     if channel_bounds(space).is_none() {
-        return Ok(Value::Color(c));
+        return Ok(Value::color(c));
     }
     // dart ALWAYS round-trips: `toSpace(space)` (keeping missing channels) →
     // map only when out of gamut → `toSpace(color.space, legacyMissing:
@@ -271,7 +271,7 @@ fn fn_to_gamut(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Resul
         gamut_map(&work)
     };
     let back = convert_modern_filled(&mapped, mc.space);
-    Ok(Value::Color(make_modern_in(back, mc.space)))
+    Ok(Value::color(make_modern_in(back, mc.space)))
 }
 
 /// The kind of modify operation for the modern change/adjust/scale path.
@@ -364,7 +364,7 @@ pub(crate) fn modify_in_space_full(
         } else {
             make_modern(orig_work.clone())
         };
-        missing_channel_err(name, &Value::Color(color), pos)
+        missing_channel_err(name, &Value::color(color), pos)
     };
     let mut alpha_given = false;
     for (name, v) in chans {
@@ -460,7 +460,7 @@ pub(crate) fn modify_in_space_full(
     };
     // Result leg: a legacy destination fills missing channels.
     let back = convert_modern_filled(&work, dest);
-    Ok(Value::Color(make_modern_in(back, dest)))
+    Ok(Value::color(make_modern_in(back, dest)))
 }
 
 /// The "modifying a missing channel" error dart-sass raises when `adjust`/
@@ -494,7 +494,8 @@ fn apply_alpha(cur: f64, v: &Value, op: ModifyOp, pos: Pos) -> Result<Option<f64
                 // slash-division's quotient is validated like any number. (A
                 // named `$alpha:` argument has already evaluated to a number,
                 // so nothing reaches here as a `Slash` today.)
-                Value::Number(n) | Value::Slash(n, _) => {
+                v @ (Value::Number(_) | Value::Slash(..)) => {
+                    let n = v.numeric_part();
                     // A COMPOUND unit only reports its first numerator, so it
                     // is not the percentage it starts with: `50%/2px` is a
                     // `%/px` value bounded at 1, not a 25% alpha.
@@ -580,7 +581,7 @@ pub(crate) fn invert_in_space(
             } else {
                 make_modern(src.clone())
             };
-            return Err(missing_channel_err(name, &Value::Color(color), pos));
+            return Err(missing_channel_err(name, &Value::color(color), pos));
         }
     }
     let inverted = invert_channels(space, &src);

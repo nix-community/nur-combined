@@ -214,7 +214,8 @@ fn alpha_value(v: &Value, pname: Option<&str>, pos: Pos) -> Result<f64, Error> {
         // split out as a plain token, and a division anywhere else has already
         // evaluated to a number — but the two must not diverge if one ever
         // does.)
-        Value::Number(num) | Value::Slash(num, _) => {
+        v @ (Value::Number(_) | Value::Slash(..)) => {
+            let num = v.numeric_part();
             // A COMPOUND unit only reports its first numerator, so `%*px` is
             // not the percentage it starts with.
             let raw = if !num.has_complex_units() && num.unit() == "%" {
@@ -259,8 +260,9 @@ fn is_degenerate_calc(v: &Value) -> bool {
 /// collapsing to a number), or a residual `calc()` constant.
 fn degenerate_value(v: &Value) -> Option<f64> {
     match v {
-        Value::Number(n) | Value::Slash(n, _) if !n.value.is_finite() => Some(n.value),
-        Value::Calc(node) => match node {
+        Value::Number(n) if !n.value.is_finite() => Some(n.value),
+        Value::Slash(n, _) if !n.value.is_finite() => Some(n.value),
+        Value::Calc(node) => match node.as_ref() {
             CalcNode::Number(n) if !n.value.is_finite() => Some(n.value),
             _ => degenerate_const(node),
         },
@@ -275,7 +277,12 @@ fn degenerate_value(v: &Value) -> Option<f64> {
 /// non-numeric channel (handled by the "is not a number" / passthrough paths).
 fn channel_unit_number(v: &Value) -> Option<&Number> {
     match v {
-        Value::Number(n) | Value::Slash(n, _) | Value::Calc(CalcNode::Number(n)) => Some(n),
+        Value::Number(n) => Some(n),
+        Value::Slash(n, _) => Some(n.as_ref()),
+        Value::Calc(node) => match node.as_ref() {
+            CalcNode::Number(n) => Some(n),
+            _ => None,
+        },
         _ => None,
     }
 }

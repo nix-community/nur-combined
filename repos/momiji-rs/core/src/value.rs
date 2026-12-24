@@ -14,7 +14,12 @@ pub(crate) enum Value {
     /// A number with an optional unit.
     Number(Number),
     /// An sRGB color with an alpha channel.
-    Color(Color),
+    ///
+    /// Shared (`Rc`) so cloning a color — a `$var` read, a list element, a
+    /// function argument — is a refcount bump rather than a 56-byte copy, and
+    /// so the inline payload stays pointer-sized. Colors are immutable Sass
+    /// values: a channel change builds a new `Color`.
+    Color(Rc<Color>),
     /// A quoted or unquoted string.
     Str(SassStr),
     /// A space- or comma-separated list.
@@ -32,20 +37,32 @@ pub(crate) enum Value {
     /// `left/right` slash text. The slash is dropped (collapsing to
     /// `number`) when the value crosses a variable, function/mixin, or
     /// arithmetic boundary — matching dart-sass.
-    Slash(Number, String),
+    ///
+    /// The quotient is shared: `(Number, String)` is 56 bytes and, with
+    /// `Color`, was one of the variants that pinned `Value` at 64. Slash
+    /// values exist only for the deprecated `a / b` literal form. `Rc` so
+    /// cloning a slash value is a refcount bump.
+    Slash(Rc<Number>, String),
     /// A `calc()` calculation that could not be reduced to a single number
     /// (e.g. it contains `var()`, an interpolation, or incompatible units).
     /// Stored as its simplified operand tree for canonical serialization.
-    Calc(CalcNode),
+    ///
+    /// Shared: `CalcNode` is 40 bytes, and calculations are not on the
+    /// number/list/string hot path. `Rc` so cloning a calculation is a
+    /// refcount bump rather than a new allocation.
+    Calc(Rc<CalcNode>),
     /// A first-class function reference (`meta.get-function(...)`), invoked via
     /// `meta.call`. Not a valid CSS value; `inspect` renders it as
     /// `get-function("name")`.
-    Function(SassFunction),
+    ///
+    /// Shared: `SassFunction` is 48 bytes. First-class functions are never
+    /// emitted as CSS. `Rc` so cloning a function reference is a refcount bump.
+    Function(Rc<SassFunction>),
     /// A first-class mixin reference (`meta.get-mixin(...)`), invoked via
     /// `@include meta.apply(...)`. Not a valid CSS value; `inspect` renders it
     /// as `get-mixin("name")`.
     // Boxed: a first-class mixin carries an optional captured file context, so
-    // the inline struct is larger than Value's 64-byte budget. Mixins are never
+    // the inline struct is larger than Value's 40-byte budget. Mixins are never
     // emitted as CSS, so the indirection is off every hot path.
     Mixin(Box<SassMixin>),
     /// A first-class module (`meta.get-module(...)`, dart-sass 1.105), which
@@ -99,14 +116,16 @@ impl SassModule {
 }
 
 /// `Value` is moved/cloned constantly (every scope slot, every `Vec<Value>`
-/// element, every `$var` read), so its size is a hot-path constant. `Color` was
-/// the sole 128-byte variant (its 72-byte `ModernColor` is now boxed); keep
-/// `Value` at one cache line. Bump this only with a deliberate measurement.
-const _: () = assert!(std::mem::size_of::<Value>() <= 64);
+/// element, every `$var` read), so its size is a hot-path constant. On 64-bit
+/// the inline `Number` (32 bytes) sets the width: `Color`, `Slash`, `Calc` and
+/// `Function` are behind pointers, and a list's keyword map is shared, so
+/// `Value` is 40 bytes. Bump this only with a deliberate measurement.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<Value>() <= 40);
 
 /// One of the `sass:*` built-in modules, recorded as the provenance of a
 /// first-class function reference. A `u8`-sized enum rather than a `String`
-/// because it rides inside [`Value`], which is pinned to one cache line.
+/// because it rides inside a first-class function, which itself sits in [`Value`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum BuiltinModule {
     Color,
@@ -931,7 +950,15 @@ pub(crate) struct List {
     /// caller's leftover keyword arguments (name -> value), which `meta.keywords`
     /// reads and a `$args...` splat forwards as named arguments. `None` for an
     /// ordinary list. The positional arguments are the list's `items`.
-    pub keywords: Option<Vec<(Value, Value)>>,
+    ///
+    /// Shared so an ordinary list stays 32 bytes: the inline `Option<Vec<_>>`
+    /// is 24 bytes and, with the item `Rc`, made `List` 48 — wider than
+    /// `Number`, which is what now sets `Value`'s size. `Rc` rather than
+    /// `Box` because cloning a list is a `$var` read, and the keyword map is
+    /// immutable once the argument list is built. An argument list with no
+    /// leftover keywords still stores `Some`, sharing one empty map so a
+    /// positional-only `$args...` call does not allocate a fresh `Rc`.
+    pub keywords: Option<Rc<Vec<(Value, Value)>>>,
 }
 
 /// Dropping a deeply nested list or map (`$l: ($l, 1)` in a loop) must not
@@ -948,7 +975,9 @@ impl Drop for List {
             detach_nested(items.iter_mut(), &mut work);
         }
         if let Some(keywords) = &mut self.keywords {
-            detach_nested(keywords.iter_mut().flat_map(|(k, v)| [k, v]), &mut work);
+            if let Some(keywords) = Rc::get_mut(keywords) {
+                detach_nested(keywords.iter_mut().flat_map(|(k, v)| [k, v]), &mut work);
+            }
         }
         drop_work(work);
     }
@@ -1022,7 +1051,9 @@ fn drop_work(mut work: Vec<Value>) {
                     detach_nested(items.iter_mut(), &mut work);
                 }
                 if let Some(keywords) = &mut l.keywords {
-                    detach_nested(keywords.iter_mut().flat_map(|(k, v)| [k, v]), &mut work);
+                    if let Some(keywords) = Rc::get_mut(keywords) {
+                        detach_nested(keywords.iter_mut().flat_map(|(k, v)| [k, v]), &mut work);
+                    }
                 }
             }
             Value::Map(m) => {
@@ -1046,6 +1077,38 @@ impl List {
             keywords: None,
         }
     }
+
+    /// The keyword map of an argument list. Empty maps share one `Rc` allocated
+    /// outside the compile arena, so a positional-only `$args...` call does not
+    /// leave a fresh allocation behind until the scope resets.
+    pub(crate) fn argument_keywords(kw: Vec<(Value, Value)>) -> Option<Rc<Vec<(Value, Value)>>> {
+        Some(if kw.is_empty() {
+            empty_keywords()
+        } else {
+            Rc::new(kw)
+        })
+    }
+}
+
+/// One empty keyword vector, reused by every argument list that captured no
+/// named arguments. Allocated with the arena paused: a thread-local created
+/// inside a compile scope would otherwise point into the bump region and
+/// dangle after the scope resets.
+fn empty_keywords() -> Rc<Vec<(Value, Value)>> {
+    thread_local! {
+        static EMPTY: Rc<Vec<(Value, Value)>> = {
+            let _paused = crate::arena::pause();
+            Rc::new(Vec::new())
+        };
+    }
+    // `try_with`: a thread-local destructor can compile after this slot has
+    // already been destroyed. `with` panics there, and a panic during thread
+    // teardown aborts the host. A fresh empty vector is the right fallback:
+    // nothing can still be sharing the destroyed cache.
+    EMPTY.try_with(Rc::clone).unwrap_or_else(|_| {
+        let _paused = crate::arena::pause();
+        Rc::new(Vec::new())
+    })
 }
 
 /// A map value: an ordered list of key/value entries. Insertion order is
@@ -1170,15 +1233,14 @@ pub(crate) struct Color {
     /// mutates a spelling in place — a color that changes gets a new spelling
     /// or none at all — so no holder needs to unshare it. The thin handle is
     /// also 8 bytes narrower than a `String`, which takes `Color` from 64
-    /// down to 56 bytes — `Value` itself stays 64 for now, its width set by
-    /// `Slash`'s own 56-byte payload.
+    /// down to 56 bytes. `Value` itself no longer inlines `Color`: the 56-byte
+    /// struct is shared through an `Rc` so a list element stays 40 bytes.
     pub repr: Option<Rc<str>>,
     /// Modern CSS Color 4 representation. `None` for plain legacy sRGB
     /// colors (the common case); `Some` once the color is space-aware. BOXED so
-    /// the 72-byte `ModernColor` doesn't inflate every `Color` (and thus every
-    /// `Value`, since `Color` is the widest variant): inline it would DOUBLE
-    /// `Value` to 128 bytes, and every scope slot / `Vec<Value>` element /
-    /// lookup clone with it.
+    /// the 72-byte `ModernColor` doesn't inflate every `Color`: inline it would
+    /// take `Color` from 56 to 128 bytes, and cloning a color would copy that
+    /// with it.
     pub modern: Option<Box<ModernColor>>,
 }
 
@@ -1299,6 +1361,39 @@ pub(crate) struct ModernColor {
 }
 
 impl Value {
+    /// Wrap a color. Every constructed color goes through here so the `Rc` is
+    /// not forgotten at a call site.
+    pub(crate) fn color(c: Color) -> Self {
+        Self::Color(Rc::new(c))
+    }
+
+    /// Wrap a calculation tree. Shared so cloning a calculation — a list
+    /// element, a `$var` read — is a refcount bump rather than a new box.
+    pub(crate) fn calc(c: CalcNode) -> Self {
+        Self::Calc(Rc::new(c))
+    }
+
+    /// Wrap a first-class function reference.
+    pub(crate) fn function(f: SassFunction) -> Self {
+        Self::Function(Rc::new(f))
+    }
+
+    /// Wrap a slash-division quotient and its authored `left/right` spelling.
+    pub(crate) fn slash(n: Number, repr: String) -> Self {
+        Self::Slash(Rc::new(n), repr)
+    }
+
+    /// The number inside a `Number` or a `Slash`. Callers that already matched
+    /// one of those two variants use this so a boxed slash quotient stays a
+    /// single match arm with the plain number.
+    pub(crate) fn numeric_part(&self) -> &Number {
+        match self {
+            Self::Number(n) => n,
+            Self::Slash(n, _) => n,
+            _ => unreachable!("numeric_part on a non-numeric value"),
+        }
+    }
+
     /// An entry as observed when a Sass map is treated as a list.
     pub(crate) fn from_map_entry((key, value): &(Value, Value)) -> Self {
         Self::List(List::new([key.clone(), value.clone()], ListSep::Space, false))
@@ -1487,7 +1582,7 @@ impl Value {
     /// their slash spelling, so lists are returned unchanged.
     pub(crate) fn without_slash(self) -> Value {
         match self {
-            Value::Slash(n, _) => Value::Number(n),
+            Value::Slash(n, _) => Value::Number((*n).clone()),
             other => other,
         }
     }
@@ -1507,7 +1602,7 @@ impl Value {
             let unwrap_num;
             let lhs: &Value = match self {
                 Value::Slash(n, _) => {
-                    unwrap_num = Value::Number(n.clone());
+                    unwrap_num = Value::Number((**n).clone());
                     &unwrap_num
                 }
                 other => other,
@@ -1515,7 +1610,7 @@ impl Value {
             let unwrap_num2;
             let rhs: &Value = match other {
                 Value::Slash(n, _) => {
-                    unwrap_num2 = Value::Number(n.clone());
+                    unwrap_num2 = Value::Number((**n).clone());
                     &unwrap_num2
                 }
                 other => other,
@@ -3669,6 +3764,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn value_stays_within_forty_bytes_on_64bit() {
+        // The const assert above is the compile-time guard; this names the
+        // measured layout so a failure prints the size that grew.
+        #[cfg(target_pointer_width = "64")]
+        assert!(
+            std::mem::size_of::<Value>() <= 40,
+            "Value grew to {} bytes",
+            std::mem::size_of::<Value>()
+        );
+        #[cfg(target_pointer_width = "64")]
+        {
+            assert_eq!(std::mem::size_of::<Number>(), 32);
+            assert_eq!(std::mem::size_of::<List>(), 32);
+        }
+    }
+
+    #[test]
     fn fmt_num_trims_and_rounds() {
         assert_eq!(fmt_num(153.0, false), "153");
         assert_eq!(fmt_num(178.5, false), "178.5");
@@ -3825,7 +3937,7 @@ mod tests {
                 right: Rc::new(CalcNode::Str("var(--c)".into())),
             }),
         };
-        assert_eq!(Value::Calc(node).to_css(false), "calc(1px + 2% * var(--c))");
+        assert_eq!(Value::calc(node).to_css(false), "calc(1px + 2% * var(--c))");
     }
 
     #[test]
@@ -3840,14 +3952,14 @@ mod tests {
                 right: Rc::new(CalcNode::Str("var(--c)".into())),
             }),
         };
-        assert_eq!(Value::Calc(node).to_css(false), "calc(1px - (2% + var(--c)))");
+        assert_eq!(Value::calc(node).to_css(false), "calc(1px - (2% + var(--c)))");
         // `1% + -1px` serializes as `1% - 1px`.
         let flip = CalcNode::Op {
             op: CalcOp::Add,
             left: Rc::new(num(1.0, "%")),
             right: Rc::new(num(-1.0, "px")),
         };
-        assert_eq!(Value::Calc(flip).to_css(false), "calc(1% - 1px)");
+        assert_eq!(Value::calc(flip).to_css(false), "calc(1% - 1px)");
     }
 
     #[test]
@@ -4120,17 +4232,17 @@ mod tests {
     fn sass_eq_colors_compare_channels_fuzzily() {
         // `purple` (128,0,128) equals an HSL color that resolves to channels
         // a tiny epsilon away (127.999999999998607...).
-        let purple = Value::Color(Color::rgb(128.0, 0.0, 128.0, 1.0));
-        let computed = Value::Color(Color::rgb(127.999_999_999_998_6, 0.0, 127.999_999_999_998_6, 1.0));
+        let purple = Value::color(Color::rgb(128.0, 0.0, 128.0, 1.0));
+        let computed = Value::color(Color::rgb(127.999_999_999_998_6, 0.0, 127.999_999_999_998_6, 1.0));
         assert!(purple.sass_eq(&computed));
         // Genuinely different channels are not equal.
-        assert!(!purple.sass_eq(&Value::Color(Color::rgb(255.0, 0.0, 0.0, 1.0))));
+        assert!(!purple.sass_eq(&Value::color(Color::rgb(255.0, 0.0, 0.0, 1.0))));
         // A fractional channel is not equal to its rounded neighbour.
-        let frac = Value::Color(Color::rgb(0.4, 0.0, 0.0, 1.0));
-        assert!(!frac.sass_eq(&Value::Color(Color::rgb(0.0, 0.0, 0.0, 1.0))));
-        assert!(frac.sass_eq(&Value::Color(Color::rgb(0.4, 0.0, 0.0, 1.0))));
+        let frac = Value::color(Color::rgb(0.4, 0.0, 0.0, 1.0));
+        assert!(!frac.sass_eq(&Value::color(Color::rgb(0.0, 0.0, 0.0, 1.0))));
+        assert!(frac.sass_eq(&Value::color(Color::rgb(0.4, 0.0, 0.0, 1.0))));
         // Differing alpha is not equal.
-        assert!(!purple.sass_eq(&Value::Color(Color::rgb(128.0, 0.0, 128.0, 0.5))));
+        assert!(!purple.sass_eq(&Value::color(Color::rgb(128.0, 0.0, 128.0, 0.5))));
     }
 
     /// A calculation is the one value whose serialization is recursive, so
@@ -4265,7 +4377,7 @@ mod tests {
     fn writing_a_value_in_place_matches_serializing_it_to_a_string() {
         let values = vec![
             Value::Number(Number::with_unit(12.5, "px")),
-            Value::Color(Color::rgb(51.0, 102.0, 153.0, 1.0)),
+            Value::color(Color::rgb(51.0, 102.0, 153.0, 1.0)),
             Value::Str(SassStr {
                 text: "a b".into(),
                 quoted: true,
@@ -4277,7 +4389,7 @@ mod tests {
             Value::List(List::new(
                 vec![
                     Value::Number(Number::with_unit(1.0, "px")),
-                    Value::Color(Color::rgb(0.0, 0.0, 0.0, 0.5)),
+                    Value::color(Color::rgb(0.0, 0.0, 0.0, 0.5)),
                 ],
                 ListSep::Space,
                 false,
@@ -4292,13 +4404,13 @@ mod tests {
             Value::Bool(true),
             Value::Bool(false),
             Value::Null,
-            Value::Slash(Number::unitless(0.5), "1/2".to_string()),
-            Value::Calc(CalcNode::Op {
+            Value::slash(Number::unitless(0.5), "1/2".to_string()),
+            Value::calc(CalcNode::Op {
                 op: CalcOp::Sub,
                 left: Rc::new(CalcNode::Number(Number::with_unit(100.0, "%"))),
                 right: Rc::new(CalcNode::Number(Number::with_unit(16.0, "px"))),
             }),
-            Value::Function(SassFunction {
+            Value::function(SassFunction {
                 name: "f".to_string(),
                 css: false,
                 module: None,

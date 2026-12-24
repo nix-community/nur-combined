@@ -11,6 +11,19 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+### Changed
+
+- `Value` shrinks from 64 to 40 bytes on 64-bit targets. Rare large variants
+  (`Color`, slash-division, `calc()`, first-class functions) sit behind
+  pointers, and an argument list's keyword map is shared through `Rc`, so every list
+  element, map entry, argument and variable binding is 24 bytes smaller.
+  Measured 2026-12-20 on x86-64 Linux against master: Bulma peak RSS
+  109.16 → 88.94 MiB and 183.1 → 166.9 ms/compile; a 4,194,304-element
+  `list.join` doubling 517.0 → 324.9 MiB and 255.8 → 194.3 ms/compile.
+  A 32-byte layout that also thins `Number`'s unit handle was measured and
+  not taken: it saved more RSS but slowed that same `join` case
+  (194.3 → 205.0 ms) and put an extra pointer chase on every unit read.
+
 ## [0.23.3] - 2026-12-17
 
 ### Fixed

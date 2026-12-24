@@ -71,7 +71,7 @@ fn fn_calc_name(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Resu
     let v = super::require(&["calc"], pos_args, named, 0, pos)?;
     match v {
         Value::Calc(node) => {
-            let name = match node {
+            let name = match node.as_ref() {
                 CalcNode::Func { name, .. } => name.as_str(),
                 _ => "calc",
             };
@@ -96,16 +96,13 @@ fn fn_calc_args(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Resu
     match v {
         // A function calculation (`min`/`clamp`/…) exposes its own arguments; a
         // bare `calc()` has a single argument, its expression.
-        Value::Calc(CalcNode::Func { args, .. }) => Ok(Value::List(List::new(
-            args.iter().map(calc_node_to_value).collect::<Vec<Value>>(),
-            ListSep::Comma,
-            false,
-        ))),
-        Value::Calc(node) => Ok(Value::List(List::new(
-            vec![calc_node_to_value(node)],
-            ListSep::Comma,
-            false,
-        ))),
+        Value::Calc(node) => {
+            let items = match node.as_ref() {
+                CalcNode::Func { args, .. } => args.iter().map(calc_node_to_value).collect::<Vec<_>>(),
+                other => vec![calc_node_to_value(other)],
+            };
+            Ok(Value::List(List::new(items, ListSep::Comma, false)))
+        }
         other => Err(Error::at(
             format!("$calc: {} is not a calculation.", other.to_inspect_message()),
             pos,
@@ -123,7 +120,7 @@ fn calc_node_to_value(node: &CalcNode) -> Value {
             text: s.clone().into(),
             quoted: false,
         }),
-        CalcNode::Func { .. } => Value::Calc(node.clone()),
+        CalcNode::Func { .. } => Value::calc(node.clone()),
         CalcNode::Op { .. } => Value::Str(SassStr {
             text: node.to_calc_css(false).into(),
             quoted: false,
@@ -480,7 +477,7 @@ mod tests {
         assert_eq!(call("type-of", &[n(1.0, "px")]).to_css(false), "number");
         assert_eq!(call("type-of", &[sq("hi")]).to_css(false), "string");
         assert_eq!(
-            call("type-of", &[Value::Color(Color::rgb(255.0, 0.0, 0.0, 1.0))]).to_css(false),
+            call("type-of", &[Value::color(Color::rgb(255.0, 0.0, 0.0, 1.0))]).to_css(false),
             "color"
         );
         assert_eq!(
@@ -541,10 +538,10 @@ mod tests {
             repr: Some("red".into()),
             modern: None,
         };
-        assert_eq!(call("inspect", &[Value::Color(red)]).to_css(false), "red");
+        assert_eq!(call("inspect", &[Value::color(red)]).to_css(false), "red");
         // A computed color inspects as its css form.
         assert_eq!(
-            call("inspect", &[Value::Color(Color::rgb(255.0, 0.0, 0.0, 1.0))]).to_css(false),
+            call("inspect", &[Value::color(Color::rgb(255.0, 0.0, 0.0, 1.0))]).to_css(false),
             "#ff0000"
         );
     }

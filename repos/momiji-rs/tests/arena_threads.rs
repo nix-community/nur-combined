@@ -235,3 +235,29 @@ fn host_function_may_retain_its_bytes_under_the_arena() {
         h.join().expect("thread panicked");
     }
 }
+
+/// Positional-only `$args...` calls reuse one empty keyword map allocated
+/// outside the compile arena. Successive compiles on a fresh thread must keep
+/// seeing that cache after the arena resets, and joining the thread covers
+/// teardown of the thread-local.
+#[test]
+fn empty_argument_keywords_survive_arena_reuse_and_thread_teardown() {
+    const SRC: &str = "\
+@use \"sass:meta\";
+@function f($args...) { @return meta.inspect(meta.keywords($args)); }
+a { b: f(1, 2); }
+";
+    let expected = compile(SRC, &Options::default()).expect("warm compile");
+    let thread_expected = expected.clone();
+    let handle = std::thread::spawn(move || {
+        for _ in 0..20 {
+            let out = compile(SRC, &Options::default()).expect("rest-args compile");
+            assert_eq!(
+                out, thread_expected,
+                "empty keyword cache diverged after arena reuse"
+            );
+        }
+    });
+    handle.join().expect("rest-args thread panicked");
+    assert_eq!(compile(SRC, &Options::default()).expect("main compile"), expected);
+}

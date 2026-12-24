@@ -24,7 +24,7 @@ fn write_into(out: &mut String, e: &Expr) {
             out.push_str(&Value::Number(Number::with_unit(*v, unit)).to_css(false));
         }
         // A colour keeps the spelling it was authored with (`#ABCDEF`, `red`).
-        Expr::Color(c) => out.push_str(&Value::Color((**c).clone()).to_css(false)),
+        Expr::Color(c) => out.push_str(&c.to_css(false)),
         Expr::QuotedString(pieces) => write_quoted(out, pieces),
         Expr::Ident(pieces) => write_template(out, pieces),
         Expr::Bool(b) => out.push_str(if *b { "true" } else { "false" }),

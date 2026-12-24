@@ -34,7 +34,7 @@ pub(super) fn fn_rgb(
                 return Ok(special_call(name, &[&r, &g, &b, alpha]));
             }
             let a = alpha_value(alpha, Some("alpha"), pos)?;
-            return Ok(Value::Color(computed(c.r, c.g, c.b, a)));
+            return Ok(Value::color(computed(c.r, c.g, c.b, a)));
         }
         // The `$color` must be a real color. dart's legacy `rgb($color,
         // $alpha)` overload only short-circuits to a verbatim passthrough when
@@ -89,7 +89,7 @@ pub(super) fn fn_rgb(
     if as_int(r) && as_int(g) && as_int(b) {
         c.repr = Some(rgb_repr(r, g, b, a).into());
     }
-    Ok(Value::Color(c))
+    Ok(Value::color(c))
 }
 
 /// A whole number as a unitless [`Number`] (for re-serializing a color's
@@ -153,7 +153,7 @@ fn rgb_channel(v: &Value, pos: Pos) -> Result<f64, Error> {
     // A finite slash-division's quotient goes through the same unit handling
     // as a literal number, so `50%/2` is 25% of 255 — not the raw 25.
     if let Value::Slash(num, _) = v {
-        return channel(&Value::Number(num.clone()), pos);
+        return channel(&Value::Number((**num).clone()), pos);
     }
     channel(v, pos)
 }
@@ -609,7 +609,7 @@ fn slash_channel_token(s: &str) -> Option<Value> {
     let left = slash_channel_token(s[..idx].trim())?;
     let right = numeric_token(s[idx + 1..].trim())?;
     let (a, b) = (channel_unit_number(&left)?, channel_unit_number(&right)?);
-    Some(Value::Slash(a.div(b), s.to_string()))
+    Some(Value::slash(a.div(b), s.to_string()))
 }
 
 /// Find the byte index of the (single) top-level `/` in an unquoted channel
@@ -644,7 +644,7 @@ fn channel_token(s: &str) -> Value {
         }
     }
     if let Some(inner) = degenerate_calc_str(s) {
-        return Value::Calc(CalcNode::Str(inner));
+        return Value::calc(CalcNode::Str(inner));
     }
     Value::Str(crate::value::SassStr {
         text: s.to_string().into(),
@@ -807,7 +807,7 @@ pub(super) fn fn_hsl(
         channels: [Some(h_norm), Some(s_pct), Some(l_pct)],
         alpha: Some(a),
     }));
-    Ok(Value::Color(c))
+    Ok(Value::color(c))
 }
 
 /// Read an hsl hue value in degrees, converting `rad`/`grad`/`turn` units
@@ -817,12 +817,15 @@ fn hsl_hue(v: &Value, pos: Pos) -> Result<f64, Error> {
     match v {
         // A slash-division carries its quotient AND its unit, so `1turn/2` is
         // half a turn — 180deg — not 0.5.
-        Value::Number(num) | Value::Slash(num, _) => Ok(match num.unit() {
-            "rad" => num.value.to_degrees(),
-            "grad" => num.value * 360.0 / 400.0,
-            "turn" => num.value * 360.0,
-            _ => num.value,
-        }),
+        v @ (Value::Number(_) | Value::Slash(..)) => {
+            let num = v.numeric_part();
+            Ok(match num.unit() {
+                "rad" => num.value.to_degrees(),
+                "grad" => num.value * 360.0 / 400.0,
+                "turn" => num.value * 360.0,
+                _ => num.value,
+            })
+        }
         // No `$param:` prefix, because nothing is known to reach this arm:
         // `validate_numeric` runs first and rejects a non-numeric channel with
         // dart's own `Expected <channel> channel to be a number, was …`. 13
@@ -855,7 +858,7 @@ fn fold_degenerate(v: &Value) -> Value {
         if let Some(c) = degenerate_const(node) {
             return Value::Number(Number::unitless(c));
         }
-        if let CalcNode::Number(n) = node {
+        if let CalcNode::Number(n) = node.as_ref() {
             if !n.value.is_finite() {
                 return Value::Number(n.clone());
             }
@@ -900,7 +903,7 @@ fn hsl_degenerate(channels: &Channels, pos: Pos) -> Result<Value, Error> {
         channels: [Some(h), Some(s), Some(l)],
         alpha: Some(a),
     }));
-    Ok(Value::Color(c))
+    Ok(Value::color(c))
 }
 
 /// The stored value of a saturation/lightness channel of a degenerate hsl()
@@ -1066,7 +1069,7 @@ fn hwb_channels(
             channels: [h, w, bl],
             alpha: modern_alpha(alpha.as_ref()),
         };
-        return Ok(Value::Color(make_modern(mc)));
+        return Ok(Value::color(make_modern(mc)));
     }
     let h = hsl_hue(&comps[0], pos)?;
     let mut w_pct = channel_value(&comps[1], Some("whiteness"), pos)?;
@@ -1108,7 +1111,7 @@ fn hwb_channels(
         channels: [Some(h_norm), Some(w_pct), Some(b_pct)],
         alpha: Some(a),
     }));
-    Ok(Value::Color(out))
+    Ok(Value::color(out))
 }
 
 /// `sass:color` members without a global alias. The global `hwb()` is
@@ -1351,7 +1354,7 @@ pub(super) fn fn_lab_family(
         channels: [l, c1, c2],
         alpha: modern_alpha(alpha.as_ref()),
     };
-    Ok(Value::Color(make_modern(mc)))
+    Ok(Value::color(make_modern(mc)))
 }
 
 /// The channel names a `color()` space reports in its per-channel
@@ -1540,7 +1543,7 @@ pub(super) fn fn_color(pos_args: &[Value], named: &[(String, Value)], pos: Pos) 
         channels: ch,
         alpha: modern_alpha(alpha.as_ref()),
     };
-    Ok(Value::Color(make_modern(mc)))
+    Ok(Value::color(make_modern(mc)))
 }
 
 pub(super) fn fn_mix(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Result<Value, Error> {
@@ -1577,7 +1580,7 @@ pub(super) fn fn_mix(pos_args: &[Value], named: &[(String, Value)], pos: Pos) ->
     // requires both colors to be legacy).
     if let Some(method) = arg(&params, pos_args, named, 3) {
         let (space, hue_method) = validate_mix_method(method, pos)?;
-        return Ok(Value::Color(interpolate_mix(&c1, &c2, weight, space, hue_method)));
+        return Ok(Value::color(interpolate_mix(&c1, &c2, weight, space, hue_method)));
     }
     for (i, c) in [&c1, &c2].iter().enumerate() {
         if !color_space_of(c).is_legacy() {
@@ -1609,7 +1612,7 @@ pub(super) fn fn_mix(pos_args: &[Value], named: &[(String, Value)], pos: Pos) ->
     let g = c1.g * w1 + c2.g * w2;
     let b = c1.b * w1 + c2.b * w2;
     let alpha = a1 * p + a2 * (1.0 - p);
-    Ok(Value::Color(computed(r, g, b, alpha)))
+    Ok(Value::color(computed(r, g, b, alpha)))
 }
 
 /// The color-interpolation spaces dart-sass accepts for `mix()`'s `$method`,
@@ -1753,7 +1756,7 @@ pub(super) fn fn_adjust_lightness(
     };
     // dart shifts the hsl LIGHTNESS and returns the color in its own space,
     // so an `hsl()` input stays `hsl` rather than collapsing to a hex.
-    Ok(Value::Color(legacy_hsl_adjust(&c, |ch| {
+    Ok(Value::color(legacy_hsl_adjust(&c, |ch| {
         ch[2] = (ch[2] + sign * amount).clamp(0.0, 100.0);
     })))
 }
@@ -1965,5 +1968,5 @@ fn legacy_none_color(channels: &Channels, space: ColorSpace, pos: Pos) -> Result
         channels: ch,
         alpha: modern_alpha(channels.alpha.as_ref()),
     };
-    Ok(Some(Value::Color(make_modern(mc))))
+    Ok(Some(Value::color(make_modern(mc))))
 }

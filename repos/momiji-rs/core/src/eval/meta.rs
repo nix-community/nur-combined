@@ -320,9 +320,17 @@ impl<'a> Evaluator<'a> {
             .or_else(|| named.iter().find(|(n, _)| n == "args").map(|(_, v)| v))
             .ok_or_else(|| Error::at("Missing argument $args.".to_string(), pos))?;
         match v {
-            Value::List(l) if l.keywords.is_some() => {
-                Ok(Value::Map(Map::new(l.keywords.clone().unwrap_or_default())))
-            }
+            // A fresh map, not a share of the argument list's storage.
+            // `sass_eq` treats two maps with the same `Rc` as equal without
+            // walking their values, which is what makes a NaN map equal to
+            // itself. Two `meta.keywords` results are distinct maps: dart-sass
+            // 1.104.1 answers `false` for
+            // `meta.keywords($args) == meta.keywords($args)` when a keyword is
+            // `math.div(0, 0)` (measured 2026-12-20). Sharing the `Rc` made
+            // that comparison `true`.
+            Value::List(l) if l.keywords.is_some() => Ok(Value::Map(Map::new(
+                l.keywords.as_deref().cloned().unwrap_or_default(),
+            ))),
             other => Err(Error::at(
                 format!("$args: {} is not an argument list.", other.to_inspect_message()),
                 pos,
@@ -398,7 +406,7 @@ impl<'a> Evaluator<'a> {
             }
         }
         if css {
-            return Ok(Value::Function(SassFunction {
+            return Ok(Value::function(SassFunction {
                 name,
                 css: true,
                 module: None,
@@ -406,7 +414,7 @@ impl<'a> Evaluator<'a> {
             }));
         }
         match self.resolve_function_name(&name, pos)? {
-            Some(f) => Ok(Value::Function(f)),
+            Some(f) => Ok(Value::function(f)),
             None => Err(Error::at(
                 format!("Function not found: {}", crate::value::serialize_quoted(&name)),
                 pos,
@@ -582,7 +590,7 @@ impl<'a> Evaluator<'a> {
                 ));
             }
             if let Some(f) = module.function(name) {
-                return Ok(Value::Function(SassFunction {
+                return Ok(Value::function(SassFunction {
                     name: name.to_string(),
                     css: false,
                     module: None,
@@ -596,7 +604,7 @@ impl<'a> Evaluator<'a> {
             // `get-function("get")`).
             if let Some((owner, bare)) = resolve_forwarded_builtin(module, name) {
                 if let Some(owner) = crate::value::BuiltinModule::from_name(&owner) {
-                    return Ok(Value::Function(SassFunction {
+                    return Ok(Value::function(SassFunction {
                         name: bare,
                         css: false,
                         module: Some(owner),
@@ -616,7 +624,7 @@ impl<'a> Evaluator<'a> {
                 // module (`color.scale` is not the global `scale-color`, and
                 // dart neither prints nor compares them as the same function).
                 let module = crate::value::BuiltinModule::from_name(builtin);
-                return Ok(Value::Function(SassFunction {
+                return Ok(Value::function(SassFunction {
                     name: name.replace('_', "-"),
                     css: false,
                     module,
@@ -1007,7 +1015,7 @@ impl<'a> Evaluator<'a> {
                             quoted: true,
                         });
                         let val = match kind {
-                            MemberKind::Function => Value::Function(SassFunction {
+                            MemberKind::Function => Value::function(SassFunction {
                                 name: name.to_string(),
                                 css: false,
                                 module: owner,
@@ -1057,7 +1065,7 @@ impl<'a> Evaluator<'a> {
                 });
                 let val = match kind {
                     MemberKind::Variable => module.var(&name).unwrap_or(Value::Null),
-                    MemberKind::Function => Value::Function(SassFunction {
+                    MemberKind::Function => Value::function(SassFunction {
                         name: name.clone(),
                         css: false,
                         module: None,

@@ -28,7 +28,7 @@ pub(crate) fn eval_div(l: Value, r: Value, slash: bool, pos: Pos) -> Result<Valu
     if slash {
         if let (Value::Number(a), Value::Number(b)) = (l.clone().without_slash(), r.clone().without_slash()) {
             let repr = format!("{}/{}", slash_repr(&l), slash_repr(&r));
-            return Ok(Value::Slash(a.div(&b), repr));
+            return Ok(Value::slash(a.div(&b), repr));
         }
     }
     match (l.clone().without_slash(), r.clone().without_slash()) {

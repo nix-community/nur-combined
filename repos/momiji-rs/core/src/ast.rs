@@ -813,7 +813,7 @@ pub(crate) enum Expr {
     Number(f64, Rc<str>),
     /// Color literal (hex or named), parsed eagerly. Boxed so the 56-byte
     /// [`Color`] does not inflate every `Expr`.
-    Color(Box<Color>),
+    Color(Rc<Color>),
     /// Quoted string, possibly with interpolation.
     QuotedString(Template),
     /// Unquoted identifier/string, possibly with interpolation

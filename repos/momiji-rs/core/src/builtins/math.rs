@@ -262,9 +262,11 @@ fn is_quoted_str(v: &Value) -> bool {
 fn round_operand(v: &Value, pos: Pos) -> Result<Option<Number>, Error> {
     match v {
         Value::Number(n) => Ok(Some(n.clone())),
-        Value::Calc(crate::value::CalcNode::Number(n)) => Ok(Some(n.clone())),
+        Value::Calc(node) => match node.as_ref() {
+            crate::value::CalcNode::Number(n) => Ok(Some(n.clone())),
+            _ => Ok(None),
+        },
         Value::Str(s) if !s.quoted => Ok(const_number(&s.text)),
-        Value::Calc(_) => Ok(None),
         Value::Str(s) => Err(Error::at(
             format!("Value \"{}\" can't be used in a calculation.", s.text),
             pos,
@@ -483,7 +485,7 @@ fn preserved_round_nums(strategy: RoundStrategy, number: &Number, step: &Number,
     }
     args.push(CalcNode::Number(number.clone()));
     args.push(CalcNode::Number(step.clone()));
-    Value::Calc(CalcNode::Func {
+    Value::calc(CalcNode::Func {
         name: "round".to_string(),
         args: args.into(),
     })
@@ -1236,7 +1238,7 @@ fn num_value(n: Number) -> Value {
     if n.value.is_finite() {
         Value::Number(n)
     } else {
-        Value::Calc(crate::value::CalcNode::Number(n))
+        Value::calc(crate::value::CalcNode::Number(n))
     }
 }
 
@@ -1281,7 +1283,7 @@ fn incompatible(a: &Number, b: &Number, pos: Pos) -> Error {
 /// kind: a number stays a number node, a nested calculation is inlined, and any
 /// other operand is its verbatim serialization.
 fn preserved_call(name: &str, args: &[Value]) -> Value {
-    Value::Calc(CalcNode::Func {
+    Value::calc(CalcNode::Func {
         name: name.to_string(),
         args: args.iter().map(value_to_calc_node).collect(),
     })
@@ -1290,7 +1292,7 @@ fn preserved_call(name: &str, args: &[Value]) -> Value {
 fn value_to_calc_node(v: &Value) -> CalcNode {
     match v {
         Value::Number(n) => CalcNode::Number(n.clone()),
-        Value::Calc(node) => node.clone(),
+        Value::Calc(node) => (**node).clone(),
         other => CalcNode::Str(other.to_css(false)),
     }
 }

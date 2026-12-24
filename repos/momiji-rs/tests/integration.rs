@@ -116,6 +116,32 @@ $m: (a: (b: null), c: 2);
     assert_eq!(css(source), expected);
 }
 
+/// Two `meta.keywords` results are distinct maps. A NaN keyword makes them
+/// unequal, while each result still equals itself. Captured from dart-sass
+/// 1.104.1 on 2026-12-20. Sharing the argument list's keyword storage made
+/// the two results pointer-equal, and `sass_eq` then skipped the NaN walk.
+#[test]
+fn meta_keywords_results_keep_nan_equality() {
+    let source = r#"@use "sass:meta";
+@use "sass:math";
+@use "sass:map";
+@function f($args...) {
+  $k1: meta.keywords($args);
+  $k2: meta.keywords($args);
+  @return ($k1 == $k2, $k1 == $k1, meta.inspect($k1));
+}
+@function g($args...) {
+  $k: meta.keywords($args);
+  @return (meta.inspect($k), meta.inspect(map.set($k, x, 2)), meta.inspect(meta.keywords($args)));
+}
+a { b: f($x: math.div(0, 0)); }
+c { d: f($x: 1); }
+e { f: g($x: 1); }
+"#;
+    let expected = "a {\n  b: false, true, (x: calc(NaN));\n}\n\nc {\n  d: true, true, (x: 1);\n}\n\ne {\n  f: (x: 1), (x: 2), (x: 1);\n}\n";
+    assert_eq!(css(source), expected);
+}
+
 /// An in-memory importer for `@import` tests.
 struct MemImporter(HashMap<String, String>);
 

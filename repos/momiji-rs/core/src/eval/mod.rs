@@ -4959,7 +4959,7 @@ fn is_complete_calculation(s: &str) -> bool {
 fn value_to_calc_node(v: Value) -> CalcNode {
     match v.without_slash() {
         Value::Number(n) => CalcNode::Number(n),
-        Value::Calc(node) => node,
+        Value::Calc(node) => (*node).clone(),
         other => CalcNode::Str(other.to_css(false)),
     }
 }
@@ -10638,7 +10638,7 @@ mod tests {
         let admitted = vec![
             Value::Number(Number::unitless(1.0)),
             Value::Number(Number::with_unit(10.0, "%")),
-            Value::Color(crate::value::Color::rgb(171.0, 205.0, 239.0, 1.0)),
+            Value::color(crate::value::Color::rgb(171.0, 205.0, 239.0, 1.0)),
         ];
         for v in &admitted {
             assert!(Evaluator::probe_arg_memoizable(v), "should be memoizable: {v:?}");
@@ -10660,9 +10660,9 @@ mod tests {
             Value::Map(Map::new(Vec::new())),
             Value::Bool(true),
             Value::Null,
-            Value::Slash(Number::unitless(1.0), "1/2".to_string()),
-            Value::Calc(CalcNode::Str("var(--x)".to_string())),
-            Value::Function(SassFunction {
+            Value::slash(Number::unitless(1.0), "1/2".to_string()),
+            Value::calc(CalcNode::Str("var(--x)".to_string())),
+            Value::function(SassFunction {
                 name: "f".to_string(),
                 css: false,
                 module: None,

@@ -784,7 +784,7 @@ pub(super) fn type_error(v: &Value, pname: Option<&str>, want: &str, pos: Pos) -
 /// Extract a color value.
 pub(super) fn as_color(v: &Value, pname: Option<&str>, pos: Pos) -> Result<Color, Error> {
     match v {
-        Value::Color(c) => Ok(c.clone()),
+        Value::Color(c) => Ok((**c).clone()),
         other => Err(type_error(other, pname, "color", pos)),
     }
 }
@@ -2261,7 +2261,7 @@ mod tests {
                 quoted: true,
             })
         };
-        let color = || Value::Color(Color::rgb(10.0, 20.0, 30.0, 1.0));
+        let color = || Value::color(Color::rgb(10.0, 20.0, 30.0, 1.0));
         let list = || Value::List(List::new(vec![num(), num()], ListSep::Space, false));
         let map = || Value::Map(Map::new(vec![(s("a"), num())]));
         type Args = (Vec<Value>, Vec<(String, Value)>);

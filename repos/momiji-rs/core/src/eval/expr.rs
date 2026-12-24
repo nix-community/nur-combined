@@ -212,7 +212,7 @@ impl<'a> Evaluator<'a> {
         crate::stack::check()?;
         match expr {
             Expr::Number(v, unit) => Ok(Value::Number(Number::with_shared_unit(*v, unit))),
-            Expr::Color(c) => Ok(Value::Color((**c).clone())),
+            Expr::Color(c) => Ok(Value::Color(Rc::clone(c))),
             Expr::Bool(b) => Ok(Value::Bool(*b)),
             Expr::Null => Ok(Value::Null),
             Expr::Parent => Ok(self.parent_selector_value()),
@@ -426,7 +426,7 @@ impl<'a> Evaluator<'a> {
                 // unsimplified: the `calc()` wrapper is always preserved (even
                 // around a single number), matching dart-sass `simplify: false`.
                 if self.in_supports_declaration {
-                    return Ok(Value::Calc(node));
+                    return Ok(Value::calc(node));
                 }
                 // A calculation that reduces to a single finite number unwraps
                 // to it; a non-finite result (infinity/NaN) stays a
@@ -451,7 +451,7 @@ impl<'a> Evaluator<'a> {
                         text: std::mem::take(s).into(),
                         quoted: false,
                     })),
-                    _ => Ok(Value::Calc(node)),
+                    _ => Ok(Value::calc(node)),
                 }
             }
             // An interpolated-name call is a *plain CSS* function (dart-sass
@@ -707,7 +707,7 @@ impl<'a> Evaluator<'a> {
                         if !nodes.iter().enumerate().all(|(i, n)| simplified(i, n)) {
                             // A preserved round is a first-class Calculation
                             // (`meta.calc-name`/`calc-args` see it).
-                            return Ok(Value::Calc(CalcNode::Func {
+                            return Ok(Value::calc(CalcNode::Func {
                                 name: "round".to_string(),
                                 args: nodes.into(),
                             }));
@@ -736,7 +736,7 @@ impl<'a> Evaluator<'a> {
                         if !nodes.iter().all(|n| matches!(n, CalcNode::Number(_))) {
                             // A preserved min/max is a first-class Calculation
                             // (`meta.calc-name`/`calc-args` see it).
-                            return Ok(Value::Calc(CalcNode::Func {
+                            return Ok(Value::calc(CalcNode::Func {
                                 name: name.to_ascii_lowercase(),
                                 args: nodes.into(),
                             }));

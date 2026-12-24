@@ -202,7 +202,7 @@ pub(crate) fn bind_host_args(
             items: remaining.into(),
             sep: rest_sep,
             bracketed: false,
-            keywords: Some(kw),
+            keywords: List::argument_keywords(kw),
         }));
     } else if pos_iter.next().is_some() {
         return Err(format!("{fn_name} was passed too many arguments."));
@@ -530,7 +530,7 @@ fn serialize_value(out: &mut Vec<u8>, v: &Value) -> Result<(), String> {
                 Some(kw) => {
                     out.push(1);
                     put_u32(out, kw.len());
-                    for (k, val) in kw {
+                    for (k, val) in kw.as_ref() {
                         serialize_value(out, k)?;
                         serialize_value(out, val)?;
                     }
@@ -789,7 +789,7 @@ fn read_value(r: &mut Reader<'_>) -> Result<Value, String> {
                 items: items.into(),
                 sep,
                 bracketed,
-                keywords,
+                keywords: keywords.and_then(List::argument_keywords),
             })
         }
         TAG_MAP => {
@@ -812,7 +812,7 @@ fn read_value(r: &mut Reader<'_>) -> Result<Value, String> {
             if space == ColorSpace::Rgb {
                 // The legacy sRGB space: reconstruct a plain legacy color so it
                 // serializes via the legacy (hex / rgb()) path, like dart-sass.
-                Value::Color(Color::rgb(
+                Value::color(Color::rgb(
                     channels[0].unwrap_or(0.0),
                     channels[1].unwrap_or(0.0),
                     channels[2].unwrap_or(0.0),
@@ -824,10 +824,10 @@ fn read_value(r: &mut Reader<'_>) -> Result<Value, String> {
                     channels,
                     alpha,
                 };
-                Value::Color(make_modern_in(mc, space))
+                Value::color(make_modern_in(mc, space))
             }
         }
-        TAG_CALC => Value::Calc(read_calc_node(r)?),
+        TAG_CALC => Value::calc(read_calc_node(r)?),
         // Opaque handles: look the original Value back up in the per-dispatch table.
         TAG_FUNCTION | TAG_MIXIN => get_handle(r.u32()?)?,
         other => {
@@ -1053,7 +1053,7 @@ mod tests {
                 channels: [Some(0.5), Some(0.2), Some(180.0)],
                 alpha: Some(1.0),
             };
-            serialize_one(&Value::Color(super::make_modern_in(mc, ColorSpace::Oklch)))
+            serialize_one(&Value::color(super::make_modern_in(mc, ColorSpace::Oklch)))
         });
         let o3 = Options::default().with_function("mkcolor()", mk);
         let css3 = compile(".a { color: mkcolor(); }", &o3).unwrap();

@@ -115,7 +115,7 @@ impl<'a> Evaluator<'a> {
                 .map(|n| match n {
                     CalcNode::Number(ref num) => Value::Number(num.clone()),
                     // Unreachable: guarded by the `all` check above.
-                    other => Value::Calc(other),
+                    other => Value::calc(other),
                 })
                 .collect();
             return crate::builtins::call("clamp", &values, &[], pos);

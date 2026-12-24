@@ -462,7 +462,7 @@ fn fn_adjust_hue(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Res
     let c = as_color(require(&params, pos_args, named, 0, pos)?, Some(params[0]), pos)?;
     require_legacy_color(&c, "adjust-hue", pos)?;
     let degrees = angle_degrees(require(&params, pos_args, named, 1, pos)?, params[1], pos)?;
-    Ok(Value::Color(rotate_hue(&c, degrees)))
+    Ok(Value::color(rotate_hue(&c, degrees)))
 }
 
 /// Extract a hue angle in degrees from a number, converting the common CSS
@@ -596,7 +596,7 @@ fn fn_invert(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Option<
                 }
             };
             // An explicit `$space` enables the powerless-channel missing check.
-            return Ok(Value::Color(super::color::invert_in_space(
+            return Ok(Value::color(super::color::invert_in_space(
                 &c,
                 space,
                 w,
@@ -606,7 +606,7 @@ fn fn_invert(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Option<
         }
         // Legacy color, no `$space`: invert in rgb (which still rejects a missing
         // rgb channel, but has no powerless channels).
-        Ok(Value::Color(super::color::invert_in_space(
+        Ok(Value::color(super::color::invert_in_space(
             &c,
             ColorSpace::Rgb,
             w,
@@ -637,7 +637,7 @@ fn fn_grayscale(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Opti
         // saturation to 0.
         let is_legacy = c.modern.as_ref().map(|m| m.space.is_legacy()).unwrap_or(true);
         if !is_legacy {
-            return Ok(Value::Color(super::color::grayscale_modern(&c)));
+            return Ok(Value::color(super::color::grayscale_modern(&c)));
         }
         // Legacy grayscale is `change($saturation: 0)` in HSL: a same-space
         // hsl input keeps its hue and missing channels; an rgb/hwb input
@@ -692,7 +692,7 @@ fn fn_saturate_two(
     require_legacy_color(&c, name, pos)?;
     let amount = require(&params, pos_args, named, 1, pos)?;
     let amount = bounded(amount, 0.0, 100.0, true, pos)?;
-    Ok(Value::Color(legacy_hsl_adjust(&c, |ch| {
+    Ok(Value::color(legacy_hsl_adjust(&c, |ch| {
         ch[1] = (ch[1] + sign * amount).clamp(0.0, 100.0);
     })))
 }
@@ -703,7 +703,8 @@ fn fn_saturate_two(
 /// spelling, not the first numerator.
 fn weight_unit(v: &Value) -> String {
     match v {
-        Value::Number(n) | Value::Slash(n, _) => n.unit_string(),
+        Value::Number(n) => n.unit_string(),
+        Value::Slash(n, _) => n.unit_string(),
         _ => String::new(),
     }
 }
@@ -768,7 +769,7 @@ fn fn_fade(
     require_legacy_color(&c, name, pos)?;
     let amount = require(&params, pos_args, named, 1, pos)?;
     let amount = bounded(amount, 0.0, 1.0, false, pos)?;
-    Ok(Value::Color(legacy_alpha_adjust(&c, |a| {
+    Ok(Value::color(legacy_alpha_adjust(&c, |a| {
         clamp01(a + sign * amount)
     })))
 }
@@ -1070,14 +1071,14 @@ fn fn_scale_color(pos_args: &[Value], named: &[(String, Value)], pos: Pos) -> Re
                 // so a MISSING alpha is unsupported here exactly as it is on the
                 // common path — this shortcut must not read it as opaque.
                 if out.alpha.is_none() {
-                    return Err(missing_channel_err("alpha", &Value::Color(c.clone()), pos));
+                    return Err(missing_channel_err("alpha", &Value::color(c.clone()), pos));
                 }
                 let factor = scale_factor("alpha", v, pos)?;
                 let a = out.alpha.unwrap_or(1.0);
                 out.alpha = Some(scale_toward(a, factor, 1.0));
             }
             let space = out.space;
-            return Ok(Value::Color(super::color::make_modern_in(out, space)));
+            return Ok(Value::color(super::color::make_modern_in(out, space)));
         }
     }
     // Run the modern scale path (like adjust/change above): it operates on
@@ -1141,7 +1142,7 @@ mod tests {
 
     fn col(s: &str) -> Value {
         let digits = s.strip_prefix('#').unwrap_or(s);
-        Value::Color(Color::from_hex(digits).expect("valid hex"))
+        Value::color(Color::from_hex(digits).expect("valid hex"))
     }
 
     fn n(v: f64, unit: &str) -> Value {
@@ -1187,7 +1188,7 @@ mod tests {
 
     #[test]
     fn alpha_shifts() {
-        let rgba = Value::Color(Color::rgb(0.0, 51.0, 102.0, 0.7));
+        let rgba = Value::color(Color::rgb(0.0, 51.0, 102.0, 0.7));
         assert_eq!(
             css("opacify", &[rgba.clone(), n(0.2, "")]),
             "rgba(0, 51, 102, 0.9)"

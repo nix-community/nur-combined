@@ -1254,7 +1254,7 @@ impl Parser {
         let continues = matches!(self.sc.peek(), Some(c) if is_ident_char(c) || c == '\\');
         if !continues {
             if let Some(c) = Color::from_hex(&hex) {
-                return Ok(Expr::Color(Box::new(c)));
+                return Ok(Expr::Color(Rc::new(c)));
             }
         }
         let mut ident = hex;
@@ -1319,7 +1319,7 @@ impl Parser {
         // The staged read only ever accumulates 3/4/6/8 digits, so `from_hex`
         // always succeeds; the error arm is unreachable defence (no panic).
         match Color::from_hex(hex) {
-            Some(c) => Ok(Expr::Color(Box::new(c))),
+            Some(c) => Ok(Expr::Color(Rc::new(c))),
             None => Err(Error::at("Expected hex digit.", self.sc.position())),
         }
     }
@@ -1476,7 +1476,7 @@ impl Parser {
                 _ => {}
             }
             if let Some(color) = named_color(name) {
-                return Expr::Color(Box::new(color));
+                return Expr::Color(Rc::new(color));
             }
         }
         Expr::Ident(Template::lit(name))

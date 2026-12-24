@@ -186,7 +186,7 @@ mod tests {
         // Arguments every adjuster can read: a colour and an amount. The channel
         // getters ignore them.
         let args = [
-            Value::Color(Color::rgb(171.0, 205.0, 239.0, 1.0)),
+            Value::color(Color::rgb(171.0, 205.0, 239.0, 1.0)),
             Value::Number(Number::with_unit(10.0, "%")),
         ];
         let mut gated = Vec::new();
@@ -236,7 +236,7 @@ mod tests {
         assert!(deprecates("lighten"));
         assert!(suggestions("lighten", &[], &[]).is_none());
         // A colour with no amount is the same shape: admitted, then declined.
-        let color = [Value::Color(Color::rgb(1.0, 2.0, 3.0, 1.0))];
+        let color = [Value::color(Color::rgb(1.0, 2.0, 3.0, 1.0))];
         assert!(suggestions("lighten", &color, &[]).is_none());
         // A channel getter needs no arguments at all, so it never declines.
         assert!(deprecates("red"));

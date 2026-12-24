@@ -232,6 +232,7 @@ impl<'a> Evaluator<'a> {
                         // An argument-list splat (`$args...`) also forwards its
                         // captured keyword arguments as named arguments.
                         if let Some(kw) = l.keywords.take() {
+                            let kw = Rc::try_unwrap(kw).unwrap_or_else(|rc| (*rc).clone());
                             for (k, val) in kw {
                                 if let Value::Str(s) = k {
                                     push_named(
@@ -388,7 +389,7 @@ impl<'a> Evaluator<'a> {
                         items: remaining,
                         sep: rest_sep,
                         bracketed: false,
-                        keywords: Some(kw),
+                        keywords: List::argument_keywords(kw),
                     }),
                 );
             }
@@ -1087,7 +1088,7 @@ impl<'a> Evaluator<'a> {
                 match self.eval_expr(&a.value)? {
                     Value::List(l) => {
                         if let Some(kw) = &l.keywords {
-                            for (k, v) in kw {
+                            for (k, v) in kw.as_ref() {
                                 if let Value::Str(s) = k {
                                     match slot_index(&s.text) {
                                         Some(i) => named[i] = Some(IfArg::Eager(v.clone())),
