@@ -178,14 +178,14 @@ let
 in
 python3.pkgs.buildPythonApplication rec {
   pname = "ghost-downloader-3";
-  version = "4.6.6";
+  version = "4.7.0";
   format = "other";
 
   src = fetchFromGitHub {
     owner = "XiaoYouChR";
     repo = "Ghost-Downloader-3";
     rev = "v${version}";
-    hash = "sha256-OxS1NTXsVqQ7f28uDrChLOo21/WoJOykBgXoOjXUiA4=";
+    hash = "sha256-uBW9TDz6KZJU6qprrn/A74i9hXAn2cXm0NEoedi37Dw=";
   };
 
   nativeBuildInputs = [ qt6.wrapQtAppsHook ];
