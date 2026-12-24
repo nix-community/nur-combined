@@ -17,11 +17,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "magpie";
-  version = "0.1.7134";
+  version = "0.1.7334";
 
   src = fetchurl {
     url = "https://github.com/yetone/magpie-releases/releases/download/v${finalAttrs.version}/magpie-linux-amd64";
-    hash = "sha256-fNZfTvJHjIiFcSFAfQOujc72jpVy9nygUlgS4/F+Ze4=";
+    hash = "sha256-79zGWNiU6L0FrpVnzvBnpOw5+wxWGXRWemWWAtpLUEA=";
   };
 
   icon = fetchurl {
