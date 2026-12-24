@@ -1,5 +1,5 @@
 {
-  version = "0.1.0-beta.7";
-  hash = "sha256-nz0iSo3OOPfhUcYUB6tu3bPHoYJ18T6zdDMCsaEgxmw=";
-  noDoonaHash = "sha256-cSDkUs/W35+zWs7R8qgz6ZdYsIrE7hrYdoYJHeNYc8U=";
+  version = "0.1.0-beta.8";
+  hash = "sha256-INeFp4bV3e9S/u0bRlzqfwvJy7xfXWUEM+UHjLwal50=";
+  noDoonaHash = "sha256-j/y4e4pkB79bGDmVtUwgbqUCRWDq8NOmJ8PlsTu9G6s=";
 }

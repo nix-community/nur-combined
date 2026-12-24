@@ -1,8 +1,8 @@
 {
   "artcraft-launcher": {
-    "hash": "sha256-UCA4Spxe6D3MVukH5YuCMzWJ9XG/Fasi7yU6imtNadU=",
-    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.21.1/artcraft-launcher-0.21.1-linux-aarch64.tar.gz",
-    "version": "0.21.1"
+    "hash": "sha256-+Fvgy/AwpnRSqd6QI6BjRAxXzLyNDAB2Y/gI70jD59E=",
+    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.21.2/artcraft-launcher-0.21.2-linux-aarch64.tar.gz",
+    "version": "0.21.2"
   },
   "cadcraft": {
     "hash": "sha256-x21aXgFRpL7aH8hGTVTekmkopSQeuCSi89BhzhFAuvk=",
@@ -65,8 +65,8 @@
     "version": "0.27.0"
   },
   "wordcraft": {
-    "hash": "sha256-zMX+ewtwXBPderE28WpiaJ9Yp6u9hfP5jalzVIizsL4=",
-    "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.tar.gz",
-    "version": "0.21.0"
+    "hash": "sha256-3UiJubL+7qZRUxnTjBpRNwMKX6dY5c18n+0AP+1zU9o=",
+    "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.tar.gz",
+    "version": "0.22.0"
   }
 }
