@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.2.1",
+  "version": "0.3.0",
   "asset": {
     "file": "Skykeep_{version}_amd64.AppImage",
-    "hash": "sha256-3PmBUn6jWxoGBdvVVUJt3gzyMnfy3oDiXeZUkn96IEs="
+    "hash": "sha256-CXZ4AJ881DvMyCaP5C3+U7+3ulmICnWXGNE5iX43lEk="
   }
 }

@@ -6,15 +6,15 @@
     "skip_prerelease": false,
     "tag_prefix": "v"
   },
-  "version": "1.0.0-nightly.20261223.142",
+  "version": "1.0.0-nightly.20261224.143",
   "platforms": {
     "x86_64-linux": {
       "file": "serein-v{version}-Linux-X64.AppImage",
-      "hash": "sha256-w/gZaAHLeVxKYcqNcq63+uXOmu/hDtENWrrryot4ACU="
+      "hash": "sha256-2j2iho8kf/Lu7BOx+MU9AE1BQvvI+dGut2RGOdALU+M="
     },
     "aarch64-darwin": {
       "file": "serein-v{version}-macOS-ARM64.zip",
-      "hash": "sha256-9/iz6lEZ84DcnIlFcnlgTt1UAu/Lt2+1o3y9W3HkdBY="
+      "hash": "sha256-lb9XiYj4cLUzQ+vrbvOjuAo+Aoeei8onWAeLg1ES9ug="
     }
   }
 }
