@@ -286,9 +286,67 @@ in
               reachesImage = initrd custom != initrd plain;
             };
           expected = {
-            text = builtins.readFile ../files/help + "More.\n";
+            text = plain.boot.alpineRecovery.helpText + "More.\n";
             reachesImage = true;
           };
+        };
+        # On by default if the host itself is set up for Wi-Fi.
+        testWifi = {
+          expr =
+            map
+              (
+                extra:
+                let
+                  inherit ((withSystemdBoot extra).boot.alpineRecovery) wifi helpText;
+                in
+                {
+                  inherit (wifi) enable;
+                  help = lib.hasInfix "wifi-up" helpText;
+                }
+              )
+              [
+                { }
+                { networking.wireless.enable = true; }
+                { networking.wireless.iwd.enable = true; }
+                { networking.networkmanager.enable = true; }
+                {
+                  networking.networkmanager = {
+                    enable = true;
+                    wifi.backend = "iwd";
+                  };
+                }
+                {
+                  networking.networkmanager.enable = true;
+                  boot.alpineRecovery.wifi.enable = false;
+                }
+                { boot.alpineRecovery.wifi.enable = true; }
+              ];
+          expected =
+            map
+              (enable: {
+                inherit enable;
+                help = enable;
+              })
+              [
+                false
+                true
+                true
+                true
+                true
+                false
+                true
+              ];
+        };
+        testWifiReachesImage = {
+          expr =
+            let
+              rootfs =
+                enable:
+                (withSystemdBoot { boot.alpineRecovery.wifi = { inherit enable; }; })
+                .boot.alpineRecovery.image.rootfs.drvPath;
+            in
+            rootfs true == image.rootfs.drvPath && rootfs false != image.rootfs.drvPath;
+          expected = true;
         };
         # The image to try in a VM is the one that gets installed.
         testImage = {

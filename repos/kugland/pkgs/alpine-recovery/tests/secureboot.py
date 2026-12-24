@@ -1,5 +1,4 @@
 import os
-import re
 import subprocess
 
 import pexpect
@@ -25,6 +24,8 @@ except (pexpect.TIMEOUT, pexpect.EOF):
     pass
 else:
     raise AssertionError("the unsigned image booted")
-assert re.search("Access Denied|Security Violation", unsigned.output), "no firmware error"
-assert "Linux version" not in unsigned.output
+# The firmware can take longer while other checks run, so wait for its error.
+# This also searches the output so far.
+unsigned.child.expect("Access Denied|Security Violation", timeout=60)
+assert "Linux version" not in unsigned.output + unsigned.child.before
 unsigned.stop()

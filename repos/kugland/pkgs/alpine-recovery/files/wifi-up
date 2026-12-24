@@ -1,0 +1,190 @@
+#!/bin/sh
+# shellcheck shell=busybox
+# Connect to a Wi-Fi network, and get an address by DHCP. Without SSID, list the
+# networks to choose from. Everything is in RAM, including the password.
+run=/run/wifi-up
+conf=$run/wpa_supplicant.conf
+log=$run/wpa_supplicant.log
+
+fail() {
+  echo "wifi-up: $*" >&2
+  exit 1
+}
+
+cli() { wpa_cli -p $run/ctrl -i "$interface" "$@" 2>/dev/null; }
+disconnect() {
+  cli terminate >/dev/null
+  rm -f $conf
+}
+hex() { od -An -v -tx1 | tr -d ' \n'; }
+
+usage() {
+  echo "usage: wifi-up [SSID]" >&2
+  exit 2
+}
+[ $# -le 1 ] || usage
+case $1 in -*) usage ;; esac
+
+interface=
+for path in /sys/class/net/*/phy80211; do
+  [ -e "$path" ] || continue
+  interface=${path%/phy80211}
+  interface=${interface##*/}
+  break
+done
+if [ -z "$interface" ]; then
+  # Most cards need firmware, which is only in the image if the host asks for it.
+  dmesg | grep -iE 'firmware.*(fail|error)|no suitable firmware|(minimum|maximum) version' |
+    tail -n 5 >&2
+  fail "no working Wi-Fi card (is its firmware in the image?)"
+fi
+
+rfkill unblock wlan
+for path in /sys/class/net/"$interface"/phy80211/rfkill*/hard; do
+  [ "$(cat "$path" 2>/dev/null)" = 1 ] && fail "Wi-Fi is turned off by a switch or key on the computer"
+done
+
+umask 077
+mkdir -p $run
+# Stop an earlier instance, so that running this again starts afresh.
+disconnect
+tries=0
+while [ -e "$run/ctrl/$interface" ] && [ $tries -lt 20 ]; do
+  tries=$((tries + 1))
+  sleep 0.1
+done
+rm -rf $run/ctrl
+
+# sae_pwe=2 allows both ways of deriving WPA3 keys; 6 GHz needs the new one.
+printf '%s\n' "ctrl_interface=$run/ctrl" sae_pwe=2 >$conf
+setsid wpa_supplicant -D nl80211 -i "$interface" -c $conf </dev/null >$log 2>&1 &
+tries=0
+until cli ping | grep -q PONG; do
+  tries=$((tries + 1))
+  [ $tries -lt 50 ] || fail "wpa_supplicant does not start; see $log"
+  sleep 0.1
+done
+
+echo "Looking for networks"
+cli scan >/dev/null
+# Ten seconds or so, if the card has many channels. Results from before can show
+# up earlier, so wait for the end.
+tries=0
+sleep 1
+while cli status | grep -qx wpa_state=SCANNING && [ $tries -lt 30 ]; do
+  tries=$((tries + 1))
+  sleep 1
+done
+# One line for each name: signal, security and name, strongest first. Names are
+# escaped, so they cannot garble the terminal.
+cli scan_results | awk -F '\t' '
+  NF < 5 || $5 == "" || $5 ~ /^(\\x00)+$/ { next }
+  !($5 in signal) || $3 > signal[$5] { signal[$5] = $3 }
+  { flags[$5] = flags[$5] $4 }
+  END {
+    for (name in signal) {
+      f = flags[name]
+      type = f ~ /PSK/ ? "WPA" : f ~ /SAE/ ? "WPA3" : f ~ /EAP/ ? "Enterprise" : \
+        f ~ /OWE/ ? "OWE" : f ~ /WEP/ ? "WEP" : "open"
+      percent = 2 * (signal[name] + 100)
+      percent = percent > 100 ? 100 : percent < 0 ? 0 : percent
+      printf "%d\t%s\t%s\n", percent, type, name
+    }
+  }' | sort -rn >$run/networks
+
+if [ $# -eq 1 ]; then
+  choice=$1
+else
+  [ -s $run/networks ] || echo "No networks found"
+  awk -F '\t' '{ printf "%3d  %3d%%  %-10s  %s\n", NR, $1, $2, $3 }' $run/networks
+  printf 'Network (number, or name if hidden): '
+  IFS= read -r choice
+  echo
+fi
+[ -n "$choice" ] || {
+  disconnect
+  fail "no network chosen"
+}
+
+# A network that is not in the list may be hidden.
+ssid=$choice
+type=hidden
+number=0
+while IFS="$(printf '\t')" read -r _ kind name; do
+  number=$((number + 1))
+  # BusyBox's printf does not know the escape for quotes.
+  name=$(printf %b "$(printf %s "$name" | sed 's/\\"/\\x22/g')")
+  if { [ $# -eq 0 ] && [ "$choice" = $number ]; } || [ "$choice" = "$name" ]; then
+    ssid=$name
+    type=$kind
+    break
+  fi
+done <$run/networks
+
+password=
+case $type in
+  open | OWE) ;;
+  Enterprise | WEP)
+    disconnect
+    fail "$type networks are not supported"
+    ;;
+  *)
+    if [ "$type" = hidden ]; then
+      printf 'Password (empty if there is none): '
+    else
+      printf 'Password: '
+    fi
+    IFS= read -rs password
+    echo
+    ;;
+esac
+if [ -n "$password" ]; then
+  length=$(printf %s "$password" | wc -c)
+  # Only WPA3 allows other lengths.
+  if [ "$type" != WPA3 ] && { [ "$length" -lt 8 ] || [ "$length" -gt 63 ]; }; then
+    disconnect
+    fail "the password must have 8 to 63 characters"
+  fi
+elif [ "$type" = WPA ] || [ "$type" = WPA3 ]; then
+  disconnect
+  fail "no password given"
+fi
+
+# In hexadecimal, because quotes and # in a quoted text can end it early.
+{
+  echo "network={"
+  echo "ssid=$(printf %s "$ssid" | hex)"
+  [ "$type" = hidden ] && echo "scan_ssid=1"
+  case $type in
+    WPA3) printf '%s\n' "key_mgmt=SAE" "ieee80211w=2" ;;
+    OWE) printf '%s\n' "key_mgmt=OWE" "ieee80211w=2" ;;
+    *)
+      if [ -n "$password" ]; then
+        printf '%s\n' "key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE" "ieee80211w=1"
+        printf '%s\n' "$password" | wpa_passphrase "$ssid" 2>/dev/null | grep '^[[:space:]]psk='
+      else
+        echo "key_mgmt=NONE"
+      fi
+      ;;
+  esac
+  [ -z "$password" ] || echo "sae_password=$(printf %s "$password" | hex)"
+  echo "}"
+} >>$conf
+cli reconfigure >/dev/null
+
+echo "Connecting"
+tries=0
+until cli status | grep -qx wpa_state=COMPLETED; do
+  # With WPA2 and WPA3.
+  if grep -qE 'reason=WRONG_KEY|auth_type=3 .*status_code=15' $log; then
+    disconnect
+    fail "wrong password"
+  fi
+  tries=$((tries + 1))
+  if [ $tries -ge 40 ]; then
+    disconnect
+    fail "cannot connect; the password may be wrong, or the signal too weak (see $log)"
+  fi
+  sleep 1
+done
+exec net-up "$interface"

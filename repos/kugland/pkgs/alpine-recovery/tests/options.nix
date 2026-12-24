@@ -95,6 +95,33 @@ in
     fails (variant { extraKernelModules = [ "nosuchmod" ]; }).rootfs
       "alpine-recovery: unknown kernel module: nosuchmod";
 
+  # Nothing of it is left, not even in the help.
+  alpine-recovery-no-wifi =
+    let
+      custom = variant { wifi = false; };
+    in
+    pkgs.runCommand "alpine-recovery-no-wifi-check"
+      {
+        nativeBuildInputs = with pkgs; [
+          cpio
+          zstd
+        ];
+      }
+      ''
+        mkdir with without
+        zstd -dc ${(variant { }).initrd} | (cd with && cpio -idm --quiet --no-absolute-filenames)
+        zstd -dc ${custom.initrd} | (cd without && cpio -idm --quiet --no-absolute-filenames)
+        find_wifi() {
+          find $1 -name 'wifi*' -o -name 'wpa_*' -o -name '*80211*' -o -name 'iwl*' -o -name 'regulatory.db*'
+        }
+        [ "$(find_wifi with | wc -l)" -ge 10 ]
+        grep wifi-up with/etc/recovery-help
+        [ -z "$(find_wifi without)" ]
+        ! grep -i wi-*fi without/etc/recovery-help
+        test -x without/usr/bin/net-up
+        touch $out
+      '';
+
   alpine-recovery-settings =
     let
       custom = variant {

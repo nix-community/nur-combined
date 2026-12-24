@@ -134,6 +134,17 @@ import ./options.nix { inherit pkgs image; }
   alpine-recovery-luks = vmCheck "alpine-recovery-luks" ./luks.py { };
   alpine-recovery-network = vmCheck "alpine-recovery-network" ./network.py { };
   alpine-recovery-offline = vmCheck "alpine-recovery-offline" ./offline.py { };
+  alpine-recovery-wifi = vmCheck "alpine-recovery-wifi" ./wifi.py {
+    IMAGE = "${
+      testImage.override {
+        extraKernelModules = [ "mac80211_hwsim" ];
+        extraPackages = [
+          "dnsmasq"
+          "iw"
+        ];
+      }
+    }/alpine-recovery.efi";
+  };
   alpine-recovery-no-dhcp = vmCheck "alpine-recovery-no-dhcp" ./no-dhcp.py { };
   alpine-recovery-apk = vmCheck "alpine-recovery-apk" ./apk.py {
     APKS = image.apks;

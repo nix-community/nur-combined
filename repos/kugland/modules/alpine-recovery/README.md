@@ -82,6 +82,7 @@ Here `inputs.kugland` is this repository added as a flake input
 | `nixos-chroot [DIR]`           | Enter a NixOS system that is already mounted    |
 | `discard-hibernation [DEVICE]` | Drop a hibernated session from the swap         |
 | `net-up`                       | Get an address by DHCP on the wired interfaces  |
+| `wifi-up [SSID]`               | Connect to a Wi-Fi network                      |
 | `gparted-up`                   | Download GParted and X into RAM and run GParted |
 
 `DIR` defaults to `/mnt`. To enter the host's NixOS, run `nixos-unlock`, `nixos-mount` and
@@ -91,11 +92,34 @@ with 1 if a volume stays locked or a filesystem is not mounted.
 If NixOS is hibernated, run `discard-hibernation` before mounting its disks read-write: resuming the
 old session afterwards can corrupt them.
 
+`wifi-up` lists the networks, asks for the password, and gets an address like `net-up`. It supports
+WPA2, WPA3, open and hidden networks, but not WPA Enterprise or WEP. The password stays in RAM.
+
 `gparted-up` downloads its packages from Alpine's mirror each time the image is booted, because
 GParted and X would add about 90 MB to it, and they are not on the ISO. That is a download of about
 120 MB, and takes about 350 MB of RAM. The keyboard layout in X follows `keymap`, through systemd's
 `kbd-model-map`. For a keymap that is not listed there, or that is a file, X uses the `us` layout
 and the command warns.
+
+## Wi-Fi
+
+`wifi.enable` adds `wifi-up`, `wpa_supplicant` and the drivers for common cards, about 9 MB. It is on
+by default if the host uses `wpa_supplicant` or `iwd`, also through NetworkManager, and always in the
+plain `.#alpine-recovery` package. A host with NetworkManager but no Wi-Fi card can turn it off. Most
+cards also need firmware, which would be far too large for all of them, so each host names the files
+for its own card in `extraFirmware`. For example:
+
+```nix
+# Intel AX210
+boot.alpineRecovery.extraFirmware = [ "iwlwifi-ty-a0-gf-a0*" ];
+# MediaTek MT7922
+boot.alpineRecovery.extraFirmware = [ "mediatek/WIFI_*MT7922*" ];
+```
+
+To find the names, boot the image without them and run `wifi-up`: it shows what the kernel said about
+missing firmware. They must fit Alpine's kernel, which can want other versions than the one in NixOS,
+so a pattern without the version is safer. Try `wifi-up` once on each host before relying on it: the
+checks use simulated cards, which need no firmware.
 
 ## Options for a host
 
@@ -104,6 +128,7 @@ All are in `boot.alpineRecovery`. Their descriptions are in the module.
 | Purpose              | Options                                                                                   |
 | -------------------- | ----------------------------------------------------------------------------------------- |
 | Contents             | `extraPackages`, `extraTools`, `extraKernelModules`, `extraFirmware`, `extraInitCommands` |
+| Wi-Fi                | `wifi.enable`                                                                             |
 | Microcode            | `microcode.intel`, `microcode.amd` (follow `hardware.cpu`)                                |
 | Console              | `keymap`, `font` (follow `console`), `consoles`, `helpText`                               |
 | Disks                | `crypttab`, `fstab`, `extraMountPoints`                                                   |

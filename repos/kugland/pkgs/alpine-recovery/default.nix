@@ -53,8 +53,11 @@
   # Paths of more static programs. Only the programs themselves are copied, to
   # /opt/static/bin. Alpine's programs of the same name come first in PATH.
   extraTools ? [ ],
+  # wifi-up, with the drivers for common cards. Most cards also need their
+  # firmware in extraFirmware.
+  wifi ? true,
   # Shown when a shell starts on a console.
-  helpText ? builtins.readFile ./files/help,
+  helpText ? import ./help.nix { inherit lib wifi; },
   # Shell commands to run just before the consoles start.
   extraInitCommands ? "",
   # For zstd. The checks lower it to build variants of the image quickly.
@@ -71,6 +74,7 @@ let
       extraFirmware
       linux-firmware
       mirror
+      wifi
       ;
   };
 
@@ -200,6 +204,7 @@ let
           install -m 644 ${initExtra} etc/init-extra
         fi
         install -m 755 ${./files/net-up} usr/bin/net-up
+        ${lib.optionalString wifi "install -m 755 ${./files/wifi-up} usr/bin/wifi-up"}
         install -m 755 ${./files/gparted-up} usr/bin/gparted-up
         install -m 755 ${./files/nixos-chroot} usr/bin/nixos-chroot
         install -m 755 ${./files/disk-links} usr/bin/disk-links

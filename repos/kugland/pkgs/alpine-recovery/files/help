@@ -16,6 +16,7 @@
   Copy a bad disk         ddrescue /dev/sdX IMAGE MAPFILE
 
   Wired network           net-up
+  Wi-Fi                   wifi-up
   Graphical partitioning  gparted-up          (needs the network; kept in RAM)
   Search for a program    apk search -U NAME  (needs the network)
   Install a program       apk add PACKAGE     (needs the network; kept in RAM)

@@ -130,6 +130,7 @@ let
       sortKey
       title
       ;
+    wifi = cfg.wifi.enable;
     # Copies paths to the store, which toString would not.
     extraTools = map (tool: "${tool}") cfg.extraTools;
     consolePackages = config.console.packages;
@@ -233,6 +234,21 @@ in
         '';
       };
 
+      wifi.enable = mkOption {
+        type = types.bool;
+        default = with config.networking.wireless; enable || iwd.enable;
+        defaultText = lib.literalExpression ''
+          config.networking.wireless.enable || config.networking.wireless.iwd.enable
+        '';
+        example = true;
+        description = ''
+          Whether to include `wifi-up`, which connects to a Wi-Fi network, and the
+          drivers for common cards. By default, it is included if this host uses
+          `wpa_supplicant` or `iwd`, also through NetworkManager. Most cards also
+          need their firmware in {option}`boot.alpineRecovery.extraFirmware`.
+        '';
+      };
+
       microcode = {
         intel = mkOption {
           type = types.bool;
@@ -278,7 +294,10 @@ in
       };
       helpText = mkOption {
         type = types.lines;
-        default = builtins.readFile ../../pkgs/alpine-recovery/files/help;
+        default = import ../../pkgs/alpine-recovery/help.nix {
+          inherit lib;
+          wifi = cfg.wifi.enable;
+        };
         defaultText = lib.literalMD "a summary of the commands in the image";
         example = lib.literalExpression ''
           options.boot.alpineRecovery.helpText.default + "\n  Backups are on the NAS.\n"

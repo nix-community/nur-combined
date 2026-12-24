@@ -11,7 +11,9 @@
   extraKernelModules ? [ ],
   extraFirmware ? [ ],
   linux-firmware,
+  wireless-regdb,
   mirror,
+  wifi ? true,
 }:
 let
   # The helper commands need these. Their dependencies are added automatically.
@@ -43,7 +45,8 @@ let
     "dhcpcd"
     "openssh-client-default"
     "ca-certificates-bundle"
-  ];
+  ]
+  ++ lib.optional wifi "wpa_supplicant";
 
   # Dependencies are added automatically.
   modules = [
@@ -122,6 +125,83 @@ let
     "virtio_scsi"
     "virtio_net"
     "virtio_pci"
+  ]
+  ++ lib.optionals wifi wifiModules;
+
+  # Cards in laptops and USB adapters of the last fifteen years or so.
+  wifiModules = [
+    # The ciphers of WPA. mac80211 loads them when connecting.
+    "ccm"
+    "cmac"
+    "ctr"
+    "gcm"
+    # Intel. iwlwifi loads one of the others, depending on the card.
+    "iwlwifi"
+    "iwldvm"
+    "iwlmvm"
+    "iwlmld"
+    # Qualcomm Atheros. The newer ones talk to the card through qrtr-mhi.
+    "ath9k"
+    "ath9k_htc"
+    "ath10k_pci"
+    "ath11k_pci"
+    "ath12k"
+    "ath12k_wifi7"
+    "qrtr-mhi"
+    # Broadcom. brcmfmac loads one of the others, depending on the card.
+    "brcmsmac"
+    "brcmfmac"
+    "brcmfmac-bca"
+    "brcmfmac-cyw"
+    "brcmfmac-wcc"
+    # MediaTek and Ralink
+    "mt7601u"
+    "mt76x0u"
+    "mt76x2e"
+    "mt76x2u"
+    "mt7915e"
+    "mt7921e"
+    "mt7921u"
+    "mt7925e"
+    "mt7925u"
+    "rt2800pci"
+    "rt2800usb"
+    # Marvell
+    "mwifiex_pcie"
+    "mwifiex_usb"
+    # Realtek
+    "rtl8188ee"
+    "rtl8192ce"
+    "rtl8192cu"
+    "rtl8192ee"
+    "rtl8192se"
+    "rtl8723ae"
+    "rtl8723be"
+    "rtl8821ae"
+    "rtl8xxxu"
+    "rtw88_8723de"
+    "rtw88_8723du"
+    "rtw88_8812au"
+    "rtw88_8814au"
+    "rtw88_8821au"
+    "rtw88_8821ce"
+    "rtw88_8821cu"
+    "rtw88_8822be"
+    "rtw88_8822bu"
+    "rtw88_8822ce"
+    "rtw88_8822cu"
+    "rtw89_8851be"
+    "rtw89_8851bu"
+    "rtw89_8852ae"
+    "rtw89_8852au"
+    "rtw89_8852be"
+    "rtw89_8852bte"
+    "rtw89_8852bu"
+    "rtw89_8852ce"
+    "rtw89_8852cu"
+    "rtw89_8922ae"
+    "rtw89_8922au"
+    "rtw89_8922de"
   ];
 in
 runCommand "alpine-recovery-rootfs-${apks.version}"
@@ -195,6 +275,10 @@ runCommand "alpine-recovery-rootfs-${apks.version}"
     find kernel/lib/firmware/rtl_nic -name '*.zst' -exec zstd -q -d --rm {} +
     cp -r kernel/lib/firmware/rtl_nic $out/root/lib/firmware/
 
+    ${lib.optionalString wifi ''
+      # The channels and power allowed in each country.
+      cp ${wireless-regdb}/lib/firmware/regulatory.db{,.p7s} $out/root/lib/firmware/
+    ''}
     ${lib.optionalString (extraFirmware != [ ]) ''
       (
         cd ${linux-firmware}/lib/firmware
