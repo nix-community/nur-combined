@@ -53,13 +53,6 @@ let
     lib.flatten (lib.map (zone: map (host: host // { inherit zone; }) internalHosts) primaryZones)
     ++ [
       {
-        name = "git";
-        ttl = "300";
-        type = "A";
-        value = "10.1.0.1";
-        zone = "toyvo.dev";
-      }
-      {
         name = "cache";
         ttl = "300";
         type = "A";
@@ -78,13 +71,6 @@ let
       # public Cloudflare records, so LAN clients get a public IPv6
       # (unreachable) alongside the LAN IPv4 and stall on fallback.
       # Router ULA keeps IPv6 LAN clients on the local edge proxy.
-      {
-        name = "git";
-        ttl = "300";
-        type = "AAAA";
-        value = "${ipv6NetworkPrefix}::1";
-        zone = "toyvo.dev";
-      }
       {
         name = "cache";
         ttl = "300";
@@ -106,15 +92,6 @@ let
       # local A-record target (this router's edge proxy), which can't decrypt it,
       # causing SSL_ERROR_INTERNAL_ERROR_ALERT. Override HTTPS locally too,
       # without an ech param, so it matches the local origin.
-      {
-        name = "git";
-        ttl = "300";
-        type = "HTTPS";
-        zone = "toyvo.dev";
-        svcPriority = "1";
-        svcTargetName = ".";
-        svcParams = "alpn|h2";
-      }
       {
         name = "cache";
         ttl = "300";
@@ -142,13 +119,10 @@ let
         value = "10.1.0.1";
         zone = "toyvo.dev";
       }
-      {
-        name = "spindle";
-        ttl = "300";
-        type = "A";
-        value = "10.1.0.1";
-        zone = "toyvo.dev";
-      }
+      # NOTE: no LAN override for spindle.toyvo.dev (removed 2026-12-24):
+      # the knot's validating resolver (hickory) rejects Technitium's
+      # unsigned synthesized answers, so its outbox could never reach
+      # the spindle. LAN clients hairpin via the public records instead.
       {
         name = "knot";
         ttl = "300";
@@ -157,23 +131,7 @@ let
         zone = "toyvo.dev";
       }
       {
-        name = "spindle";
-        ttl = "300";
-        type = "AAAA";
-        value = "${ipv6NetworkPrefix}::1";
-        zone = "toyvo.dev";
-      }
-      {
         name = "knot";
-        ttl = "300";
-        type = "HTTPS";
-        zone = "toyvo.dev";
-        svcPriority = "1";
-        svcTargetName = ".";
-        svcParams = "alpn|h2";
-      }
-      {
-        name = "spindle";
         ttl = "300";
         type = "HTTPS";
         zone = "toyvo.dev";
@@ -287,10 +245,8 @@ in
       # router's own SSH, 67/68 is for DHCP, 80 is for HTTP, 443 is for HTTPS
       interfaces.enp2s0 = {
         allowedTCPPorts = [
-          # this is NOT ssh into the router, but the relay to git
+          # this is NOT ssh into the router, but the relay to the nas knot
           22
-          # tangled knot git-over-SSH relay (2223 -> nas:2222)
-          2223
           80
           443
         ];
@@ -302,7 +258,6 @@ in
         allowedTCPPorts = [
           53
           22
-          2223
           2222
           80
           443
@@ -624,7 +579,6 @@ in
       domains = [
         "toyvo.dev"
         "cache.toyvo.dev"
-        "git.toyvo.dev"
         "knot.toyvo.dev"
         "spindle.toyvo.dev"
       ];
@@ -632,12 +586,12 @@ in
       apiTokenFile = config.services.secretspec.secrets.CLOUDFLARE_W_DNS_R_ZONE_TOKEN.path;
     };
   };
-  # git.toyvo.dev resolves to the router; relay TCP/22 to the nas so
-  # `git clone forgejo@git.toyvo.dev:user/repo.git` works on the standard
-  # port. Note: the nas sees the router as the connecting client for all git
-  # SSH sessions.
-  systemd.services.git-ssh-relay = {
-    description = "Relay SSH (port 22) to nas for forgejo git-over-SSH";
+  # knot.toyvo.dev resolves to the router; relay TCP/22 to the nas knot
+  # (which owns port 22 since Forgejo was dropped 2026-12-24) so git-over-SSH
+  # works on the standard port. Note: the nas sees the router as the
+  # connecting client for all git SSH sessions.
+  systemd.services.knot-ssh-relay = {
+    description = "Relay SSH (port 22) to nas knot git-over-SSH";
     after = [ "network.target" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
@@ -646,22 +600,6 @@ in
       RestartSec = "5s";
       DynamicUser = true;
       # port 22 is privileged
-      AmbientCapabilities = "CAP_NET_BIND_SERVICE";
-      CapabilityBoundingSet = "CAP_NET_BIND_SERVICE";
-    };
-  };
-  # knot.toyvo.dev SSH: relay TCP/2223 on the router to the knot's SSH on the
-  # nas (2222; nas sshd owns 22, router sshd owns 2222). Clone form:
-  # ssh://git@knot.toyvo.dev:2223/<did>/<repo>. Mirrors git-ssh-relay above.
-  systemd.services.knot-ssh-relay = {
-    description = "Relay SSH (port 2223) to nas knot git-over-SSH";
-    after = [ "network.target" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:2223,bind=${homelab.router.ip},fork,reuseaddr TCP:${homelab.nas.ip}:2222";
-      Restart = "on-failure";
-      RestartSec = "5s";
-      DynamicUser = true;
       AmbientCapabilities = "CAP_NET_BIND_SERVICE";
       CapabilityBoundingSet = "CAP_NET_BIND_SERVICE";
     };

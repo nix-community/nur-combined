@@ -9,7 +9,7 @@ in
 evalRepo {
   name = "toyvo";
   url = "./.";
-  src = ../../default.nix;
+  src = ../default.nix;
   inherit pkgs;
   lib = pkgs.lib;
 }

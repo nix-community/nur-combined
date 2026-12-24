@@ -1,0 +1,41 @@
+# Spindle CI (converted from .forgejo/workflows/build.yml, x86_64-linux job).
+# Builds every x86_64 host toplevel. See build-unstable.yml for quota note.
+when:
+  - event: [ "push", "manual" ]
+    branch: [ "main", "master" ]
+  - event: "pull_request"
+    branch: "**"
+engine: microvm
+image: nixos
+dependencies: [ git, jq, curl ]
+steps:
+  - name: "Build Framework"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/framework/system.nix --no-link
+  - name: "Build HP-Envy"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/HP-Envy/system.nix --no-link
+  - name: "Build HP-ZBook"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/HP-ZBook/system.nix --no-link
+  - name: "Build MacMini-Intel"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/MacMini-Intel/system.nix --no-link
+  - name: "Build nas"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/nas/system.nix --no-link
+  - name: "Build Protectli"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/Protectli/system.nix --no-link
+  - name: "Build router"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/router/system.nix --no-link
+  - name: "Build Thinkpad"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/Thinkpad/system.nix --no-link
+  - name: "Build WSL"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/wsl/system.nix --no-link
+  - name: "Build steamdeck"
+    command: |
+      nix run nixpkgs#nixos-rebuild -- build --file systems/steamdeck/system.nix --no-link

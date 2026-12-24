@@ -210,8 +210,10 @@ Cloudflare (manually, except `toyvo.dev`, which uses dyndns).
 
 Note on SSH: the router's admin sshd listens on port **2222** (client config in
 `modules/home/programs/ssh.nix`). TCP/22 on the router is relayed to the nas
-(`git-ssh-relay` service) so forgejo git-over-SSH works on the standard port:
-`forgejo@git.toyvo.dev:user/repo.git`.
+(`knot-ssh-relay` service) so Tangled knot git-over-SSH works on the standard
+port (the knot owns port 22 on the nas; nas sshd moved to **2222**, client
+config in `modules/home/users/toyvo.nix`). Forgejo was dropped 2026-12-24
+(state retained at `/mnt/POOL/forgejo`).
 
 ### Domains and Public Exposure
 

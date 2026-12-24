@@ -43,12 +43,22 @@
 
   # Lazy PAT re-login for toyvo, mirroring the system ExecStartPre hook:
   # imperative per-user PAT at ~/.local/state/protonpass/proton-pass-pat
-  # (0600, preserved across tmpfs reboots). Default pass-cli session
-  # (kernel keyring + ~/.local/share session) is used as-is, so no env
-  # injection into HM activation is needed. Runs before the upstream
+  # (0600, preserved across tmpfs reboots). Runs before the upstream
   # `secretspec` activation entry that performs the refresh.
+  #
+  # Use the fs key provider + explicit session dir (as the system
+  # services do): this headless host has no gnome-keyring, and the
+  # default kernel-keyring storage is inaccessible from some contexts
+  # ("Couldn't access platform storage: AccessDenied"). The exports
+  # carry into the upstream `secretspec` activation entry of the same
+  # activation run. Login is retried: at boot, HM activation races
+  # network/DNS readiness, and a single failed PAT login aborts the
+  # whole refresh (2026-12-24: DNS resolution failure left
+  # ~/.local/state/secretspec-keys empty and broke git/jj signing).
   home.activation.secretspec-protonpass-login = lib.hm.dag.entryBefore [ "secretspec" ] ''
     pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
+    export PROTON_PASS_KEY_PROVIDER=fs
+    export PROTON_PASS_SESSION_DIR="$HOME/.local/share/proton-pass-cli/.session"
     # pass-cli refuses a session dir accessible by group/others (activation
     # umask creates it 0755), so normalize before any check.
     run mkdir -p "$HOME/.local/share/proton-pass-cli/.session"
@@ -60,7 +70,16 @@
         IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
         export PROTON_PASS_PERSONAL_ACCESS_TOKEN
         run $pass_cli logout --force >/dev/null 2>&1 || true
-        run $pass_cli login || echo "secretspec HM: WARNING pass-cli login failed; refresh may fail" >&2
+        logged_in=""
+        for attempt in $(seq 1 12); do
+          if run $pass_cli login; then
+            logged_in=1
+            break
+          fi
+          echo "secretspec HM: pass-cli login attempt $attempt failed; retrying in 5s" >&2
+          sleep 5
+        done
+        [ -n "$logged_in" ] || echo "secretspec HM: WARNING pass-cli login failed after retries; refresh may fail" >&2
       else
         echo "secretspec HM: WARNING $pat_file missing; refresh will fail" >&2
       fi

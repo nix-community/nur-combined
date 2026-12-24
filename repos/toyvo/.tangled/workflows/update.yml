@@ -1,0 +1,65 @@
+# Spindle CI (converted from .forgejo/workflows/build.yml, update job).
+# Refreshes package versions + flake.lock + formatting on schedule/manual
+# and pushes the update-lock branch.
+#
+# NOT YET PORTED from the Forgejo version: PR creation/reuse, stale-PR
+# closing, and squash-merge-on-green (the old update/build/merge job
+# graph driven by the Forgejo API). Spindle workflows are independent —
+# there is no cross-workflow needs/outputs. Until a Tangled-API bot
+# replaces it, merge update-lock PRs by hand in the Tangled UI.
+# The push below also needs push credentials inside the microVM; if the
+# spindle does not provide them the step warns and the branch is lost
+# with the VM — check the first scheduled run's log.
+when:
+  - event: "schedule"
+    schedule:
+      - cron: "26 13 * * *"
+  - event: "manual"
+    branch: "main"
+engine: microvm
+image: nixos
+clone:
+  depth: full
+dependencies: [ nix, bun, git, jq, curl ]
+steps:
+  - name: "Update lock and format code"
+    command: |
+      set -euo pipefail
+      if [ "$TANGLED_REF_NAME" != "main" ]; then
+        echo "update only runs on main (ref: $TANGLED_REF_NAME)"; exit 0
+      fi
+      # REAL_GH_TOKEN is a repo secret (Settings -> Pipelines -> Secrets);
+      # scripts/update-lib.ts only sends tokens shaped like real GitHub
+      # tokens, so a missing secret degrades to unauthenticated.
+      if [ -z "${REAL_GH_TOKEN:-}" ]; then
+        echo "REAL_GH_TOKEN is empty: add it as a repo secret" >&2
+        exit 1
+      fi
+      export GITHUB_TOKEN="$REAL_GH_TOKEN"
+      git config user.name "tangled-actions[bot]"
+      git config user.email "tangled-actions[bot]@knot.toyvo.dev"
+      BRANCH="update-lock"
+      # Always rebuild the branch from current main first (see old
+      # Forgejo workflow comment: avoids frozen-branch conflicts).
+      git checkout -B "$BRANCH"
+      nix develop --command bun ./scripts/update-all.ts
+      nix run nixpkgs#tack update
+      nix fmt
+      if git diff --quiet; then
+        echo "flake.lock and formatting already up to date"
+        exit 0
+      fi
+      if ! git diff --quiet -- 'pkgs/*/versions.json'; then
+        git add 'pkgs/*/versions.json'
+        git commit -m "chore: update package versions"
+      fi
+      if ! git diff --quiet -- flake.lock; then
+        git add flake.lock
+        git commit -m "chore: update flake.lock"
+      fi
+      git add -A
+      if ! git diff --staged --quiet; then
+        git commit -m "style: auto-format"
+      fi
+      git push --force origin "$BRANCH" \
+        || echo "::warning::push of $BRANCH failed (no push credentials in spindle?)"

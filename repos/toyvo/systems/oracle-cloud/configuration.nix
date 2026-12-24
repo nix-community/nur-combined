@@ -63,6 +63,12 @@
   home-manager.users.toyvo.programs.beets.enable = lib.mkForce false;
   networking = {
     hostName = "oracle-cloud-nixos";
+    # knot.toyvo.dev's public record is Cloudflare-proxied (no SSH over it);
+    # pin it to the nas's NetBird IP so git-over-SSH works from oracle.
+    # Only affects NSS clients (ssh/git); dig still shows the public record.
+    extraHosts = ''
+      100.89.162.33 knot.toyvo.dev
+    '';
     firewall = {
       allowedTCPPorts = [
         443

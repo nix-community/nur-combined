@@ -28,6 +28,20 @@
 
 - [ ] Sync rotated secrets to k8s (`kubectl create secret` / secretspec from Mac — pass provider is dead on headless hosts) and redeploy affected hosts (`deploy .#nas`, router, cluster secrets) so old values die everywhere.
 
+## HM secretspec boot race sweep (2026-12-24)
+
+- [ ] Apply the Protectli fix (`systems/Protectli/home.nix` +
+  `configuration.nix` preservation) to the other hosts with the duplicated
+  `secretspec-protonpass-login` HM hook (`systems/*/secretspec-hm.nix`,
+  `systems/nas/home.nix`, `systems/router/home.nix`, framework, Macs):
+  fs key provider + explicit session dir, PAT-login retry loop for the
+  boot-time DNS race, and preservation of `.local/state/secretspec`,
+  `.local/state/secretspec-keys`, `.local/share/proton-pass-cli` on
+  tmpfs-root hosts. On Protectli the race broke git/jj signing
+  (`git_toyvo_sign_rsa4096.pub: No such file or directory`) after the
+  2026-12-24 reboot. Desktop/Mac hosts with a real login keyring may
+  not need the fs provider — judge per host.
+
 ## framework: Qwen4-35B-A3B for pi at ~500k ctx (2026-12-14)
 
 - [x] `ttm.pages_limit`/`page_pool_size` raised 5242880 -> 6815744 (20 -> 26GiB GPU-addressable) in `systems/framework/configuration.nix`. Not deployed yet (`nixos-rebuild switch --flake .#framework` on the box; reboot needed for kernel params).
@@ -122,7 +136,9 @@ Config landed (native tangled modules, SHA-256 repos, POOL state, relay 2223). M
 - [ ] Deploy: `deploy .#nas` + `deploy .#router` (DNS/dyndns/relay). Verify `knot-rs.service` + `spindle.service` active and `secretspec.service` clean — if secretspec failed, fix seeding before anything else.
 - [ ] Health/crawl: `curl https://knot.toyvo.dev/xrpc/_health`, `curl https://spindle.toyvo.dev/_health`, `knot-server doctor` on nas (relay crawl active; `requestCrawl` POST if lagging), `dig +short knot.toyvo.dev @1.1.1.1` = WAN IP.
 - [ ] App smoke tests: tangled.org Settings → Knots → add `knot.toyvo.dev`; scratch repo is SHA-256; push via HTTPS and `ssh://git@knot.toyvo.dev:2223/<did>/<repo>`; repo Settings → Pipelines → spindle `spindle.toyvo.dev`, trivial `.tangled/workflows/` run green in microVM; homepage shows both; `git.toyvo.dev` still answers.
-- [ ] Follow-up: knot SSH port-22 reshuffle (move nas sshd / router relay) when Tangled becomes primary — Tangled client assumes 22, right now it's 2223 via relay.
+- [x] Knot SSH port-22 reshuffle — DONE 2026-12-24: Forgejo + forgejo-runner dropped from nas (state retained at `/mnt/POOL/forgejo`), knot owns nas:22, nas sshd → 2222 (client Port in `modules/home/users/toyvo.nix`), router `knot-ssh-relay` now 22→nas:22 (2223 relay + `git.toyvo.dev` DNS/dyndns removed), repo-maintainer disabled (polls Forgejo API). Pending at time of writing: deploy nas + router to activate.
+- [ ] Forgejo leftovers cleanup: decide archive vs delete `/mnt/POOL/forgejo` + `/mnt/POOL/repo-maintainer`; remove `FORGEJO_*` items from secretspec registry/manifests + vault; retire `services.repo-maintainer` module or rebuild against Tangled.
+- [ ] Nix from SHA-256 checkouts: `nix build .#…` fails on the tangled (sha256) clone — nix's libgit2 fetcher rejects object-format sha256 (`path:.#…` works). Track upstream nix/libgit2 support; until then use `path:` flake refs for local builds/deploys.
 - [ ] Follow-up: migrate Forgejo/GitHub repos into SHA-256 knot repos + port CI (`.forgejo/workflows` → `.tangled/workflows`) repo by repo.
 - [ ] Follow-up: periodic backup of `/mnt/POOL/tangled` (same pending pattern as Forgejo `services.forgejo.dump`).
 

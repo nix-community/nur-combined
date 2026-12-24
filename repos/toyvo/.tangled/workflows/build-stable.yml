@@ -1,0 +1,36 @@
+# Spindle CI (converted from .forgejo/workflows/build.yml, build job).
+# See build-unstable.yml header for the sharding/quota note.
+when:
+  - event: [ "push", "manual" ]
+    branch: [ "main", "master" ]
+  - event: "pull_request"
+    branch: "**"
+engine: microvm
+image: nixos
+dependencies: [ git, jq, curl ]
+steps:
+  - name: "Check evaluation (NUR x86_64 stable)"
+    command: |
+      export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+      nix-env -f ./ci/nur-eval.nix -qa \* --meta --json \
+        --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+        --option restrict-eval true \
+        --option allow-import-from-derivation true \
+        --show-trace \
+        -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+        -I . \
+        --arg pkgs 'import <nixpkgs> {}'
+  - name: "Check evaluation (flake x86_64 stable)"
+    command: |
+      export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+      nix-env -f . -qa \* --meta --xml \
+        --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+        --option restrict-eval true \
+        --option allow-import-from-derivation true \
+        --drv-path --show-trace \
+        -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+        -I $PWD
+  - name: "Build nix packages (x86_64 stable)"
+    command: |
+      export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+      nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs

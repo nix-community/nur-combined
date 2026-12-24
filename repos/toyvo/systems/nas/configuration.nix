@@ -90,7 +90,14 @@ in
     # excluded from using it as a substituter (nixcfg.nix.excludeOwnCache),
     # but trusted users and CI can still pick it up from this flake's public
     # nixConfig, and the WAN path back in (hairpin) is broken.
-    hosts."${homelab.router.ip}" = [ "cache.toyvo.dev" ];
+    hosts."${homelab.router.ip}" = [
+      "cache.toyvo.dev"
+      # spindle.toyvo.dev: the knot (hickory resolver, DNSSEC-validating)
+      # rejects Technitium's unsigned split-horizon answer for this name
+      # and can never reach the spindle (outbox retries forever). Hosts
+      # lookup bypasses DNS validation; curl/dig never noticed.
+      "spindle.toyvo.dev"
+    ];
     firewall = {
       allowedTCPPorts = [
         80
@@ -98,7 +105,6 @@ in
         443
         5432
         8080
-        3000 # forgejo
         6555 # tangled spindle (spindle.toyvo.dev via Traefik)
         8642 # hermes-agent API
         9119 # hermes-dashboard
@@ -223,6 +229,19 @@ in
   # which conflicts with podman dockerCompat above. We run spindle's microVM
   # engine (no docker needed); podman's compat socket remains for anything else.
   virtualisation.docker.enable = lib.mkForce false;
+  # The knot's validating resolver (hickory) rejects Technitium's
+  # negative-trust-anchor answers for toyvo.dev (EDE 33 in dig output),
+  # so it could never resolve spindle.toyvo.dev (outbox retries since
+  # 2026-12-24 08:21; /etc/hosts pin did not help — hickory ignores it).
+  # Give the knot unit a public resolver via bind-mounted resolv.conf;
+  # LAN DNS for everything else is unchanged.
+  environment.etc."knot/resolv.conf".text = ''
+    nameserver 1.1.1.1
+    nameserver 8.8.8.8
+  '';
+  systemd.services.knot-rs.serviceConfig.BindReadOnlyPaths = [
+    "/etc/knot/resolv.conf:/etc/resolv.conf"
+  ];
   services = {
     cockpit = {
       enable = true;
@@ -235,60 +254,10 @@ in
         cockpit-files
       ];
     };
-    forgejo = {
-      enable = true;
-      stateDir = "/mnt/POOL/forgejo";
-      database.type = "postgres";
-      settings = {
-        server = {
-          DOMAIN = "git.toyvo.dev";
-          ROOT_URL = "https://git.toyvo.dev/";
-          HTTP_PORT = homelab.${hostName}.services.forgejo.port;
-        };
-        # accounts are created by the admin via CLI, or log in via OAuth
-        service.DISABLE_REGISTRATION = true;
-        # global actions switch (already the forgejo default); each repo also
-        # needs its Actions unit enabled: Repo Settings -> Actions
-        actions.ENABLED = true;
-      };
-    };
-    forgejo-runner = {
-      instances.nas = {
-        enable = true;
-        settings.server.connections.default = {
-          url = "https://git.toyvo.dev";
-          # UUID of the runner created in the Forgejo UI (Site Administration
-          # -> Actions -> Runners). Upstream offers no secrets-based uuid
-          # option yet, so this lives in the world-readable store per
-          # upstream's own migration; the token stays in sops.
-          uuid = "7f299dbe-cc26-4902-9b6f-e4fb323875a6";
-        };
-        # File contains just the runner secret; the module loads it via
-        # systemd LoadCredential and templates it into the daemon config.
-        secrets.server.connections.default.token_url =
-          config.services.secretspec.secrets.FORGEJO_RUNNER_TOKEN_NAS.path;
-        settings.runner.labels = [
-          # Jobs run directly on the host so builds share the system nix store.
-          "x86_64-linux:host"
-        ];
-        hostPackages = with pkgs; [
-          bash
-          cachix
-          config.nix.package
-          coreutils
-          curl
-          gawk
-          git
-          gnugrep
-          gnused
-          jq
-          nodejs
-          wget
-        ];
-      };
-    };
-    # Tangled knot (git storage for did:plc:fc23twplb6c5tpvq72eokesv),
-    # alongside Forgejo for now; SSH stays on 2222 (nas sshd owns 22).
+    # Forgejo + forgejo-runner removed 2026-12-24 (Tangled is primary;
+    # state remains untouched at /mnt/POOL/forgejo for archive/rollback).
+    # Tangled knot (git storage for did:plc:fc23twplb6c5tpvq72eokesv):
+    # owns SSH port 22 now — nas sshd moved to 2222 (services.openssh.ports).
     tangled.knot-rs = {
       enable = true;
       stateDir = "/mnt/POOL/tangled/knot";
@@ -299,6 +268,8 @@ in
           admins = [ "did:plc:fc23twplb6c5tpvq72eokesv" ];
           # Module default is 127.0.0.1:5555; the Traefik edge dials nas:5555.
           listen_addr = "0.0.0.0:5555";
+          # Port 22 so Tangled's portless clone URLs work; sshd moved to 2222.
+          ssh_listen_addr = "[::]:22";
         };
         atproto.plc_directory = "https://plc.directory";
         contact.email = "toyvo@toyvo.dev";
@@ -316,6 +287,12 @@ in
       server = {
         hostname = "spindle.toyvo.dev";
         owner = "did:plc:fc23twplb6c5tpvq72eokesv";
+        # Dev mode allows private-network addresses: from the nas,
+        # knot.toyvo.dev resolves to router ULA/LAN IPs, which the SSRF
+        # guard otherwise refuses ("fc00::/7 is blocked" on every repo
+        # manifest fetch -> RepoNotFound in the UI). Admission is closed
+        # (owner-only), bounding the tradeoff to our own knots/workflows.
+        dev = true;
         # Keep the state that matters (db/secrets, checkouts, hydrant) on the POOL;
         # artifact disk.dir stays at the module default /var/log/spindle.
         dbPath = "/mnt/POOL/tangled/spindle/spindle.db";
@@ -328,7 +305,14 @@ in
       pipelines.nixCache.readUrls = [
         "https://cache.nixos.org"
         "https://cache.toyvo.dev"
-      ]; # read-only: no uploadUrl (upstream: uploads are trusted by later runs)
+      ];
+      # Guest builds upload back into the host store (the live cache
+      # import path), restoring the Forgejo host-runner's store sharing
+      # for substitution by later runs + harmonia. Upstream's stated
+      # precondition is a trusted-only spindle: admission is closed
+      # above (owner + allowlist). sharePrivateBuilds stays false, so
+      # private repos' builds are not uploaded to the shared cache.
+      pipelines.nixCache.uploadUrl = "local";
     };
     harmonia.cache = {
       enable = true;
@@ -350,6 +334,8 @@ in
     };
     openssh = {
       enable = true;
+      # 2222: the tangled knot owns port 22 (git-over-SSH) since Forgejo dropped.
+      ports = [ 2222 ];
       settings.PasswordAuthentication = false;
     };
     postgresql = {
@@ -408,25 +394,6 @@ in
       };
     };
   };
-
-  # Don't restart the runner on every nixos-rebuild switch: that SIGTERMs
-  # running CI jobs with "ctx: context canceled, exec: RUN signal:
-  # terminated". Restart it manually after changing its config. (This
-  # doesn't cover the autoUpgrade reboot itself — the workflow schedule is
-  # kept outside the 01:00-05:00 reboot window for that.)
-  systemd.services.forgejo-runner-nas.restartIfChanged = false;
-
-  # Cap runner memory so a future blowup fails the job instead of letting
-  # the kernel OOM-kill the whole unit and starve postgres/forgejo (seen
-  # 2026-10-25: 18 GB mem + 12 GB swap peak). Headroom above the ~19 GB
-  # single-evaluation peak on a 31 GB + 15 GB-zram box.
-  systemd.services.forgejo-runner-nas.serviceConfig.MemoryHigh = "26G";
-  systemd.services.forgejo-runner-nas.serviceConfig.MemoryMax = "28G";
-
-  # The new forgejo-runner module manages the .runner credentials file
-  # itself from settings+secrets (DynamicUser, no registration step), so the
-  # old ExecStartPre renderer is gone. If the runner is ever recreated in the
-  # Forgejo UI, update the uuid above and the forgejo-runner-token-nas secret.
 
   # Set authentik user password from sops secret at activation time
   systemd.services.postgresql.postStart = lib.mkAfter ''
@@ -507,8 +474,10 @@ in
     enable = true;
     environmentFile = config.services.secretspec.templates."signal-cli.env".path;
   };
+  # Disabled 2026-12-24: it polls the Forgejo API, which no longer exists.
+  # Rebuild against Tangled (or retire) as follow-up; state left untouched.
   services.repo-maintainer = {
-    enable = true;
+    enable = false;
     stateDir = "/mnt/POOL/repo-maintainer";
     forgejoLogDir = "/mnt/POOL/forgejo/data/actions_log";
     environmentFile = config.services.secretspec.templates."repo-maintainer.env".path;

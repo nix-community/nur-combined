@@ -1,0 +1,39 @@
+# Mirror to GitHub: every push (branches + tags) is force-mirrored to
+# https://github.com/ToyVo/nixcfg.
+# Requires repo secret GITHUB_TOKEN (Settings -> Pipelines -> Secrets):
+# a GitHub PAT with contents write (classic `repo` scope also covers
+# the create-if-missing step below).
+# First run creates the GitHub repo if it does not exist yet.
+when:
+  - event: "push"
+    branch: "**"
+    tag: "**"
+  - event: "manual"
+engine: microvm
+image: nixos
+clone:
+  depth: full
+dependencies: [ git, curl ]
+steps:
+  - name: "Check GITHUB_TOKEN"
+    command: |
+      set -euo pipefail
+      [ -n "${GITHUB_TOKEN:-}" ] || { echo "GITHUB_TOKEN secret not set (Settings -> Pipelines -> Secrets)" >&2; exit 1; }
+  - name: "Ensure GitHub repo exists"
+    command: |
+      set -euo pipefail
+      CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/repos/ToyVo/nixcfg)"
+      if [ "$CODE" = "404" ]; then
+        echo "creating ToyVo/nixcfg"
+        curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+          https://api.github.com/user/repos -d '{"name":"nixcfg","private":false}' >/dev/null || true
+      fi
+  - name: "Fetch all refs"
+    command: |
+      git fetch --force origin '+refs/heads/*:refs/remotes/mirror/*'
+      git fetch --tags origin
+  - name: "Mirror to GitHub"
+    command: |
+      set -euo pipefail
+      git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/ToyVo/nixcfg.git" \
+        '+refs/remotes/mirror/*:refs/heads/*' '+refs/tags/*:refs/tags/*'

@@ -67,6 +67,12 @@ in
       "9.9.9.9"
       "149.112.112.112"
     ];
+    # knot.toyvo.dev's public record is Cloudflare-proxied (no SSH over it);
+    # pin it to the nas's NetBird IP so git-over-SSH works from oracle.
+    # Only affects NSS clients (ssh/git); dig still shows the public record.
+    extraHosts = ''
+      100.89.162.33 knot.toyvo.dev
+    '';
     nat = {
       enable = true;
       externalInterface = "enp1s0";
@@ -782,6 +788,13 @@ in
         ".local/state/herdr-core"
         # Imperative per-user Proton Pass PAT for HM secretspec lazy re-login
         ".local/state/protonpass"
+        # HM secretspec state + pass-cli fs session + normalized key farm:
+        # without these, a tmpfs reboot wipes them and they only come back
+        # if the boot-time HM activation refresh succeeds (it races
+        # network/DNS; 2026-12-24 failure broke git/jj signing).
+        ".local/state/secretspec"
+        ".local/state/secretspec-keys"
+        ".local/share/proton-pass-cli"
       ];
     };
   };
@@ -793,6 +806,9 @@ in
     "d /persistent/var/log 0755 root root -"
     "d /persistent/home/toyvo/nixcfg 0755 toyvo toyvo -"
     "d /persistent/home/toyvo/.local/state/protonpass 0700 toyvo toyvo -"
+    "d /persistent/home/toyvo/.local/state/secretspec 0700 toyvo toyvo -"
+    "d /persistent/home/toyvo/.local/state/secretspec-keys 0700 toyvo toyvo -"
+    "d /persistent/home/toyvo/.local/share/proton-pass-cli 0700 toyvo toyvo -"
     "d /var/lib/secretspec/pass-session 0700 root root -"
     "d /var/lib/secretspec/home 0700 root root -"
   ];
