@@ -38,14 +38,14 @@ let
 in
 python3Packages.buildPythonApplication rec {
   pname = "rapid-mlx";
-  version = "1.2.3";
+  version = "1.2.4";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "raullenchai";
     repo = "Rapid-MLX";
     rev = "v${version}";
-    hash = "sha256-ycW8fvtiIz7u09v+4Xv1cTZIt9dcrYDNtGjnceTiE8o=";
+    hash = "sha256-QmxE5ojBjJTDSCaS6Lo8vrzfcEMDCrSl+JAAu9Ci7+o=";
   };
 
   build-system = with python3Packages; [
