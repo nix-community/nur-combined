@@ -29,11 +29,12 @@
   fuse3,
   glib,
   kcp,
+  libGL,
   libayatana-appindicator,
   libdrm,
-  libGL,
   libopus,
   libpulseaudio,
+  libva,
   libx11,
   libxcb,
   libxcursor,
@@ -96,6 +97,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     asio_1_32_0
+    curl
     dav1d
     glib
     kcp
@@ -108,7 +110,6 @@ stdenv.mkDerivation (finalAttrs: {
     sdl3
     spdlog
     zlib
-    curl
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     alsa-lib
@@ -117,9 +118,10 @@ stdenv.mkDerivation (finalAttrs: {
     freetype
     fribidi
     fuse3
-    libdrm
     libGL
+    libdrm
     libpulseaudio
+    libva
     libx11
     libxcb
     libxcursor
