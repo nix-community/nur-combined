@@ -66,6 +66,13 @@ python3Packages.buildPythonApplication (udon: {
       -def do_show_channel(channel: self):
       +def do_show_channel(channel):
     '')
+    (toFile "fix-version.patch" ''
+      --- a/pyproject.toml
+      +++ b/pyproject.toml
+      @@ -11 +11 @@
+      -version = "0.065"
+      +version = "${udon.version}"
+    '')
   ];
 
   dependencies = with python3Packages; [

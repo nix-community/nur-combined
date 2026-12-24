@@ -44,6 +44,7 @@ rec {
     ];
     hash = {
       "2.11.9@1.27.4" = "sha256-Yji0/WCUHw8ShBKRmSt1QGqaV1ERm0sHcoKvvuMlFq8=";
+      "2.11.9@1.27.5" = "sha256-e6TNlFjJ7uMre9RzqRgCgoG+1ZLlxXUL8Zv9X4dMr9Y=";
     }."${pkgs.caddy.version}@${pkgs.caddy.go.version}";
   };
   cc-icons-unicode = callPackage ./library/cc-icons-unicode.pkg.nix { };

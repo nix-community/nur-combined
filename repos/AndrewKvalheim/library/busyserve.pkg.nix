@@ -8,5 +8,7 @@ python3Packages.toPythonApplication (
     };
 
     dependencies = busylight-for-humans.dependencies ++ busylight-for-humans.optional-dependencies.webapi;
+
+    dontCheckPythonMetadata = true; # Renamed (TODO: What’s the correct way to handle this?)
   })
 )
