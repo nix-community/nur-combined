@@ -475,8 +475,8 @@ go = '1.26.11'
     hash = 'sha256-hsFc2dcsCMx5tbrn7F52IRbg9SubuKdpluajoGXDVVU='
 
   [mod.'github.com/sagernet/sing-ffi']
-    version = 'v0.1.0-beta.5'
-    hash = 'sha256-aPQ4gRxS1/NmuLU80HQ83LKVjn2hAjVPy95s8siuLhk='
+    version = 'v0.1.0-beta.6'
+    hash = 'sha256-SkHskm9LS4FqCXmZPxvq2eYQ0T4074IirhL/4EfsMwg='
 
   [mod.'github.com/sagernet/sing-ikev2']
     version = 'v0.0.0-20261222092754-9048c43ef92e'
@@ -519,8 +519,8 @@ go = '1.26.11'
     hash = 'sha256-ESpALvwom3IhsSwuhmahlOmV6VK5/VMtXBAwI2ElHLE='
 
   [mod.'github.com/sagernet/sing-tailscale']
-    version = 'v0.0.0-20261223011113-90dd15ba6454'
-    hash = 'sha256-SILO9W3Hpjgq4hqX63e7je0j7b0gy5WNRdG0skuzgWQ='
+    version = 'v0.0.0-20261224083223-aa4777dd2074'
+    hash = 'sha256-rcmFr0jWScBAV8V8j66inUOIfwqWh+benVuY5JQuTTk='
 
   [mod.'github.com/sagernet/sing-tun']
     version = 'v0.9.7-0.20261222125858-302c4921e72c'

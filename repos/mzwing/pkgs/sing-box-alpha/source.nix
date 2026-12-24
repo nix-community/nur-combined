@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "1.15.0-beta.5";
-  rev = "v1.15.0-beta.5";
+  version = "1.15.0-beta.6";
+  rev = "v1.15.0-beta.6";
   src = fetchzip {
-    url = "https://codeload.github.com/SagerNet/sing-box/tar.gz/v1.15.0-beta.5";
-    hash = "sha256-LLiMoudjQfCMqmrmkCheUilPDufKP9NH7mMElq1jhg0=";
+    url = "https://codeload.github.com/SagerNet/sing-box/tar.gz/v1.15.0-beta.6";
+    hash = "sha256-Ip5U1YA9iCdkSCNmJDlhc6LooNEf0C2hUcZ+Wi4S5Po=";
     extension = "tar.gz";
   };
 in
