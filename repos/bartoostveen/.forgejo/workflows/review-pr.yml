@@ -1,0 +1,27 @@
+name: review PR
+"on":
+  pull_request:
+    types: [labeled]
+jobs:
+  review:
+    if: github.event.label.name == 'Auto-review'
+    runs-on: [native-x86_64-linux, bigger-parallel]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-home@e950d3581f34e9d361ee89522c9beea530d19bca # v1
+      - name: Configure forgejo-cli token # TODO: move this to setup-home action as optional behavior
+        run: |
+          host="${FORGEJO_SERVER_URL#https://}"
+          host="${host#http://}"
+          host="${host%%/*}"
+          keys_dir="${XDG_DATA_HOME:-$HOME/.local/share}/forgejo-cli"
+          mkdir -p "$keys_dir"
+          jq -n --arg host "$host" --arg token "$FORGEJO_TOKEN" \
+            '{hosts: {($host): {token: $token}}}' \
+            > "$keys_dir/keys.json"
+      - name: Review PR
+        run: |
+          export NIX_PATH="nixpkgs=$(nix eval --raw .#inputs.nixpkgs.outPath):$NIX_PATH"
+          ./ci/review-pr.sh "${{ github.event.pull_request.number }}" --no-shell --review

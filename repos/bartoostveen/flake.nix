@@ -120,6 +120,7 @@
               programs.deadnix.enable = true;
               programs.statix.enable = true;
               programs.keep-sorted.enable = true;
+              programs.shellcheck.enable = true;
             };
 
             packages = filterAttrs (_: isDerivation) packages;
