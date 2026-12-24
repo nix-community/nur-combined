@@ -7,7 +7,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "mailcow";
-  version = "2026-11b";
+  version = "2026-12";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -16,7 +16,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "mailcow";
     repo = "mailcow-dockerized";
     tag = finalAttrs.version;
-    hash = "sha256-KbDJnmfpNyJkQVqLm8Ub8ZQvTYRuBxoimCCN48rRPDA=";
+    hash = "sha256-WBxHdjx9D+7bJM5MkR9f65ux6kgzzw8onVyU4ABU93U=";
   };
 
   installPhase = ''
