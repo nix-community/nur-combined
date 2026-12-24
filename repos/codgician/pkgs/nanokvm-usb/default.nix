@@ -3,103 +3,91 @@
   stdenv,
   fetchFromGitHub,
   nodejs,
-  pnpm_11,
-  jq,
-  yq,
+  pnpm_12,
   fetchPnpmDeps,
   pnpmConfigHook,
   electron,
-  pkg-config,
-  libusb1,
-  udev,
+  ffmpeg-headless,
+  systemdMinimal,
+  swift,
   makeWrapper,
   makeDesktopItem,
   copyDesktopItems,
-  writeShellScriptBin,
-  nix-update-script,
   autoPatchelfHook,
+  nix-update-script,
+  nurTests,
 }:
 
 let
   # Pin the pnpm major so the offline-store layout (and therefore
   # `pnpmDeps.hash`) is stable across nixpkgs bumps of the default `pnpm`
-  # attribute. pnpm 11 supports the upstream lockfile's `lockfileVersion: '9.0'`.
-  pnpm = pnpm_11;
+  # attribute. Upstream requires pnpm 12.
+  pnpm = pnpm_12;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "nanokvm-usb";
-  version = "1.1.4";
+  version = "1.3.0";
 
   src = fetchFromGitHub {
     owner = "sipeed";
     repo = "NanoKVM-USB";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-bdU64T+5Zkqn2FX2EmHWcWh85DWBNV6k5xKYEJQn+l0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-uNYNY78lzLjROymGYdJilAykemvPtQgjdpCtr2pmz8Q=";
   };
-
-  sourceRoot = "${finalAttrs.src.name}/desktop";
-
-  nativeBuildInputs = [
-    pnpm
-    pnpmConfigHook
-    nodejs
-    jq
-    yq
-    pkg-config
-    makeWrapper
-  ]
-  ++ lib.optionals stdenv.isLinux [
-    copyDesktopItems
-    autoPatchelfHook
-  ]
-  ++ lib.optionals stdenv.isDarwin [
-    # mock codesign
-    (writeShellScriptBin "codesign" "true")
-  ];
-
-  pnpmInstallFlags = [ "--shamefully-hoist" ];
-  # pnpm 11 moved overrides and build approvals into pnpm-workspace.yaml.
-  # Preserve the upstream policy: allow only Electron's install script.
-  prePnpmInstall = ''
-    jq '.pnpm | { overrides, confirmModulesPurge: false, shamefullyHoist: true, allowBuilds: { "@serialport/bindings-cpp": false, electron: true, "electron-winstaller": false, esbuild: false } }' package.json | yq -y '.' > pnpm-workspace.yaml
-    jq 'del(.pnpm)' package.json > package.json.tmp
-    mv package.json.tmp package.json
-    rm .npmrc
-  '';
-
 
   pnpmDeps = fetchPnpmDeps {
-    inherit (finalAttrs)
-      pname
-      version
-      src
-      sourceRoot
-      prePnpmInstall
-      ;
+    inherit (finalAttrs) pname version src;
     inherit pnpm;
-    nativeBuildInputs = [ jq yq ];
-    fetcherVersion = 4;
-    hash = "sha256-iQ55ubHccv5+DVOU0iAyPKH3kFwOS/Wg+cOAHAN7r3Q=";
+    fetcherVersion = 5;
+    hash = "sha256-vDBZbgK/Sqi6uH7ABiM+yK0AU9aNHprFheTfoIurYOU=";
   };
 
-  buildInputs = lib.optionals stdenv.isLinux [
-    libusb1
-    udev
-    stdenv.cc.cc.lib
+  nativeBuildInputs = [
+    nodejs
+    pnpm
+    pnpmConfigHook
+    makeWrapper
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    autoPatchelfHook
+    copyDesktopItems
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    swift
   ];
 
-  # Ignore dependencies in prebuilt binaries for other platforms (Alpine musl, Android)
-  autoPatchelfIgnoreMissingDeps = [
-    "libc.musl-x86_64.so.1"
-    "libc.musl-aarch64.so.1"
-    "libc++_shared.so"
-    "liblog.so"
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    (lib.getLib stdenv.cc.cc)
   ];
 
-  env = {
-    ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
-    CSC_IDENTITY_AUTO_DISCOVERY = "false";
-  };
+  env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+
+  # Tags carry a stale version; upstream's release workflow syncs it like this.
+  postPatch = ''
+    node tools/update-version.mjs ${finalAttrs.version}
+  '';
+
+  # pnpmConfigHook only patches the root node_modules, and pnpm's launchers find
+  # no sed in the Darwin sandbox when macOS's own sh runs them.
+  preBuild = ''
+    patchShebangs apps/desktop/node_modules/.bin
+  ''
+  # Upstream's scripts for these two need Xcode and network access.
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    pushd apps/desktop
+    mkdir -p resources/native
+    # Without a target, swiftc requires the macOS version of the build machine.
+    swiftc -O \
+      -target ${stdenv.hostPlatform.darwinArch}-apple-macosx${stdenv.hostPlatform.darwinMinVersion} \
+      -o resources/nanokvm-capture native/nanokvm-capture.swift
+    $CXX -std=c++20 -O2 -bundle -undefined dynamic_lookup \
+      -DNAPI_DISABLE_CPP_EXCEPTIONS \
+      -I${electron.headers}/include/node \
+      -I$(echo ../../node_modules/.pnpm/node-addon-api@*/node_modules/node-addon-api) \
+      -framework ApplicationServices -framework CoreFoundation -framework CoreGraphics \
+      -o resources/native/mouse_hook.node native/macos/src/mouse_hook.cpp
+    popd
+  '';
 
   buildPhase = ''
     runHook preBuild
@@ -107,19 +95,16 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r ${electron.dist} electron-dist
     chmod -R u+w electron-dist
 
-    ${lib.optionalString stdenv.isDarwin ''
-      # Remove problematic macOS-specific build configs
-      substituteInPlace electron-builder.yml \
-        --replace-fail "afterSign: './notarize.js'" ""
-    ''}
-
+    pushd apps/desktop
     pnpm run build
-
     pnpm exec electron-builder \
       --dir \
-      -c.electronDist=electron-dist \
+      --publish never \
+      -c.electronDist=../../electron-dist \
       -c.electronVersion=${electron.version} \
-      ${lib.optionalString stdenv.isDarwin "-c.mac.notarize=false"}
+      -c.mac.identity=null \
+      -c.mac.forceCodeSigning=false
+    popd
 
     runHook postBuild
   '';
@@ -127,38 +112,59 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    ${lib.optionalString stdenv.isLinux ''
-      # Install application files
-      mkdir -p $out/opt/${finalAttrs.pname}
-      cp -r dist/*-unpacked/{locales,resources{,.pak}} $out/opt/${finalAttrs.pname}/
+  ''
+  + lib.optionalString stdenv.hostPlatform.isLinux ''
+    mkdir -p $out/share/nanokvm-usb
+    cp -r apps/desktop/dist/linux*-unpacked/resources/app.asar* $out/share/nanokvm-usb/
 
-      # Copy node_modules for runtime dependencies (externalized by electron-vite)
-      cp -r node_modules $out/opt/${finalAttrs.pname}/resources/
+    install -Dm644 apps/desktop/build/icons/512x512.png \
+      $out/share/icons/hicolor/512x512/apps/nanokvm-usb.png
 
-      # Install icon
-      install -Dm644 build/icons/512x512.png $out/share/icons/hicolor/512x512/apps/${finalAttrs.pname}.png
+    # Uncompressed capture runs ffmpeg, and listing serial ports runs udevadm.
+    makeWrapper ${lib.getExe electron} $out/bin/nanokvm-usb \
+      --add-flags $out/share/nanokvm-usb/app.asar \
+      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations}}" \
+      --set-default ELECTRON_FORCE_IS_PACKAGED 1 \
+      --set-default FFMPEG_PATH ${lib.getExe ffmpeg-headless} \
+      --suffix PATH : ${lib.makeBinPath [ systemdMinimal ]} \
+      --inherit-argv0
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    mkdir -p $out/Applications
+    cp -r apps/desktop/dist/mac*/NanoKVM-USB.app $out/Applications/
 
-      # Create wrapper
-      mkdir -p $out/bin
-      makeWrapper ${lib.getExe electron} $out/bin/${finalAttrs.pname} \
-        --add-flags $out/opt/${finalAttrs.pname}/resources/app.asar \
-        --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations}}" \
-        --inherit-argv0
-    ''}
+    # Copy app-update.yml for electron-updater
+    cp apps/desktop/dev-app-update.yml \
+      $out/Applications/NanoKVM-USB.app/Contents/Resources/app-update.yml
 
-    ${lib.optionalString stdenv.isDarwin ''
-      mkdir -p $out/Applications
-      cp -r dist/mac*/NanoKVM-USB.app $out/Applications
-
-      # Copy app-update.yml for electron-updater
-      cp dev-app-update.yml $out/Applications/NanoKVM-USB.app/Contents/Resources/app-update.yml
-
-      mkdir -p $out/bin
-      makeWrapper $out/Applications/NanoKVM-USB.app/Contents/MacOS/NanoKVM-USB $out/bin/${finalAttrs.pname}
-    ''}
+    makeWrapper $out/Applications/NanoKVM-USB.app/Contents/MacOS/NanoKVM-USB $out/bin/nanokvm-usb
+  ''
+  + ''
 
     runHook postInstall
   '';
+
+  # The app only logs a missing or unloadable native module, so check them here.
+  doInstallCheck = stdenv.hostPlatform.isDarwin;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    resources=$out/Applications/NanoKVM-USB.app/Contents/Resources/app.asar.unpacked/resources
+    ELECTRON_RUN_AS_NODE=1 $out/bin/nanokvm-usb \
+      -e 'require("assert").equal(typeof require(process.argv[1]).startHook, "function")' \
+      $resources/native/mouse_hook.node
+    # Without arguments the helper prints its usage and exits with 2.
+    ($resources/nanokvm-capture 2>&1 || true) | grep "usage: nanokvm-capture"
+
+    runHook postInstallCheck
+  '';
+
+  # serialport ships prebuilt addons for musl and Android next to the glibc one.
+  autoPatchelfIgnoreMissingDeps = [
+    "libc.musl-*"
+    "libc++_shared.so"
+    "liblog.so"
+  ];
 
   desktopItems = [
     (makeDesktopItem {
@@ -180,23 +186,28 @@ stdenv.mkDerivation (finalAttrs: {
     })
   ];
 
-  # Upstream tag `1.1.0` is missing the `v` prefix used by every other release,
-  # which trips nix-update's version sorting (alpha < numeric) and causes it to
-  # pick `1.1.0` as the latest. Restrict to tags shaped like `vX.Y.Z` so the
-  # comparison stays sane.
-  passthru.updateScript = nix-update-script {
-    extraArgs = [
-      "--version-regex"
-      "v(.*)"
-    ];
+  passthru = {
+    # Upstream tag `1.1.0` is missing the `v` prefix used by every other release,
+    # which trips nix-update's version sorting (alpha < numeric) and causes it to
+    # pick `1.1.0` as the latest. Restrict to tags shaped like `vX.Y.Z` so the
+    # comparison stays sane.
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--version-regex"
+        "v(.*)"
+      ];
+    };
+    tests = lib.optionalAttrs (nurTests ? nanokvm-usb) {
+      inherit (nurTests) nanokvm-usb;
+    };
   };
 
-  meta = with lib; {
+  meta = {
     description = "NanoKVM-USB Desktop (Electron + React client)";
     homepage = "https://github.com/sipeed/NanoKVM-USB";
-    license = licenses.gpl3Only;
-    platforms = platforms.linux ++ platforms.darwin;
+    license = lib.licenses.gpl3Only;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     mainProgram = finalAttrs.pname;
-    maintainers = [ maintainers.codgician ];
+    maintainers = [ lib.maintainers.codgician ];
   };
 })

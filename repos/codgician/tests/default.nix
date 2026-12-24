@@ -46,3 +46,8 @@ pkgs.lib.optionalAttrs (nurPkgs ? edk2-cix-codgician) {
     inherit (nurPkgs) mdatp;
   };
 }
+// pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  nanokvm-usb = pkgs.callPackage ./nanokvm-usb.nix {
+    inherit (nurPkgs) nanokvm-usb;
+  };
+}
