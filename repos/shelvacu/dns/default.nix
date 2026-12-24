@@ -209,6 +209,8 @@ let
   dnsData = {
     propA = [ "${hosts.prophecy.primaryIp}" ];
     solisA = [ "${hosts.solis.primaryIp}" ];
+    savmA = [ "${hosts.savm.primaryIp}" ];
+    savmAAAA = [ "2602:fce8:106:10::4" ];
     doA = [ "138.197.233.105" ];
     inherit cloudns;
     cloudnsNS = map (info: info.domain) (builtins.attrValues cloudns);

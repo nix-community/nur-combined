@@ -4,6 +4,7 @@ let
 in
 {
   vacu.liamMail = true;
+  vacu.ns.vanity = 4;
 
   subdomains = {
     # keep-sorted start block=yes
