@@ -46,8 +46,12 @@
         let
           sources = import ./npins;
           nixpkgs = import sources.nixpkgs { inherit system; };
+          inherit (nixpkgs) lib stdenv;
+          # some packages throw on unsupported systems, tryEval yields false for them
+          isAvailable =
+            _: package: (builtins.tryEval (lib.meta.availableOn stdenv.hostPlatform package)).value;
         in
-        import ./pkgs/default.nix { inherit (nixpkgs) pkgs; }
+        lib.filterAttrs isAvailable (import ./pkgs/default.nix { inherit (nixpkgs) pkgs; })
       );
     };
 }
