@@ -603,17 +603,17 @@
   };
   v86 = {
     pname = "v86";
-    version = "3d290f2fcdde31e41a70374fc87fc6ba19bc6849";
+    version = "5dfb86b60f356a5607caad3c9d5ad6aaf9d44fac";
     src = fetchgit {
       url = "https://github.com/copy/v86.git";
-      rev = "3d290f2fcdde31e41a70374fc87fc6ba19bc6849";
+      rev = "5dfb86b60f356a5607caad3c9d5ad6aaf9d44fac";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-quupH3xCN2JgPGg+J37Pun2yCxBZs2ddUl9ZWFKrIh8=";
+      sha256 = "sha256-GjV2s6zxx8a9sGqe6quNyTmAWejFnRsyz2DkUqY2xsM=";
     };
-    date = "2026-11-27";
+    date = "2026-12-24";
   };
   vlmcsd = {
     pname = "vlmcsd";
