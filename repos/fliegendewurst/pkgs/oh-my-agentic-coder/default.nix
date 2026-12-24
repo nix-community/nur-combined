@@ -4,7 +4,9 @@
   bubblewrap,
   buildGoModule,
   kdePackages,
+  libnotify,
   makeWrapper,
+  nix-update-script,
   zenity,
 
   # The sandbox disallows all UDP networking without an option to allow it.
@@ -14,7 +16,7 @@
 
 buildGoModule (finalAttrs: {
   pname = "oh-my-agentic-coder";
-  version = "0.16.0";
+  version = "0.17.0";
 
   __structuredAttrs = true;
 
@@ -22,7 +24,7 @@ buildGoModule (finalAttrs: {
     owner = "TNG";
     repo = "oh-my-agentic-coder";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-5/XnGNzm0dCUWHPJYqpG1h4xKcUNNJZKIxy+zVtB84U=";
+    hash = "sha256-zPFQPYTz/tNOwviuMxsLcMxpXzpNtzFcI9nBK0s2o5c=";
   };
 
   vendorHash = "sha256-n9hakGXsebo0Wo4FZGsMMKVTuCFE3r8XbcMjKvqHkY0=";
@@ -60,10 +62,13 @@ buildGoModule (finalAttrs: {
         lib.makeBinPath [
           bubblewrap
           kdePackages.kdialog
+          libnotify
           zenity
         ]
       }"
   '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Harness-agnostic coding agent sandbox built on seatbelt/bubblewrap/landlock";
