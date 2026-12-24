@@ -57,6 +57,7 @@ in
       self.google-chrome
       self.htop
       self.hwinfo
+      self.inconsolata
       self.jq
       self.killall # used by i3
       self.librewolf
@@ -102,6 +103,7 @@ in
       self.emacs
       self.expect
       self.ffmpeg
+      self.find-cursor # highlight the mouse pointer (i3: Super+m)
       self.flameshot
       self.freerdp
       self.gcc
