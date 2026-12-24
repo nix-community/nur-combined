@@ -6,12 +6,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "rime-ice";
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-23";
   src = fetchFromGitHub {
     owner = "iDvel";
     repo = "rime-ice";
-    rev = "a324536f15d62f0f46315c4ee93f58d01d294342";
-    hash = "sha256-OMnjYyg2Mi2wlTnSDJWrk4FnrtRiKGAxwzB0bWJepGo=";
+    rev = "1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9";
+    hash = "sha256-JUNXD7Ln8ul8GjBjWc61DzkgSxX682Fd5am8Yr4yD/0=";
   };
   __structuredAttrs = true;
   strictDeps = true;
