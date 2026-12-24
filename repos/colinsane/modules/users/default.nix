@@ -309,6 +309,7 @@ let
                 primarySessionChecks=()
 
                 runCommands() {
+                  local c
                   for c in "$@"; do
                     eval "$c"
                   done
@@ -356,27 +357,30 @@ let
                 #   esac
                 # }
                 # sessionCommands+=('setXdgSessionType')
-                sourceEnv() {
-                  # source env vars and the like, as systemd would. `man environment.d`
-                  # XXX: can't use `~` or `$HOME` here as they might not be set
-                  local home=${lib.escapeShellArg config.home}
-                  for env in "$home"/.config/environment.d/*.conf; do
-                    # surround with `set -o allexport` since environment.d doesn't explicitly `export` their vars
-                    set -a
-                    source "$env"
-                    set +a
-                  done
-                }
-                sessionCommands+=('sourceEnv')
-                ensurePath() {
-                  # later sessionCommands might expect to run user-specific binaries,
-                  # so make sure those are on PATH
-                  local userBin=/etc/profiles/per-user/$USER/bin
-                  if [[ ":$PATH:" != *":$userBin:"* ]]; then
-                    export PATH="$PATH:$userBin"
-                  fi
-                }
-                sessionCommands+=('ensurePath')
+                # XXX(2026-12-21): sourceEnv should be covered by the shell sourcing ~/.config/environment.d/* itself
+                # sourceEnv() {
+                #   # source env vars and the like, as systemd would. `man environment.d`
+                #   # XXX: can't use `~` or `$HOME` here as they might not be set
+                #   local home=${lib.escapeShellArg config.home}
+                #   local env
+                #   for env in "$home"/.config/environment.d/*.conf; do
+                #     # surround with `set -o allexport` since environment.d doesn't explicitly `export` their vars
+                #     set -a
+                #     source "$env"
+                #     set +a
+                #   done
+                # }
+                # sessionCommands+=('sourceEnv')
+                # XXX(2026-12-21): ensurePath should be covered by the shell sourcing /etc/set-environment
+                # ensurePath() {
+                #   # later sessionCommands might expect to run user-specific binaries,
+                #   # so make sure those are on PATH
+                #   local userBin=/etc/profiles/per-user/$USER/bin
+                #   if [[ ":$PATH:" != *":$userBin:"* ]]; then
+                #     export PATH="$PATH:$userBin"
+                #   fi
+                # }
+                # sessionCommands+=('ensurePath')
 
               '')
               (lib.mkAfter ''

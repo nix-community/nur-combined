@@ -366,7 +366,7 @@ in
     guiBaseApps = declPackageSet [
       # "abaddon"  # discord client
       # "alacritty"  # terminal emulator
-      "alpaca" # LLM client
+      # "alpaca" # LLM client
       "blanket" # ambient noise generator
       "calls" # gnome calls (dialer/handler)
       "catgirl-downloader"
@@ -1359,30 +1359,29 @@ in
   system.activationScripts.notifyActive = lib.mkIf config.sane.programs.guiApps.enabled {
     text =
       let
-        notify-active = pkgs.writeShellScriptBin "notify-active-inner" ''
-          export PATH="/etc/profiles/per-user/$USER/bin:$PATH:${pkgs.libnotify}/bin"
+        notify-active =
+          user:
+          let
+            env = config.sane.users.colin.environment."${user}" or { };
+          in
+          pkgs.writeShellScriptBin "notify-active-inner" ''
+            export PATH="$PATH:${lib.getBin pkgs.libnotify}/bin"
+            ${lib.optionalString (env ? DBUS_SESSION_BUS_ADDRESS) ''
+              export DBUS_SESSION_BUS_ADDRESS=''${DBUS_SESSION_BUS_ADDRESS:-${env.DBUS_SESSION_BUS_ADDRESS}}
+            ''}
 
-          systemConfig="$1"
-          NIXOS_VERSION="$(cat $systemConfig/nixos-version)"
+            systemConfig="$1"
+            NIXOS_VERSION="$(cat $systemConfig/nixos-version)"
 
-          if [ -e "$HOME/.profile" ]; then
-            . "$HOME/.profile"
-          fi
-
-          dbus_file="$XDG_RUNTIME_DIR/dbus/bus"
-          if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -e "$dbus_file" ]; then
-            export DBUS_SESSION_BUS_ADDRESS="unix:path=$dbus_file"
-          fi
-
-          if [ -n "$DBUS_SESSION_BUS_ADDRESS" ]; then
-            notify-send "nixos activated" "version: $NIXOS_VERSION"
-          fi
-        '';
+            if [ -n "$DBUS_SESSION_BUS_ADDRESS" ]; then
+              notify-send "nixos activated" "version: $NIXOS_VERSION"
+            fi
+          '';
       in
       lib.concatStringsSep "\n" (
         lib.mapAttrsToList (
           user: en:
-          lib.optionalString en ''${lib.getExe pkgs.sudo} -u "${user}" "${lib.getExe notify-active}" "$systemConfig" > /dev/null''
+          lib.optionalString en ''${lib.getExe pkgs.sudo} -u "${user}" "${lib.getExe (notify-active user)}" "$systemConfig" > /dev/null''
         ) config.sane.programs.guiApps.enableFor.user
       );
   };

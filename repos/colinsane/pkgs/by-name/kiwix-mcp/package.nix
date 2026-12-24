@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation {
   pname = "kiwix-mcp";
-  version = "0-unstable-2026-12-06";
+  version = "0-unstable-2026-12-14";
 
   src = fetchFromGitHub {
     owner = "roanpy";
     repo = "kiwix-mcp";
-    rev = "33515baa3a104f0cef9041d057d5ae3636d6d662";
-    hash = "sha256-2WwSxokjfBEZn5HxZDqILZGdzBajq0G4nyHJo0VboXI=";
+    rev = "f4bbc2212f961f13e089800dae0237991ed7daf9";
+    hash = "sha256-zxvGPjeNyE222NqjLAdxYo6/O+3T0svYV0heP1YuDRo=";
   };
 
   nativeBuildInputs = [

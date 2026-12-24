@@ -11,17 +11,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-claude-bridge";
-  version = "0.13.3";
+  version = "0.13.4";
 
   src = fetchFromGitHub {
     owner = "elidickinson";
     repo = "pi-claude-bridge";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-PtyAv+KSbL4ruNv0q1mEo0FkwCpPeutc+ocAudcduRY=";
+    hash = "sha256-YApZGZhyrk3KciaXIlUHOINyz0E+0XcSIUXqyQJTOoQ=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-OVR0IV3RJNHpZt41Wnf8HPkrLs5BW5zG3hxacJsH9hg=";
+  npmDepsHash = "sha256-HVtH3/4Vf9C3cNN9f5bE7lu2wMcLm3OvavFp1mAhzvY=";
 
   dontNpmBuild = true; # package.json defines no build script
 

@@ -29,7 +29,10 @@ in
     services.llama-cpp.enable = true;
     # services.llama-cpp.package = pkgs.llama-cpp-vulkan;
     services.llama-cpp.package = pkgs.llama-cpp-latest.override { vulkanSupport = true; };
-    # services.llama-cpp.package = pkgs.llama-cpp.override { cpuArchDynamicDispatch = false; vulkanSupport = true; };
+    # services.llama-cpp.package = pkgs.llama-cpp.override {
+    #   cpuArchDynamicDispatch = false;
+    #   vulkanSupport = true;
+    # };
     services.llama-cpp.settings = {
       verbose = true;
       host = config.sane.hosts.by-name."${config.networking.hostName}".wg-home.ip;

@@ -1,17 +1,10 @@
 {
   applyPatches,
-  jq,
-  moreutils,
   nur,
 }:
 nur.overrideAttrs {
   src = applyPatches {
     inherit (nur) src;
-
-    nativeBuildInputs = [
-      jq
-      moreutils
-    ];
 
     # delete all hashes & revs:
     # nur defaults to `builtins.fetchGit`;

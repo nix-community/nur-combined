@@ -31,6 +31,18 @@ let
   };
 in
 {
+  # static builds are cross builds with `env` as the emulator. CMake's legacy
+  # add_test form does not resolve executable target names under an emulator,
+  # so the plain fuzzer tests try to exec `basic_fuzzer`/`max_length_fuzzer`
+  # from $PATH instead of the build directory.
+  ada = prev.ada.overrideAttrs (upstream: {
+    postPatch = (upstream.postPatch or "") + ''
+      substituteInPlace cmake/add-cpp-test.cmake \
+        --replace-fail 'add_test(''${TEST_NAME} ''${CMAKE_CROSSCOMPILING_EMULATOR} ''${TEST_NAME})' \
+          'add_test(NAME ''${TEST_NAME} COMMAND ''${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:''${TEST_NAME}>)'
+    '';
+  });
+
   # p11-kit is `broken = true` for static (it unconditionally builds shared modules); apt builds fine without it.
   apt = (prev.apt.override { p11-kit = null; }).overrideAttrs (upstream: {
     # apt hardcodes SHARED for its libraries -> replace with nix `BUILD_SHARED_LIBS` instead.
@@ -95,47 +107,70 @@ in
     )
   ) { };
 
-  nodejs-slim_24 = prev.nodejs-slim_24.overrideAttrs (old: {
-    dontAddStaticConfigureFlags = true;
-    dontDisableShared = true;
-    # Node's configure.py does not accept Autoconf's --disable-shared.
-    configureFlags =
-      final.lib.filter (
+  nodejs-slim_24 = prev.nodejs-slim_24.overrideAttrs (
+    old:
+    let
+      staticLibInputs = old.propagatedBuildInputs ++ old.buildInputs ++ (old.checkInputs or [ ]);
+    in
+    {
+      dontAddStaticConfigureFlags = true;
+      dontDisableShared = true;
+      # Node's configure.py does not accept Autoconf's --disable-shared.
+      configureFlags =
+        final.lib.filter (
+          flag:
+          !(builtins.elem flag [
+            "--enable-static"
+            "--disable-shared"
+          ])
+        ) old.configureFlags
+        ++ [
+          "--fully-static"
+          # Shared Brotli libraries pull this in implicitly; archives do not.
+          "--shared-brotli-libname=brotlidec,brotlienc,brotlicommon"
+        ];
+      # Static musl cannot dlopen native addons, so do not build their shared test modules.
+      checkTarget = final.lib.concatStringsSep " " (
+        final.lib.filter (
+          target:
+          !(builtins.elem target [
+            "build-js-native-api-tests"
+            "build-node-api-tests"
+          ])
+        ) (final.lib.splitString " " old.checkTarget)
+      );
+      checkFlags = map (
         flag:
-        !(builtins.elem flag [
-          "--enable-static"
-          "--disable-shared"
-        ])
-      ) old.configureFlags
-      ++ [
-        "--fully-static"
-        # Shared Brotli libraries pull this in implicitly; archives do not.
-        "--shared-brotli-libname=brotlidec,brotlienc,brotlicommon"
-      ];
-    # Static musl cannot dlopen native addons, so do not build their shared test modules.
-    checkTarget = final.lib.concatStringsSep " " (
-      final.lib.filter (
-        target:
-        !(builtins.elem target [
-          "build-js-native-api-tests"
-          "build-node-api-tests"
-        ])
-      ) (final.lib.splitString " " old.checkTarget)
-    );
-    checkFlags = map (
-      flag:
-      if final.lib.hasPrefix "CI_SKIP_TESTS=" flag then
-        flag + ",test-module-loading-error,test-process-dlopen-error-message-crash,test-module-loading"
-      else
-        flag
-    ) old.checkFlags;
-    # The static stdenv propagates all library headers. The Node executable
-    # needs none of them (node-gyp's headers are linked into include/node).
-    # Leave libv8's propagated inputs intact for static library consumers.
-    postFixup = (old.postFixup or "") + ''
-      rm "$out/nix-support/propagated-build-inputs"
-    '';
-  });
+        if final.lib.hasPrefix "CI_SKIP_TESTS=" flag then
+          flag + ",test-module-loading-error,test-process-dlopen-error-message-crash,test-module-loading"
+        else
+          flag
+      ) old.checkFlags;
+      # The static stdenv propagates all library headers. The Node executable
+      # needs none of them (node-gyp's headers are linked into include/node).
+      # Leave libv8's propagated inputs intact for static library consumers.
+      postFixup = (old.postFixup or "") + ''
+        rm "$out/nix-support/propagated-build-inputs"
+      '';
+      # The static stdenv moves buildInputs to propagatedBuildInputs, so nixpkgs'
+      # own pkg-config system-path calculation (which reads finalAttrs.buildInputs)
+      # misses the shared library headers and embeds their -dev paths in config.gypi.
+      env = old.env // {
+        PKG_CONFIG_SYSTEM_INCLUDE_PATH = final.lib.makeIncludePath staticLibInputs;
+        PKG_CONFIG_SYSTEM_LIBRARY_PATH = final.lib.concatStringsSep ":" [
+          (final.lib.makeSearchPathOutput "dev" "lib" staticLibInputs)
+          (final.lib.makeLibraryPath staticLibInputs)
+        ];
+      };
+      postPatch = (old.postPatch or "") + ''
+        # RSS growth scales with concurrent Workers (not a leak): at the default cap of 20 it's
+        # 5-7x across glibc, musl and static musl, against an asserted limit of 5x. 6 gives ~2-3x.
+        substituteInPlace test/parallel/test-worker-memory.js \
+          --replace-fail "let numWorkers = +process.env.JOBS || require('os').availableParallelism();" \
+            "let numWorkers = Math.min(+process.env.JOBS || require('os').availableParallelism(), 6);"
+      '';
+    }
+  );
 
   # nixpkgs' gobject-introspection has all `isStatic` platforms as badPlatforms,
   # but hopefully it's just `hasSharedLibraries == false` that's broken (untested)

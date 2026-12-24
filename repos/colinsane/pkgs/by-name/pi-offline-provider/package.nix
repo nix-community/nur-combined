@@ -1,8 +1,12 @@
 {
   lib,
-  llama-cpp-vulkan,
+  llama-cpp-latest,
   mkPiExtension,
 }:
+let
+  # package = llama-cpp-vulkan;
+  package = llama-cpp-latest.override { vulkanSupport = true; };
+in
 mkPiExtension {
   pname = "pi-offline-provider";
   version = "0.1.0";
@@ -17,7 +21,7 @@ mkPiExtension {
 
   postPatch = ''
     substituteInPlace ./src/index.ts \
-      --replace-fail '@llama_server@' ${lib.getExe' llama-cpp-vulkan "llama-server"}
+      --replace-fail '@llama_server@' ${lib.getExe' package "llama-server"}
     mkdir -p node_modules
   '';
 

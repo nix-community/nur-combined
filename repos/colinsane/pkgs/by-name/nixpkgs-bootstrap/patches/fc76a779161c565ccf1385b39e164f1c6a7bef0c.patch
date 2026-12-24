@@ -1,16 +1,16 @@
-From f624e4ef3781111e05ce81290cd844013aafabfe Mon Sep 17 00:00:00 2001
+From fc76a779161c565ccf1385b39e164f1c6a7bef0c Mon Sep 17 00:00:00 2001
 From: Colin <colin@uninsane.org>
 Date: Sun, 25 Oct 2026 11:26:09 +0000
 Subject: [PATCH] HACK: fix
  pkgsCross.aarch64-multiplatform.signal-desktop.passthru.webrtc
 
 ---
- pkgs/by-name/si/signal-desktop/package.nix | 53 ++++++++++++++++++++--
- pkgs/by-name/si/signal-desktop/webrtc.nix  | 36 +++++++++------
- 2 files changed, 72 insertions(+), 17 deletions(-)
+ pkgs/by-name/si/signal-desktop/package.nix | 55 ++++++++++++++++++++--
+ pkgs/by-name/si/signal-desktop/webrtc.nix  | 36 +++++++++-----
+ 2 files changed, 74 insertions(+), 17 deletions(-)
 
 diff --git a/pkgs/by-name/si/signal-desktop/package.nix b/pkgs/by-name/si/signal-desktop/package.nix
-index 74a46bd555ff..f497d4e7d41c 100644
+index f12e416b4222..fb5b19d5555c 100644
 --- a/pkgs/by-name/si/signal-desktop/package.nix
 +++ b/pkgs/by-name/si/signal-desktop/package.nix
 @@ -13,6 +13,7 @@
@@ -22,10 +22,10 @@ index 74a46bd555ff..f497d4e7d41c 100644
    fetchurl,
    jq,
 @@ -37,13 +38,20 @@ let
-   electron = electron_44;
+   electron = electron_45;
  
-   libsignal-node = callPackage ./libsignal-node.nix { inherit nodejs; };
-+  libsignal-node-build = buildPackages.callPackage ./libsignal-node.nix { inherit nodejs; };
+   libsignal-node = callPackage ./libsignal-node.nix { };
++  libsignal-node-build = buildPackages.callPackage ./libsignal-node.nix { };
    signal-sqlcipher = callPackage ./signal-sqlcipher.nix {
      pnpm = pnpm_10;
      inherit nodejs;
@@ -40,9 +40,9 @@ index 74a46bd555ff..f497d4e7d41c 100644
 +  webrtc-build = buildPackages.callPackage ./webrtc.nix { ringrtcSrc = ringrtc-build.src; };
 +  ringrtc-build = buildPackages.callPackage ./ringrtc.nix { webrtc = webrtc-build; };
  
-   version = "8.31.0";
+   version = "8.39.3";
  
-@@ -228,22 +236,31 @@ stdenv.mkDerivation (finalAttrs: {
+@@ -227,24 +235,33 @@ stdenv.mkDerivation (finalAttrs: {
        die "ringrtc version mismatch"
      fi
  
@@ -60,11 +60,13 @@ index 74a46bd555ff..f497d4e7d41c 100644
        --replace-fail 'exports.default = require(`../../build/''${os.platform()}/libringrtc-''${process.arch}.node`);' \
                       'exports.default = require(`../../build/libringrtc.node`);'
  
-     rm -r node_modules/@signalapp/libsignal-client/prebuilds
--    cp -r ${libsignal-node}/lib node_modules/@signalapp/libsignal-client/prebuilds
+     # Follow pnpm's symlink to find the platform package next to libsignal-client.
+     libsignalDir=$(dirname "$(realpath node_modules/@signalapp/libsignal-client)")/libsignal-client-${stdenv.hostPlatform.node.platform}
+     rm -r "$libsignalDir/prebuilds"
+-    cp -r ${libsignal-node}/lib "$libsignalDir/prebuilds"
 +    cp -r ${
 +      if stdenv.buildPlatform.canExecute stdenv.hostPlatform then libsignal-node else libsignal-node-build
-+    }/lib node_modules/@signalapp/libsignal-client/prebuilds
++    }/lib "$libsignalDir/prebuilds"
  
      rm -r node_modules/@signalapp/sqlcipher
 -    cp -r ${signal-sqlcipher} node_modules/@signalapp/sqlcipher
@@ -77,7 +79,7 @@ index 74a46bd555ff..f497d4e7d41c 100644
  
      # fs-xattr is required at runtime by preload.wrapper.js,
      # but with npmRebuild disabled its native binding is missing.
-@@ -274,9 +291,37 @@ stdenv.mkDerivation (finalAttrs: {
+@@ -275,9 +292,39 @@ stdenv.mkDerivation (finalAttrs: {
      cp -r ${sticker-creator} sticker-creator/dist
    '';
  
@@ -105,9 +107,11 @@ index 74a46bd555ff..f497d4e7d41c 100644
 +    install -D ${ringrtc}/lib/libringrtc${stdenv.hostPlatform.extensions.library} \
 +      node_modules/@signalapp/ringrtc/build/libringrtc.node
 +
-+    chmod -R u+w node_modules/@signalapp/libsignal-client/prebuilds
-+    rm -r node_modules/@signalapp/libsignal-client/prebuilds
-+    cp -r ${libsignal-node}/lib node_modules/@signalapp/libsignal-client/prebuilds
++    # Follow pnpm's symlink to find the platform package next to libsignal-client.
++    libsignalDir=$(dirname "$(realpath node_modules/@signalapp/libsignal-client)")/libsignal-client-${stdenv.hostPlatform.node.platform}
++    chmod -R u+w "$libsignalDir/prebuilds"
++    rm -r "$libsignalDir/prebuilds"
++    cp -r ${libsignal-node}/lib "$libsignalDir/prebuilds"
 +
 +    chmod -R u+w node_modules/@signalapp/sqlcipher
 +    rm -r node_modules/@signalapp/sqlcipher
@@ -117,10 +121,10 @@ index 74a46bd555ff..f497d4e7d41c 100644
        ${
          if stdenv.hostPlatform.isDarwin then "--mac" else "--linux"
 diff --git a/pkgs/by-name/si/signal-desktop/webrtc.nix b/pkgs/by-name/si/signal-desktop/webrtc.nix
-index 9812435d6d13..cff9f7a3445f 100644
+index 828138089c00..937a4446ebf4 100644
 --- a/pkgs/by-name/si/signal-desktop/webrtc.nix
 +++ b/pkgs/by-name/si/signal-desktop/webrtc.nix
-@@ -88,10 +88,11 @@ stdenv.mkDerivation (finalAttrs: {
+@@ -90,10 +90,11 @@ stdenv.mkDerivation (finalAttrs: {
    ];
  
    env = {
@@ -136,7 +140,7 @@ index 9812435d6d13..cff9f7a3445f 100644
      NIX_CFLAGS_COMPILE = lib.optionalString stdenv.hostPlatform.isLinux "-Wno-changes-meaning";
    };
  
-@@ -121,15 +122,24 @@ stdenv.mkDerivation (finalAttrs: {
+@@ -113,15 +114,24 @@ stdenv.mkDerivation (finalAttrs: {
    ];
  
    postPatch = ''

@@ -112,6 +112,7 @@ in
     boot.kernelPackages = pkgs.linuxPackagesFor pkgs.linux-xiaomi-pocophone-sane-min;
     boot.extraModulePackages = [
       config.boot.kernelPackages.pmi8998-fg
+      config.boot.kernelPackages.pocophone-nt36672a
       config.boot.kernelPackages.pocophone-wcd934x
       config.boot.kernelPackages.tas2559
     ];

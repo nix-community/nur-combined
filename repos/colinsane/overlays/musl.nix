@@ -144,6 +144,8 @@ super.lib.composeManyExtensions [
     # so create a real + working pkgsStatic set, by recreating it with a gnu build machine.
     # 2026-11-14: still required
     pkgsStatic = import pkgs.path {
+      # propagate e.g. `allowUnfree`.
+      inherit (pkgs) config;
       overlays = [
         (_self': super': {
           pkgsStatic = super';
@@ -166,6 +168,8 @@ super.lib.composeManyExtensions [
     # for that, define `_pkgsGnu` -- akin to `pkgsMusl`.
     # this could maybe be upstreamed.
     _pkgsGnu = import pkgs.path {
+      # propagate e.g. `allowUnfree`.
+      inherit (pkgs) config;
       overlays = [
         (_self': super': {
           _pkgsGnu = super';
@@ -368,9 +372,20 @@ super.lib.composeManyExtensions [
     #   });
     # };
 
-    # 2026-11-14: still required
-    # claude-code is distributed as a binary and assumes the libc is glibc.
-    claude-code = final._pkgsGnu.claude-code;
+    # claude-code ships prebuilt binaries for glibc and musl, nixpkgs just doesn't branch correctly.
+    claude-code = prev.claude-code.overrideAttrs (
+      let
+        manifest = lib.importJSON "${pkgs.path}/pkgs/by-name/cl/claude-code/manifest.zst.json";
+        platformKey = "${stdenv.hostPlatform.node.platform}-${stdenv.hostPlatform.node.arch}-musl";
+        platformManifestEntry = manifest.platforms.${platformKey};
+      in
+      {
+        src = final.fetchurl {
+          url = "https://downloads.claude.ai/claude-code-releases/${manifest.version}/${platformKey}/${platformManifestEntry.binary}";
+          sha256 = platformManifestEntry.checksum;
+        };
+      }
+    );
 
     # claude-code = (prev.claude-code.override {
     #   # autoPatchelfHook = null;
@@ -547,6 +562,18 @@ super.lib.composeManyExtensions [
           v
       )
     ) prev.electron-source;
+
+    # test/test-ev-backends.c uses __GLIBC_PREREQ without guarding the macro
+    # definition itself with __GLIBC__; musl then fails to preprocess it.
+    # Fixed upstream by 6dd7092f20f3698b2cebcb5abacfca24860ce282 (2026-12-15).
+    evince = prev.evince.overrideAttrs (prevAttrs: {
+      patches = (prevAttrs.patches or [ ]) ++ [
+        (fetchpatch {
+          url = "https://gitlab.gnome.org/GNOME/evince/-/commit/6dd7092f20f3698b2cebcb5abacfca24860ce282.patch";
+          hash = "sha256-gVneW9rn+A8TMJroexYb9ERxjPXVXCIjFGvz9PEpehk=";
+        })
+      ];
+    });
 
     # 2026-11-14: still required
     # without this, the IMAP test fails to compile due to non-POSIX strcasestr.
@@ -1115,10 +1142,12 @@ super.lib.composeManyExtensions [
       ];
     });
 
-    # 2026-11-14: still required
+    # 2026-12-20: still required
     lixPackageSets = prev.lixPackageSets.extend (
-      _: lixPrev: {
-        lix_2_95 = lixPrev.lix_2_95.overrideScope (
+      _: lixPrev:
+      lib.genAttrs [ "lix_2_95" "lix_2_96" ] (
+        name:
+        lixPrev.${name}.overrideScope (
           _: compsPrev: {
             lix = compsPrev.lix.overrideAttrs (prevAttrs: {
               env = (prevAttrs.env or { }) // {
@@ -1130,8 +1159,8 @@ super.lib.composeManyExtensions [
               };
             });
           }
-        );
-      }
+        )
+      )
     );
 
     # 2026-11-14: still required
@@ -1744,8 +1773,8 @@ super.lib.composeManyExtensions [
               # Upstream exposes a target option; avoid its GNU-only default.
               buildPhase =
                 builtins.replaceStrings
-                  [ "--copy-to-prebuilds --node-arch" ]
-                  [ "--copy-to-prebuilds --cargo-target ${stdenv.hostPlatform.rust.rustcTarget} --node-arch" ]
+                  [ "build_node_bridge.py --node-arch" ]
+                  [ "build_node_bridge.py --cargo-target ${stdenv.hostPlatform.rust.rustcTarget} --node-arch" ]
                   old.buildPhase;
             })
           else if baseNameOf path == "signal-sqlcipher.nix" then

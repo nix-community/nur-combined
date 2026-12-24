@@ -108,11 +108,13 @@ super.lib.composeManyExtensions [
             # This GC test uses availableParallelism(), ignoring NIX_BUILD_CORES.
             # On 512-core builders it creates thousands of clients and times out.
             # https://github.com/nodejs/node/issues/54981
-            postPatch = (prevAttrs.postPatch or "") + ''
-              substituteInPlace test/sequential/test-gc-http-client-onerror.js \
-                --replace-fail "const cpus = require('os').availableParallelism();" \
-                  "const cpus = Math.min(require('os').availableParallelism(), 16);"
-            '';
+            postPatch =
+              (prevAttrs.postPatch or "")
+              + lib.optionalString (lib.versionOlder prevAttrs.version "26") ''
+                substituteInPlace test/sequential/test-gc-http-client-onerror.js \
+                  --replace-fail "const cpus = require('os').availableParallelism();" \
+                    "const cpus = Math.min(require('os').availableParallelism(), 16);"
+              '';
 
             # XXX(2026-10-17): nodejs fails build at high core count
             # measurements:
@@ -174,16 +176,6 @@ super.lib.composeManyExtensions [
   )
   (_: prev: {
     # Preserve beam.override: reduce-closure overrides wxSupport in a later overlay.
-
-    # ada = prev.ada.overrideAttrs (old: {
-    #   # With a cross-compilation emulator (including pkgsStatic's `env`),
-    #   # CMake's legacy add_test form does not resolve executable target names.
-    #   postPatch = (old.postPatch or "") + ''
-    #     substituteInPlace cmake/add-cpp-test.cmake \
-    #       --replace-fail 'add_test(''${TEST_NAME} ''${CMAKE_CROSSCOMPILING_EMULATOR} ''${TEST_NAME})' \
-    #         'add_test(NAME ''${TEST_NAME} COMMAND ''${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:''${TEST_NAME}>)'
-    #   '';
-    # });
 
     # upstreaming: <https://github.com/NixOS/nixpkgs/pull/582586>
     bind = prev.bind.overrideAttrs (prevAttrs: {
@@ -373,7 +365,7 @@ super.lib.composeManyExtensions [
     #   useTBB = false;
     # };
 
-    # 2026-11-18: still required
+    # 2026-12-22: still required
     # XXX(2026-09-23): `python3Packages.pysaml2` fails build, takes down matrix-syanpse alongside it.
     matrix-synapse-unwrapped = prev.matrix-synapse-unwrapped.overridePythonAttrs (prevAttrs: {
       nativeCheckInputs = prev.lib.subtractLists prevAttrs.optional-dependencies.saml2 prevAttrs.nativeCheckInputs;
@@ -446,15 +438,15 @@ super.lib.composeManyExtensions [
     #   checkFlags = (prevAttrs.checkFlags or [ ]) ++ [ "TESTS=-test_afalg" ];
     # });
 
-    openssl_4_1 = prev.openssl_4_1.overrideAttrs (prevAttrs: {
-      # On high-core-count builders, test_dtls13ack can miss ACKs under
-      # load. Limit test parallelism without limiting compilation.
-      preCheck = (prevAttrs.preCheck or "") + ''
-        if (( HARNESS_JOBS > 16 )); then
-          export HARNESS_JOBS=16
-        fi
-      '';
-    });
+    # openssl_4_1 = prev.openssl_4_1.overrideAttrs (prevAttrs: {
+    #   # On high-core-count builders, test_dtls13ack can miss ACKs under
+    #   # load. Limit test parallelism without limiting compilation.
+    #   preCheck = (prevAttrs.preCheck or "") + ''
+    #     if (( HARNESS_JOBS > 16 )); then
+    #       export HARNESS_JOBS=16
+    #     fi
+    #   '';
+    # });
 
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (_pyself: pysuper: {
@@ -469,15 +461,26 @@ super.lib.composeManyExtensions [
         #   ];
         # });
 
+        # 2026-12-22: still required
         dask = pysuper.dask.overridePythonAttrs (prevAttrs: {
-          # XXX(2026-10-18): hundreds of pytest workers each create their own Dask pools,
-          # exhausting resources on high-core-count builders.
-          dontUsePytestXdist = true;
+          # XXX(2026-10-18): hundreds of pytest workers each create their own Dask pools, hanging a 512 thread builder.
+          # dontUsePytestXdist = true;
+          # single-threaded tests consume 15m.
+          # optionally, still enable *some* test parallelism:
+          # preCheck = (prevAttrs.preCheck or "") + ''
+          #   appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 8 ? 8 : NIX_BUILD_CORES))"
+          # '';
+          # pytestFlags = (prevAttrs.pytestFlags or [ ]) ++ [ "--dist=loadfile" ];
           preCheck = (prevAttrs.preCheck or "") + ''
-            appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 8 ? 8 : NIX_BUILD_CORES))"
+            export PYTHON_CPU_COUNT=1
           '';
+          disabledTestPaths = (prevAttrs.disabledTestPaths or [ ]) ++ [
+            # this test expects to have at least 2 cpus, i think.
+            "dask/tests/test_system.py::test_cpu_affinity_psutil"
+          ];
         });
 
+        # 2026-12-22: still required
         filelock = pysuper.filelock.overridePythonAttrs (prevAttrs: {
           # Inject contention after the held claim exists, not on a fixed scandir call count.
           patches = (prevAttrs.patches or [ ]) ++ [
@@ -490,10 +493,12 @@ super.lib.composeManyExtensions [
           ];
         });
 
-        # 2026-11-17: still required
+        # 2026-12-22: still required
         hypothesis = pysuper.hypothesis.overridePythonAttrs (prevAttrs: {
           # XXX(2026-10-18): keep charmap tests on one xdist worker: they
           # delete/rewrite a shared cache, racing in test_uses_cached_charmap.
+          # dontUsePytestXdist = true;
+          # ^^^ `dontUsePytestXdist = true` build takes 20m; `--dist=loadfile` build takes 1m
           pytestFlags = (prevAttrs.pytestFlags or [ ]) ++ [ "--dist=loadfile" ];
         });
 
@@ -513,22 +518,35 @@ super.lib.composeManyExtensions [
         #   )) (prevAttrs.patches or []);
         # });
 
+        # 2026-12-22: still required
         narwhals = pysuper.narwhals.overridePythonAttrs (prevAttrs: {
           # XXX(2026-10-17): either hangs, or segfaults, during checkPhase, for high core count. i don't remember which.
           dontUsePytestXdist = true;
+          # optionally, still enable *some* test parallelism:
           preCheck = (prevAttrs.preCheck or "") + ''
-            appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 8 ? 8 : NIX_BUILD_CORES))"
+            appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 256 ? 256 : NIX_BUILD_CORES))"
           '';
         });
 
-        onnxscript = pysuper.onnxscript.overridePythonAttrs (finalAttrs: {
-          # XXX(2026-11-28): Microsoft took the repo private?? PyPi release still exists, for now.
-          src = final.fetchPypi {
-            inherit (finalAttrs) pname version;
-            hash = "sha256-LGZPY4PRDzMqTUeyh23KsW26hJCf5wNlaxmrwoH9oWU=";
-          };
-          # i guess pypi's sdist doesn't ship tests.
-          dontUsePytestCheck = true;
+        # 2026-12-22: still required
+        onnxscript = pysuper.onnxscript.overridePythonAttrs (
+          finalAttrs: _prevAttrs: {
+            # XXX(2026-11-28): Microsoft took the repo private?? PyPi release still exists, for now.
+            src = final.fetchPypi {
+              inherit (finalAttrs) pname version;
+              hash = "sha256-LGZPY4PRDzMqTUeyh23KsW26hJCf5wNlaxmrwoH9oWU=";
+            };
+            # i guess pypi's sdist doesn't ship tests.
+            dontUsePytestCheck = true;
+          }
+        );
+
+        openai = pysuper.openai.overridePythonAttrs (prevAttrs: {
+          # > python3.14-openai> FAILED tests/lib/test_azure_redirects.py::test_async_redirect_origin[//other.test/final-False-308-httpx] - pytest.PytestUnraisableExceptionWarning: Exception ignored while closing ge...
+          # nixpkgs disables `::test_async_redirect_origin` as "flaky", seems they missed the async one
+          disabledTestPaths = prevAttrs.disabledTestPaths ++ [
+            "tests/lib/test_azure_redirects.py::test_async_redirect_origin"
+          ];
         });
 
         # 2026-12-10: still required
@@ -559,7 +577,7 @@ super.lib.composeManyExtensions [
         #   '';
         # });
 
-        # 2026-11-17: still required
+        # 2026-12-22: still required
         torchaudio = pysuper.torchaudio.overridePythonAttrs {
           # XXX(2026-07-25): hangs around test/torchaudio_unittest/functional/torchscript_consistency_cuda_test.py
           doCheck = false;
@@ -573,13 +591,20 @@ super.lib.composeManyExtensions [
               # XXX(2026-11-30): prior to <https://github.com/pydata/xarray/pull/11648>, the tests
               # have an implicit ordering between them, such that xarray flakes on a parallel builder.
               # the commit which fixed it doesn't apply cleanly to 2026.09.0, so update the whole src rev.
-              version = "2026.11.30";
-              src = final.fetchFromGitHub {
-                owner = "pydata";
-                repo = "xarray";
-                rev = "44814839645bc895b7898a7655583fd2ce89ef1f"; # master HEAD
-                hash = "sha256-efm+JCaXxSqDAlak/rH/ypiGco2EOeCXVlez/+MSQxU=";
-              };
+              # version = "2026.11.30";
+              # src = final.fetchFromGitHub {
+              #   owner = "pydata";
+              #   repo = "xarray";
+              #   rev = "44814839645bc895b7898a7655583fd2ce89ef1f"; # master HEAD
+              #   hash = "sha256-efm+JCaXxSqDAlak/rH/ypiGco2EOeCXVlez/+MSQxU=";
+              # };
+              dontUsePytestXdist = true;
+              preInstallCheck = (prevAttrs.preInstallCheck or "") + ''
+                appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 256 ? 256 : NIX_BUILD_CORES))"
+              '';
+              # preCheck = (prevAttrs.preCheck or "") + ''
+              #   export PYTHON_CPU_COUNT=1
+              # '';
             }
         );
       })
@@ -609,6 +634,7 @@ super.lib.composeManyExtensions [
       ];
     });
 
+    # 2026-12-22: still required
     zoekt = prev.zoekt.overrideAttrs (prevAttrs: {
       # XXX(2026-11-17): TestServer_parallelism assumes 4 * GOMAXPROCS < 2048.
       # Limit test parallelism so it also passes on builders with >= 512 CPUs.

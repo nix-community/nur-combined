@@ -1,7 +1,7 @@
 { ... }:
 {
   sane.programs.crowdgpt = {
-    sandbox.method = null; # TODO: sandbox
+    sandbox.net = "clearnet";
     persist.byStore.ephemeral = [
       ".local/share/crowdgpt"
     ];

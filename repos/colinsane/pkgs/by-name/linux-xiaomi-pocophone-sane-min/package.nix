@@ -1,6 +1,7 @@
 {
   lib,
   linux-postmarketos-qcom-sdm845,
+  linuxKernel,
   linux_latest,
   # vvv nixpkgs calls `.override` on the kernel to configure additional things, especially
   # features,
@@ -12,10 +13,14 @@ let
   extraCallArgs = lib.removeAttrs args [
     "lib"
     "linux-postmarketos-qcom-sdm845"
+    "linuxKernel"
     "linux_latest"
   ];
+  # baseKernel = linux_latest;
+  # TODO(2026-12-22): 7.4.0 boots to a blank screen; debug
+  baseKernel = linuxKernel.packages.linux_7_3.kernel;
 in
-(linux_latest.override (
+(baseKernel.override (
   extraCallArgs
   // {
     DTB = true;
@@ -34,11 +39,11 @@ in
         # p."0003-stalled-arm64-configs-add-sdm845-config-fragment"
         # p."0004-hack-Add-back-TEXT_OFFSET-in-the-built-image"
         # p."0005-EDITME-cover-title-for-stalled-hacks"  # empty
-        p."0006-stalled-hack-drm-msm-a6xx-Fix-recovery-vs-runpm-race"
+        # p."0006-stalled-hack-drm-msm-a6xx-Fix-recovery-vs-runpm-race"
         # p."0007-stalled-drm-panel-add-Novatek-NT35596S-panel-driver"  # FAILS BUILD (7.2)
-        p."0008-stalled-backlight-qcom-wled-fix-unbalanced-enable-ir"
+        # p."0008-stalled-backlight-qcom-wled-fix-unbalanced-enable-ir"
         # p."0009-EDITME-cover-title-for-ebbg-ft8719-fixups"  # empty
-        p."0010-drm-panel-ebbg-ft8719-Split-initialization-into-enab"
+        # p."0010-drm-panel-ebbg-ft8719-Split-initialization-into-enab"  # FAILS APPLY (7.4)
         # p."0011-drm-panel-ebbg-ft8719-prepare_prev_first"  # upstreamed into 7.3.4
         # p."0012-SDM845-DOWNSTREAM-EDITME-cover-title-for-qcom-spmi-s"  # empty
         # p."0013-dt-bindings-input-add-Qualcomm-SPMI-haptics-driver"  # FAILS APPLY (7.3)
@@ -187,13 +192,13 @@ in
         # p."0156-media-qcom-camss-csiphy-3ph-Add-Gen2-v1.2.1-MIPI-CSI"  # FAILS APPLY (7.2)
         # p."0157-media-qcom-camss-csiphy-3ph-C-PHY-needs-own-lane-con"  # FAILS BUILD (7.2)
         # p."0158-media-qcom-camss-Account-for-C-PHY-when-calculating-"  # FAILS BUILD (7.2)
-        p."0159-soc-qcom-qmi-Fix-invalid-data-length-in-encoder"
-        p."0160-soc-qcom-qmi-Avoid-splatting-the-length-destination-"
+        # p."0159-soc-qcom-qmi-Fix-invalid-data-length-in-encoder"
+        # p."0160-soc-qcom-qmi-Avoid-splatting-the-length-destination-"
         # p."0161-hack-clk-qcom-rcg2-msm-dsi-Fix-hangs-caused-by-regis"
         # p."0162-arm64-dts-qcom-sdm845-shift-axolotl-Add-actuator-for"  # FAILS APPLY (7.2)
         # p."0163-HACK-arm64-dts-qcom-xiaomi-beryllium-enable-serial-d"
         # p."0164-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-update"  # FAILS APPLY (7.1)
-        p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un" # REQUIRED (7.3.7), else display blanks permanently partway through boot
+        # p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un" # REQUIRED (7.3.7), else display blanks permanently partway through boot. vendored (pkgs/by-name/linuxPackages/pocophone-nt36672a)
         # p."0166-HACK-clk-qcom-dispcc-sdm845-set-GENPD_FLAG_NO_STAY_O"
         # p."0167-ASoC-codecs-tas2559-Add-initial-tas2559-audio-amplif"  # REQUIRED (7.3.7), even for headphone audio. vendored (pkgs/by-name/linuxPackages/tas2559)
         p."0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su" # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-audio.dtso)

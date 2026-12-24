@@ -1,13 +1,13 @@
 {
-  buildPackages,
   buildNpmPackage,
+  buildPackages,
   cacert,
   curl,
   fetchNpmDeps,
   jq,
   lib,
   openssl,
-  moreutils,
+  sponge,
 }:
 lib.extendMkDerivation {
   constructDrv = buildNpmPackage;
@@ -28,9 +28,9 @@ lib.extendMkDerivation {
         nativeBuildInputs = [
           cacert # else `nix-update-script` fails to update the npmDepsHash
           curl
-          moreutils
-          openssl
           jq
+          openssl
+          sponge
         ];
         prePatch = finalAttrs.prePatch or "";
         patches = finalAttrs.patches or [ ];
@@ -84,7 +84,7 @@ lib.extendMkDerivation {
         runHook prePatch
         if [ -e package-lock.json -a -e "$npmDeps/extra-integrities.json" ]; then
           ${lib.getExe buildPackages.jq} --slurp '.[0] * .[1]' package-lock.json "$npmDeps/extra-integrities.json" \
-            | ${lib.getExe' buildPackages.moreutils "sponge"} package-lock.json
+            | ${lib.getExe' buildPackages.sponge "sponge"} package-lock.json
         fi
         runHook postPatch
       '';

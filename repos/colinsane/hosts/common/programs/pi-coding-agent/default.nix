@@ -393,8 +393,12 @@ in
           # once called, the tools are enabled by prepending them into the system prompt (in effect).
           # for llama-cpp, this forces a full cache invalidation; for openai/anthropic, it somehow does not.
           # see: <https://github.com/nicobailon/pi-subagents/issues/2589>
-          toolActivation = "dynamic";
+          # XXX: toolActivation was dropped in pi-subagents 0.91.0 because fuck me.
+          # toolActivation = "dynamic";
+          # `pinToolDeclarations = true` (default) would write the tool decls to disk as part of the session,
+          # so that outdated tools are declared when you resume a session after updating Pi. the fuck?
           pinToolDeclarations = false;
+          # disabledFeatures = [ ... ];  # possible other way to trim tool decls
         };
 
     fs.".pi/agent/claude-bridge.json".symlink.target = "../../.config/pi/claude-bridge.json";
@@ -477,32 +481,94 @@ in
       # - breaks terminal-native selection copy
       tuiMode = "regular"; # v.s. "fullscreen"
       outputPad = 0;
-      packages = [
-        # pkgs.pi-caveman  # adds `/caveman` slash command
-        pkgs.edb-context-viewer # adds `/context` slash command
-        # pkgs.edb-diff-files  # adds `/diff-files` slash command
-        # pkgs.leohenon-pi-vim
-        pkgs.pi-claude-bridge
-        pkgs.pi-claude-usage
-        pkgs.pi-codex-goal
-        # pkgs.pi-cwd   # doesn't work when using the pi-claude-bridge provider
-        # pkgs.pi-goal  # adds `/goal` slash command
-        # pkgs.pi-kagi  # adds `web_search` tool
-        # pkgs.pi-lens  # adds LSP support, but also a lot of tool noise
-        # pkgs.pi-mcp-adapter  # adds MCP (Model Context Protocol) support
-        # pkgs.pi-md-export  # adds `/md` slash command
-        # pkgs.pi-move-session  # adds `/move-session` slash command
-        pkgs.pi-sane
-        pkgs.pi-speeed
-        pkgs.pi-subagents
-        pkgs.pi-tool-repair # repairs "Error: Upstream emitted malformed tool call data that could not be repaired"
-        # pkgs.pi-simplify  # adds `/simplify` slash command
-        pkgs.pi-vim # makes the input textarea behave like vim
-        # pkgs.pi-markdown-preview  # renders $LaTeX$, etc, but needs more deps (puppeteer?)
-      ]
-      ++ lib.optionals cfg.pi-offline-provider [
-        pkgs.pi-offline-provider # provides `offline/*` models
-      ];
+      packages =
+        let
+          normalize =
+            p:
+            lib.pipe p [
+              # convert the short form to a canonical attrset.
+              (p: if lib.isDerivation p then { source = p; } else p)
+              # give each entry a `name` to allow for easier external use.
+              (p: p // { name = p.source.pname; })
+            ];
+        in
+        lib.map normalize (
+          [
+            # schema:
+            # {
+            #   "type": "object",
+            #   "required": ["source"],
+            #   "properties": {
+            #     "source": {
+            #       "type": "string"
+            #     },
+            #     "autoload": {
+            #       "type": "boolean",
+            #       "description": "When false, start empty and only apply explicit resource patterns."
+            #     },
+            #     "extensions": {
+            #       "type": "array",
+            #       "items": { "type": "string" }
+            #     },
+            #     "skills": {
+            #       "type": "array",
+            #       "items": { "type": "string" }
+            #     },
+            #     "prompts": {
+            #       "type": "array",
+            #       "items": { "type": "string" }
+            #     },
+            #     "themes": {
+            #       "type": "array",
+            #       "items": { "type": "string" }
+            #     }
+            #   }
+            # }
+            # wherever a field is omitted, it's defaulted from the extension's own manifest.
+            # pi permits extra attributes beyond those declared.
+            # pkgs.pi-caveman  # adds `/caveman` slash command
+            pkgs.edb-context-viewer # adds `/context` slash command
+            # pkgs.edb-diff-files  # adds `/diff-files` slash command
+            # pkgs.leohenon-pi-vim
+            pkgs.pi-claude-bridge
+            pkgs.pi-claude-usage
+            pkgs.pi-codex-goal
+            # pkgs.pi-cwd   # doesn't work when using the pi-claude-bridge provider
+            # pkgs.pi-goal  # adds `/goal` slash command
+            # pkgs.pi-kagi  # adds `web_search` tool
+            # pkgs.pi-lens  # adds LSP support, but also a lot of tool noise
+            # pkgs.pi-mcp-adapter  # adds MCP (Model Context Protocol) support
+            # pkgs.pi-md-export  # adds `/md` slash command
+            # pkgs.pi-move-session  # adds `/move-session` slash command
+            pkgs.pi-sane
+            pkgs.pi-speeed
+            {
+              source = pkgs.pi-subagents;
+              # don't load the subagents extension by default;
+              # users who want it can change this to `autoload = true` in their local .pi/settings.json file
+              autoload = false;
+              # extensions = [ "./index.ts" ];
+              # pi-subagents provides the following prompts by default:
+              # - council.md
+              # - gather-context-and-clarify.md
+              # - parallel-cleanup.md
+              # - parallel-research.md
+              # - parallel-review.md
+              # - review-loop.md
+              prompts = [ ];
+              # pi-subagents provides the following skills by default:
+              # - council-mode
+              skills = [ ];
+            }
+            pkgs.pi-tool-repair # repairs "Error: Upstream emitted malformed tool call data that could not be repaired"
+            # pkgs.pi-simplify  # adds `/simplify` slash command
+            pkgs.pi-vim # makes the input textarea behave like vim
+            # pkgs.pi-markdown-preview  # renders $LaTeX$, etc, but needs more deps (puppeteer?)
+          ]
+          ++ lib.optionals cfg.pi-offline-provider [
+            pkgs.pi-offline-provider # provides `offline/*` models
+          ]
+        );
       enabledModels =
         lib.mapAttrsToList (_: m: "llama-cpp/${m.id}") llamaCppModels
         ++ (lib.optionals cfg.pi-offline-provider (

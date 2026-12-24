@@ -14,13 +14,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "nur";
-  version = "0-unstable-2026-12-15";
+  version = "0-unstable-2026-12-24";
 
   src = fetchFromGitHub {
     owner = "nix-community";
     repo = "NUR";
-    rev = "effeb2293b0c77ac1cf704e59eadd496c3a8a6e8";
-    hash = "sha256-gn1KKhc3wgXKSay7uI/HLiiOYK8J4C7qZczbdiOfBoM=";
+    rev = "ddbade0aee849b4d6b3f942fc28e8ccd9c78d3d6";
+    hash = "sha256-c4Upv5jR25+w2elfV04wVK5IKlLFU0X08mvkaJJcHEQ=";
   };
 
   passthru =

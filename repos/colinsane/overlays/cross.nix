@@ -142,7 +142,7 @@ prev.lib.composeManyExtensions [
       #   inherit (pkgsBuildBuild) go;
       # };
 
-      # 2026-11-29: still required
+      # 2026-12-22: still required
       clapper-enhancers = prev.clapper-enhancers.overrideAttrs (prevAttrs: {
         nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
           buildPackages.mesonEmulatorHook
@@ -316,7 +316,7 @@ prev.lib.composeManyExtensions [
       #   patches = (prevAttrs.patches or []) ++ gccNGPackages_16.libgomp.patches;
       # }));
 
-      # 2026-11-17: still required
+      # 2026-12-22: still required
       # postInstall compiles Python files even when GDB's Python support is disabled.
       gdb = prev.gdb.overrideAttrs (prevAttrs: {
         nativeBuildInputs = (prevAttrs.nativeBuildInputs or [ ]) ++ [
@@ -324,7 +324,7 @@ prev.lib.composeManyExtensions [
         ];
       });
 
-      # 2026-11-30: still required; upstreaming is unblocked
+      # 2026-12-22: still required; upstreaming is unblocked
       git-cinnabar = prev.git-cinnabar.overrideAttrs (prevAttrs: {
         # the Makefile invokes `cargo build` itself (bypassing cargoBuildHook), so it needs
         # `CARGO_TARGET` to place outputs under `target/$triple/release` rather than `target/release`.
@@ -339,7 +339,7 @@ prev.lib.composeManyExtensions [
             prevAttrs.installPhase;
       });
 
-      # 2026-11-29: still required
+      # 2026-12-22: still required
       git-lfs = prev.git-lfs.overrideAttrs (prevAttrs: {
         # The native manpage generator needs no C interop; cross Go defaults to external linking.
         preBuild =
@@ -355,7 +355,7 @@ prev.lib.composeManyExtensions [
       #   cargo = crossCargo;
       # };
 
-      # 2026-11-17: still required
+      # 2026-12-22: still required
       # 2026-06-13: upstreaming is blocked by openblas.
       # rebase `pr-frog-zbar` and send for review once openblas is fixed.
       gnome-frog = prev.gnome-frog.override {
@@ -395,6 +395,7 @@ prev.lib.composeManyExtensions [
       #   # sed -z $'s/python3.install_sources\(\n  pygobject_override_files\n  pure: true,\n  subdir: pygobject_override_dir\)/install_data('"'"'gi\/overrides\/Gom.py'"'"', install_dir: pygobject_override_dir)/g' -i bindings/python/meson.build
       # });
 
+      # 2026-12-22: still required
       # 2026-11-29: hyprland is blocked on uwsm
       # hyprland = prev.hyprland.override {
       #   # 2025/07/18: NOT FOR UPSTREAM.
@@ -486,22 +487,22 @@ prev.lib.composeManyExtensions [
       # });
 
       # 2026-11-17: still required
-      lixPackageSets = prev.lixPackageSets.extend (
-        _: lixPrev: {
-          lix_2_95 = lixPrev.lix_2_95.overrideScope (
-            _: compsPrev: {
-              lix = compsPrev.lix.overrideAttrs (prevAttrs: {
-                # XXX(2026-10-02): fixes: "lix/lix-doc/meson.build:1:7: ERROR: Unknown compiler(s): [['rustc']]"
-                depsBuildBuild = (prevAttrs.depsBuildBuild or [ ]) ++ [
-                  pkgsBuildBuild.stdenv.cc
-                ];
-              });
-            }
-          );
-        }
-      );
+      # lixPackageSets = prev.lixPackageSets.extend (
+      #   _: lixPrev: {
+      #     lix_2_95 = lixPrev.lix_2_95.overrideScope (
+      #       _: compsPrev: {
+      #         lix = compsPrev.lix.overrideAttrs (prevAttrs: {
+      #           # XXX(2026-10-02): fixes: "lix/lix-doc/meson.build:1:7: ERROR: Unknown compiler(s): [['rustc']]"
+      #           depsBuildBuild = (prevAttrs.depsBuildBuild or [ ]) ++ [
+      #             pkgsBuildBuild.stdenv.cc
+      #           ];
+      #         });
+      #       }
+      #     );
+      #   }
+      # );
 
-      # 2026-11-30: still required; upstreaming is unblocked
+      # 2026-12-22: still required; upstreaming is unblocked
       mercurial = prev.mercurial.overrideAttrs (prevAttrs: {
         # setup.py invokes `cargo rustc` itself (bypassing cargoBuildHook), and hardcodes
         # `rust/target/release` as the output dir. without `CARGO_BUILD_TARGET`,
@@ -587,7 +588,7 @@ prev.lib.composeManyExtensions [
       # 2025/12/07: upstreaming is unblocked by deps; but turns out to not be this simple
       # ncftp = addNativeInputs [ bintools ] prev.ncftp;
 
-      # 2026-11-17: still required
+      # 2026-12-22: still required
       newsflash = prev.newsflash.overrideAttrs (prevAttrs: {
         # The newsflash build script and SQLx proc macros need build-platform SQLite.
         env = (prevAttrs.env or { }) // {
@@ -688,7 +689,7 @@ prev.lib.composeManyExtensions [
         ];
       });
 
-      # 2026-11-29: still required
+      # 2026-12-22: still required
       onnxruntime = prev.onnxruntime.override {
         # openvino does not cross compile
         openvinoSupport = false;
@@ -722,7 +723,7 @@ prev.lib.composeManyExtensions [
 
       pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
         (pyself: pysuper: {
-          # 2026-12-11: still required
+          # 2026-12-22: still required
           litellm = pysuper.litellm.overridePythonAttrs (prevAttrs: {
             # aws-lc-sys is pulled in by the SQLx proc macros, so it's built for the build platform.
             # its build script still probes pkg-config for the *target* AWS-LC, then emits a
@@ -736,7 +737,8 @@ prev.lib.composeManyExtensions [
             ];
           });
 
-          # 2026-11-29: still required
+          # 2026-12-22: still required
+          # dependency graph is sane-fetch -> crawl4ai -> shapely
           shapely = pysuper.shapely.overridePythonAttrs (prevAttrs: {
             # Meson cannot import target NumPy with the build Python; use its known version
             # and let dependency('numpy') find the target headers through pkg-config.
@@ -906,12 +908,12 @@ prev.lib.composeManyExtensions [
         );
 
       # 2026-11-29: still required
-      vips = prev.vips.overrideAttrs (prevAttrs: {
-        # patchShebangs needs build Python for doc/fixup-gir-for-doc.py.
-        nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
-          buildPackages.python3
-        ];
-      });
+      # vips = prev.vips.overrideAttrs (prevAttrs: {
+      #   # patchShebangs needs build Python for doc/fixup-gir-for-doc.py.
+      #   nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
+      #     buildPackages.python3
+      #   ];
+      # });
 
       # 2025/12/07: upstreaming is blocked on h5py, pyarrow/arrow-cpp, thrift, apache-orc, google-cloud-cpp
       # visidata = prev.visidata.override {
@@ -931,7 +933,7 @@ prev.lib.composeManyExtensions [
       #   };
       # });
 
-      # 2026-11-17: still required
+      # 2026-12-22: still required
       # implemented on my 2026-06-14-wezterm-cross-2 and 2026-06-15-wezterm-cross nixpkgs branches
       wezterm = prev.wezterm.overrideAttrs (prevAttrs: {
         # env = let
@@ -975,7 +977,7 @@ prev.lib.composeManyExtensions [
       #     upstream.postBuild;
       # });
 
-      # 2026-11-17: still required
+      # 2026-12-22: still required
       # 2026-01-27: upstreaming is unblocked
       xdg-desktop-portal-phosh = prev.xdg-desktop-portal-phosh.overrideAttrs (orig: {
         postPatch = (orig.postPatch or "") + ''

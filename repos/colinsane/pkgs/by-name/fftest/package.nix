@@ -1,12 +1,12 @@
 {
   linkBinIntoOwnPackage,
-  linuxConsoleTools,
+  linuxconsoletools,
 }:
-linkBinIntoOwnPackage linuxConsoleTools "fftest"
+linkBinIntoOwnPackage linuxconsoletools "fftest"
 #
-# XXX(2025-03-24): upstream `linuxConsoleTools` depends on SDL, which doesn't cross compile.
+# XXX(2025-03-24): upstream `linuxconsoletools` depends on SDL, which doesn't cross compile.
 # but `fftest` component doesn't use SDL, so if we build only that then it can cross compile:
-# linuxConsoleTools.overrideAttrs (upstream: {
+# linuxconsoletools.overrideAttrs (upstream: {
 #   buildInputs = [ ];  # disable SDL
 #   buildFlags = (upstream.buildFlags or []) ++ [
 #     "-C" "utils" "fftest"

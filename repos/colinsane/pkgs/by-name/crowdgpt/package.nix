@@ -6,13 +6,19 @@
 #   # TUI:
 #   $ crowdgpt --headless --anon
 #   # stdout-only, no UI
-#   $ crowdgpt --no-tui --headless --anon
+#   $ crowdgpt --no-tui --headless --anon --no-tokenizer
 # ```
 #
 ## HINTS:
 ### it may take ~20m before you see activity
 # > [INFO] [CODEC] server asks for [...]
 # followed by model downloads to ~/.local/share/crowdgpt
+### ~/.cache/huggingface contents:
+# - only contains data used by the UI (e.g. to *use* the model, not to *train* it).
+# - disable that via `--no-tokenizer` flag.
+#   ondocumented flag. it forces `tokenizer.PREVIEW_ENABLED = false`;
+#   the "preview" i think is that every 10s it performs inference against the model to show what it would render.
+# - or move it elsewhere via `HF_HOME=~/.local/share/crowdgpt/huggingface`
 {
   fetchFromGitHub,
   gitUpdater,
@@ -24,19 +30,18 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "crowdgpt";
-  version = "4.33";
+  version = "4.50";
 
   src = fetchFromGitHub {
     owner = "Vxtzq";
     repo = "CrowdGPT";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-U4/rbY/Y4V7aon/WH+Jb1QMzex7J59AzPqCC5KOFVLI=";
+    hash = "sha256-oRNjOcXwuM8QdgyA20MSUuUVxw6NbCcM2r8WNbfymXc=";
   };
 
   nativeBuildInputs = [
     python3.pkgs.pypaBuildHook
     python3.pkgs.pypaInstallHook
-    python3.pkgs.setuptools
     python3.pkgs.wrapPython
   ];
 
@@ -63,63 +68,44 @@ stdenv.mkDerivation (finalAttrs: {
     writableTmpDirAsHomeHook
   ];
 
+  # `crowdgpt` imports sibling modules (crowd_sparse, crowd_mtp, crowd_dash, ...) lazily.
+  # these are *all* strictly optional.
+  # - (crowd_dash): required by the web UI.
+  # - ~crowd_diloco~: dead code; previously a CROWDGPT_PARADIGM option?
+  # - (crowd_dust): optional paradigm
+  # - ~crowd_jepa~: dead code
+  # - (crowd_mosaic): optional paradigm
+  # - crowd_mtp: imported by client.py to train not just the model weights, but also the MTP portion.
+  # - (crowdgpt_ng): used by crowd_diloco.py
+  # - crowd_paradigm: abstraction over the optional "experiments"
+  #   - backprop", "solo", "relora", "dust", "mosaic"
+  # - (crowd_relora): optional paradigm
+  # - (crowd_solo): optional paradigm
+  # - **crowd_sparse**: cuts model weight uploads from ~1GB to ~125MB, after each round (only uploads the modified weights).
+  #   this one is heavily recommended; codebase alludes to it being required, even though it's not *technically* (yet?)
+  # - (crowd_web): optional web frontend, loaded by client.py
+  # - ~hivemind_*~: never used; dead/legacy code
+  # - (mx250_*): optimized routines specifically for NVIDIA MX250 card (never loaded elsewhere).
   pythonImportsCheck = [
-    "client"
+    "crowdgpt"
   ];
 
   # upstream keeps its state (checkpoints, weights, logs) in `checkpoints/` next to `client.py`;
   # patch to use xdg-based dirs instead:
   postPatch = ''
-    substituteInPlace client.py \
+    substituteInPlace crowdgpt/client/core/storage.py \
       --replace-fail \
-        'CHECKPOINT_DIR = Path(__file__).resolve().parent / "checkpoints"' \
+        'CHECKPOINT_DIR = launcher.CLIENT_FILE.resolve().parent / "checkpoints"' \
         'CHECKPOINT_DIR = Path(os.environ["XDG_DATA_HOME"]) / "crowdgpt/checkpoints" if "XDG_DATA_HOME" in os.environ else Path(os.environ.get("HOME", "~")) / ".local/share/crowdgpt/checkpoints"'
-    chmod +x client.py
-
-    # `crowdgpt` imports sibling modules (crowd_sparse, crowd_mtp, crowd_dash, ...) lazily.
-    # these are *all* strictly optional.
-    # - (crowd_dash): required by the web UI.
-    # - ~crowd_diloco~: dead code; previously a CROWDGPT_PARADIGM option?
-    # - (crowd_dust): optional paradigm
-    # - ~crowd_jepa~: dead code
-    # - (crowd_mosaic): optional paradigm
-    # - crowd_mtp: imported by client.py to train not just the model weights, but also the MTP portion.
-    # - (crowdgpt_ng): used by crowd_diloco.py
-    # - crowd_paradigm: abstraction over the optional "experiments"
-    #   - backprop", "solo", "relora", "dust", "mosaic"
-    # - (crowd_relora): optional paradigm
-    # - (crowd_solo): optional paradigm
-    # - **crowd_sparse**: cuts model weight uploads from ~1GB to ~125MB, after each round (only uploads the modified weights).
-    #   this one is heavily recommended; codebase alludes to it being required, even though it's not *technically* (yet?)
-    # - (crowd_web): optional web frontend, loaded by client.py
-    # - ~hivemind_*~: never used; dead/legacy code
-    # - (mx250_*): optimized routines specifically for NVIDIA MX250 card (never loaded elsewhere).
-    cat > setup.py <<EOF
-    from pathlib import Path
-    from setuptools import setup
-
-    setup(
-        name='crowdgpt',
-        py_modules=[
-          'client',
-          'crowd_mtp',
-          'crowd_sparse',
-        ],
-    )
-    EOF
   '';
 
-  # postInstall = ''
-  #   # client.py loads its HTML template from its own directory
-  #   install -Dm644 client.html $out/${python3.sitePackages}/client.html
-  # '';
-
   postFixup = ''
-    chmod +x $out/${python3.sitePackages}/client.py
-    wrapProgram() {
-      makeShellWrapper "$1" "$out/bin/crowdgpt" --inherit-argv0 "''${@:2}"
-    }
-    wrapPythonProgramsIn $out/${python3.sitePackages} "$out ''${pythonPath[*]}"
+    rm $out/bin/crowdgpt-offline-round  # not useful
+    wrapPythonPrograms
+    # convenience for how i'd generally like to run it.
+    # see also: <repo:Vxtzq/CrowdGPT:scripts/offline_round.py>
+    makeWrapper $out/bin/crowdgpt $out/bin/crowdgpt-headless \
+      --add-flags "--no-tui --headless --anon --no-tokenizer --no-update"
   '';
 
   makeWrapperArgs = [
@@ -149,12 +135,6 @@ stdenv.mkDerivation (finalAttrs: {
 
   versionCheckKeepEnvironment = [ "HOME" ];
 
-  # preInstallCheck = ''
-  #   export XDG_DATA_HOME=$(mktemp -d)
-  #   mkdir -p $XDG_DATA_HOME/crowdgpt
-  #   versionCheckKeepEnvironment=(XDG_DATA_HOME)
-  # '';
-
   doCheck = true;
   doInstallCheck = true;
   strictDeps = true;
@@ -162,7 +142,7 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = {
     pythonModule = python3;
     updateScript = gitUpdater {
-      tagPrefix = "v";
+      rev-prefix = "v";
     };
   };
 

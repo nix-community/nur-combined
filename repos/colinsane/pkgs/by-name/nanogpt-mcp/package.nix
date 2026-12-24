@@ -1,23 +1,25 @@
 {
   buildNpmPackage,
-  fetchzip,
+  fetchFromGitHub,
   lib,
   nix-update-script,
 }:
 
-buildNpmPackage (finalAttrs: {
+buildNpmPackage {
   pname = "nanogpt-mcp";
-  version = "1.8.0";
+  version = "1.9.0";
 
-  src = fetchzip {
-    url = "https://registry.npmjs.org/@nanogpt/mcp/-/mcp-${finalAttrs.version}.tgz";
-    hash = "sha256-B2wKq6WA0VHtSI4kTPzTFsxVIzGUDSrVwVZNcwjzzyk=";
+  src = fetchFromGitHub {
+    owner = "Nano-GPT-com";
+    repo = "nanogpt-mcp";
+    # XXX(2026-12-23): upstream does not publish git tags nor github releases.
+    rev = "4e53e6070bd9f157b85c60dbdc98b89a3be55ce0";
+    hash = "sha256-4ZWP/x7L6Emc+5fofSubhXiLeSXlSQ6zHPKKAlf6IiU=";
   };
 
-  npmDepsHash = "sha256-iQlaoBAWI2Z2WBi5qR/QUvORwwHcDCTxQYyQYiQo/EE=";
-  dontNpmBuild = true;
+  npmDepsHash = "sha256-7SXKsUQtYaWZ/B/+n8MaDzEMhIt8xtl0C3aLgPJj9IU=";
 
-  # generate package-lock.json with:
+  # upstream does not check in a lockfile: generate one with:
   # `npm install --package-lock-only @nanogpt/mcp`
   postPatch = ''
     cp ${./package-lock.json} package-lock.json
@@ -31,8 +33,10 @@ buildNpmPackage (finalAttrs: {
 
   meta = {
     description = "NanoGPT MCP server for Crush";
-    homepage = "https://docs.nano-gpt.com/api-reference/miscellaneous/mcp-server#nanogpt-mcp-server";
+    documentation = "https://docs.nano-gpt.com/api-reference/miscellaneous/mcp-server#nanogpt-mcp-server";
+    homepage = "https://github.com/Nano-GPT-com/nanogpt-mcp";
+    license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ colinsane ];
     platforms = lib.platforms.linux;
   };
-})
+}

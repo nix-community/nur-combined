@@ -6,17 +6,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-subagents";
-  version = "0.90.0";
+  version = "0.91.0";
 
   src = fetchFromGitHub {
     owner = "nicobailon";
     repo = "pi-subagents";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-I8vK89gZ2o6nTL3N0vvE2/BHJVGJMS4m/VspBlsGYvE=";
+    hash = "sha256-OuqiWwfX6fuO5z1Bfimtv2mIvp8nAeCdeSPVGcCB+UE=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-AEDzp967lZpG3cIqGm9IUHf5ewZpQLHzdbtH0OPPhec=";
+  npmDepsHash = "sha256-HL4t4neUB8o0n+rY4XGwb3AOvGPKT2mGIpsCSZy68ko=";
 
   dontNpmBuild = true; # package.json defines no build script
 

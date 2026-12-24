@@ -13,6 +13,16 @@ __ETC_ZSHENV_SOURCED=1
 # also available as ${config.system.build.setEnvironment}
 if [ -z "${__NIXOS_SET_ENVIRONMENT_DONE-}" ] && [ -e /etc/set-environment ]; then
   source /etc/set-environment
+  () {
+    emulate -L zsh
+    local env
+    for env in ~/.config/environment.d/*.conf; do
+      # surround with `set -o allexport` since environment.d doesn't explicitly `export` their vars
+      set -a
+      source "$env"
+      set +a
+    done
+  }
   # N.B. ~/.config/environment.d is sourced by ~/.profile, later in the init process.
 fi
 

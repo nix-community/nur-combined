@@ -1,6 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ps.findutils ps.moreutils ps.nix ps.sqlite ]'
-# TODO: moreutils -> just `sponge`
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ps.findutils ps.nix ps.sponge ps.sqlite ]'
 
 set -eu -o pipefail
 
@@ -56,7 +55,7 @@ sudo rm -rf /nix/var/nix/gcroots/keep-recent-old || true
 
 # 3. remove unrooted paths
 sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations "7d"
-sudo nix-collect-garbage
+nix-collect-garbage
 
 # 4. cleanup: remove our temporary gcroots
 sudo rm -rf /nix/var/nix/gcroots/keep-recent
