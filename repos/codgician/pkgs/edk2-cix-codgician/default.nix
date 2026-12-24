@@ -13,7 +13,7 @@
 
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "edk2-cix-codgician";
-  version = "1.3.1-unstable-2026-11-03";
+  version = "1.3.3-unstable-2026-12-24";
 
   # codgician/edk2-cix supplies the board build glue (src/Makefile) and records
   # which revisions of the three firmware trees belong together. Its submodules
@@ -21,35 +21,35 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2-cix";
-    rev = "25679f3c51c9b7ee12e106303a44e2abcd2333a7";
-    hash = "sha256-X58n0y6QMs2A/+aXW76GulE+dba29sGa6n8ypudqio0=";
+    rev = "813788478dd24c147b1d886f1fb7d30ebbed5bd6";
+    hash = "sha256-o1VDlIvCkoN47q9zeppR56KYRGsnfO7+Fv/v5V0oqKc=";
   };
 
   edk2 = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2";
-    rev = "ea01532bb776252b0e94387d0ba41f8a314af550";
+    rev = "9f0c850dedd9df64d6f1258d644a02c96bf5041d";
     fetchSubmodules = true;
-    hash = "sha256-5Upcivnyi6EbCv4RqQShlxKgBw6CcdCbHvFpTSFL8/g=";
+    hash = "sha256-mC9IXCkxxkB9NckvxAu5dnYe21u0fIrdc0SGOezJnfo=";
   };
 
   edk2Platforms = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2-platforms";
-    rev = "e79427a218672ffe5b6c6c49cc01a54346941d3a";
-    hash = "sha256-iq8kA7SEPgLTvnxo9O8bEpoCUA51yNnw9KqY02hjTe4=";
+    rev = "0a26e8d3b99db979a52e867ff25d4205be2716ea";
+    hash = "sha256-i7yzQ6cHQC8+1xBRXoDqnBaQcm46YQVWEURQsrdxNhk=";
   };
 
   edk2NonOsi = fetchFromGitHub {
-    owner = "radxa";
+    owner = "codgician";
     repo = "edk2-non-osi";
-    rev = "f567460e07814038c6ff1aef79cc5c71ba237b83";
-    hash = "sha256-N/q5R97fRw98OGrGjNMX1JPncl496sd1GsPrap/3HzA=";
+    rev = "4e99786e4caaf531bb9b04f097a018917463ae81";
+    hash = "sha256-39u3ck2bpXVKzNmwlul4AoSTsutCVw2G2/pTnLaOjdQ=";
   };
 
   # Commit time of the newest firmware-tree pin. It sets the SMBIOS release date
   # and PrePi's __DATE__/__TIME__, so the same pins always give the same volumes.
-  env.SOURCE_DATE_EPOCH = "1793703890";
+  env.SOURCE_DATE_EPOCH = "1798123606";
 
   sourceRoot = "${finalAttrs.src.name}/src";
 

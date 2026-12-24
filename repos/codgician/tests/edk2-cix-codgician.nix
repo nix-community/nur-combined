@@ -1,4 +1,4 @@
-# Host unit tests and fuzz smoke runs for the firmware's own components. They
+# Host unit tests for the firmware's own components. They
 # compile the production sources of the pinned trees with ASan/UBSan; this is
 # not a NixOS VM test, but it is surfaced and built as a flake check the same way.
 {
@@ -23,7 +23,7 @@ clangStdenv.mkDerivation {
     ninja
     pkg-config
   ];
-  # compiler-rt provides libFuzzer and the sanitizer runtimes.
+  # compiler-rt provides the sanitizer runtimes.
   buildInputs = [
     cmocka
     llvmPackages.compiler-rt

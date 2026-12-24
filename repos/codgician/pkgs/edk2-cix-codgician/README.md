@@ -11,8 +11,8 @@ nix build .#edk2-cix-codgician
 The firmware adds a firmware TPM, measured boot and the related hardening to
 Radxa's CIX Sky1 release. The fork supplies the board build glue and records
 which revisions of `codgician/edk2`, `codgician/edk2-platforms` and
-`radxa/edk2-non-osi` belong together; the package pins those revisions.
-CIX's prebuilt components come from `radxa/edk2-non-osi`. Only `aarch64-linux`
+`codgician/edk2-non-osi` belong together; the package pins those revisions.
+CIX's prebuilt components come from `codgician/edk2-non-osi`. Only `aarch64-linux`
 builds are supported: the vendor packaging tools run natively there.
 
 `result/share/edk2/radxa/orion-o6/` contains `cix_flash_ota.bin` (the
@@ -35,7 +35,7 @@ at build time, so their bytes outside the embedded FD differ between builds.
 
 The build checks the image sizes, that both flash images embed the FD
 unchanged, and that the PCR0 measurement driver is present. The firmware's
-host unit tests and fuzz smoke runs build as a separate check:
+host unit tests build as a separate check:
 
 ```sh
 nix build .#checks.aarch64-linux.edk2-cix-codgician
