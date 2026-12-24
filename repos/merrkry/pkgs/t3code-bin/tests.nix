@@ -8,6 +8,25 @@
 }:
 
 {
+  electron = runCommand "t3code-desktop-electron-smoke" { } ''
+    export HOME="$TMPDIR"
+    dist=${t3code.desktop.unwrapped}/libexec/t3code
+    # Include NUL-terminated library names even when packed next to other
+    # data (e.g. libpipewire). dlopen dependencies need not be in DT_NEEDED.
+    LC_ALL=C grep -aoP 'lib[\w+.-]+?\.so(?:\.\d+)*\.?(?=\x00)' "$dist/t3code" | sort -u > libraries
+    test -s libraries
+
+    # Electron looks for its app beside the real executable. Run a small
+    # probe in place of T3's app.asar without changing the binary's RUNPATH.
+    cp "$dist/t3code" .
+    ln -s "$dist"/*.bin "$dist"/*.pak "$dist"/icudtl.dat "$dist"/locales .
+    mkdir -p resources/app
+    echo '{"name":"electron-smoke","main":"index.js"}' > resources/app/package.json
+    cp ${./electron-smoke.cjs} resources/app/index.js
+    timeout 30s ./t3code --no-sandbox --disable-gpu --ozone-platform=headless
+    test -s "$out"
+  '';
+
   pty = runCommand "t3code-desktop-pty-smoke" { } ''
     ${coreutils}/bin/timeout 60s env ELECTRON_RUN_AS_NODE=1 \
       ${lib.getExe t3code.desktop} -e '

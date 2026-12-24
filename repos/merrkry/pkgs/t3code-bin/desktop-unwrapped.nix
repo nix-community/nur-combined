@@ -12,9 +12,14 @@
   desktop-file-utils,
   expat,
   gtk3,
+  libdbusmenu,
   libgbm,
   libglvnd,
+  libkrb5,
+  libnotify,
+  libpulseaudio,
   libsecret,
+  libva,
   libx11,
   libxcb,
   libxcomposite,
@@ -25,6 +30,9 @@
   libxrandr,
   nspr,
   nss,
+  pciutils,
+  pipewire,
+  speechd-minimal,
   systemdLibs,
   wayland,
   xdg-utils,
@@ -78,8 +86,16 @@ stdenv.mkDerivation (finalAttrs: {
   # These are loaded dynamically by Electron and native keyring modules.
   appendRunpaths = [
     (lib.makeLibraryPath [
-      libsecret
+      libdbusmenu
       libglvnd
+      libkrb5
+      libnotify
+      libpulseaudio
+      libsecret
+      libva
+      pciutils
+      pipewire
+      speechd-minimal
       wayland
     ])
   ];
