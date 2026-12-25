@@ -312,9 +312,16 @@ impl MemberKeys {
     }
 }
 
-/// Cache each module's load-time order once per kind. A live variable map
-/// also reads the append-only list of later declarations on each listing.
+/// Only the keys are stable between writes. Resolve values on each call.
+struct Listing {
+    table_len: usize,
+    names: Rc<[Rc<str>]>,
+}
+
+/// Cache each module's load-time order once per kind. Only allocate the
+/// final public listings for modules actually inspected by meta.module-*.
 pub(super) struct ModuleOrder {
+    listed: RefCell<Option<Box<PerKind<Option<Listing>>>>>,
     own: PerKind<DeclaredNames>,
     late_vars: RefCell<Vec<String>>,
     forwards: Vec<ForwardView>,
@@ -324,6 +331,7 @@ pub(super) struct ModuleOrder {
 impl ModuleOrder {
     pub(super) fn new(own: PerKind<DeclaredNames>, forwards: Vec<ForwardView>) -> Self {
         ModuleOrder {
+            listed: Default::default(),
             own,
             late_vars: RefCell::default(),
             forwards,
@@ -382,24 +390,52 @@ impl Module {
 
     /// The names `meta.module-*` lists: [`Self::member_keys`], checked against
     /// the member table, which is the authority on what exists.
-    pub(super) fn listed_members(&self, kind: MemberKind) -> Vec<String> {
-        fn canonical<T>(table: &RefCell<HashMap<String, T>>) -> FxHashSet<String> {
-            let table = table.borrow();
-            let public = table.keys().filter(|n| !is_private_member(n));
-            public.map(|n| normalize_var_name(n).into_owned()).collect()
+    pub(super) fn listed_members(&self, kind: MemberKind) -> Rc<[Rc<str>]> {
+        let mut cache = self.order.listed.borrow_mut();
+        let slot = cache.get_or_insert_with(Default::default).of_mut(kind);
+        match kind {
+            MemberKind::Variable => self.listing(kind, slot, &self.vars.borrow()),
+            MemberKind::Function => self.listing(kind, slot, &self.functions.borrow()),
+            MemberKind::Mixin => self.listing(kind, slot, &self.mixins.borrow()),
         }
-        let mut left = match kind {
-            MemberKind::Variable => canonical(&self.vars),
-            MemberKind::Function => canonical(&self.functions),
-            MemberKind::Mixin => canonical(&self.mixins),
-        };
+    }
+
+    fn listing<T>(
+        &self,
+        kind: MemberKind,
+        slot: &mut Option<Listing>,
+        table: &HashMap<String, T>,
+    ) -> Rc<[Rc<str>]> {
+        // Once loaded, member tables only replace values or append names.
+        // If removal or renaming is introduced, length alone will no longer
+        // detect every change to the public keys.
+        if let Some(listing) = slot {
+            if listing.table_len == table.len() {
+                return Rc::clone(&listing.names);
+            }
+        }
         let keys = self.member_keys(kind);
-        let mut names: Vec<String> = keys.names().filter_map(|n| left.take(n)).collect();
+        let public = table.keys().filter(|n| !is_private_member(n));
+        let mut left: FxHashSet<_> = public.map(|n| normalize_var_name(n)).collect();
+        let mut names = Vec::with_capacity(left.len());
+        let mut add = |name: &str| {
+            if left.remove(name) {
+                names.push(Rc::<str>::from(name));
+            }
+        };
+        keys.names().for_each(&mut add);
         // Dart Sass 1.104.1 (2026-12-24): PublicMemberMapView is live.
         // MergedMapView fixes its keys when the module finishes loading.
-        if matches!(kind, MemberKind::Variable) && keys.parts.is_empty() && !left.is_empty() {
-            names.extend(self.order.late_vars.borrow().iter().filter_map(|n| left.take(n)));
+        if matches!(kind, MemberKind::Variable) && keys.parts.is_empty() {
+            for name in self.order.late_vars.borrow().iter() {
+                add(name);
+            }
         }
+        let names: Rc<[Rc<str>]> = names.into();
+        *slot = Some(Listing {
+            table_len: table.len(),
+            names: Rc::clone(&names),
+        });
         names
     }
 }

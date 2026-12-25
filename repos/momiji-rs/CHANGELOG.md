@@ -13,6 +13,9 @@ Conformance is tracked separately as a ratchet against the official
 
 ### Changed
 
+- Repeated calls to `meta.module-variables`, `meta.module-functions` and
+  `meta.module-mixins` reuse the ordered public names of a user module.
+  Each call still reads current values (#345).
 - `Value` shrinks from 64 to 40 bytes on 64-bit targets. Rare large variants
   (`Color`, slash-division, `calc()`, first-class functions) sit behind
   pointers, and an argument list's keyword map is shared through `Rc`, so every list

@@ -3569,6 +3569,50 @@ fn module_globals_nested_import_checks_the_value_of_outer_bindings() {
     }
 }
 
+/// Dart Sass 1.104.1 JS API, 2026-12-24. Each iteration lists the same module again.
+#[test]
+fn module_members_keep_values_live_across_all_three_listings() {
+    let importer = MemImporter(HashMap::from([
+        ("lib".into(), "$font_size: 1; $_private: 7;\n@function get_size() { @return $font_size; }\n@mixin set_size($n) { $font_size: $n !global; }".into()),
+    ]));
+    let entry = r"@use 'sass:meta'; @use 'sass:map'; @use 'lib';
+@for $i from 1 through 3 {
+  .step-#{$i} {
+    vars: meta.inspect(meta.module-variables('lib'));
+    fn: meta.call(map.get(meta.module-functions('lib'), 'get-size'));
+  }
+  @include meta.apply(map.get(meta.module-mixins('lib'), 'set-size'), $i + 1);
+}";
+    assert_eq!(
+        compile(entry, &Options::default().with_importer(&importer)).unwrap(),
+        ".step-1 {\n  vars: (\"font-size\": 1);\n  fn: 1;\n}\n\n.step-2 {\n  vars: (\"font-size\": 2);\n  fn: 2;\n}\n\n.step-3 {\n  vars: (\"font-size\": 3);\n  fn: 3;\n}"
+    );
+}
+
+/// Dart Sass 1.104.1 JS API, 2026-12-24. Each iteration lists the same module again.
+#[test]
+fn module_members_append_late_names_once_and_refresh_values() {
+    let importer = MemImporter(HashMap::from([
+        (
+            "exp".into(),
+            "@mixin init($n) { $z_val: $n !global; $a: 2 !global; }".into(),
+        ),
+        (
+            "o".into(),
+            "@use 'sass:meta'; .r { @import 'exp'; $handler: meta.get-mixin('init') !global; }".into(),
+        ),
+    ]));
+    let entry = r"@use 'sass:meta'; @use 'sass:map'; @use 'o';
+@for $i from 1 through 3 {
+  .step-#{$i} { vars: meta.inspect(map.remove(meta.module-variables('o'), 'handler')); }
+  @include meta.apply(o.$handler, $i);
+}";
+    assert_eq!(
+        compile(entry, &Options::default().with_importer(&importer)).unwrap(),
+        ".step-1 {\n  vars: ();\n}\n\n.step-2 {\n  vars: (\"z-val\": 1, \"a\": 2);\n}\n\n.step-3 {\n  vars: (\"z-val\": 2, \"a\": 2);\n}"
+    );
+}
+
 /// A mixin captured from a rule-local import can create module variables
 /// after the first listing. Dart Sass 1.104.1, 2026-12-24.
 #[test]

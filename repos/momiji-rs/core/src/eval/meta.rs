@@ -1041,28 +1041,28 @@ impl<'a> Evaluator<'a> {
         };
         let names = module.listed_members(kind);
         let entries: Vec<(Value, Value)> = names
-            .into_iter()
+            .iter()
             .map(|name| {
                 // Listed in the canonical dashed form (dart-sass: `$e_f` is
                 // keyed `"e-f"`), which the lookups below accept for any
                 // spelling.
                 let key = Value::Str(SassStr {
-                    text: name.as_str().into(),
+                    text: name.clone(),
                     quoted: true,
                 });
                 let val = match kind {
-                    MemberKind::Variable => module.var(&name).unwrap_or(Value::Null),
+                    MemberKind::Variable => module.var(name).unwrap_or(Value::Null),
                     MemberKind::Function => Value::function(SassFunction {
-                        name: name.clone(),
+                        name: name.to_string(),
                         css: false,
                         module: None,
                         user: module
-                            .function(&name)
+                            .function(name)
                             .map(|f| Rc::clone(&f) as Rc<dyn std::any::Any>),
                     }),
                     MemberKind::Mixin => Value::Mixin(Box::new(SassMixin {
-                        name: name.clone(),
-                        user: module.mixin(&name).map(|m| m as Rc<dyn std::any::Any>),
+                        name: name.to_string(),
+                        user: module.mixin(name).map(|m| m as Rc<dyn std::any::Any>),
                     })),
                 };
                 (key, val)

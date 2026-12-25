@@ -438,6 +438,27 @@ fn star_forward_with_url_silent(bencher: Bencher<'_, '_>) {
     });
 }
 
+/// Compare the first listing with repeated reads of the same 120 tokens.
+/// Use the star-forward corpus directory to resolve its settings partial.
+#[divan::bench(args = [1, 100])]
+fn module_variable_listings(bencher: Bencher<'_, '_>, reads: usize) {
+    let source = format!(
+        r#"@use "sass:meta";
+           @use "sass:list";
+           @use "settings_1" as tokens;
+           $vars: null;
+           @for $i from 1 through {reads} {{
+               $vars: meta.module-variables("tokens");
+           }}
+           .tokens {{ count: list.length($vars); }}"#
+    );
+    bencher.bench(|| {
+        let importer = use_graph_importer();
+        let opts = diagnostics_live(STAR_FORWARD_URL).with_importer(&importer);
+        compile(black_box(&source), &opts).unwrap()
+    });
+}
+
 /// Bind user-function arguments through a namespaced `@forward` on each call.
 #[divan::bench]
 fn forwarded_functions_with_url_silent(bencher: Bencher<'_, '_>) {
