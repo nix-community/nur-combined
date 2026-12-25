@@ -67,12 +67,12 @@
   };
   filecodebox = {
     pname = "filecodebox";
-    version = "v2.9.4";
+    version = "v2.10.0";
     src = fetchFromGitHub {
       owner = "vastsa";
       repo = "FileCodeBox";
-      tag = "v2.9.4";
-      hash = "sha256-NAKCu0cmFs2pYA7oerpZ9CLKQC9FC3aWmgyJ1xkW7LE=";
+      tag = "v2.10.0";
+      hash = "sha256-aTOpP19DVjAOihafJgnhXCcEncsv8TbDlD0uRGHAR+0=";
     };
   };
   filecodebox-frontend = {
@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.3.1261";
+    version = "1.4.1304";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.3.1261/nexttodo-linux-arm64";
-      hash = "sha256-qitueaZvlhIEVZDtMeQojm4VkcgFggo/XKMFESOCnPQ=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-arm64";
+      hash = "sha256-uoHa0UFtIr0OYv+wk3SQkAxsttHFyfQU/w0UENJVRWE=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.3.1261";
+    version = "1.4.1304";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.3.1261/nexttodo-linux-x64";
-      hash = "sha256-GWF8QWWLg2YwoGFZw+tJiobBSoEZOs9Apyhc0M35SBs=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-x64";
+      hash = "sha256-wcMfzpMMkl7HetsZ1mgZn4jlk85d1XUaJZ/MuFg0JgM=";
     };
   };
   nexus-media = {
