@@ -1,0 +1,10 @@
+{
+  "version": "0.1.10",
+  "hash": "sha256-cyHwXrdFSqqy9kTmxP+hvo4j/5UoB7cf1OdsLlgcS+o=",
+  "glaze-rev": "v9.0.0",
+  "glaze-hash": "sha256-dzvKhaSfaDuJ+yHep+OgC6kTRMW59kOtSDw2KD1drVI=",
+  "nanosvg-rev": "239e102ec2c691f2902e20ace2ed36ee4a35cfe6",
+  "nanosvg-hash": "sha256-Vc0cehgA39WSXFEekVva+0gEARz7QTFc1nK85IQf1KI=",
+  "nexus-rev": "97ce2588df71cb4f7274d820c7db6da213e0fa1b",
+  "nexus-hash": "sha256-0Z0FVxhPtIrngezRwjsE4Fpq26WaASxXgE2m7N9fpFE="
+}

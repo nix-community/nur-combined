@@ -1,0 +1,28 @@
+diff -ruN a/packages/flutter_inappwebview_linux/linux/in_app_webview/in_app_webview_settings.cc b/packages/flutter_inappwebview_linux/linux/in_app_webview/in_app_webview_settings.cc
+--- a/packages/flutter_inappwebview_linux/linux/in_app_webview/in_app_webview_settings.cc
++++ b/packages/flutter_inappwebview_linux/linux/in_app_webview/in_app_webview_settings.cc
+@@ -401,11 +401,13 @@
+   }
+ 
+   // Apply disable animations setting
++#ifdef WPE_SETTING_DISABLE_ANIMATIONS
+   if (disableAnimations.has_value()) {
+     wpe_settings_set_boolean(wpe_settings, WPE_SETTING_DISABLE_ANIMATIONS,
+                              disableAnimations.value(), WPE_SETTINGS_SOURCE_APPLICATION, &error);
+     g_clear_error(&error);
+   }
++#endif
+ 
+   // Apply font antialias setting
+   if (fontAntialias.has_value()) {
+diff -ruN a/fushi/linux/runner/floating_lyric_window.cc b/fushi/linux/runner/floating_lyric_window.cc
+--- a/fushi/linux/runner/floating_lyric_window.cc
++++ b/fushi/linux/runner/floating_lyric_window.cc
+@@ -2,6 +2,7 @@
+ 
+ #include <dlfcn.h>
+ #include <fontconfig/fontconfig.h>
++#include <fontconfig/fcfreetype.h>
+ 
+ #ifdef GDK_WINDOWING_X11
+ #include <gdk/gdkx.h>

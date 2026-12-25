@@ -134,24 +134,38 @@ def nix_quote(value):
     return f'"{value}"'
 
 
-def make_package_eval_expr(pkg_name, body, *, root_nix_file=None):
-    root_nix_file = Path(root_nix_file or ROOT_NIX_FILE).resolve()
-    root_literal = nix_quote(root_nix_file)
-    segments_literal = nix_quote(json.dumps(pkg_name.split("."), ensure_ascii=False))
+def make_root_eval_expr(root_dir, bindings, body):
+    """Build a Nix expression with `pkgs`, `root`, and `lib` in scope.
 
+    Use `builtins.getFlake` so `root` uses the flake's configured pkgs
+    (including overlays such as rust-overlay). Local `getFlake` copies the
+    working tree, so in-progress package edits remain visible to evaluators.
+    """
+    root_literal = nix_quote(str(Path(root_dir).resolve()))
     return f"""
 let
-  pkgs = import <nixpkgs> {{}};
-  root = import (builtins.toPath {root_literal}) {{ inherit pkgs; }};
+  flake = builtins.getFlake {root_literal};
+  system = builtins.currentSystem;
+  pkgs = flake.inputs.nixpkgs.legacyPackages.${{system}};
+  root = flake.legacyPackages.${{system}};
+  lib = flake.inputs.nixpkgs.lib;
+{bindings}
+in
+{body}
+"""
+
+
+def make_package_eval_expr(pkg_name, body, *, root_nix_file=None):
+    root_nix_file = Path(root_nix_file or ROOT_NIX_FILE).resolve()
+    segments_literal = nix_quote(json.dumps(pkg_name.split("."), ensure_ascii=False))
+    bindings = f"""
   packageSegments = builtins.fromJSON {segments_literal};
   package = builtins.foldl' (value: name: builtins.getAttr name value) root packageSegments;
   packageAttrs = if builtins.isAttrs package then package else {{}};
   rawPassthru = packageAttrs.passthru or {{}};
   passthru = if builtins.isAttrs rawPassthru then rawPassthru else {{}};
-  lib = pkgs.lib;
-in
-{body}
 """
+    return make_root_eval_expr(Path(root_nix_file).resolve().parent, bindings, body)
 
 
 class NixEvaluator:
@@ -184,15 +198,10 @@ class NixEvaluator:
             ) from exc
 
     def list_packages(self):
-        root_literal = nix_quote(self.root_nix_file)
-        expression = f"""
-let
-  pkgs = import <nixpkgs> {{}};
-  root = import (builtins.toPath {root_literal}) {{ inherit pkgs; }};
-in
-  builtins.attrNames root
-"""
-        result = self.eval(expression, "Package discovery")
+        result = self.eval(
+            make_root_eval_expr(self.project_root, "", "builtins.attrNames root"),
+            "Package discovery",
+        )
         if not isinstance(result, list):
             raise RuntimeError("default.nix did not evaluate to an attribute set.")
         return result
@@ -626,6 +635,27 @@ def patch_updater_url(command, package_data):
     return [f"--url={url}" if arg == "--url=" else arg for arg in command]
 
 
+def patch_nix_update_command(command, package_data):
+    """Run nix-update in flake mode for overlays and fresh store prefetch."""
+    command = [
+        arg for arg in command if arg != "-f" and not str(arg).endswith("/default.nix")
+    ]
+    if not any(arg in ("-F", "--flake") for arg in command):
+        command.append("-F")
+    return patch_updater_url(command, package_data)
+
+
+def make_nix_update_environment(pkg_name, package_data, script):
+    """Prevent nix-shell's PYTHONPATH from shadowing nix-update's own modules."""
+    env = make_update_environment(pkg_name, package_data, script)
+    env["PYTHONPATH"] = os.pathsep.join(
+        entry
+        for entry in env.get("PYTHONPATH", "").split(os.pathsep)
+        if entry and "nix-update" not in entry
+    )
+    return env
+
+
 def package_working_directory(pkg_dir, command, script, execution_root):
     """Project root for store commands / updaters; package dir for local scripts."""
     command = list(command or [])
@@ -823,10 +853,10 @@ class UpdateExecutor:
 
         command = [str(arg) for arg in (script.get("command") or [])]
         command.extend(str(arg) for arg in plan.arguments)
-        command = patch_updater_url(command, plan.package_data)
+        command = patch_nix_update_command(command, plan.package_data)
         command = [rewrite_repo_path(arg, execution_root) for arg in command]
 
-        env = make_update_environment(pkg_name, plan.package_data, script)
+        env = make_nix_update_environment(pkg_name, plan.package_data, script)
         cwd = package_working_directory(
             package_directory(execution_root, pkg_name),
             command,
@@ -910,7 +940,7 @@ class UpdateExecutor:
                 self._realise_referenced_derivations(step, plan.package_data, pkg_name)
                 command = [str(arg) for arg in (step.get("command") or [])]
                 command.extend(str(arg) for arg in plan.arguments)
-                command = patch_updater_url(command, plan.package_data)
+                command = patch_nix_update_command(command, plan.package_data)
                 command = [rewrite_repo_path(arg, execution_root) for arg in command]
                 cwd = package_working_directory(
                     package_dir, command, step, execution_root
@@ -936,10 +966,9 @@ class UpdateExecutor:
                 command = [
                     step,
                     pkg_name,
-                    "-f",
-                    str(Path(execution_root) / "default.nix"),
                     *[str(arg) for arg in plan.arguments],
                 ]
+                command = patch_nix_update_command(command, plan.package_data)
                 cwd = package_working_directory(
                     package_dir, command, {"kind": "legacy"}, execution_root
                 )
@@ -985,7 +1014,7 @@ class UpdateExecutor:
         script = plan.script
         self._realise_referenced_derivations(script, plan.package_data, plan.package)
         package_dir = package_directory(execution_root, plan.package)
-        env = make_update_environment(plan.package, plan.package_data, script)
+        env = make_nix_update_environment(plan.package, plan.package_data, script)
         commands, stdout_parts, stderr_parts = [], [], []
 
         self._execute_legacy_step(
@@ -1054,12 +1083,14 @@ class UpdateExecutor:
         command = [
             nix_update,
             plan.package,
-            "-f",
-            str(execution_root / "default.nix"),
             *[str(arg) for arg in plan.arguments],
         ]
+        command = patch_nix_update_command(command, plan.package_data)
         log(f"[NIX-UPDATE] Running: {shlex.join(command)}")
-        result = run_process(command, cwd=execution_root, capture_output=False)
+        env = make_nix_update_environment(
+            plan.package, plan.package_data, {"attrPath": plan.package}
+        )
+        result = run_process(command, cwd=execution_root, env=env, capture_output=False)
         if result.returncode != 0:
             raise subprocess.CalledProcessError(
                 result.returncode, command, output="", stderr=""

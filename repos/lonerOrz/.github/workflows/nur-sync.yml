@@ -27,33 +27,77 @@ jobs:
       - name: Get latest fork commit
         id: get_commit
         run: |
+          set -euo pipefail
           MY_REV=$(git ls-remote "$MY_NUR_REPO" HEAD | awk '{print $1}')
-          echo "MY_REV=$MY_REV" >> $GITHUB_ENV
+          if [ -z "$MY_REV" ]; then
+            echo "::error::Failed to resolve HEAD of $MY_NUR_REPO"
+            exit 1
+          fi
+          echo "MY_REV=$MY_REV" >> "$GITHUB_ENV"
           echo "Latest fork commit: $MY_REV"
 
       - name: Poll official NUR
         run: |
-          set -e
+          set -euo pipefail
           STATUS="unsynced"
-          for i in $(seq 1 $MAX_ATTEMPTS); do
+          LOCK_URL="https://raw.githubusercontent.com/nix-community/NUR/main/repos.json.lock"
+
+          for i in $(seq 1 "$MAX_ATTEMPTS"); do
             OFFICIAL_LOCK=$(mktemp)
-            curl -sL https://raw.githubusercontent.com/nix-community/NUR/main/repos.json.lock -o "$OFFICIAL_LOCK"
+            trap 'rm -f "$OFFICIAL_LOCK"' EXIT
+
+            # -f 让 HTTP>=400 失败；--http1.1 避开 HTTP/2 截断
+            HTTP_CODE=$(curl -sSL --http1.1 --fail-with-body \
+              --retry 3 --retry-delay 5 --max-time 30 \
+              -o "$OFFICIAL_LOCK" -w '%{http_code}' \
+              "$LOCK_URL" || echo "000")
+
+            SIZE=$(wc -c < "$OFFICIAL_LOCK" 2>/dev/null || echo 0)
+            echo "Attempt $i/$MAX_ATTEMPTS: HTTP=$HTTP_CODE, $SIZE bytes"
+
+            if [ "$HTTP_CODE" != "200" ]; then
+              echo "  non-200 response, body head:"
+              head -5 "$OFFICIAL_LOCK" 2>/dev/null | sed 's/^/    /' || true
+              rm -f "$OFFICIAL_LOCK"
+              trap - EXIT
+              sleep "$SLEEP_SEC"
+              continue
+            fi
+
+            if ! jq empty "$OFFICIAL_LOCK" 2>/dev/null; then
+              echo "  invalid JSON, body head:"
+              head -5 "$OFFICIAL_LOCK" | sed 's/^/    /'
+              rm -f "$OFFICIAL_LOCK"
+              trap - EXIT
+              sleep "$SLEEP_SEC"
+              continue
+            fi
 
             OFFICIAL_REV=$(jq -r --arg url "$MY_NUR_REPO" \
-              '.repos.lonerOrz.rev' "$OFFICIAL_LOCK")
+              '.repos[$url].rev // .repos.lonerOrz.rev // empty' \
+              "$OFFICIAL_LOCK")
 
-            echo "Attempt $i: official rev = $OFFICIAL_REV"
+            rm -f "$OFFICIAL_LOCK"
+            trap - EXIT
 
-            if [ "$MY_REV" = "$OFFICIAL_REV" ]; then
+            if [ -z "$OFFICIAL_REV" ]; then
+              echo "  .repos.lonerOrz.rev not found in lock file"
+            else
+              echo "  official rev = $OFFICIAL_REV"
+            fi
+
+            if [ -n "$OFFICIAL_REV" ] && [ "$MY_REV" = "$OFFICIAL_REV" ]; then
               STATUS="synced"
               echo "Repository is synced with official NUR"
               break
             fi
 
-            sleep $SLEEP_SEC
+            if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
+              sleep "$SLEEP_SEC"
+            fi
           done
 
           if [ "$STATUS" != "synced" ]; then
-            echo "Repository is NOT synced with official NUR after $MAX_ATTEMPTS attempts"
+            echo "::error::Repository is NOT synced with official NUR after $MAX_ATTEMPTS attempts"
             exit 1
           fi
