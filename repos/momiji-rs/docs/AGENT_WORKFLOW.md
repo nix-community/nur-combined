@@ -111,14 +111,18 @@ only: cross-feature regressions are by definition outside the filter.
 
 ```sh
 # on the base commit
-cargo build --release && python3 spec/check_baseline.py
+cargo build --release
+python3 spec/check_baseline.py
+python3 spec/check_baseline.py --style compressed
 cp spec/results.json spec/results-before.json
+cp spec/results-compressed.json spec/results-compressed-before.json
 
 # on the candidate
 cargo build --release
 python3 spec/check_baseline.py                     # expanded ratchet
 python3 spec/check_baseline.py --style compressed  # compressed ratchet
 python3 spec/regress.py spec/results-before.json spec/results.json   # REGRESSIONS: 0
+python3 spec/regress.py spec/results-compressed-before.json spec/results-compressed.json   # REGRESSIONS: 0
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
