@@ -7,13 +7,13 @@
 
 beamPackages.buildMix rec {
   name = "nimble_pool";
-  version = "1.1.0";
+  version = "1.2.0";
 
   src = fetchFromGitHub {
     owner = "dashbitco";
     repo = "nimble_pool";
     rev = "v${version}";
-    hash = "sha256-Jta1eJ/cNeH1zPYBj4jQ9yFQxH/myIZ2pR1YW3fMNhI=";
+    hash = "sha256-jU0/Ehkay3zuFG7Y/5/ab/bgFM7TYkRS/pDBn4xunzk=";
   };
 
   beamDeps = [ ];
