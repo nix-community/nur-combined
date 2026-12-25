@@ -40,9 +40,9 @@
     "version": "0.20.0"
   },
   "lightcraft": {
-    "hash": "sha256-Io4UjZj478Of92K1Jm1ErqZaMCd4AY+HG2F8XOAX8Ws=",
-    "url": "https://github.com/storytold/lightcraft/releases/download/v0.23.0/lightcraft-0.23.0-linux-x86_64.tar.gz",
-    "version": "0.23.0"
+    "hash": "sha256-01AVS4DZ8osD8/ffPT0lLEJaWTQAX87iOu1tFglzn4c=",
+    "url": "https://github.com/storytold/lightcraft/releases/download/v0.24.0/lightcraft-0.24.0-linux-x86_64.tar.gz",
+    "version": "0.24.0"
   },
   "pdfcraft": {
     "hash": "sha256-gihdRb2cpFCsRTEyjUW7JfGmBjzpqO8+gMp2V46khX4=",
