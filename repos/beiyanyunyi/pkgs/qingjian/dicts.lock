@@ -1,13 +1,17 @@
 # Bundled dictionaries from the upstream release lock.
 # Tag = SHA-256 of the .qjz and its installed path relative to data/generated.
-base-v1.0.1 = 7d687567dfe75130eb57108dd5e7585e9af87195098bb1709ed4d2542eeac3e9 dict.qj
+base-v1.1.2 = 01fc60b689e724b3eb35156f950313bbb91d9ecf56a4432245c22a74367a675b dict.qj
+chaizi-v1.0.0 = c4d07416332bb46ea8e6b2a7c282603213fe61914b3aafcf79897ae2c8494895 chars/chaizi.tsv
 domain-idioms-v1.0.0 = 48d11037e135fd9657e51ad09cbfb3d141660bdb512375fb9485ba62e8a46798 dicts/idioms.qj
-english-v1.0.1 = 0f2ca693ea8cea4a5b60e9abaf0b0cd7f2ac836eb63a96643731e4323a9cd998 english.qj
+english-v1.0.2 = 7a5b71c81a6123d9de0dc77af08d3420a533586637a3b6e0e79cb1258784f2f0 english.qj
 english-ipa-v1.0.0 = bc92605944f113b85ecf5371f200441fb8e341e89c373bd7a75ecc2cafddae75 english-ipa.qj
-general-v1.0.1 = d42ec2a20193396aaa967b1f2e05e31dfbc5bac790465b6464b975f4e439672b dicts/general.qj
+general-v1.0.3 = cde6ceb45b40782795ffd05f2d63a60aaf28db5021cf29c6a904fbf00cf8ebde dicts/general.qj
 glossary-en-v1.0.0 = 17f0b54d167736593373555686fa06a157e3af87d7b55b73e339a587cc70d80f glossary-en.qj
-glossary-zh-v1.0.0 = d609ecb78ab1694d0f693b17e1a3e9a2b2b358957d1e165208d3edbc376c3a45 glossary-zh.qj
-stroke-v1.0.0 = 537df23f82be8fae3f1f6a98f7617ec64c95b1dfb7fda67b4f2c8c891ae32d55 codes/stroke.qj
+glossary-zh-v1.0.1 = 423eabbef82fb38ce3029a1f8a407010df3c1dd3a0fc58d4debd1541022965e6 glossary-zh.qj
+misreadings-v1.0.1 = e2cb874a4389b5e4c0fd1f9ed26302a5efc99371f0c1ae45f321b823e1e3d351 misreadings.tsv
+reigns-v1.0.0 = e810904e44744b6f03ac6e03b86a26d6e9fa4ab1701f618ad403678909e49b08 reigns.tsv
+stroke-v1.1.1 = 12b24782092c4e68e05bee18c63d66fcdc00f99c95b9be0147c30e5686128876 codes/stroke.qj
+stroke-order-v1.0.0 = 846e710ab1709a2daa885687a295f6fe09b518784055a02632a21c1fbf12259f chars/stroke-order.tsv
 vietnamese-v1.0.0 = d039c9c624ea0a62c0a9b5a0695e1bfca781387e41d585ce1a0bb20c8cd9488b vietnamese.qj
 vietnamese-chinese-v1.0.0 = d61771f05b30d1cdffe3737f13ea19ef058a960c195dbe5e3d938eaf7536340a vietnamese-chinese.qj
 wubi86-v1.0.0 = eecfe77c298403f89c5cc01b093bd1967d066b8e12d9d668580a7fd402d6f005 schemes/wubi86.qj

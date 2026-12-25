@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "ab_glyph"
-version = "0.2.32"
+version = "0.2.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01c0457472c38ea5bd1c3b5ada5e368271cb550be7a4ca4a0b4634e9913f6cc2"
+checksum = "b197ad61b81eb8cd7e6feaab2e6c3bbca6c3a6f0ab37555c193658a7ff2bffe9"
 dependencies = [
  "ab_glyph_rasterizer",
  "owned_ttf_parser",
@@ -278,9 +278,11 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
+ "rayon",
  "resvg",
  "serde",
  "serde_json",
+ "skrifa 0.40.0",
  "softbuffer",
  "taffy",
  "thiserror 2.0.21",
@@ -289,6 +291,7 @@ dependencies = [
  "ttf-parser",
  "unicode-script",
  "windows",
+ "windows-core 0.62.2",
  "winit",
  "zeno",
 ]
@@ -1295,9 +1298,9 @@ checksum = "e1d926b4d407d372f141f93bb444696142c29d32962ccbd3531117cf3aa0bfa9"
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der",
  "elliptic-curve",
@@ -2692,6 +2695,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "lunar-lite"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e1e0980c437588b5b98dfd7407f88ffc3dc302283cdc8964fdab8d992953c83"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "macro_rules_attribute"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3537,9 +3549,9 @@ dependencies = [
 
 [[package]]
 name = "owned_ttf_parser"
-version = "0.25.1"
+version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
+checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
 ]
@@ -4031,11 +4043,13 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "qingjian-android"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
+ "bamboo-slip",
  "bamboo-slip-i18n",
  "jiff",
  "jni 0.21.1",
+ "ndk",
  "qingjian-clipboard-sync",
  "qingjian-core",
  "qingjian-dictionary",
@@ -4043,9 +4057,11 @@ dependencies = [
  "qingjian-format",
  "qingjian-learning",
  "qingjian-lm",
+ "qingjian-mobile",
  "qingjian-predict",
  "qingjian-render",
  "qingjian-translate",
+ "qingjian-update",
  "qingjian-voice",
  "serde",
  "serde_json",
@@ -4148,6 +4164,7 @@ dependencies = [
  "ferrous-opencc",
  "foldhash 0.2.0",
  "jiff",
+ "lunar-lite",
  "palette",
  "qingjian-code",
  "qingjian-dictionary",
@@ -4156,7 +4173,6 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "tracing",
- "tyme4rs",
  "uuid",
  "vi",
 ]
@@ -4249,6 +4265,7 @@ dependencies = [
  "jiff",
  "qingjian-core",
  "qingjian-dictionary",
+ "qingjian-format",
  "qingjian-translate",
  "serde",
  "serde_json",
@@ -4275,7 +4292,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-linux-server"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "libc",
  "qingjian-core",
@@ -4307,7 +4324,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-macos"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "block2 0.6.2",
  "dotenvy",
@@ -4315,6 +4332,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-core-text",
  "objc2-foundation 0.3.2",
  "objc2-input-method-kit",
@@ -4334,6 +4352,30 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "qingjian-mobile"
+version = "0.1.1"
+dependencies = [
+ "bamboo-slip",
+ "image",
+ "jiff",
+ "qingjian-clipboard-sync",
+ "qingjian-core",
+ "qingjian-dictionary",
+ "qingjian-download",
+ "qingjian-format",
+ "qingjian-learning",
+ "qingjian-lm",
+ "qingjian-predict",
+ "qingjian-render",
+ "qingjian-translate",
+ "qingjian-voice",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -4422,7 +4464,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-settings"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "bamboo-slip",
  "bamboo-slip-i18n",
@@ -4470,6 +4512,7 @@ version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
+ "qingjian-download",
  "qingjian-platform",
  "reqwest",
  "serde",
@@ -4497,7 +4540,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-windows-server"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "arboard",
  "bamboo-slip-i18n",
@@ -4527,7 +4570,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-windows-settings"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "jiff",
  "qingjian-core",
@@ -4548,7 +4591,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-windows-tsf"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "png",
  "qingjian-core",
@@ -5844,7 +5887,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -6361,16 +6404,6 @@ dependencies = [
  "rand 0.10.3",
  "sha1",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "tyme4rs"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8a7e9021709b4a47db2fe1c5ee94f1ae9f50bbf96c9884be5dbb225297f4c84"
-dependencies = [
- "lazy_static",
- "regex",
 ]
 
 [[package]]

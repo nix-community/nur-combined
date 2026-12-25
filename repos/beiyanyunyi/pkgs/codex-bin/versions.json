@@ -1,11 +1,11 @@
 {
-  "version": "0.179.0",
+  "version": "0.180.0",
   "aarch64-darwin": {
     "target": "aarch64-apple-darwin",
-    "hash": "sha256-I4thi50G8Ona/RPcp68yL/KKDwd27GmLZvBhxz/qKsg="
+    "hash": "sha256-ca410sQTJ0URVapzSTv45INt0477f62KQpHu+ySY3Y0="
   },
   "x86_64-linux": {
     "target": "x86_64-unknown-linux-musl",
-    "hash": "sha256-2vAqw0F3XH8IBI03Dqf2XXyfrqxPa4iCelz1vVen4ck="
+    "hash": "sha256-3Ml6vAo29XfJcF+ZBuP9+wQVYTidrPHh7Rjj8J8BKKE="
   }
 }

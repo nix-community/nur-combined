@@ -180,7 +180,6 @@ stdenv.mkDerivation {
     cp -r "$src/assets/icon/linux/hicolor" "$out/share/icons/"
     install -Dm644 "$src/apps/settings/linux/qingjian-settings.desktop" "$out/share/applications/qingjian-settings.desktop"
     install -Dm644 "$src/LICENSE" "$out/share/licenses/qingjian/LICENSE"
-    install -Dm644 "$src/assets/stroke/LICENSE-CNS11643.txt" "$out/share/licenses/qingjian/LICENSE-CNS11643.txt"
   '';
   meta = {
     description = "Qingjian input method with an Fcitx5 addon, local engine, and dictionary";
