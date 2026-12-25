@@ -1,8 +1,8 @@
-{ lib, buildGo126Module, fetchFromGitHub }:
+{ lib, buildGo127Module, fetchFromGitHub }:
 let
   version = "4.14.12";
 in
-buildGo126Module {
+buildGo127Module {
   pname = "tfcmt";
   inherit version;
 

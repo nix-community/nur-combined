@@ -1,8 +1,8 @@
-{ lib, buildGo126Module, fetchFromGitHub }:
+{ lib, buildGo127Module, fetchFromGitHub }:
 let
   version = "0.4.0";
 in
-buildGo126Module {
+buildGo127Module {
   pname = "notizen";
   inherit version;
 
@@ -18,7 +18,7 @@ buildGo126Module {
   ldflags = [
     "-s"
     "-w"
-    "-X=github.com/peacock0803sz/notizen/cmd/notizen/main.version=v${version}"
+    "-X=main.version=v${version}"
   ];
   doCheck = false;
 

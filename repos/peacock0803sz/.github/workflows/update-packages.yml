@@ -56,7 +56,9 @@ jobs:
         id: update
         run: |
           nix profile add nixpkgs#nix-update
-          if ! nix-update --flake "${{ matrix.package }}" 2>&1 | tee /tmp/nix-update.log; then
+          # nix-update only recognises pre-releases by names such as rc or beta,
+          # so skip every tag with a suffix (aqua v2.67.0-lock.1, tfcmt v4.14.20-1).
+          if ! nix-update --flake --version-regex '(v?[0-9.]+)$' "${{ matrix.package }}" 2>&1 | tee /tmp/nix-update.log; then
             echo "::warning::nix-update failed for ${{ matrix.package }} (see log for details)"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0

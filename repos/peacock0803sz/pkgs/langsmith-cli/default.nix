@@ -1,8 +1,8 @@
-{ lib, buildGo126Module, fetchFromGitHub }:
+{ lib, buildGo127Module, fetchFromGitHub }:
 let
   version = "0.2.59";
 in
-buildGo126Module {
+buildGo127Module {
   pname = "langsmith-cli";
   inherit version;
 

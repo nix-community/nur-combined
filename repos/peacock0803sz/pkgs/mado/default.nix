@@ -18,7 +18,7 @@ buildGo126Module {
   ldflags = [
     "-s"
     "-w"
-    "-X=github.com/peacock0803sz/darwin-mado/cmd/mado/main.version=v${version}"
+    "-X=main.version=v${version}"
   ];
   doCheck = false;
 
