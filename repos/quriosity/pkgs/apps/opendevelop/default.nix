@@ -38,11 +38,11 @@
 
 let
   pname = "opendevelop";
-  version = "v6.0.0-rc7";
+  version = "v6.0.0-rc10";
 
   src = fetchurl {
     url = "https://github.com/lextudio/OpenDevelop/releases/download/${version}/OpenDevelop-linux-x64.tar.xz";
-    hash = "sha256-5h4yhsfD3IgzxJnDsIeUqScEatZK7Sk6KCSkWqv40JQ=";
+    hash = "sha256-nbljY4DE5UZlgVAcF2qJ4GXKx2QROMm1NTp4e/ERaCY=";
   };
 
   desktopItem = makeDesktopItem {
