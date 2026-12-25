@@ -11,6 +11,8 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+## [0.23.4] - 2026-12-24
+
 ### Changed
 
 - Repeated calls to `meta.module-variables`, `meta.module-functions` and
@@ -4648,7 +4650,8 @@ real-world SCSS byte-identically to dart-sass.
 - Distribution: CLI binary (prebuilt via cargo-dist), library crate, and a
   zero-dependency WebAssembly build published to npm as `@momiji-rs/sasso`.
 
-[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.3...HEAD
+[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.4...HEAD
+[0.23.4]: https://github.com/momiji-rs/sasso/compare/v0.23.3...v0.23.4
 [0.23.3]: https://github.com/momiji-rs/sasso/compare/v0.23.2...v0.23.3
 [0.23.2]: https://github.com/momiji-rs/sasso/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/momiji-rs/sasso/compare/v0.23.0...v0.23.1
