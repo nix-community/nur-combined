@@ -46,6 +46,8 @@ in
       "dig"
       "file"
       "free"
+      "gnutar"
+      "gzip"
       "htop"
       "iputils" # ping
       "killall"
@@ -68,7 +70,9 @@ in
       "tree"
       "uptime"
       "xxd"
+      "xz"
       "zsh"
+      "zstd"
     ];
 
     sysadminUtils = declPackageSet [
@@ -106,6 +110,7 @@ in
       "gawk"
       "gdb" # to debug segfaults
       "git"
+      "gzip"
       "hostname"
       # "hping"
       "htpasswd"

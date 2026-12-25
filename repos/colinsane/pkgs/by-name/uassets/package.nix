@@ -8,12 +8,12 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "uassets";
-  version = "0-unstable-2026-12-18";
+  version = "0-unstable-2026-12-25";
   src = fetchFromGitHub {
     owner = "uBlockOrigin";
     repo = "uAssets";
-    rev = "d38925e64a3f39a891c8df1597b5de8adc657f74";
-    hash = "sha256-v+AemRSA45dScdGOP5oyVOQUYNbFyuoUmGBKdF8UO/E=";
+    rev = "935141aefb1044c01b8b4999b7251cf7e5efc6f1";
+    hash = "sha256-YYJxsuYkcEhxSctMuZmVk9/UhFzFdsrmzUFrVoIgVzw=";
   };
 
   dontBuild = true;

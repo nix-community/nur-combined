@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ ... }:
 {
   sane.programs.clightning-sane = {
     sandbox.extraPaths = [

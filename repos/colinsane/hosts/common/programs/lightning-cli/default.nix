@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   sane.programs.lightning-cli = {
     packageUnwrapped = pkgs.linkBinIntoOwnPackage pkgs.clightning "lightning-cli";

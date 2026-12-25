@@ -7,7 +7,7 @@
 
 buildNpmPackage {
   pname = "nanogpt-mcp";
-  version = "1.9.0";
+  version = "1.5.0";
 
   src = fetchFromGitHub {
     owner = "Nano-GPT-com";
@@ -17,7 +17,7 @@ buildNpmPackage {
     hash = "sha256-4ZWP/x7L6Emc+5fofSubhXiLeSXlSQ6zHPKKAlf6IiU=";
   };
 
-  npmDepsHash = "sha256-7SXKsUQtYaWZ/B/+n8MaDzEMhIt8xtl0C3aLgPJj9IU=";
+  npmDepsHash = "sha256-fqh+UcBjuhofCM18hh8Ti7nlNgxtrvqoxEhe/B2T9os=";
 
   # upstream does not check in a lockfile: generate one with:
   # `npm install --package-lock-only @nanogpt/mcp`

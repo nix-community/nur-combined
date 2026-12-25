@@ -1,4 +1,4 @@
-{ config, ... }:
+{ ... }:
 {
   sane.programs.whalebird = {
     buildCost = 1;

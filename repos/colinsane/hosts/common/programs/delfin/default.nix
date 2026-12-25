@@ -1,4 +1,4 @@
-{ config, ... }:
+{ ... }:
 {
   sane.programs.delfin = {
     buildCost = 1;

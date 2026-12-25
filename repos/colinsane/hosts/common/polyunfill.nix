@@ -189,15 +189,25 @@ in
         "chfn"
         "chpasswd"
         "chsh"
+        # "cups"
         "groupadd"
         "groupdel"
         "groupmems"
         "groupmod"
+        # "login"
+        # "other"
+        # "passwd"
+        # "polkit-1"
+        # "sshd"
+        # "su"
+        # "sudo"
+        # "swaylock"
         "useradd"
         "userdel"
         "usermod"
         # from <repo:nixos/nixpkgs:nixos/modules/system/boot/systemd/user.nix>
-        # "systemd-user"  # N.B.: this causes the `systemd --user` service manager to fail 224/PAM!
+        "systemd-run0"
+        "systemd-user"  # N.B.: this causes the `systemd --user` service manager to fail 224/PAM!
       ])
     );
   };
@@ -218,7 +228,7 @@ in
           pkgs.iputils # ping
           # ---
           pkgs.stdenv.cc.libc # assigned: <repo:nixos/nixpkgs:nixos/modules/config/system-path.nix>
-          config.programs.ssh.package  # assigned: <repo:nixos/nixpkgs:nixos/modules/programs/ssh.nix>
+          config.programs.ssh.package # assigned: <repo:nixos/nixpkgs:nixos/modules/programs/ssh.nix>
         ];
         lowPrioPkgsToRemove =
           map (pkg: lib.setPrio ((pkg.meta.priority or lib.meta.defaultPriority) + 3) pkg)
@@ -240,10 +250,10 @@ in
               pkgs.gnupatch
               pkgs.gnused
               pkgs.gnutar
-              # pkgs.gzip
+              pkgs.gzip
               pkgs.xz
               pkgs.less
-              # pkgs.libcap  # implicitly required by NetworkManager/wpa_supplicant!
+              pkgs.libcap
               pkgs.ncurses
               pkgs.netcat
               pkgs.mkpasswd
@@ -278,16 +288,19 @@ in
   };
 
   options.users.users = lib.mkOption {
-    type = with lib.types; attrsOf (submodule ({ name, config, ... }: {
-      # options = { };
-      config = {
-        # every system user's shell gets added to environment.systemPackages.
-        # the default shell is `pkgs.shadow`, with 30 binaries.
-        # `pkgs.shadow.shellPath == "/bin/nologin"` though, so let's ship just that to keep the rest off $PATH.
-        # `lib.mkOveride 1100` is a weaker binding than `lib.mkDefault` (1000); might be extraneous.
-        shell = lib.mkOverride 1100 pkgs.nologin;
-      };
-    }));
+    type =
+      with lib.types;
+      attrsOf (
+        submodule (
+          { ... }: {
+            # every system user's shell gets added to environment.systemPackages.
+            # the default shell is `pkgs.shadow`, with 30 binaries.
+            # `pkgs.shadow.shellPath == "/bin/nologin"` though, so let's ship just that to keep the rest off $PATH.
+            # `lib.mkOveride 1100` is a weaker binding than `lib.mkDefault` (1000); might be extraneous.
+            shell = lib.mkOverride 1100 pkgs.nologin;
+          }
+        )
+      );
   };
 
   config = {

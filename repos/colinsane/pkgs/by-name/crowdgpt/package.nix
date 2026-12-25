@@ -30,13 +30,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "crowdgpt";
-  version = "4.50";
+  version = "4.51";
 
   src = fetchFromGitHub {
     owner = "Vxtzq";
     repo = "CrowdGPT";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-oRNjOcXwuM8QdgyA20MSUuUVxw6NbCcM2r8WNbfymXc=";
+    hash = "sha256-dWZcHfoVhaU5EE5kyXES/s3Ws16aaj/z2MPpYRRd898=";
   };
 
   nativeBuildInputs = [
@@ -152,5 +152,11 @@ stdenv.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ colinsane ];
     mainProgram = "crowdgpt";
+    platforms = lib.platforms.linux;
+    # XXX(2026-12-25): musl is blocked on python3Packages.sentencepiece
+    # XXX(2026-12-25): cross is blocked on python3Packages.torch
+    broken =
+      stdenv.hostPlatform.isMusl
+      || (stdenv.hostPlatform.isAarch64 && stdenv.hostPlatform != stdenv.buildPlatform);
   };
 })
