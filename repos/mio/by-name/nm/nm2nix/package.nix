@@ -11,7 +11,7 @@
 python3Packages.buildPythonApplication rec {
   pname = "nm2nix";
   version = "0-unstable-2026-03-31";
-  format = "other";
+  pyproject = false;
 
   src = fetchFromGitHub {
     owner = "janik-haag";
