@@ -584,6 +584,12 @@ lib.mkOption {
               description = "Seconds a tool must run before each cache warming request. Keep it below the provider's cache lifetime.";
             };
 
+            compact_prompt = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = true;
+              description = "Use the compact coder system prompt, which keeps the core rules and drops the extended guidance to save context on every request. Models with a context window of 64K tokens or less also go without a few optional tools. Set to false for the full prompt.";
+            };
+
             compaction = lib.mkOption {
               type = lib.types.submodule {
                 options = {
@@ -703,6 +709,12 @@ lib.mkOption {
               description = "List of built-in tools to disable and hide from the agent";
             };
 
+            enabled_tools = lib.mkOption {
+              type = lib.types.nullOr (lib.types.listOf lib.types.str);
+              default = null;
+              description = "Opt-in built-in tools to give the agent. Only the LSP refactoring and lookup tools are opt-in.";
+            };
+
             experimental = lib.mkOption {
               type = lib.types.submodule {
                 options = {
@@ -758,6 +770,12 @@ lib.mkOption {
               type = lib.types.nullOr lib.types.int;
               default = 50;
               description = "How many background shell jobs may run at once in each session. Jobs that have finished never count against it. Across all sessions at most 500 run at once, or this many if it is higher. 0 or negative restores the default.";
+            };
+
+            max_subagent_steps = lib.mkOption {
+              type = lib.types.nullOr lib.types.int;
+              default = 350;
+              description = "Maximum number of model steps a subagent may take in one turn before it must stop and report. 0 or negative restores the default.";
             };
 
             notifications = lib.mkOption {
