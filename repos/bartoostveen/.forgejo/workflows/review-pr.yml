@@ -12,13 +12,15 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-home@e950d3581f34e9d361ee89522c9beea530d19bca # v1
       - name: Configure forgejo-cli token # TODO: move this to setup-home action as optional behavior
+        env:
+          API_KEY: ${{ secrets.AUTO_REVIEW_API_KEY }}
         run: |
           host="${FORGEJO_SERVER_URL#https://}"
           host="${host#http://}"
           host="${host%%/*}"
           keys_dir="${XDG_DATA_HOME:-$HOME/.local/share}/forgejo-cli"
           mkdir -p "$keys_dir"
-          jq -n --arg host "$host" --arg token "$FORGEJO_TOKEN" \
+          jq -n --arg host "$host" --arg token "$API_KEY" \
             '{hosts: {($host): {token: $token}}}' \
             > "$keys_dir/keys.json"
       - name: Review PR
