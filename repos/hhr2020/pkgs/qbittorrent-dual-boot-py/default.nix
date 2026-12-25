@@ -7,14 +7,14 @@
 
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "qbittorrent-dual-boot-py";
-  version = "0.1.3";
+  version = "0.1.4";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "HHR2020";
     repo = "qbittorrent-dual-boot-py";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-uJDSqAIRIA3yn9WvuN1e5zU1WCZCE0+Ck+VA4q0YsLQ=";
+    hash = "sha256-+jE8kxl3Q8YZlXA8MRBB6u/I/OKW/VNjqNRX9JUibOc=";
   };
 
   build-system = [
