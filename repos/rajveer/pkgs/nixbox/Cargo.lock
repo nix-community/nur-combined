@@ -4592,7 +4592,7 @@ dependencies = [
 
 [[package]]
 name = "nixbox"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4611,14 +4611,14 @@ dependencies = [
 
 [[package]]
 name = "nixbox-cli"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "nixbox-cmd",
 ]
 
 [[package]]
 name = "nixbox-cmd"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4637,7 +4637,7 @@ dependencies = [
 
 [[package]]
 name = "nixbox-config"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -4648,7 +4648,7 @@ dependencies = [
 
 [[package]]
 name = "nixbox-core"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4667,13 +4667,17 @@ dependencies = [
 
 [[package]]
 name = "nixbox-nix"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
+ "directories",
  "libc",
+ "nixbox-config",
  "rnix",
+ "rowan",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
@@ -4681,7 +4685,7 @@ dependencies = [
 
 [[package]]
 name = "nixbox-tui"
-version = "0.5.5"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
