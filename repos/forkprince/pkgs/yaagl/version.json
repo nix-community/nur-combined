@@ -5,7 +5,7 @@
     "repo": "yaagl/yet-another-anime-game-launcher",
     "skip_prerelease": false
   },
-  "version": "0.4.1-alpha2",
+  "version": "0.4.1",
   "asset": {
     "file": "Yaagl{0}{1}.app.tar.gz",
     "unpack": false
@@ -16,56 +16,56 @@
         "",
         ""
       ],
-      "hash": "sha256-FCY29c/0dLeX32mG5+oI7pgMmN3Kta+JcONi6S+R4kQ="
+      "hash": "sha256-T+TOxnYvjBx7J3ToiZT2ql0YUv/2ydjBSGArolgEF9k="
     },
     "gi-os": {
       "substitutions": [
         "",
         ".OS"
       ],
-      "hash": "sha256-wOM+XuAtyhXBgqUPsTEpHrIyehWjgtTj2vGRBZcSD4c="
+      "hash": "sha256-6LMCk6v0X7GroaebP2uJ+Bg+cUeKzehRqHvws2vCxHs="
     },
     "zzz-cn": {
       "substitutions": [
         ".ZZZ",
         ""
       ],
-      "hash": "sha256-ZMiDRkkWo+n6IdIrGYCILc+nZUpV8dgnfUM3kOHlL+Y="
+      "hash": "sha256-xvacI5HARzrxBPMplLuO82g+yo+8VpFE8IV7aN5g8vc="
     },
     "zzz-os": {
       "substitutions": [
         ".ZZZ",
         ".OS"
       ],
-      "hash": "sha256-RdEE23oe8WsyXq+5XIVUf/nkMYJPKufx2F6Uoxx42/w="
+      "hash": "sha256-4yWq3pQyWodDTBzYmzp/yKbs3wJu+q/YjDFjAeLd6AY="
     },
     "hsr-cn": {
       "substitutions": [
         ".HSR",
         ""
       ],
-      "hash": "sha256-tr8hHOZY2gZ7Q/NaOXUw8H/SggnCmqGymAo4V4/eHIk="
+      "hash": "sha256-ZpGLKY9vD6viZOeyrfBu4iKm5zLxkOza+KSsc1mB8J4="
     },
     "hsr-os": {
       "substitutions": [
         ".HSR",
         ".OS"
       ],
-      "hash": "sha256-SXv1xs5iNWurS1QROcPsBWXlPV/ceiQoHKFCAZSoEfw="
+      "hash": "sha256-XH5mzV/gVEpx/5DGLvmd2Od2ayZG5U9iIKBX+qHSR3A="
     },
     "pp-cn": {
       "substitutions": [
         ".PP",
         ""
       ],
-      "hash": "sha256-6dVRzxveF6KKgyweEaJ56+pVkkhQlTWTaJ1yjSyNIJ4="
+      "hash": "sha256-MIWANDD1qppHzWxJPaNoU5K1WZyZT95Z6wgma12AXL8="
     },
     "pp-os": {
       "substitutions": [
         ".PP",
         ".OS"
       ],
-      "hash": "sha256-UnzIDLLrBs0ipw73kX56yaLOBLuNiwgDMfKW0b7qsIs="
+      "hash": "sha256-wpplnp99YVYJaPNG985g3HtX99bWVQ/pc3Rhv57MKmk="
     }
   }
 }

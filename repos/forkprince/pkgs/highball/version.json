@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.10.31",
+  "version": "0.10.32",
   "asset": {
     "file": "Highball-{version}.zip",
-    "hash": "sha256-GPho1fnWszDkMcaKn2Du/YOOFceNwZwYwoK1NY++uxs=",
+    "hash": "sha256-rqSffffXQcKQhsMFxNQZXS2eDQkdkTWEcaJ6TPUEvSc=",
     "unpack": false
   }
 }

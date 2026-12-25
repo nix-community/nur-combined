@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.4",
+  "version": "3.5",
   "platforms": {
     "aarch64-darwin": {
       "file": "WiiUDownloader-macOS-Universal.dmg",
-      "hash": "sha256-eVfyjK/11pxmAk2kbhSXzp2tLla0YdEw/LtypzFUv6w="
+      "hash": "sha256-I5f47dnQ1ZTEeA/TXOQWHgH4zyFpqcwRsHiFAFzl3FU="
     },
     "x86_64-linux": {
       "file": "WiiUDownloader-Linux-x86_64.AppImage",
-      "hash": "sha256-hH2cvyQUvcaOt4rSS7QeP0UzFx5rbjEmDy5wAF1VSnw="
+      "hash": "sha256-GzeUi/9mOZIXkhPBWTV4qBh57hchFHDMBvxYmsG9afE="
     },
     "aarch64-linux": {
       "file": "WiiUDownloader-Linux-aarch64.AppImage",
-      "hash": "sha256-Ma7Ww/MofFCH/+2bfQ8ZeuKWfNUFxhT6xXaxfu8A+Z4="
+      "hash": "sha256-xkMO4OETvHZYElNy/3oRXeWTB2G6F2I6WiqD0ezRwW4="
     }
   }
 }

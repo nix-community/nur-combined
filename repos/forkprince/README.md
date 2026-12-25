@@ -105,6 +105,7 @@ This repository contains three types of packages:
 | [`macpacker`](pkgs/macpacker/default.nix) | [macpacker](https://github.com/sarensw/MacPacker), archive creator and extractor for macOS |
 | [`macsai`](pkgs/macsai/default.nix) | [MacSai](https://github.com/iliyami/MacSai), open-source Mac cleaner, optimizer, and malware scanner |
 | [`macusb`](pkgs/macusb/default.nix) | [macusb](https://macusb.app/), the all-in-one bootable USB creator for Mac |
+| [`macxenos`](pkgs/macxenos/default.nix) | [macxenos](https://macxenos.com/), unofficial macOS port of Xenia Canary for Xbox 360 games |
 | [`materialcraft`](pkgs/materialcraft/default.nix) | [materialcraft](https://getartcraft.com/apps/materialcraft), node-based material designer |
 | [`mcman`](pkgs/mcman/default.nix) | [mcman](https://github.com/deniz-blue/mcman), powerful Minecraft Server Manager CLI |
 | [`mcpelauncher-swift`](pkgs/mcpelauncher-swift/default.nix) | [mcpelauncher-swift](https://github.com/hugonote/mcpelauncher-swift), native SwiftUI launcher for Minecraft Bedrock on macOS |
