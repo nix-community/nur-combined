@@ -56,7 +56,8 @@ or add a variant to the same shared enum.
 
 **Files every branch touches.** `CHANGELOG.md` (`[Unreleased]`), the
 `spec/BASELINE*.json` pair, and the places the pass count is written down
-(`README.md`, `docs/dart-sass-divergences.md`, `spec/REPORT.md`). Parallel
+(`README.md`, `docs/dart-sass-divergences.md`, `spec/REPORT.md`, the note at the
+top of `docs/CONFORMANCE_ROADMAP.md`). Parallel
 branches will conflict here textually. That is expected and resolved when
 integrating — see below; do not serialize otherwise independent work to avoid
 it.

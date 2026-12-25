@@ -1,9 +1,15 @@
-# dart-sass 1.100 diagnostics reference
+# dart-sass diagnostics reference
 
 This directory is the **single source of truth** for byte-matching sasso's stderr
-diagnostics against dart-sass. Every observation here was captured by driving the
-real `dart-sass 1.100.0 (compiled with dart2js 3.12.0)` binary; nothing is
-inferred from documentation.
+diagnostics against dart-sass. Every observation here was captured by driving a
+real dart-sass binary; nothing is inferred from documentation.
+
+New captures use the pinned dart-sass (see `AGENTS.md`). The exception is the
+`extend-cross-media-*` group, which pins the labelled error of dart-sass 1.105.1
+([#282](https://github.com/momiji-rs/sasso/issues/282)); 1.104.1 words it
+differently. Every `.stderr` file was recaptured on 2026-12-24: 1.105.1 (npm)
+reproduces all 145, 1.104.1 (npm) the 91 outside that group. The notes below that
+name 1.100 were written against 1.100.0 and have not been re-measured.
 
 ## How the fixtures are laid out
 
@@ -27,7 +33,7 @@ keep fixtures stable, every capture was run **from inside this directory** with 
 bare basename, so the path in the snippet/frames is just `<name>.scss`:
 
 ```sh
-SASS_BIN="$(find "$HOME/.npm/_npx" -path '*node_modules/.bin/sass' | head -1)"
+SASS_BIN=<absolute path to the dart-sass version named above>
 cd tests/fixtures/diagnostics
 "$SASS_BIN"            <name>.scss 1>/dev/null 2>"<name>.stderr"
 "$SASS_BIN" --no-unicode <name>.scss 1>/dev/null 2>"<name>.ascii.stderr"
