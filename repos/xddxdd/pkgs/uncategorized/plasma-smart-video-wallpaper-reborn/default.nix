@@ -6,12 +6,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "plasma-smart-video-wallpaper-reborn";
-  version = "2.17.0";
+  version = "2.18.0";
   src = fetchFromGitHub {
     owner = "luisbocanegra";
     repo = "plasma-smart-video-wallpaper-reborn";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ACMu7/5IrF4+uLyE7AbIlicUWTuKpZAVz9B2VwXnxl0=";
+    hash = "sha256-X0MaX9XQVoXpI4/uKmZfIjUDNYebpd/r6CMxsh2ONgs=";
   };
   __structuredAttrs = true;
   strictDeps = true;

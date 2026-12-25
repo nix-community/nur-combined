@@ -7,12 +7,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "nullfsvfs";
-  version = "0.29";
+  version = "0.30";
   src = fetchFromGitHub {
     owner = "abbbi";
     repo = "nullfsvfs";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-dnu8+f0TxYyfCKk1OGTkGuyvRSmAuPKtqUsXmJWg3cQ=";
+    hash = "sha256-v8jKRYEDs45PalbsOglT0u8x1ETdtqIdZL81FZJF32o=";
   };
   __structuredAttrs = true;
   strictDeps = true;
