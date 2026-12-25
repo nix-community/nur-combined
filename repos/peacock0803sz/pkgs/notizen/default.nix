@@ -1,6 +1,6 @@
 { lib, buildGo127Module, fetchFromGitHub }:
 let
-  version = "0.4.0";
+  version = "1.0.0";
 in
 buildGo127Module {
   pname = "notizen";
@@ -10,7 +10,7 @@ buildGo127Module {
     owner = "peacock0803sz";
     repo = "notizen";
     tag = "v${version}";
-    hash = "sha256-hHWU8cqxrvB4A/1ZqbFSY38zhShiGe4dsFYbAI0R12w=";
+    hash = "sha256-0q+aJbyvFXi8tRxnns6imY9MEk2xbse2WYh83smvPos=";
   };
 
   vendorHash = "sha256-n58Qmiv3gik1qkuXQFbQ+soeOQtUz1dUocEAJepqp/E=";
