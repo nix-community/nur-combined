@@ -2700,7 +2700,6 @@ fn watch_refuses_what_dart_refuses() {
 /// not how fast, which is `bench/watch.md`'s job.
 #[test]
 fn watch_recompiles_reports_and_recovers() {
-    use std::io::Read;
     use std::time::{Duration, Instant};
 
     let dir = scratch("watch_cycle");
@@ -2711,9 +2710,11 @@ fn watch_recompiles_reports_and_recovers() {
         .args(["--no-source-map", "--watch", "src/main.scss", "out.css"])
         .current_dir(&dir)
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
         .spawn()
         .expect("spawn --watch");
+    let lines = watch_lines(&mut child);
+    let mut seen = Vec::new();
 
     let out = dir.join("out.css");
     let css = || std::fs::read_to_string(&out).unwrap_or_default();
@@ -2728,14 +2729,13 @@ fn watch_recompiles_reports_and_recovers() {
         false
     };
 
-    // A save's CSS arrives from the PROVISIONAL run and its narration from the
-    // authoritative one a window later, so a step that waits on the file has
-    // not waited for the line. Long enough for the catch-up, short enough to
-    // keep the test quick.
+    // Room for a line that should NOT be there to show up. The lines that
+    // should are waited for by count, in `await_compiled`.
     let settle = || std::thread::sleep(Duration::from_millis(400));
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         assert!(until(&|| css().contains("red")), "the first compile never landed");
+        await_compiled(&lines, &mut seen, 1);
         settle();
 
         std::fs::write(dir.join("src/_v.scss"), "$c: navy;\n").unwrap();
@@ -2744,6 +2744,7 @@ fn watch_recompiles_reports_and_recovers() {
             "a changed dependency was never noticed: {:?}",
             css(),
         );
+        await_compiled(&lines, &mut seen, 2);
         settle();
 
         // A break: error CSS replaces the output and the watch keeps running.
@@ -2764,15 +2765,15 @@ fn watch_recompiles_reports_and_recovers() {
             "fixing it back to the same value left the error CSS: {:?}",
             css(),
         );
+        await_compiled(&lines, &mut seen, 3);
         settle();
     }));
 
     let _ = child.kill();
-    let mut stdout = String::new();
-    if let Some(mut pipe) = child.stdout.take() {
-        let _ = pipe.read_to_string(&mut stdout);
-    }
     let _ = child.wait();
+    // The pipe is closed, so this ends once the reader has drained it.
+    seen.extend(lines.iter());
+    let stdout: String = seen.iter().map(|l| format!("{l}\n")).collect();
     std::fs::remove_dir_all(&dir).ok();
     if let Err(e) = result {
         std::panic::resume_unwind(e);
@@ -2819,6 +2820,26 @@ fn watch_lines(child: &mut std::process::Child) -> std::sync::mpsc::Receiver<Str
         }
     });
     rx
+}
+
+/// Append what the watch prints to `seen` until it holds `n` `Compiled` lines.
+///
+/// A save's CSS comes from the PROVISIONAL run, which narrates nothing; the
+/// line comes from the catch-up behind it, at least one poll later. The poll
+/// interval stretches to 500 ms when a sweep is slow, so on a loaded machine
+/// no fixed sleep after the CSS lands is long enough (CI run 51693369957
+/// outlasted 600 ms). Wait for the line itself.
+fn await_compiled(lines: &std::sync::mpsc::Receiver<String>, seen: &mut Vec<String>, n: usize) {
+    use std::time::{Duration, Instant};
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while seen.iter().filter(|l| l.contains("Compiled")).count() < n {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match lines.recv_timeout(left) {
+            Ok(line) => seen.push(line),
+            Err(e) => panic!("expected {n} `Compiled` lines ({e}): {seen:?}"),
+        }
+    }
 }
 
 /// #199: the banner is what tools wait on to mean "the initial build is
@@ -2946,14 +2967,15 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
         }
         false
     };
-    // Every `Compiled` line printed since the last call, once the catch-up
-    // that narrates a save has had time to run.
-    let narrated = || {
+    // Every `Compiled` line printed since the last call: the `n` a save calls
+    // for, however late they come, then time for any it does not.
+    let narrated = |n: usize| {
+        let mut seen = Vec::new();
+        await_compiled(&lines, &mut seen, n);
         std::thread::sleep(Duration::from_millis(600));
-        lines
-            .try_iter()
-            .filter(|l| l.contains("Compiled"))
-            .collect::<Vec<_>>()
+        seen.extend(lines.try_iter());
+        seen.retain(|l| l.contains("Compiled"));
+        seen
     };
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -2961,7 +2983,7 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
             until(&|| lines.try_iter().any(|l| l.starts_with("Sass is watching"))),
             "the first compile never finished",
         );
-        let _ = narrated();
+        let _ = narrated(0);
         let (b0, c0) = (mtime("out/b.css"), mtime("out/c.css"));
         assert!(b0.is_some() && c0.is_some());
 
@@ -2970,7 +2992,7 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
             until(&|| css("out/a.css").contains("navy")),
             "a.css never recompiled"
         );
-        let said = narrated();
+        let said = narrated(1);
         assert!(
             said.len() == 1 && said[0].ends_with("Compiled a.scss to out/a.css."),
             "a save to `_x` narrates `a` alone: {said:?}",
@@ -2993,7 +3015,7 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
             until(&|| css("out/b.css").contains("teal") && css("out/c.css").contains("teal")),
             "b.css and c.css never recompiled",
         );
-        let said = narrated();
+        let said = narrated(2);
         assert_eq!(said.len(), 2, "{said:?}");
         assert!(said[0].ends_with("Compiled b.scss to out/b.css."), "{said:?}");
         assert!(said[1].ends_with("Compiled c.scss to out/c.css."), "{said:?}");
@@ -3010,7 +3032,7 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
             until(&|| css("out/c.css").contains("green")),
             "c.css never recompiled"
         );
-        let said = narrated();
+        let said = narrated(1);
         assert!(
             said.len() == 1 && said[0].ends_with("Compiled c.scss to out/c.css."),
             "{said:?}"
@@ -3031,7 +3053,7 @@ fn watch_recompiles_only_the_entries_a_change_reaches() {
             until(&|| css("out/c.css").contains("olive")),
             "c.css never recompiled"
         );
-        let said = narrated();
+        let said = narrated(1);
         assert!(
             said.len() == 1 && said[0].ends_with("Compiled c.scss to out/c.css."),
             "an atomic save is still one entry's save: {said:?}",
@@ -3092,6 +3114,7 @@ fn watch_does_not_trigger_itself() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .expect("spawn --watch");
+    let lines = watch_lines(&mut child);
 
     let out = dir.join("main.css");
     let css = || std::fs::read_to_string(&out).unwrap_or_default();
@@ -3117,8 +3140,10 @@ fn watch_does_not_trigger_itself() {
         );
         std::fs::write(dir.join("_v.scss"), "$c: teal;\n").unwrap();
         assert!(until(&|| css().contains("teal")), "and put it back");
-        // Now leave it alone. An mtime that moves after this one is the
-        // watch answering itself.
+        // The catch-up rewrites the output once more: wait for its line (the
+        // second, after the first compile's), then leave it alone. An mtime
+        // that moves after this one is the watch answering itself.
+        await_compiled(&lines, &mut Vec::new(), 2);
         std::thread::sleep(Duration::from_millis(600));
         let settled = std::fs::metadata(&out).and_then(|m| m.modified()).ok();
         std::thread::sleep(Duration::from_secs(2));
