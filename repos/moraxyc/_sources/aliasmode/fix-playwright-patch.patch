@@ -1,9 +1,9 @@
 diff --git a/patches/playwright-core@1.58.2.patch b/patches/playwright-core@1.58.2.patch
-index d6255d5..d131c79 100644
+index 5369017..c38a964 100644
 --- a/patches/playwright-core@1.58.2.patch
 +++ b/patches/playwright-core@1.58.2.patch
-@@ -193,7 +193,8 @@ diff --git a/lib/server/chromium/crBrowser.js b/lib/server/chromium/crBrowser.js
- +    const { targetId } = await this._browser._session.send("Target.createTarget", { url: "about:blank", browserContextId: this._browserContextId, background: true });
+@@ -344,7 +344,8 @@ diff --git a/lib/server/chromium/crBrowser.js b/lib/server/chromium/crBrowser.js
+ +    const { targetId } = await this._browser._session.send("Target.createTarget", { url: "about:blank", browserContextId: this._browserContextId, background: !this._browser.opensPagesInFront });
       return this._browser._crPages.get(targetId)._page;
     }
 -   async doGetCookies(urls) {diff --git a/lib/server/firefox/ffBrowser.js b/lib/server/firefox/ffBrowser.js

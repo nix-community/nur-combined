@@ -35,29 +35,29 @@
       "fingerprint": "sha256-cVQ7h55JChvA30nwu2Nmkypiz9ytWuPQd2UqxAacviU="
     },
     "aliasmode": {
-      "version": "0.1.0-beta.81",
-      "rawVersion": "0.1.0-beta.81",
-      "date": "2026-12-22",
+      "version": "0.1.0-beta.82",
+      "rawVersion": "0.1.0-beta.82",
+      "date": "2026-12-24",
       "src": {
         "fetcher": "github",
         "owner": "aliasmode",
         "repo": "aliasmode",
-        "rev": "v0.1.0-beta.81",
-        "hash": "sha256-NQ85fyCMFmiU8MeRtWuyF1az6L/2pYIsDyxd9LtVWSQ="
+        "rev": "v0.1.0-beta.82",
+        "hash": "sha256-YkQHUjAoJ1xh8vi5d2KQyPJx/m8rKbYPWtXBkXD1h9Q="
       },
       "derived": {
         "cargoHash": {
-          "hash": "sha256-PZhLqypcA2nuoBSMCET3AgvLLRlz2SnzPVAeEknnuZA="
+          "hash": "sha256-g8vYganZzWsOgc7bDhP6SYYqwUXyMNnRt6lCaRtYJBA="
         },
         "nodeModulesHash": {
-          "hash": "sha256-jRTlCGzq2SodCAJon/7xj5dSQkY3OUEWAkSYPDV7XJs="
+          "hash": "sha256-O5Zol9rEqSew/Ck3ZO09WHEoiIOJnz8GpZ6/XA9IR44="
         }
       },
       "artifacts": {
         "browser-runtime.json": "aliasmode/browser-runtime.json",
         "fix-playwright-patch.patch": "aliasmode/fix-playwright-patch.patch"
       },
-      "fingerprint": "sha256-1s1lueVEFqIsGQnOiEy8/Viy95lJK9S/Il22/lLi9XM="
+      "fingerprint": "sha256-8fId3sw2xOdRGPkPoceD8oLjq+CF5MBJbJ5nq3A96Nw="
     },
     "aliyundrive-webdav": {
       "version": "2.3.3-unstable-2026-02-20",
