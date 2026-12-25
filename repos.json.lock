@@ -1737,8 +1737,8 @@
             "url": "https://github.com/lmdevv/nur-packages"
         },
         "lonerOrz": {
-            "rev": "ad27c4fdeecc1c5cf69379fe99eb2a70561975fd",
-            "sha256": "15wrbnr51iirmjwdxd2amz1k8gp0frjj4badsi1ha54ivqqv7qdr",
+            "rev": "c619f1fcec88e969bbd458d4ed13ed4d8bcabdeb",
+            "sha256": "1g16yll60fjfv5csh10n2h85f1zyvvdz9rcqmb3afc41dsx9s1hc",
             "url": "https://github.com/lonerOrz/loneros-nur"
         },
         "lorlike": {
@@ -2832,8 +2832,8 @@
             "url": "https://github.com/tinybeachthor/nur-packages"
         },
         "tnmt": {
-            "rev": "44d0b0a831811fe7fabc642bf0351f6d61640baa",
-            "sha256": "1almn8pgqjd417fjsvagkmfa82fy64vdizgqbj1yyp016z7pwy74",
+            "rev": "1209807fd590b2d00f56f1b357288ba991c948bf",
+            "sha256": "1wiwxpxxqxavf6pn02wpkz9k2xa3yylnrafqbx96r1chjw1nvrxn",
             "url": "https://github.com/tnmt/nur-packages"
         },
         "tokudan": {
