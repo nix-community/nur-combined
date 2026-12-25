@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.2.1";
+  version = "4.5.2.3";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.1.xpi";
-  sha256 = "9184e23147142c02938ca41aa110f48add2d12ef66a73676914a35bbb727d095";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.3.xpi";
+  sha256 = "2b56655ade47916e6e5a96f7a28249e861d17ea5c86b1cb30ccc6dfd0b485e80";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -278,7 +278,6 @@ buildFirefoxXpiAddon {
       "*://*.financialexpress.com/*"
       "*://*.financialpost.com/*"
       "*://*.firstthings.com/*"
-      "*://*.flair.nl/*"
       "*://*.flugrevue.de/*"
       "*://*.fmrmagazine.com/*"
       "*://*.fnlondon.com/*"
@@ -468,7 +467,6 @@ buildFirefoxXpiAddon {
       "*://*.letelegramme.fr/*"
       "*://*.letemps.ch/*"
       "*://*.levante-emv.com/*"
-      "*://*.libelle.nl/*"
       "*://*.liberation-champagne.fr/*"
       "*://*.liberation.fr/*"
       "*://*.lindependant.fr/*"
@@ -492,7 +490,6 @@ buildFirefoxXpiAddon {
       "*://*.manager-magazin.de/*"
       "*://*.manoramaonline.com/*"
       "*://*.marca.com/*"
-      "*://*.margriet.nl/*"
       "*://*.marketwatch.com/*"
       "*://*.masslive.com/*"
       "*://*.maz-online.de/*"
