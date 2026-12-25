@@ -22,12 +22,12 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "rpl";
-  version = "3.3.0";
+  version = "3.4.0";
   src = fetchFromGitHub {
     owner = "kugland";
     repo = "rpl";
     tag = "v${version}";
-    hash = "sha256-JZKVzPqKIge8DGdCv8L5qWcKnfo13CfR/DzSmxRiiwU=";
+    hash = "sha256-gYOJIEFWqUrlIXQgmLqVc6iBSMf9y4h/h5UbdR8TRDU=";
   };
   dontBuild = true;
   buildInputs = [ perlEnv ];

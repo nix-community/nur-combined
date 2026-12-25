@@ -10,13 +10,13 @@
 }:
 stdenv.mkDerivation (_final: rec {
   pname = "bip39";
-  version = "0.3.0";
+  version = "0.3.1";
 
   src = fetchFromGitHub {
     owner = "kugland";
     repo = "bip39";
     rev = "v${version}";
-    hash = "sha256-EN9fvUWctrOfTLTahFGQ4T8OD/ra+94R/nzeIZ5CTSw=";
+    hash = "sha256-xMz8t8PBBm55Y+/kdu+/vjODPSFK8X/2yxqH53ANVtM=";
   };
 
   nativeBuildInputs = [
