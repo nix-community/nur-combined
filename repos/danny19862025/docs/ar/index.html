@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotlight — مُشغّل أصلي بـ Rust + GTK 4 للينكس وويندوز</title>
+  <meta name="description" content="مُشغّل أصلي سريع بـ Rust وGTK 4 لـ KDE Plasma على Wayland، والآن على Windows 10/11 أيضًا. شغّل التطبيقات، وابحث في الملفات، وشفّر الحافظة، وابنِ مهام WASM، واستخدم ذكاء Ollama المحلي." />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0c0d10" />
+  <link rel="icon" type="image/svg+xml" href="../images/spotlight.svg" />
+  <link rel="canonical" href="https://danny19862025.github.io/spotlight/ar/">
+  <!-- hreflang -->
+  <link rel="alternate" hreflang="en" href="https://danny19862025.github.io/spotlight/">
+  <link rel="alternate" hreflang="fa" href="https://danny19862025.github.io/spotlight/fa/">
+  <link rel="alternate" hreflang="es" href="https://danny19862025.github.io/spotlight/es/">
+  <link rel="alternate" hreflang="fr" href="https://danny19862025.github.io/spotlight/fr/">
+  <link rel="alternate" hreflang="de" href="https://danny19862025.github.io/spotlight/de/">
+  <link rel="alternate" hreflang="pt-BR" href="https://danny19862025.github.io/spotlight/pt/">
+  <link rel="alternate" hreflang="ar" href="https://danny19862025.github.io/spotlight/ar/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://danny19862025.github.io/spotlight/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://danny19862025.github.io/spotlight/">
+  <!-- /hreflang -->
+  <link rel="stylesheet" href="../style.css?v=2" />
+  <link rel="stylesheet" href="../lang.css" />
+  <script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+  <!-- Line icon set: 24px grid, 1.5 stroke -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></symbol>
+      <symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V3h5v1M9 10h6M9 14h4"/></symbol>
+      <symbol id="i-workflow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10 5.5"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+      <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+      <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r=".6"/><circle cx="12" cy="7.5" r=".6"/><circle cx="16" cy="10" r=".6"/><path d="M12 21a3 3 0 0 1 0-6h3.5"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M12 17h7"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand" aria-label="الصفحة الرئيسية لـ Spotlight">
+        <span class="brand-mark" aria-hidden="true">/</span>
+        <span>Spotlight</span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="#screenshots">لقطات الشاشة</a>
+        <a href="#features">الميزات</a>
+        <a href="#commands">الأوامر</a>
+        <a href="#quickstart">التثبيت</a>
+        <a href="#windows">Windows</a>
+        <a href="https://github.com/danny19862025/spotlight" target="_blank" rel="noopener" class="nav-cta">GitHub</a>
+      </nav>
+      <!-- languages --><details class="lang" translate="no"><summary aria-label="Language: العربية"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="lang-name">العربية</span></summary><ul><li><a href="../" lang="en" hreflang="en">English</a></li><li><a href="../fa/" lang="fa" hreflang="fa">فارسی</a></li><li><a href="../es/" lang="es" hreflang="es">Español</a></li><li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li><li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li><li><a href="../pt/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a></li><li><a href="../ar/" lang="ar" hreflang="ar" aria-current="true">العربية</a></li><li><a href="../zh/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li></ul></details><!-- /languages -->
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <p class="hero-meta reveal">v0.4 · Rust + GTK 4 · KDE Plasma على Wayland · Windows 10 و11</p>
+
+        <h1 class="reveal">اختصار واحد لسطح مكتب لينكس كله.</h1>
+
+        <p class="hero-sub reveal">
+          مُشغّل أصلي للتطبيقات والملفات والمثبّتات المشفّرة ومهام WASM ونموذج Ollama محلي. بلا Electron ولا حساب ولا تتبّع.
+        </p>
+
+        <div class="hero-actions reveal">
+          <a href="#quickstart" class="btn btn-primary">التثبيت على لينكس</a>
+          <a href="#windows" class="btn btn-secondary">تنزيل لويندوز</a>
+          <a href="https://github.com/danny19862025/spotlight/blob/main/docs/GUIDE.md" target="_blank" rel="noopener" class="text-link">اقرأ دليل المستخدم <svg class="i i-sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+
+        <!-- Interactive launcher preview -->
+        <div class="sim reveal">
+          <div class="sim-window" translate="no">
+            <div class="sim-top">
+              <span class="sim-logo" aria-hidden="true">/</span>
+              <input
+                type="text"
+                id="simInput"
+                class="sim-input"
+                aria-label="Try the Spotlight preview"
+                placeholder="Type a command, or pick one below"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span class="sim-hint"><kbd>Meta</kbd><kbd>Space</kbd></span>
+            </div>
+            <div class="sim-chips" role="group" aria-label="Example commands">
+              <button class="sim-chip active" data-sim="vault">clip vault</button>
+              <button class="sim-chip" data-sim="workflow">workflow</button>
+              <button class="sim-chip" data-sim="ai">ai ask</button>
+              <button class="sim-chip" data-sim="git">git status</button>
+              <button class="sim-chip" data-sim="calc">10 km to mi</button>
+              <button class="sim-chip" data-sim="palette">palette</button>
+              <button class="sim-chip" data-sim="pomodoro">pomodoro 25m</button>
+              <button class="sim-chip" data-sim="event">add event</button>
+            </div>
+            <div class="sim-results" id="simResults" aria-live="polite"></div>
+            <div class="sim-footer">
+              <span>Interactive preview</span>
+              <span class="sim-keys"><span>Open <kbd>↵</kbd></span><span>Actions <kbd>Tab</kbd></span><span>Guide <kbd>F1</kbd></span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spec strip -->
+    <section class="specs" aria-label="حقائق تقنية">
+      <dl class="container specs-grid">
+        <div class="reveal"><dt>الواجهة</dt><dd>Rust + GTK 4 برسم أصلي. بلا Electron.</dd></div>
+        <div class="reveal"><dt>الدليل</dt><dd>103 مواضيع قابلة للبحث عبر <kbd>F1</kbd></dd></div>
+        <div class="reveal"><dt>خزنة الحافظة</dt><dd>Argon2id + XChaCha20-Poly1305</dd></div>
+        <div class="reveal"><dt>المهام المتسلسلة</dt><dd>بيئة Wasmi معزولة بلا وصول إلى النظام</dd></div>
+        <div class="reveal"><dt>AI</dt><dd>Ollama على 127.0.0.1 مع <code>OLLAMA_NO_CLOUD=1</code></dd></div>
+      </dl>
+    </section>
+
+    <!-- Screenshots -->
+    <section class="section" id="screenshots">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">لقطات الشاشة</span>
+          <h2>ثماني لقطات حقيقية من تطبيق GTK 4</h2>
+          <p>اختر شاشة لقراءة وظيفتها، أو افتح أي لقطة بالحجم الكامل.</p>
+        </div>
+
+        <div class="tabs reveal" id="stageTabs" role="tablist" aria-label="شاشات اللقطات"></div>
+
+        <div class="stage reveal">
+          <button class="stage-frame" id="stageFrame" type="button" aria-label="فتح اللقطة بالحجم الكامل">
+            <img id="stageImg" src="../images/spotlight.png" alt="المُشغّل الرئيسي في Spotlight" />
+          </button>
+          <div class="stage-info">
+            <span class="stage-badge" id="stageBadge">لقطة GTK 4 حقيقية</span>
+            <h3 id="stageTitle">المُشغّل الرئيسي</h3>
+            <p id="stageDesc"></p>
+            <ul class="stage-bullets" id="stageBullets"></ul>
+            <div class="stage-cmds" id="stageCmds"></div>
+          </div>
+        </div>
+
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">الميزات</span>
+          <h2>سهل من اليوم الأول، وعميق حين تحتاجه.</h2>
+          <p>اثنتا عشرة مجموعة أدوات، كلها مدمجة. صفِّ حسب استخدامك.</p>
+        </div>
+
+        <div class="tabs reveal" id="featureFilters" role="group" aria-label="تصفية الميزات">
+          <button class="tab active" data-cat="all">الكل <span class="tab-count">12</span></button>
+          <button class="tab" data-cat="everyday">البحث اليومي</button>
+          <button class="tab" data-cat="security">الأمان والذكاء المحلي</button>
+          <button class="tab" data-cat="dev">أدوات المطورين</button>
+          <button class="tab" data-cat="desktop">سطح المكتب والوسائط</button>
+        </div>
+
+        <div class="features-list">
+          <article class="feature reveal" data-cat="everyday">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <div>
+              <h3>التطبيقات والملفات والحديثة وripgrep</h3>
+              <p>شغّل التطبيقات ببحث تقريبي مرتب حسب المفضلة والاستخدام. يقع Search File وRecent أسفل مربع البحث، مع صور مصغّرة و<code>~/.spotlightignore</code> وإجراءات Tab وبحث في المحتوى بـ <code>ripgrep</code>.</p>
+              <div class="feature-tags"><code>Search File</code><code>Recent</code><code>rg rust</code><code>in: notes</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="everyday">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-calc"/></svg>
+            <div>
+              <h3>الحاسبة والوحدات والعملات واللغة</h3>
+              <p>مثلثات وقوى ونسب، وتحويل وحدات دون اتصال، وأسعار صرف يومية من Frankfurter، وتعريفات إنجليزية، وترجمة FreeDict دون اتصال، وصفحات <code>tldr</code>.</p>
+              <div class="feature-tags"><code>10 km to mi</code><code>100 USD to AUD</code><code>define</code><code>tldr tar</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="everyday">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-note"/></svg>
+            <div>
+              <h3>ملاحظات وObsidian ومهام ومقتطفات</h3>
+              <p>دوّن ملاحظات Markdown من أي مكان مع اكتشاف Obsidian. أدِر المهام في <code>todos.md</code> ووسّع مقتطفات مثل <code>;sig</code> داخل Spotlight أو في كل سطح المكتب عبر Espanso.</p>
+              <div class="feature-tags"><code>note ...</code><code>todo add</code><code>;sig</code><code>{clipboard}</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="security">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-lock"/></svg>
+            <div>
+              <h3>خزنة الحافظة وصف اللصق</h3>
+              <p>تُشفَّر النصوص وصور PNG المثبّتة بـ Argon2id + XChaCha20-Poly1305. تنتهي بعد ساعة، وتُمسح النسخ بعد 30 ثانية، ويرسلها صف اللصق بالترتيب من الذاكرة.</p>
+              <div class="feature-tags"><code>vault</code><code>clip pinned</code><code>clip queue</code><code>0600</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="security">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-workflow"/></svg>
+            <div>
+              <h3>مهام WASM مرئية</h3>
+              <p>اربط من 1 إلى 12 خطوة، مثل لقطة ← OCR ← ترجمة ← حفظ ملاحظة. تتحول كل سلسلة إلى وحدة <code>.wasm</code> بلا استيرادات تعمل في Wasmi بحد 10,000 وحدة.</p>
+              <div class="feature-tags"><code>workflow</code><code>workflow run</code><code>Wasmi</code><code>0 imports</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="security">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-chip"/></svg>
+            <div>
+              <h3>ذكاء محلي مع Ollama</h3>
+              <p>اسأل عن مشروعك ونوافذ KWin و<code>todos.md</code> أو لخّص الحافظة. لا يتحدث Spotlight إلا مع Ollama المحلي مع <code>OLLAMA_NO_CLOUD=1</code> ويعرض السياق بالضبط قبل الإرسال.</p>
+              <div class="feature-tags"><code>ai ask</code><code>ai summarize clipboard</code><code>127.0.0.1</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="dev">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-git"/></svg>
+            <div>
+              <h3>Git ومشاريع المحررات وGitHub</h3>
+              <p>أعد فتح مشاريع VS Code وVSCodium وJetBrains، وحدّد المشروع النشط، واعرض المستودعات المعدّلة في <code>~/Projects</code>، واستنسخ، وتصفّح طلبات الدمج والمشكلات المفتوحة.</p>
+              <div class="feature-tags"><code>git status</code><code>code</code><code>jetbrains</code><code>gh pr list</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="dev">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-box"/></svg>
+            <div>
+              <h3>الحاويات وHTTP وdotenv</h3>
+              <p>شغّل حاويات Docker أو Podman وأوقفها، وتابع السجلات، وافتح الصدفة، واختبر REST مع JSON منسّق، وقارن <code>.env</code> بـ <code>.env.example</code>، وافتح أسماء SSH في Konsole.</p>
+              <div class="feature-tags"><code>docker logs</code><code>docker exec</code><code>get https://</code><code>dotenv diff</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="dev">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-blocks"/></svg>
+            <div>
+              <h3>متجر الإضافات والمولّدات</h3>
+              <p>ثبّت إضافات WASM مُتحقَّقة بـ SHA-256 من <code>community-plugins.toml</code> أو شغّل سكربتاتك. مولّدات UUID وSHA/MD5 وBase64 وJSON وحالة الأحرف وLorem Ipsum وQR وOCR مدمجة دون اتصال.</p>
+              <div class="feature-tags"><code>store</code><code>uuid</code><code>json format</code><code>qr hello</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="desktop">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-image"/></svg>
+            <div>
+              <h3>اللقطات والصور وPDF والألوان</h3>
+              <p>التقط الشاشة ثم OCR أو قراءة QR أو ضغط أو تثبيت. حوّل إلى WebP، وصغّر إلى 1080p، واستخرج 5 ألوان ونص PDF، والتقط الألوان وقِس البكسلات.</p>
+              <div class="feature-tags"><code>screenshot</code><code>palette</code><code>pdf text</code><code>measure</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="desktop">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-layout"/></svg>
+            <div>
+              <h3>نوافذ KDE والتقويم وبومودورو</h3>
+              <p>رتّب النوافذ أنصافًا وأرباعًا، وبدّل نوافذ KWin وأسطحها، واحفظ التخطيطات، وأنشئ أحداثًا بنص عادي، واعثر على أوقات فارغة، وشغّل بومودورو مع إبقاء الشاشة مضاءة.</p>
+              <div class="feature-tags"><code>layout save work</code><code>add event</code><code>pomodoro 25m</code><code>meet in 2h</code></div>
+            </div>
+          </article>
+
+          <article class="feature reveal" data-cat="desktop">
+            <svg class="i feature-icon" aria-hidden="true"><use href="#i-music"/></svg>
+            <div>
+              <h3>الموسيقى والمتصفحات والنظام وكلمات المرور</h3>
+              <p>تحكم بمشغّلات MPRIS، وابحث في سجل ومفضلات Firefox وChrome وBrave، وانسخ الأسرار عبر <code>rbw</code> أو KeePassXC، وشفّر بـ GPG، وافحص الشبكة، وبدّل الصوت والبلوتوث والوضع الداكن والخلفيات، وزامن dotfiles.</p>
+              <div class="feature-tags"><code>music</code><code>pass</code><code>encrypt file</code><code>wallpaper next</code></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- Interactive Beginner Command Cheat Sheet -->
+    <section class="section" id="commands">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">الأوامر</span>
+          <h2>اعثر على أمر وانقر لنسخه</h2>
+          <p>جرّب <code>git</code> أو <code>vault</code> أو <code>pdf</code> أو <code>music</code> أو <code>ai</code>.</p>
+        </div>
+
+        <div class="cheat-box reveal">
+          <input
+            type="search"
+            id="cheatSearch"
+            class="cheat-search"
+            placeholder="صفِّ 36 أمرًا: clipboard، docker، calendar، ocr…"
+            aria-label="تصفية أوامر Spotlight"
+          />
+          <div class="cheat-grid" id="cheatGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Minute Beginner Quick Start -->
+    <section class="section" id="quickstart">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">التثبيت</span>
+          <h2>ابنِه على توزيعتك في ثلاث خطوات</h2>
+          <p>يعمل البناء والتثبيت بمستخدمك العادي. فقط خطوة الاعتماديات تحتاج <code>sudo</code>.</p>
+        </div>
+
+        <div class="quickstart-card reveal">
+          <div class="distro-tabs" id="distroTabs"></div>
+
+          <div class="step-block">
+            <div class="step-title">
+              <span class="step-num">1</span>
+              <span>ثبّت الاعتماديات (أو كل شيء مباشرة بـ Nix)</span>
+            </div>
+            <div class="code-block">
+              <pre id="depsCode"></pre>
+              <button class="copy-btn" data-target="depsCode">نسخ</button>
+            </div>
+          </div>
+
+          <div class="step-block" id="buildStep">
+            <div class="step-title">
+              <span class="step-num">2</span>
+              <span>استنسخ وابنِ وشغّل (يتطلب Rust المستقر)</span>
+            </div>
+            <div class="code-block">
+              <pre id="buildCode">git clone https://github.com/danny19862025/spotlight.git
+cd spotlight
+cargo fetch --locked
+sh install.sh
+"$HOME/.local/bin/spotlight"</pre>
+              <button class="copy-btn" data-target="buildCode">نسخ</button>
+            </div>
+          </div>
+
+          <div class="step-block" style="margin-bottom: 0;">
+            <div class="step-title">
+              <span class="step-num">3</span>
+              <span>اربط Meta+Space في KDE وفعّل التشغيل عند الدخول</span>
+            </div>
+            <div class="code-block">
+              <pre id="shortcutCode">~/.local/bin/spotlight --install-shortcut
+~/.local/bin/spotlight --autostart</pre>
+              <button class="copy-btn" data-target="shortcutCode">نسخ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Windows Download -->
+    <section class="section" id="windows" aria-labelledby="windows-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">Windows 10 و11</span>
+          <h2 id="windows-title">Spotlight لويندوز</h2>
+          <p>المُشغّل نفسه بـ Rust + GTK 4 مع بيئة GTK الخاصة به. تثبيت للمستخدم دون صلاحيات مسؤول، ويُفتح بـ <kbd>Alt</kbd>+<kbd>Space</kbd>.</p>
+        </div>
+
+        <div class="win-card reveal">
+          <div class="win-download">
+            <div class="win-file">
+              <span class="win-logo" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+              <div>
+                <strong>Spotlight-0.4.0-windows-x64.zip</strong>
+                <span>31 ميغابايت · x64 · يتضمن <code>spotlight.exe</code> وGTK 4 والمثبّت</span>
+              </div>
+            </div>
+            <div class="win-actions">
+              <a href="https://github.com/danny19862025/spotlight/releases/download/windows-latest/Spotlight-0.4.0-windows-x64.zip" class="btn btn-primary">تنزيل لويندوز</a>
+              <a href="https://github.com/danny19862025/spotlight/releases/tag/windows-latest" target="_blank" rel="noopener" class="btn btn-secondary">قيمة التحقق والملاحظات</a>
+            </div>
+          </div>
+
+          <ol class="win-steps">
+            <li><span class="step-num">1</span><div><strong>فك ضغط الملف</strong><p>الزر الأيمن ← استخراج الكل. أبقِ المجلد كاملًا، فملف exe يحتاج ملفات GTK بجواره.</p></div></li>
+            <li><span class="step-num">2</span><div><strong>شغّل <code>Install Spotlight.cmd</code></strong><p>يُثبَّت في <code>%LOCALAPPDATA%\Programs\Spotlight</code> ويُضاف إلى قائمة ابدأ ويعمل عند الدخول.</p></div></li>
+            <li><span class="step-num">3</span><div><strong>اضغط <kbd>Alt</kbd>+<kbd>Space</kbd></strong><p>إن كان مُشغّل آخر مثل PowerToys Run يستخدمه، فيصبح <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>. ويخفيه <kbd>Esc</kbd>.</p></div></li>
+          </ol>
+
+          <div class="win-support">
+            <div>
+              <h3>يعمل على ويندوز</h3>
+              <ul>
+                <li>تطبيقات قائمة ابدأ وملفات مجلدك</li>
+                <li>حاسبة ووحدات وعملات ورموز وألوان</li>
+                <li>ملاحظات ومهام ومقتطفات وروابط</li>
+                <li>تبديل النوافذ وتخطيطها ومنتقي الألوان واللقطات</li>
+                <li>إبقاء الجهاز نشطًا والصوت والوسائط وإنهاء العمليات</li>
+                <li>حافظة مشفّرة ومهام WASM</li>
+                <li>فتح الملفات والمجلدات والروابط بتطبيقاتها</li>
+                <li>تشغيل عند الدخول · البيانات في <code>%APPDATA%\Spotlight</code></li>
+              </ul>
+            </div>
+            <div>
+              <h3>لينكس / KDE فقط</h3>
+              <ul class="win-muted">
+                <li>أسطح مكتب KWin الافتراضية</li>
+                <li>سجل Klipper والبلوتوث وخرج الصوت</li>
+                <li>مديرو الحزم وخدمات systemd وأدوات PIM</li>
+                <li>تطبيقات Microsoft Store غير مدرجة بعد</li>
+                <li>بعض الأدوات تحتاج gpg وffmpeg وgit وpython… في PATH</li>
+              </ul>
+            </div>
+          </div>
+          <p class="win-note">يُبنى آليًا في GitHub Actions من <a href="https://github.com/danny19862025/spotlight/tree/windows" target="_blank" rel="noopener">فرع <code>windows</code></a>. قد يحذّر SmartScreen لأن التطبيق غير موقّع: <em>مزيد من المعلومات ← التشغيل على أية حال</em>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- More Apps by Danny -->
+    <section class="section dma-spotlight-section" id="more-apps" aria-labelledby="more-apps-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label">المزيد من Danny</span>
+          <h2 id="more-apps-title">تطبيقات أخرى من صنعي</h2>
+          <p>كل المشاريع مجانية ومفتوحة المصدر ولها مواقعها، بدءًا برفقاء Spotlight على لينكس.</p>
+        </div>
+
+        <div class="dma-group">
+          <div class="dma-group-head reveal">
+            <span class="dma-group-label">رفقاء لينكس وGTK 4</span>
+            <span class="dma-group-sub">بالأساس الأصلي نفسه من Rust وGTK 4 المخصص للينكس</span>
+          </div>
+          <div class="dma-grid">
+            <article class="dma-card is-related reveal" data-delay="0">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-indigo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg></div>
+                <span class="dma-badge is-related">ذو صلة</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/ArchEasy/" target="_blank" rel="noopener noreferrer">ArchEasy</a></h3>
+                <p>متصفح برامج ومدير نظام بـ Rust + GTK 4 لـ Arch Linux يشمل Pacman وAUR وFlatpak وإصدارات GitHub والنسخ الاحتياطي.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Arch Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/ArchEasy" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card is-related reveal" data-delay="30">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-amber" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div>
+                <span class="dma-badge is-related">ذو صلة</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/fastfetch-studio/" target="_blank" rel="noopener noreferrer">Fastfetch Studio</a></h3>
+                <p>اضبط Fastfetch بنقرة واحدة: معاينة PTY حيّة، و5 مجموعات شائعة من المجتمع، وشعار PNG/SVG مخصّص مع تغيير حجمه، ونسخ احتياطية.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/fastfetch-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card is-related reveal" data-delay="60">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-emerald" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6"/><path d="M19.8 16.5l-5.2-3"/><path d="M4.2 16.5l5.2-3"/></svg></div>
+                <span class="dma-badge is-related">ذو صلة</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/FileWheel/" target="_blank" rel="noopener noreferrer">FileWheel</a></h3>
+                <p>محوّل ملفات وعجلة أدوات أصلية بـ Rust + GTK 4 بالسحب والإفلات، للصور والصوت والفيديو والمستندات والأرشيفات.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Linux</span><span class="dma-chip">Windows</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/FileWheel" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card is-related reveal" data-delay="120">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-violet" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div>
+                <span class="dma-badge is-related">ذو صلة</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/dotfiles/" target="_blank" rel="noopener noreferrer">NixOS وDotfiles</a></h3>
+                <p>إعدادات تصريحية بـ NixOS Flakes وHome Manager وسطحي مكتب Hyprland وGNOME ونسخ احتياطي تلقائي ومختبر منزلي k3s.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">NixOS</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/dotfiles" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="dma-group">
+          <div class="dma-group-head reveal">
+            <span class="dma-group-label">تطبيقات ومواقع أخرى</span>
+            <span class="dma-group-sub">أدوات سطح مكتب وملفات لويندوز ولينكس</span>
+          </div>
+          <div class="dma-grid">
+            <article class="dma-card reveal" data-delay="0">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-violet" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+                <span class="dma-badge">الملفات</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/orbit-file-manager/" target="_blank" rel="noopener noreferrer">Orbit File Manager</a></h3>
+                <p>مدير ملفات سريع وحديث بتبويبات وعدة أنماط عرض وبحث تقريبي فوري ومعاينة سريعة وسمات ومجلدات مقفلة.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Windows</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/orbit-file-manager" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card reveal" data-delay="60">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-indigo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M5.5 9h1"/><path d="M5.5 13h1"/></svg></div>
+                <span class="dma-badge">شريط جانبي</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/sidestage/" target="_blank" rel="noopener noreferrer">Sidestage</a></h3>
+                <p>التطبيقات المفضلة ومعاينات النوافذ المصغّرة في شريط جانبي، مستوحى من Stage Manager.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Windows</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/sidestage" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card reveal" data-delay="120">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-sky" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4"/></svg></div>
+                <span class="dma-badge">نوتش</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/easy-notch/" target="_blank" rel="noopener noreferrer">Easy Notch</a></h3>
+                <p>نوتش لسطح المكتب على طراز Dynamic Island للساعة والطقس والمقطع الحالي ومؤقّت التركيز والملاحظات والحافظة ومازج صوت لكل تطبيق.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Windows</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/easy-notch" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card reveal" data-delay="0">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-amber" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+                <span class="dma-badge">مراقبة النظام</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/prism-monitor/" target="_blank" rel="noopener noreferrer">Prism Monitor</a></h3>
+                <p>أداة هادئة ظاهرة دائمًا تعرض FPS الألعاب وحرارة CPU وGPU وسرعة المراوح وبطاريات البلوتوث.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Windows</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/prism-monitor" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card reveal" data-delay="60">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-sky" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+                <span class="dma-badge">ساعة</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://danny19862025.github.io/still-clock/" target="_blank" rel="noopener noreferrer">Still</a></h3>
+                <p>ساعة مكتبية هادئة وقابلة للتخصيص بعمق مع 16 إعدادًا، بلا تتبّع ولا صلاحيات مسؤول.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">Windows</span><span class="dma-chip">Linux</span></div>
+                <div class="dma-links">
+                  <a class="dma-repo-link" href="https://github.com/danny19862025/still-clock" target="_blank" rel="noopener noreferrer">GitHub</a>
+                  <span class="dma-visit" aria-hidden="true">الموقع ↗</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="dma-card dma-card-all reveal" data-delay="120">
+              <div class="dma-card-top">
+                <div class="dma-icon tone-sky" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.48 0-.24-.01-.87-.01-1.7-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.48A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg></div>
+                <span class="dma-badge">@danny19862025</span>
+              </div>
+              <div class="dma-card-body">
+                <h3><a class="dma-primary-link" href="https://github.com/danny19862025" target="_blank" rel="noopener noreferrer">كل المشاريع على GitHub</a></h3>
+                <p>تصفّح كل المستودعات والإصدارات والتجارب مفتوحة المصدر القادمة في ملفي على GitHub.</p>
+              </div>
+              <div class="dma-card-foot">
+                <div class="dma-chips"><span class="dma-chip">مفتوح المصدر</span></div>
+                <div class="dma-links">
+                  <span class="dma-visit" aria-hidden="true">استكشف ↗</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Full-Screen Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="عارض اللقطات">
+    <div class="lightbox-inner">
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-bar">
+        <div class="lightbox-caption" id="lightboxCaption"></div>
+        <div class="lightbox-controls">
+          <button class="btn btn-secondary" id="lbPrev">السابق</button>
+          <button class="btn btn-secondary" id="lbNext">التالي</button>
+          <button class="btn btn-primary" id="lbClose">إغلاق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Copy Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Spotlight</strong> · مُشغّل أصلي بـ Rust + GTK 4 للينكس وويندوز · رخصة MIT
+      </div>
+      <div class="footer-links">
+        <a href="#windows">تنزيل ويندوز</a>
+        <a href="#more-apps">تطبيقات أخرى</a>
+        <a href="https://github.com/danny19862025/spotlight" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/danny19862025/spotlight/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">دليل المستخدم الكامل</a>
+        <a href="https://github.com/danny19862025/spotlight/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">دليل التثبيت</a>
+        <a href="https://github.com/danny19862025/spotlight/blob/main/docs/TOOLS.md" target="_blank" rel="noopener">مرجع الأدوات</a>
+        <a href="https://github.com/danny19862025/spotlight/blob/main/docs/SECURE_WORKFLOWS.md" target="_blank" rel="noopener">الأمان والذكاء الاصطناعي</a>
+        <a href="https://github.com/danny19862025/spotlight/blob/main/docs/WASM.md" target="_blank" rel="noopener">WASM SDK</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="application/json" id="js-text">{
+ "Main Launcher": "المُشغّل الرئيسي",
+ "Real GTK 4 capture": "لقطة GTK 4 حقيقية",
+ "Main launcher": "المُشغّل الرئيسي",
+ "Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Arrow keys move the selection; the accent marks the active row.": "التطبيقات والأوامر في الوسط، ويبقى Search File وRecent أسفل مربع البحث. تنقل الأسهم التحديد ويميّز اللون الصف النشط.",
+ "Fuzzy app ranking with favorites (Ctrl+F) and usage memory": "ترتيب تقريبي مع المفضلة (Ctrl+F) وذاكرة الاستخدام",
+ "Persistent Tab / Ctrl+K actions hint in the footer": "تلميح Tab / Ctrl+K ظاهر دائمًا في الأسفل",
+ "Native Rust + GTK 4 drawing, no Electron runtime": "رسم أصلي بـ Rust + GTK 4 بلا Electron",
+ "File Search": "البحث في الملفات",
+ "Dedicated File Search & Quick Actions": "بحث مخصص في الملفات وإجراءات سريعة",
+ "Search File carries over text already typed in main search and indexes up to 25,000 home files lazily in a background thread with image thumbnails and ~/.spotlightignore support.": "يحتفظ Search File بالنص المكتوب ويفهرس حتى 25,000 ملف في الخلفية مع صور مصغّرة و‎~/.spotlightignore.",
+ "Press Tab on any file for Reveal in Dolphin, Copy Path, Open With, Info, or Trash": "Tab على أي ملف: عرض في Dolphin أو نسخ المسار أو فتح باستخدام أو معلومات أو سلة المهملات",
+ "Stream inside-file matches with ripgrep (rg rust, in: notes keyword)": "بحث داخل الملفات بـ ripgrep ‏(rg rust، in: notes keyword)",
+ "Recent view reads real XDG recently-used.xbel and KDE RecentDocuments": "يقرأ Recent من recently-used.xbel ومستندات KDE الحديثة",
+ "Clipboard Vault": "خزنة الحافظة",
+ "Argon2id + XChaCha20-Poly1305": "Argon2id + XChaCha20-Poly1305",
+ "Secure Clipboard Vault & Paste Queue": "خزنة آمنة وصف لصق",
+ "Protect sensitive clipboard text and PNG images with a master password, automatic 1-hour pin expiry, sensitive clipboard metadata, and an ordered Paste Queue.": "احمِ النصوص وصور PNG بكلمة مرور رئيسية وانتهاء بعد ساعة ووسم للمحتوى الحساس وصف لصق مرتب.",
+ "Authenticated encryption on disk (mode 0600) with zeroized in-memory keys": "تشفير موثّق على القرص (0600) ومسح المفاتيح من الذاكرة",
+ "Copied pins carry sensitive hints and auto-clear after 30 seconds": "تُوسم النسخ كحساسة وتُمسح بعد 30 ثانية",
+ "Paste Queue streams over an in-memory pipe — zero plaintext temp files": "يمر الصف عبر الذاكرة دون ملفات مؤقتة مقروءة",
+ "WASM Workflows": "مهام WASM",
+ "Visual No-Code Builder": "منشئ مرئي بلا شيفرة",
+ "Visual No-Code WASM Workflow Builder": "منشئ مرئي لمهام WASM بلا شيفرة",
+ "Chain 1–12 typed actions visually — like Screenshot → OCR → Translate Locally → Save Note — and compile them into real, import-free binary WebAssembly modules.": "اربط من 1 إلى 12 إجراءً، مثل لقطة ← OCR ← ترجمة محلية ← حفظ ملاحظة، وحوّلها إلى وحدات WebAssembly حقيقية بلا استيرادات.",
+ "8 built-in actions: Input, Clipboard, Screenshot, OCR, Translate, Summarize, Note, Copy": "8 إجراءات: إدخال، حافظة، لقطة، OCR، ترجمة، تلخيص، ملاحظة، نسخ",
+ "Runs inside the Wasmi sandbox with 0 host imports and a 10,000-fuel budget": "يعمل في Wasmi بلا وصول إلى النظام وبحد 10,000 وحدة",
+ "Reuse any saved chain with workflow run <name>": "أعد استخدام أي سلسلة بـ workflow run <name>",
+ "Local AI": "ذكاء محلي",
+ "100% Loopback Ollama": "Ollama محلي 100٪",
+ "Context-aware local AI": "ذكاء محلي يدرك السياق",
+ "Ask questions about your active project, open KDE windows, and todos.md using verified local-only Ollama — with an exact context preview before anything is sent.": "اسأل عن مشروعك النشط ونوافذ KDE وtodos.md عبر Ollama المحلي فقط، مع معاينة دقيقة للسياق قبل الإرسال.",
+ "Requires OLLAMA_NO_CLOUD=1 on 127.0.0.1 and refuses redirects or cloud endpoints": "يتطلب OLLAMA_NO_CLOUD=1 على 127.0.0.1 ويرفض التحويلات والخدمات السحابية",
+ "Toggle Project, Open Windows, and todos.md sources individually": "فعّل المشروع والنوافذ وtodos.md كلًّا على حدة",
+ "Explicit Send locally, Copy Answer, and Save Answer as Note buttons": "أزرار واضحة: إرسال محلي ونسخ وحفظ كملاحظة",
+ "Dev & Git/Docker": "التطوير وGit/Docker",
+ "Developer tools": "أدوات المطورين",
+ "Git Dashboard, Docker Logs & HTTP Scratch": "لوحة Git وسجلات Docker وHTTP",
+ "Jump into VS Code/JetBrains projects, inspect all dirty Git repos under ~/Projects, tail live Docker/Podman logs, test REST APIs, and diff .env files without leaving the keyboard.": "افتح مشاريع VS Code/JetBrains، وافحص المستودعات المعدّلة في ‎~/Projects، وتابع سجلات Docker/Podman، واختبر REST، وقارن ‎.env دون ترك لوحة المفاتيح.",
+ "git status lists all dirty repos with branch and change counts": "git status يعرض المستودعات المعدّلة مع الفرع وعدد التغييرات",
+ "docker logs nginx streams live stdout/stderr; docker exec opens an interactive shell": "docker logs nginx يعرض الخرج مباشرة، وdocker exec يفتح صدفة",
+ "get https://... opens an in-memory REST client with pretty-printed JSON": "get https://... يفتح عميل REST مع JSON منسّق",
+ "Media & Image/PDF": "الصور وPDF والوسائط",
+ "Local File Toolkit": "أدوات ملفات محلية",
+ "Screenshot, Image, PDF & Music Toolkit": "اللقطات والصور وPDF والموسيقى",
+ "Extract 5-color palettes, compress images to WebP, resize to 1080p, extract PDF text, run Tesseract OCR, decode QR codes, and control MPRIS music players over D-Bus.": "استخرج 5 ألوان، واضغط إلى WebP، وصغّر إلى 1080p، واقرأ نص PDF، واستخدم OCR من Tesseract، وفك رموز QR، وتحكم بمشغّلات MPRIS.",
+ "Screenshot capture immediately offers Copy, OCR, QR Decode, Compress, Pin & Save": "بعد اللقطة: نسخ أو OCR أو QR أو ضغط أو تثبيت أو حفظ",
+ "All image conversions preserve original files and pick unused sibling filenames": "تحافظ التحويلات على الأصل وتختار اسمًا متاحًا",
+ "Direct MPRIS controls: music, pause, next track, and play lofi": "أوامر MPRIS مباشرة: music وpause وnext track وplay lofi",
+ "Calendar & KDE": "التقويم وKDE",
+ "Plasma + Wayland Native": "أصلي على Plasma + Wayland",
+ "Natural Calendar Events, Pomodoro & KDE Layouts": "أحداث بالنص وبومودورو وتخطيطات KDE",
+ "Create GNOME/Evolution or local calendar events by typing natural text, launch Pomodoro sessions with auto-Caffeinate, and save/restore full KDE KWin window layouts.": "أنشئ أحداث GNOME/Evolution أو محلية بنص طبيعي، وشغّل بومودورو مع إبقاء الشاشة مضاءة، واحفظ تخطيطات KWin واستعدها.",
+ "Type add event Dinner on July 13 at 6pm and review before saving": "اكتب add event Dinner on July 13 at 6pm وراجع قبل الحفظ",
+ "pomodoro 25m automatically keeps your screen awake and survives restarts": "pomodoro 25m يُبقي الشاشة مضاءة ويصمد بعد إعادة التشغيل",
+ "layout save work / layout work arranges open apps across connected monitors": "layout save work / layout work يرتّب التطبيقات على شاشاتك",
+ "Fuzzy-launch any installed Linux app": "تشغيل أي تطبيق لينكس ببحث تقريبي",
+ "Everyday": "يومي",
+ "Search home files & folders with thumbnails + Tab actions": "بحث في الملفات والمجلدات مع صور وإجراءات Tab",
+ "Stream ripgrep content matches with inline preview": "نتائج ripgrep مع معاينة",
+ "Instant calculator & offline unit conversion": "حاسبة فورية وتحويل وحدات دون اتصال",
+ "Daily currency conversion via Frankfurter": "تحويل عملات يومي عبر Frankfurter",
+ "English dictionary definitions & examples": "تعريفات وأمثلة إنجليزية",
+ "Offline local dictd / FreeDict translation": "ترجمة دون اتصال بـ dictd / FreeDict",
+ "Copyable command cheat sheets inline": "أوراق أوامر قابلة للنسخ",
+ "Quick note capture (auto-connects Obsidian vault)": "ملاحظة سريعة (تتصل بـ Obsidian)",
+ "Append Markdown checkbox to todos.md": "إضافة مهمة إلى todos.md",
+ "Argon2id + XChaCha20-Poly1305 encrypted clipboard vault": "خزنة مشفّرة بـ Argon2id + XChaCha20-Poly1305",
+ "Security": "الأمان",
+ "Ordered text & PNG paste queue over in-memory pipe": "صف لصق مرتب للنص وPNG من الذاكرة",
+ "Copy passwords via rbw or KeePassXC (30s auto-clear)": "نسخ كلمات المرور عبر rbw أو KeePassXC ‏(تُمسح بعد 30 ث)",
+ "Local GPG encryption, SHA-256 checksum & shredder": "تشفير GPG وSHA-256 وحذف آمن",
+ "Visual no-code WASM workflow builder & runner": "بناء مهام WASM وتشغيلها مرئيًا",
+ "AI": "AI",
+ "Context-aware local Ollama AI with exact preview": "ذكاء Ollama محلي مع معاينة دقيقة",
+ "Summarize clipboard text locally (OLLAMA_NO_CLOUD=1)": "تلخيص الحافظة محليًا (OLLAMA_NO_CLOUD=1)",
+ "Reopen recent VS Code / VSCodium / JetBrains projects": "إعادة فتح مشاريع VS Code / VSCodium / JetBrains",
+ "Dev": "التطوير",
+ "Dashboard of all dirty Git repos under ~/Projects": "لوحة المستودعات المعدّلة في ‎~/Projects",
+ "Live-tail Docker/Podman logs inside Spotlight": "سجلات Docker/Podman مباشرة",
+ "Open interactive container shell in terminal": "صدفة تفاعلية للحاوية",
+ "In-memory HTTP Scratch REST client with pretty JSON": "عميل REST في الذاكرة مع JSON منسّق",
+ "Compare .env against .env.example safely": "مقارنة آمنة بين ‎.env و‎.env.example",
+ "Search ~/.ssh/config aliases & launch in Konsole": "بحث في أسماء ‎~/.ssh/config وفتح Konsole",
+ "Search open GitHub PRs & issues for current project": "بحث في طلبات الدمج والمشكلات للمشروع",
+ "Offline text, checksum, JSON, case & QR generators": "مولّدات دون اتصال: نص وتحقق وJSON وQR",
+ "Desktop portal capture with OCR, QR, Compress & Pin": "لقطة مع OCR وQR وضغط وتثبيت",
+ "Media": "الوسائط",
+ "Save quality-50 WebP (keeps original)": "حفظ WebP بجودة 50 (مع إبقاء الأصل)",
+ "Extract 5 dominant colors or PDF text locally": "استخراج 5 ألوان أو نص PDF محليًا",
+ "Direct MPRIS media player controls over D-Bus": "تحكم مباشر بمشغّلات MPRIS",
+ "Desktop": "سطح المكتب",
+ "Search local Firefox, Chrome, Chromium & Brave data": "بحث في Firefox وChrome وChromium وBrave",
+ "Create GNOME/Evolution or local calendar event": "إنشاء حدث في GNOME/Evolution أو محلي",
+ "Focus timer with automatic Caffeinate": "مؤقّت تركيز مع إبقاء الشاشة مضاءة",
+ "Save & restore KDE KWin window positions": "حفظ مواضع نوافذ KWin واستعادتها",
+ "Wayland eyedropper (HEX/RGB/HSL) & pixel ruler": "قطّارة (HEX/RGB/HSL) ومسطرة بكسل",
+ "Instant KDE desktop & audio controls": "تحكم فوري بـ KDE والصوت",
+ "No command matches “{text}”.": "لا يوجد أمر يطابق “{text}”.",
+ "Copied {text}": "نُسخ {text}",
+ "Copied": "تم النسخ",
+ "Command copied": "نُسخ الأمر",
+ "Copy": "نسخ"
+}</script>
+  <script src="../i18n.js"></script>
+  <script src="../app.js?v=3"></script>
+</body>
+</html>

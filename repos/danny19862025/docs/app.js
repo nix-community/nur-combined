@@ -67,158 +67,161 @@ const SIM_DATA = {
   },
 };
 
+// Pages in language folders share this script, so image paths start from it.
+const ASSETS = new URL('.', document.currentScript.src).href;
+
 const SCREENSHOTS = [
   {
     id: 'launcher',
-    tab: 'Main Launcher',
-    badge: 'Real GTK 4 capture',
-    img: 'images/spotlight.png',
-    title: 'Main launcher',
-    desc: 'Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Arrow keys move the selection; the accent marks the active row.',
+    tab: tr('Main Launcher'),
+    badge: tr('Real GTK 4 capture'),
+    img: ASSETS + 'images/spotlight.png',
+    title: tr('Main launcher'),
+    desc: tr('Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Arrow keys move the selection; the accent marks the active row.'),
     bullets: [
-      'Fuzzy app ranking with favorites (Ctrl+F) and usage memory',
-      'Persistent Tab / Ctrl+K actions hint in the footer',
-      'Native Rust + GTK 4 drawing, no Electron runtime',
+      tr('Fuzzy app ranking with favorites (Ctrl+F) and usage memory'),
+      tr('Persistent Tab / Ctrl+K actions hint in the footer'),
+      tr('Native Rust + GTK 4 drawing, no Electron runtime'),
     ],
     cmds: ['Meta+Space', 'Tab / Ctrl+K', 'F1 Guide', 'Ctrl+, Settings'],
   },
   {
     id: 'files',
-    tab: 'File Search',
-    badge: 'Real GTK 4 capture',
-    img: 'images/spotlight-files.png',
-    title: 'Dedicated File Search & Quick Actions',
-    desc: 'Search File carries over text already typed in main search and indexes up to 25,000 home files lazily in a background thread with image thumbnails and ~/.spotlightignore support.',
+    tab: tr('File Search'),
+    badge: tr('Real GTK 4 capture'),
+    img: ASSETS + 'images/spotlight-files.png',
+    title: tr('Dedicated File Search & Quick Actions'),
+    desc: tr('Search File carries over text already typed in main search and indexes up to 25,000 home files lazily in a background thread with image thumbnails and ~/.spotlightignore support.'),
     bullets: [
-      'Press Tab on any file for Reveal in Dolphin, Copy Path, Open With, Info, or Trash',
-      'Stream inside-file matches with ripgrep (rg rust, in: notes keyword)',
-      'Recent view reads real XDG recently-used.xbel and KDE RecentDocuments',
+      tr('Press Tab on any file for Reveal in Dolphin, Copy Path, Open With, Info, or Trash'),
+      tr('Stream inside-file matches with ripgrep (rg rust, in: notes keyword)'),
+      tr('Recent view reads real XDG recently-used.xbel and KDE RecentDocuments'),
     ],
     cmds: ['Search File', 'Recent', 'rg rust', 'in: notes TODO'],
   },
   {
     id: 'vault',
-    tab: 'Clipboard Vault',
-    badge: 'Argon2id + XChaCha20-Poly1305',
-    img: 'images/spotlight-vault.png',
-    title: 'Secure Clipboard Vault & Paste Queue',
-    desc: 'Protect sensitive clipboard text and PNG images with a master password, automatic 1-hour pin expiry, sensitive clipboard metadata, and an ordered Paste Queue.',
+    tab: tr('Clipboard Vault'),
+    badge: tr('Argon2id + XChaCha20-Poly1305'),
+    img: ASSETS + 'images/spotlight-vault.png',
+    title: tr('Secure Clipboard Vault & Paste Queue'),
+    desc: tr('Protect sensitive clipboard text and PNG images with a master password, automatic 1-hour pin expiry, sensitive clipboard metadata, and an ordered Paste Queue.'),
     bullets: [
-      'Authenticated encryption on disk (mode 0600) with zeroized in-memory keys',
-      'Copied pins carry sensitive hints and auto-clear after 30 seconds',
-      'Paste Queue streams over an in-memory pipe — zero plaintext temp files',
+      tr('Authenticated encryption on disk (mode 0600) with zeroized in-memory keys'),
+      tr('Copied pins carry sensitive hints and auto-clear after 30 seconds'),
+      tr('Paste Queue streams over an in-memory pipe — zero plaintext temp files'),
     ],
     cmds: ['vault', 'clip pinned', 'clip images', 'clip queue'],
   },
   {
     id: 'workflow',
-    tab: 'WASM Workflows',
-    badge: 'Visual No-Code Builder',
-    img: 'images/spotlight-workflow.png',
-    title: 'Visual No-Code WASM Workflow Builder',
-    desc: 'Chain 1–12 typed actions visually — like Screenshot → OCR → Translate Locally → Save Note — and compile them into real, import-free binary WebAssembly modules.',
+    tab: tr('WASM Workflows'),
+    badge: tr('Visual No-Code Builder'),
+    img: ASSETS + 'images/spotlight-workflow.png',
+    title: tr('Visual No-Code WASM Workflow Builder'),
+    desc: tr('Chain 1–12 typed actions visually — like Screenshot → OCR → Translate Locally → Save Note — and compile them into real, import-free binary WebAssembly modules.'),
     bullets: [
-      '8 built-in actions: Input, Clipboard, Screenshot, OCR, Translate, Summarize, Note, Copy',
-      'Runs inside the Wasmi sandbox with 0 host imports and a 10,000-fuel budget',
-      'Reuse any saved chain with workflow run <name>',
+      tr('8 built-in actions: Input, Clipboard, Screenshot, OCR, Translate, Summarize, Note, Copy'),
+      tr('Runs inside the Wasmi sandbox with 0 host imports and a 10,000-fuel budget'),
+      tr('Reuse any saved chain with workflow run <name>'),
     ],
     cmds: ['workflow', 'workflow new', 'workflow run', 'store'],
   },
   {
     id: 'ai',
-    tab: 'Local AI',
-    badge: '100% Loopback Ollama',
-    img: 'images/spotlight-ai.png',
-    title: 'Context-aware local AI',
-    desc: 'Ask questions about your active project, open KDE windows, and todos.md using verified local-only Ollama — with an exact context preview before anything is sent.',
+    tab: tr('Local AI'),
+    badge: tr('100% Loopback Ollama'),
+    img: ASSETS + 'images/spotlight-ai.png',
+    title: tr('Context-aware local AI'),
+    desc: tr('Ask questions about your active project, open KDE windows, and todos.md using verified local-only Ollama — with an exact context preview before anything is sent.'),
     bullets: [
-      'Requires OLLAMA_NO_CLOUD=1 on 127.0.0.1 and refuses redirects or cloud endpoints',
-      'Toggle Project, Open Windows, and todos.md sources individually',
-      'Explicit Send locally, Copy Answer, and Save Answer as Note buttons',
+      tr('Requires OLLAMA_NO_CLOUD=1 on 127.0.0.1 and refuses redirects or cloud endpoints'),
+      tr('Toggle Project, Open Windows, and todos.md sources individually'),
+      tr('Explicit Send locally, Copy Answer, and Save Answer as Note buttons'),
     ],
     cmds: ['ai ask ...', 'ai summarize clipboard', 'ai models', 'project ~/Projects/app'],
   },
   {
     id: 'dev',
-    tab: 'Dev & Git/Docker',
-    badge: 'Developer tools',
-    img: 'images/spotlight-dev.png',
-    title: 'Git Dashboard, Docker Logs & HTTP Scratch',
-    desc: 'Jump into VS Code/JetBrains projects, inspect all dirty Git repos under ~/Projects, tail live Docker/Podman logs, test REST APIs, and diff .env files without leaving the keyboard.',
+    tab: tr('Dev & Git/Docker'),
+    badge: tr('Developer tools'),
+    img: ASSETS + 'images/spotlight-dev.png',
+    title: tr('Git Dashboard, Docker Logs & HTTP Scratch'),
+    desc: tr('Jump into VS Code/JetBrains projects, inspect all dirty Git repos under ~/Projects, tail live Docker/Podman logs, test REST APIs, and diff .env files without leaving the keyboard.'),
     bullets: [
-      'git status lists all dirty repos with branch and change counts',
-      'docker logs nginx streams live stdout/stderr; docker exec opens an interactive shell',
-      'get https://... opens an in-memory REST client with pretty-printed JSON',
+      tr('git status lists all dirty repos with branch and change counts'),
+      tr('docker logs nginx streams live stdout/stderr; docker exec opens an interactive shell'),
+      tr('get https://... opens an in-memory REST client with pretty-printed JSON'),
     ],
     cmds: ['git status', 'docker logs nginx', 'get https://...', 'dotenv diff'],
   },
   {
     id: 'media',
-    tab: 'Media & Image/PDF',
-    badge: 'Local File Toolkit',
-    img: 'images/spotlight-media.png',
-    title: 'Screenshot, Image, PDF & Music Toolkit',
-    desc: 'Extract 5-color palettes, compress images to WebP, resize to 1080p, extract PDF text, run Tesseract OCR, decode QR codes, and control MPRIS music players over D-Bus.',
+    tab: tr('Media & Image/PDF'),
+    badge: tr('Local File Toolkit'),
+    img: ASSETS + 'images/spotlight-media.png',
+    title: tr('Screenshot, Image, PDF & Music Toolkit'),
+    desc: tr('Extract 5-color palettes, compress images to WebP, resize to 1080p, extract PDF text, run Tesseract OCR, decode QR codes, and control MPRIS music players over D-Bus.'),
     bullets: [
-      'Screenshot capture immediately offers Copy, OCR, QR Decode, Compress, Pin & Save',
-      'All image conversions preserve original files and pick unused sibling filenames',
-      'Direct MPRIS controls: music, pause, next track, and play lofi',
+      tr('Screenshot capture immediately offers Copy, OCR, QR Decode, Compress, Pin & Save'),
+      tr('All image conversions preserve original files and pick unused sibling filenames'),
+      tr('Direct MPRIS controls: music, pause, next track, and play lofi'),
     ],
     cmds: ['palette', 'compress image 50%', 'pdf text', 'music'],
   },
   {
     id: 'desktop',
-    tab: 'Calendar & KDE',
-    badge: 'Plasma + Wayland Native',
-    img: 'images/spotlight-desktop.png',
-    title: 'Natural Calendar Events, Pomodoro & KDE Layouts',
-    desc: 'Create GNOME/Evolution or local calendar events by typing natural text, launch Pomodoro sessions with auto-Caffeinate, and save/restore full KDE KWin window layouts.',
+    tab: tr('Calendar & KDE'),
+    badge: tr('Plasma + Wayland Native'),
+    img: ASSETS + 'images/spotlight-desktop.png',
+    title: tr('Natural Calendar Events, Pomodoro & KDE Layouts'),
+    desc: tr('Create GNOME/Evolution or local calendar events by typing natural text, launch Pomodoro sessions with auto-Caffeinate, and save/restore full KDE KWin window layouts.'),
     bullets: [
-      'Type add event Dinner on July 13 at 6pm and review before saving',
-      'pomodoro 25m automatically keeps your screen awake and survives restarts',
-      'layout save work / layout work arranges open apps across connected monitors',
+      tr('Type add event Dinner on July 13 at 6pm and review before saving'),
+      tr('pomodoro 25m automatically keeps your screen awake and survives restarts'),
+      tr('layout save work / layout work arranges open apps across connected monitors'),
     ],
     cmds: ['add event ...', 'pomodoro 25m', 'layout save work', 'color picker'],
   },
 ];
 
 const COMMANDS = [
-  { cmd: 'firefox / vscode', desc: 'Fuzzy-launch any installed Linux app', cat: 'Everyday' },
-  { cmd: 'Search File', desc: 'Search home files & folders with thumbnails + Tab actions', cat: 'Everyday' },
-  { cmd: 'rg rust / in: notes TODO', desc: 'Stream ripgrep content matches with inline preview', cat: 'Everyday' },
-  { cmd: '25 * 48 / 10 km to mi', desc: 'Instant calculator & offline unit conversion', cat: 'Everyday' },
-  { cmd: '100 USD to EUR', desc: 'Daily currency conversion via Frankfurter', cat: 'Everyday' },
-  { cmd: 'define serendipity', desc: 'English dictionary definitions & examples', cat: 'Everyday' },
-  { cmd: 'translate en es cat', desc: 'Offline local dictd / FreeDict translation', cat: 'Everyday' },
-  { cmd: 'tldr tar / cheat curl', desc: 'Copyable command cheat sheets inline', cat: 'Everyday' },
-  { cmd: 'note call Alex', desc: 'Quick note capture (auto-connects Obsidian vault)', cat: 'Everyday' },
-  { cmd: 'todo add buy milk', desc: 'Append Markdown checkbox to todos.md', cat: 'Everyday' },
-  { cmd: 'vault / clip pinned', desc: 'Argon2id + XChaCha20-Poly1305 encrypted clipboard vault', cat: 'Security' },
-  { cmd: 'clip queue', desc: 'Ordered text & PNG paste queue over in-memory pipe', cat: 'Security' },
-  { cmd: 'pass github', desc: 'Copy passwords via rbw or KeePassXC (30s auto-clear)', cat: 'Security' },
-  { cmd: 'encrypt file / checksum file', desc: 'Local GPG encryption, SHA-256 checksum & shredder', cat: 'Security' },
-  { cmd: 'workflow / workflow new', desc: 'Visual no-code WASM workflow builder & runner', cat: 'AI' },
-  { cmd: 'ai ask ...', desc: 'Context-aware local Ollama AI with exact preview', cat: 'AI' },
-  { cmd: 'ai summarize clipboard', desc: 'Summarize clipboard text locally (OLLAMA_NO_CLOUD=1)', cat: 'AI' },
-  { cmd: 'code myproject', desc: 'Reopen recent VS Code / VSCodium / JetBrains projects', cat: 'Dev' },
-  { cmd: 'git status', desc: 'Dashboard of all dirty Git repos under ~/Projects', cat: 'Dev' },
-  { cmd: 'docker logs nginx', desc: 'Live-tail Docker/Podman logs inside Spotlight', cat: 'Dev' },
-  { cmd: 'docker exec nginx', desc: 'Open interactive container shell in terminal', cat: 'Dev' },
-  { cmd: 'get https://api.github.com/user', desc: 'In-memory HTTP Scratch REST client with pretty JSON', cat: 'Dev' },
-  { cmd: 'dotenv diff', desc: 'Compare .env against .env.example safely', cat: 'Dev' },
-  { cmd: 'ssh myserver', desc: 'Search ~/.ssh/config aliases & launch in Konsole', cat: 'Dev' },
-  { cmd: 'gh pr list / gh issue bug', desc: 'Search open GitHub PRs & issues for current project', cat: 'Dev' },
-  { cmd: 'uuid / hash / base64 / qr', desc: 'Offline text, checksum, JSON, case & QR generators', cat: 'Dev' },
-  { cmd: 'screenshot / ocr', desc: 'Desktop portal capture with OCR, QR, Compress & Pin', cat: 'Media' },
-  { cmd: 'compress image 50%', desc: 'Save quality-50 WebP (keeps original)', cat: 'Media' },
-  { cmd: 'palette / pdf text', desc: 'Extract 5 dominant colors or PDF text locally', cat: 'Media' },
-  { cmd: 'music / pause / next track', desc: 'Direct MPRIS media player controls over D-Bus', cat: 'Desktop' },
-  { cmd: 'history / bookmark / tabs', desc: 'Search local Firefox, Chrome, Chromium & Brave data', cat: 'Desktop' },
-  { cmd: 'add event Dinner on July 13 at 6pm', desc: 'Create GNOME/Evolution or local calendar event', cat: 'Desktop' },
-  { cmd: 'pomodoro 25m / keep awake', desc: 'Focus timer with automatic Caffeinate', cat: 'Desktop' },
-  { cmd: 'layout save work / layout work', desc: 'Save & restore KDE KWin window positions', cat: 'Desktop' },
-  { cmd: 'color picker / measure', desc: 'Wayland eyedropper (HEX/RGB/HSL) & pixel ruler', cat: 'Desktop' },
-  { cmd: 'wifi / bluetooth / dnd / dark mode', desc: 'Instant KDE desktop & audio controls', cat: 'Desktop' },
+  { cmd: 'firefox / vscode', desc: tr('Fuzzy-launch any installed Linux app'), cat: tr('Everyday') },
+  { cmd: 'Search File', desc: tr('Search home files & folders with thumbnails + Tab actions'), cat: tr('Everyday') },
+  { cmd: 'rg rust / in: notes TODO', desc: tr('Stream ripgrep content matches with inline preview'), cat: tr('Everyday') },
+  { cmd: '25 * 48 / 10 km to mi', desc: tr('Instant calculator & offline unit conversion'), cat: tr('Everyday') },
+  { cmd: '100 USD to EUR', desc: tr('Daily currency conversion via Frankfurter'), cat: tr('Everyday') },
+  { cmd: 'define serendipity', desc: tr('English dictionary definitions & examples'), cat: tr('Everyday') },
+  { cmd: 'translate en es cat', desc: tr('Offline local dictd / FreeDict translation'), cat: tr('Everyday') },
+  { cmd: 'tldr tar / cheat curl', desc: tr('Copyable command cheat sheets inline'), cat: tr('Everyday') },
+  { cmd: 'note call Alex', desc: tr('Quick note capture (auto-connects Obsidian vault)'), cat: tr('Everyday') },
+  { cmd: 'todo add buy milk', desc: tr('Append Markdown checkbox to todos.md'), cat: tr('Everyday') },
+  { cmd: 'vault / clip pinned', desc: tr('Argon2id + XChaCha20-Poly1305 encrypted clipboard vault'), cat: tr('Security') },
+  { cmd: 'clip queue', desc: tr('Ordered text & PNG paste queue over in-memory pipe'), cat: tr('Security') },
+  { cmd: 'pass github', desc: tr('Copy passwords via rbw or KeePassXC (30s auto-clear)'), cat: tr('Security') },
+  { cmd: 'encrypt file / checksum file', desc: tr('Local GPG encryption, SHA-256 checksum & shredder'), cat: tr('Security') },
+  { cmd: 'workflow / workflow new', desc: tr('Visual no-code WASM workflow builder & runner'), cat: tr('AI') },
+  { cmd: 'ai ask ...', desc: tr('Context-aware local Ollama AI with exact preview'), cat: tr('AI') },
+  { cmd: 'ai summarize clipboard', desc: tr('Summarize clipboard text locally (OLLAMA_NO_CLOUD=1)'), cat: tr('AI') },
+  { cmd: 'code myproject', desc: tr('Reopen recent VS Code / VSCodium / JetBrains projects'), cat: tr('Dev') },
+  { cmd: 'git status', desc: tr('Dashboard of all dirty Git repos under ~/Projects'), cat: tr('Dev') },
+  { cmd: 'docker logs nginx', desc: tr('Live-tail Docker/Podman logs inside Spotlight'), cat: tr('Dev') },
+  { cmd: 'docker exec nginx', desc: tr('Open interactive container shell in terminal'), cat: tr('Dev') },
+  { cmd: 'get https://api.github.com/user', desc: tr('In-memory HTTP Scratch REST client with pretty JSON'), cat: tr('Dev') },
+  { cmd: 'dotenv diff', desc: tr('Compare .env against .env.example safely'), cat: tr('Dev') },
+  { cmd: 'ssh myserver', desc: tr('Search ~/.ssh/config aliases & launch in Konsole'), cat: tr('Dev') },
+  { cmd: 'gh pr list / gh issue bug', desc: tr('Search open GitHub PRs & issues for current project'), cat: tr('Dev') },
+  { cmd: 'uuid / hash / base64 / qr', desc: tr('Offline text, checksum, JSON, case & QR generators'), cat: tr('Dev') },
+  { cmd: 'screenshot / ocr', desc: tr('Desktop portal capture with OCR, QR, Compress & Pin'), cat: tr('Media') },
+  { cmd: 'compress image 50%', desc: tr('Save quality-50 WebP (keeps original)'), cat: tr('Media') },
+  { cmd: 'palette / pdf text', desc: tr('Extract 5 dominant colors or PDF text locally'), cat: tr('Media') },
+  { cmd: 'music / pause / next track', desc: tr('Direct MPRIS media player controls over D-Bus'), cat: tr('Desktop') },
+  { cmd: 'history / bookmark / tabs', desc: tr('Search local Firefox, Chrome, Chromium & Brave data'), cat: tr('Desktop') },
+  { cmd: 'add event Dinner on July 13 at 6pm', desc: tr('Create GNOME/Evolution or local calendar event'), cat: tr('Desktop') },
+  { cmd: 'pomodoro 25m / keep awake', desc: tr('Focus timer with automatic Caffeinate'), cat: tr('Desktop') },
+  { cmd: 'layout save work / layout work', desc: tr('Save & restore KDE KWin window positions'), cat: tr('Desktop') },
+  { cmd: 'color picker / measure', desc: tr('Wayland eyedropper (HEX/RGB/HSL) & pixel ruler'), cat: tr('Desktop') },
+  { cmd: 'wifi / bluetooth / dnd / dark mode', desc: tr('Instant KDE desktop & audio controls'), cat: tr('Desktop') },
 ];
 
 const DISTROS = {
@@ -452,13 +455,13 @@ document.addEventListener('DOMContentLoaded', () => {
           <span class="cheat-cmd">${esc(c.cmd)}</span>
           <span class="cheat-desc">${esc(c.desc)}</span>
         </button>`).join('')
-      : `<div class="cheat-empty">No command matches “${esc(filter.trim())}”.</div>`;
+      : `<div class="cheat-empty">${tr('No command matches “{text}”.').replace('{text}', esc(filter.trim()))}</div>`;
   }
   cheatGrid.addEventListener('click', (e) => {
     const item = e.target.closest('.cheat-item');
     if (!item) return;
     navigator.clipboard?.writeText(item.dataset.copy).catch(() => {});
-    showToast(`Copied ${item.dataset.copy}`);
+    showToast(tr('Copied {text}').replace('{text}', item.dataset.copy));
   });
   renderCommands();
   cheatSearch.addEventListener('input', () => renderCommands(cheatSearch.value));
@@ -487,9 +490,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = document.getElementById(btn.dataset.target);
       if (!target) return;
       navigator.clipboard?.writeText(target.textContent.trim()).catch(() => {});
-      btn.textContent = 'Copied';
-      showToast('Command copied');
-      setTimeout(() => (btn.textContent = 'Copy'), 1600);
+      btn.textContent = tr('Copied');
+      showToast(tr('Command copied'));
+      setTimeout(() => (btn.textContent = tr('Copy')), 1600);
     });
   });
 });

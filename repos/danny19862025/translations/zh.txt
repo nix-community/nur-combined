@@ -1,0 +1,235 @@
+1 | Spotlight — 适用于 Linux 和 Windows 的原生 Rust + GTK 4 启动器
+2 | 用 Rust 和 GTK 4 打造的快速原生启动器，面向 Wayland 上的 KDE Plasma，现已支持 Windows 10/11。启动应用、搜索文件、加密剪贴板、搭建 WASM 工作流，并使用纯本地的 Ollama AI。
+4 | Spotlight 首页
+5 | 截图
+6 | 功能
+7 | 命令
+8 | 安装
+11 | 主导航
+12 | v0.4 · Rust + GTK 4 · Wayland 上的 KDE Plasma · Windows 10 和 11
+13 | 一个快捷键，掌控整个 Linux 桌面。
+14 | 原生启动器：应用、文件、加密的剪贴板固定项、WASM 工作流和本地 Ollama 模型。没有 Electron，没有账号，没有遥测。
+15 | 在 Linux 上安装
+16 | 下载 Windows 版
+17 | 阅读用户指南 <1/>
+18 | 界面
+19 | Rust + GTK 4 原生绘制，没有 Electron。
+20 | 指南
+21 | 按 <1>F1</1> 可搜索 103 个主题
+22 | 剪贴板保险库
+24 | 工作流
+25 | Wasmi 沙箱，零系统访问
+27 | 127.0.0.1 上的 Ollama，使用 <1>OLLAMA_NO_CLOUD=1</1>
+28 | 技术参数
+29 | GTK 4 应用的八张真实截图
+30 | 选择一个视图了解其功能，或打开任意截图查看原图。
+31 | 截图视图
+32 | Spotlight 主启动器
+33 | 打开原尺寸截图
+34 | 真实 GTK 4 截图
+35 | 主启动器
+36 | 第一天就好用，需要时更深入。
+37 | 十二组工具，全部内置。按你最常做的事筛选。
+38 | 全部 <1>12</1>
+39 | 日常搜索
+40 | 安全与本地 AI
+41 | 开发者工具
+42 | 桌面与媒体
+43 | 筛选功能
+44 | 应用、文件、最近项目和 ripgrep
+45 | 模糊搜索启动应用，按收藏和使用频率排序。Search File 和 Recent 位于搜索框下方，支持缩略图、<1>~/.spotlightignore</1>、Tab 文件操作和 <2>ripgrep</2> 内容搜索。
+46 | 计算器、单位、货币和语言
+47 | 三角函数、幂和百分比，离线单位换算，Frankfurter 每日汇率，英文释义，FreeDict 离线翻译和 <1>tldr</1> 页面。
+48 | 笔记、Obsidian、待办和片段
+49 | 随处记录 Markdown 笔记，自动识别 Obsidian 仓库。在 <1>todos.md</1> 中管理待办，并在 Spotlight 内或通过 Espanso 全局展开 <2>;sig</2> 这类片段。
+50 | 剪贴板保险库与粘贴队列
+51 | 固定的文本和 PNG 用 Argon2id + XChaCha20-Poly1305 加密。固定项一小时后过期，复制内容 30 秒后清除，粘贴队列按顺序从内存输出。
+52 | 可视化 WASM 工作流
+53 | 串联 1–12 个步骤，例如截图 → OCR → 翻译 → 保存笔记。每条链编译为无导入的 <1>.wasm</1> 模块，在 Wasmi 中以 10,000 燃料上限运行。
+54 | 使用 Ollama 的本地 AI
+55 | 可询问所选项目、KWin 窗口和 <1>todos.md</1>，或总结剪贴板。Spotlight 只与启用 <2>OLLAMA_NO_CLOUD=1</2> 的本机 Ollama 通信，发送前会显示确切内容。
+56 | Git、IDE 项目和 GitHub
+57 | 重新打开最近的 VS Code、VSCodium 和 JetBrains 项目，设置当前项目，列出 <1>~/Projects</1> 下所有有改动的仓库，克隆仓库，浏览未关闭的 PR 和 issue。
+58 | 容器、HTTP 和 dotenv
+59 | 启动和停止 Docker 或 Podman 容器，在 Spotlight 中跟踪日志，打开容器 shell，测试 REST 接口并格式化 JSON，对比 <1>.env</1> 与 <2>.env.example</2>，在 Konsole 中打开 SSH 别名。
+60 | 扩展商店与生成器
+61 | 从 <1>community-plugins.toml</1> 安装经 SHA-256 校验的 WASM 插件，或运行自己的脚本。内置离线 UUID、SHA/MD5、Base64、JSON 格式化、大小写转换、占位文本、二维码和 OCR。
+62 | 截图、图片、PDF 和颜色
+63 | 截图后可 OCR、识别二维码、压缩或固定。转换为 WebP，缩放到 1080p，提取 5 色配色和 PDF 文本，屏幕取色并测量像素。
+64 | KDE 窗口、日历和番茄钟
+65 | 把窗口排成二分或四分，切换 KWin 窗口和桌面，保存并恢复布局，用文字创建日程，查找空闲时段，运行番茄钟并保持屏幕常亮。
+66 | 音乐、浏览器、系统和密码
+67 | 控制 MPRIS 播放器，搜索 Firefox、Chrome 和 Brave 的历史与书签，通过 <1>rbw</1> 或 KeePassXC 复制密码，用 GPG 加密文件，检查网络，切换音频、蓝牙、深色模式和壁纸，并同步 dotfiles。
+68 | 找到命令，点击即可复制
+69 | 试试 <1>git</1>、<2>vault</2>、<3>pdf</3>、<4>music</4> 或 <5>ai</5>。
+70 | 筛选 36 条命令：clipboard、docker、calendar、ocr…
+71 | 筛选 Spotlight 命令
+72 | 三步在你的发行版上构建
+73 | 构建和安装都以普通用户运行，只有安装依赖需要 <1>sudo</1>。
+74 | 安装依赖（或直接用 Nix 安装）
+75 | 复制
+76 | 克隆、构建并启动（需要稳定版 Rust）
+77 | 在 KDE 上绑定 Meta+Space，并可启用登录自启
+78 | Windows 10 和 11
+79 | Windows 版 Spotlight
+80 | 同样的 Rust + GTK 4 启动器，自带 GTK 运行时。按用户安装，无需管理员权限，用 <1>Alt</1>+<2>Space</2> 打开。
+82 | 31 MB · x64 · 包含 <1>spotlight.exe</1>、GTK 4 运行时和安装程序
+83 | 校验和与说明
+84 | 解压 zip
+85 | 右键 → 全部解压缩。请保持文件夹完整，exe 需要旁边的 GTK 文件。
+86 | 运行 <1>Install Spotlight.cmd</1>
+87 | 安装到 <1>%LOCALAPPDATA%\Programs\Spotlight</1>，添加开始菜单项，并在登录时启动。
+88 | 按 <1>Alt</1>+<2>Space</2>
+89 | 如果已被 PowerToys Run 等启动器占用，则改用 <1>Alt</1>+<2>Shift</2>+<3>Space</3>。按 <4>Esc</4> 隐藏。
+90 | 在 Windows 上可用
+91 | 开始菜单应用和用户文件夹中的文件
+92 | 计算器、单位、货币、表情、颜色
+93 | 快速笔记、待办、片段、链接
+94 | 窗口切换与布局、取色器、截图
+95 | 保持唤醒、音量和媒体键、结束进程
+96 | 加密剪贴板固定项和 WASM 工作流
+97 | 用默认应用打开文件、文件夹和网址
+98 | 登录时启动 · 数据位于 <1>%APPDATA%\Spotlight</1>
+99 | 仅限 Linux / KDE
+100 | KWin 虚拟桌面控制
+101 | Klipper 历史、蓝牙、音频输出切换
+102 | 软件包管理器、systemd 服务、PIM 工具
+103 | 暂未列出 Microsoft Store 应用
+104 | 部分工具需要 PATH 中有 gpg、ffmpeg、git、python…
+105 | 由 GitHub Actions 从 <1><2>windows</2> 分支</1>自动构建。应用未签名，SmartScreen 可能会提示：选择<3>更多信息 → 仍要运行</3>。
+106 | Danny 的更多作品
+107 | 我做的其他应用
+108 | 下面的项目全部免费开源，各有独立网站，先从最适合搭配 Spotlight 的 Linux 应用开始。
+109 | Linux 与 GTK 4 伙伴应用
+110 | 同样基于原生 Rust 和 GTK 4，以 Linux 为先
+111 | 相关
+113 | 面向 Arch Linux 的 Rust + GTK 4 软件浏览器和系统管理器，涵盖 Pacman、AUR、Flatpak、GitHub 构建和备份。
+115 | 网站 ↗
+117 | 一键配置 Fastfetch：实时 PTY 预览、5 个热门社区合集、自定义 PNG/SVG 标志上传与缩放，以及备份。
+120 | 基于 Rust + GTK 4 的原生径向拖放文件转换器和工具转盘，支持图片、音频、视频、文档和压缩包。
+121 | NixOS 与 Dotfiles
+122 | 声明式 NixOS Flakes、Home Manager、Hyprland 和 GNOME 桌面配置、自动备份以及 k3s 家庭实验室。
+124 | 更多应用与网站
+125 | 桌面小组件、文件工具以及 Windows 和 Linux 实用程序
+126 | 文件
+128 | 快速现代的文件管理器，带标签页、多种视图、即时模糊搜索、快速预览、主题和加锁文件夹。
+129 | 侧边栏
+131 | 常用应用和最小化窗口预览收在一个边缘侧边栏里，灵感来自 Stage Manager。
+132 | 刘海
+134 | 灵动岛风格的桌面刘海，显示时钟、天气、正在播放、专注计时、便签、剪贴板和按应用混音。
+135 | 系统监测
+137 | 始终置顶的安静监测小组件，显示游戏 FPS、CPU 和 GPU 温度、风扇转速和蓝牙电量。
+138 | 时钟
+140 | 安静、可深度定制的桌面时钟小组件，16 个预设，无遥测，无需管理员权限。
+142 | GitHub 上的所有项目
+143 | 在我的 GitHub 主页浏览所有仓库、发布版本和即将推出的开源实验。
+144 | 开源
+145 | 浏览 ↗
+146 | 上一张
+147 | 下一张
+148 | 关闭
+149 | 截图查看器
+150 | <1>Spotlight</1> · 适用于 Linux 和 Windows 的原生 Rust + GTK 4 启动器 · MIT 许可证
+151 | Windows 下载
+152 | 更多应用
+153 | 完整用户指南
+154 | 安装指南
+155 | 工具参考
+156 | 安全与 AI
+157 | WASM SDK
+158 | 主启动器
+159 | 应用和命令居中，Search File 和 Recent 始终固定在搜索框下方。方向键移动选择，强调色标出当前行。
+160 | 结合收藏（Ctrl+F）和使用记忆的模糊排序
+161 | 底部始终显示 Tab / Ctrl+K 操作提示
+162 | Rust + GTK 4 原生绘制，没有 Electron 运行时
+163 | 文件搜索
+164 | 专用文件搜索与快捷操作
+165 | Search File 会沿用已输入的文字，并在后台索引最多 25,000 个主目录文件，支持缩略图和 ~/.spotlightignore。
+166 | 在文件上按 Tab：在 Dolphin 中显示、复制路径、打开方式、信息或移到回收站
+167 | 用 ripgrep 实时搜索文件内容（rg rust、in: notes keyword）
+168 | Recent 读取 recently-used.xbel 和 KDE 最近文档
+169 | 剪贴板保险库
+170 | 安全剪贴板保险库与粘贴队列
+171 | 用主密码、一小时自动过期、敏感标记和有序粘贴队列，保护敏感文本和 PNG 图片。
+172 | 磁盘上使用认证加密（权限 0600），内存中的密钥会清零
+173 | 复制的固定项带敏感标记，30 秒后自动清除
+174 | 粘贴队列通过内存管道输出，没有明文临时文件
+175 | WASM 工作流
+176 | 可视化无代码构建器
+177 | 可视化无代码 WASM 工作流构建器
+178 | 可视化串联 1–12 个动作，例如截图 → OCR → 本地翻译 → 保存笔记，并编译为真正的无导入 WebAssembly 模块。
+179 | 8 个内置动作：输入、剪贴板、截图、OCR、翻译、总结、笔记、复制
+180 | 在 Wasmi 沙箱中运行，零系统访问，燃料上限 10,000
+181 | 用 workflow run <name> 重复使用已保存的链
+182 | 本地 AI
+183 | 100% 本机 Ollama
+184 | 了解上下文的本地 AI
+185 | 用经过验证的纯本地 Ollama 询问当前项目、打开的 KDE 窗口和 todos.md，发送前可预览确切上下文。
+186 | 要求 127.0.0.1 上启用 OLLAMA_NO_CLOUD=1，并拒绝重定向或云端地址
+187 | 可分别开关项目、打开的窗口和 todos.md
+188 | 明确的按钮：本地发送、复制回答、存为笔记
+189 | 开发与 Git/Docker
+190 | Git 面板、Docker 日志与 HTTP 草稿
+191 | 跳转到 VS Code/JetBrains 项目，查看 ~/Projects 下有改动的仓库，跟踪 Docker/Podman 日志，测试 REST API，对比 .env 文件，双手不离键盘。
+192 | git status 列出有改动的仓库、分支和改动数量
+193 | docker logs nginx 实时显示输出；docker exec 打开交互式 shell
+194 | get https://... 打开带格式化 JSON 的 REST 客户端
+195 | 媒体与图片/PDF
+196 | 本地文件工具箱
+197 | 截图、图片、PDF 与音乐工具箱
+198 | 提取 5 色配色，压缩为 WebP，缩放到 1080p，提取 PDF 文本，运行 Tesseract OCR，识别二维码，并控制 MPRIS 播放器。
+199 | 截图后可立即复制、OCR、识别二维码、压缩、固定和保存
+200 | 图片转换保留原文件，并自动选用未占用的文件名
+201 | 直接控制 MPRIS：music、pause、next track 和 play lofi
+202 | 日历与 KDE
+203 | 原生支持 Plasma + Wayland
+204 | 自然语言日程、番茄钟与 KDE 布局
+205 | 输入自然文字即可创建 GNOME/Evolution 或本地日程，运行番茄钟并保持屏幕常亮，保存和恢复 KWin 窗口布局。
+206 | 输入 add event Dinner on July 13 at 6pm，保存前可检查
+207 | pomodoro 25m 会保持屏幕常亮，重启后仍继续
+208 | layout save work / layout work 可在多台显示器上排列应用
+209 | 模糊搜索并启动任意 Linux 应用
+210 | 日常
+211 | 搜索主目录文件和文件夹，带缩略图和 Tab 操作
+212 | ripgrep 内容匹配，附内联预览
+213 | 即时计算器和离线单位换算
+214 | 通过 Frankfurter 进行每日汇率换算
+215 | 英文词典释义与例句
+216 | dictd / FreeDict 离线翻译
+217 | 可复制的命令速查
+218 | 快速笔记（自动连接 Obsidian）
+219 | 向 todos.md 添加待办
+220 | Argon2id + XChaCha20-Poly1305 加密剪贴板保险库
+221 | 安全
+222 | 经内存管道的有序文本与 PNG 粘贴队列
+223 | 通过 rbw 或 KeePassXC 复制密码（30 秒后清除）
+224 | 本地 GPG 加密、SHA-256 校验与安全删除
+225 | 可视化 WASM 工作流构建与运行
+226 | 带精确预览的本地 Ollama AI
+227 | 在本地总结剪贴板（OLLAMA_NO_CLOUD=1）
+228 | 重新打开 VS Code / VSCodium / JetBrains 项目
+229 | 开发
+230 | ~/Projects 下有改动的仓库面板
+231 | 在 Spotlight 中实时查看 Docker/Podman 日志
+232 | 在终端打开容器交互式 shell
+233 | 内存中的 REST 客户端，JSON 格式化显示
+234 | 安全对比 .env 与 .env.example
+235 | 搜索 ~/.ssh/config 别名并在 Konsole 中打开
+236 | 搜索当前项目未关闭的 PR 和 issue
+237 | 离线生成器：文本、校验和、JSON、大小写、二维码
+238 | 截图，支持 OCR、二维码、压缩和固定
+239 | 媒体
+240 | 保存质量 50 的 WebP（保留原图）
+241 | 本地提取 5 种主色或 PDF 文本
+242 | 通过 D-Bus 直接控制 MPRIS 播放器
+243 | 桌面
+244 | 搜索本地 Firefox、Chrome、Chromium 和 Brave 数据
+245 | 创建 GNOME/Evolution 或本地日程
+246 | 保持屏幕常亮的专注计时器
+247 | 保存和恢复 KWin 窗口位置
+248 | Wayland 取色器（HEX/RGB/HSL）与像素标尺
+249 | 即时控制 KDE 桌面和音频
+250 | 已复制
+251 | 命令已复制
+252 | 没有与“{text}”匹配的命令。
+253 | 已复制 {text}

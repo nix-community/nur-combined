@@ -1,0 +1,10 @@
+{
+  "url": "https://danny19862025.github.io/spotlight/",
+  "root": "docs",
+  "pages": [
+    "index.html"
+  ],
+  "scripts": [
+    "app.js"
+  ]
+}

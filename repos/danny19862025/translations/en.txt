@@ -1,0 +1,253 @@
+1 | Spotlight — Native Rust + GTK 4 Productivity Launcher for Linux & Windows
+2 | A fast, native launcher built in Rust and GTK 4 for KDE Plasma on Wayland, now also on Windows 10/11. Launch apps, search files, encrypt clipboard pins, run visual WASM workflows, and use local-only Ollama AI.
+= | Spotlight
+4 | Spotlight home
+5 | Screenshots
+6 | Features
+7 | Commands
+8 | Install
+= | Windows
+= | GitHub
+11 | Primary
+12 | v0.4 · Rust + GTK 4 · KDE Plasma on Wayland · Windows 10 & 11
+13 | One shortcut for your whole Linux desktop.
+14 | A native launcher for apps, files, encrypted clipboard pins, WASM workflows and a local Ollama model. No Electron, no account, no telemetry.
+15 | Install on Linux
+16 | Download for Windows
+17 | Read the user guide <1/>
+18 | Interface
+19 | Rust + GTK 4, drawn natively. No Electron.
+20 | Guide
+21 | 103 searchable topics behind <1>F1</1>
+22 | Clipboard vault
+= | Argon2id + XChaCha20-Poly1305
+24 | Workflows
+25 | Wasmi sandbox, zero host imports
+= | AI
+27 | Ollama on 127.0.0.1 with <1>OLLAMA_NO_CLOUD=1</1>
+28 | Technical facts
+29 | Eight real captures from the GTK 4 app
+30 | Pick a view to read what it does, or open any capture full-size.
+31 | Screenshot views
+32 | Spotlight main launcher
+33 | Open screenshot full-size
+34 | Real GTK 4 capture
+35 | Main launcher
+36 | Easy on day one, deep when you need it.
+37 | Twelve groups of tools, all built in. Filter by what you do most.
+38 | All <1>12</1>
+39 | Everyday search
+40 | Security & local AI
+41 | Developer tools
+42 | Desktop & media
+43 | Filter features
+44 | Apps, files, recent and ripgrep
+45 | Fuzzy-launch apps ranked by favorites and usage. Search File and Recent sit below the search box, with image thumbnails, <1>~/.spotlightignore</1>, Tab file actions and streaming <2>ripgrep</2> content search.
+46 | Calculator, units, currency and language
+47 | Math with trig, powers and percentages, offline unit conversion, daily currency rates from Frankfurter, English definitions, offline FreeDict translation and inline <1>tldr</1> pages.
+48 | Notes, Obsidian, todos and snippets
+49 | Capture Markdown notes from anywhere with automatic Obsidian vault detection. Manage checkbox tasks in <1>todos.md</1> and expand trigger snippets like <2>;sig</2> in Spotlight or desktop-wide through Espanso.
+50 | Clipboard vault and paste queue
+51 | Pinned text and PNG images are encrypted with Argon2id + XChaCha20-Poly1305. Pins expire after an hour, copies carry sensitive metadata and clear after 30 seconds, and the Paste Queue streams them in order from memory.
+52 | Visual WASM workflows
+53 | Chain 1–12 steps, such as Screenshot → OCR → Translate → Save Note. Each chain compiles to an import-free <1>.wasm</1> module that runs in Wasmi with a 10,000-fuel cap.
+54 | Local AI with Ollama
+55 | Ask about your selected project, open KWin windows and <1>todos.md</1>, or summarize the clipboard. Spotlight only talks to loopback Ollama with <2>OLLAMA_NO_CLOUD=1</2> and shows the exact context before sending.
+56 | Git, IDE projects and GitHub
+57 | Reopen recent VS Code, VSCodium and JetBrains projects, set the active project, list every dirty repository under <1>~/Projects</1>, clone repos and browse open pull requests and issues.
+58 | Containers, HTTP scratch and dotenv
+59 | Start and stop Docker or Podman containers, tail logs inside Spotlight, open container shells, test REST endpoints with formatted JSON, diff <1>.env</1> against <2>.env.example</2> and open SSH aliases in Konsole.
+60 | Extension store and generators
+61 | Install SHA-256 verified WASM plugins from <1>community-plugins.toml</1> or run your own scripts. Offline UUID, SHA/MD5, Base64, JSON formatting, case conversion, Lorem Ipsum, QR codes and OCR are built in.
+62 | Screenshots, images, PDF and color
+63 | Capture through the desktop portal, then OCR, decode QR, compress or pin. Convert to WebP, resize to 1080p, pull 5-color palettes and PDF text, pick screen colors and measure pixels across monitors.
+64 | KDE windows, calendar and Pomodoro
+65 | Tile windows into halves and quarters, switch KWin windows and desktops, save and restore layouts, create calendar events from plain text, find free meeting slots and run Pomodoro timers that keep the screen awake.
+66 | Music, browsers, system and passwords
+67 | Control MPRIS players, search Firefox, Chrome and Brave history and bookmarks, copy secrets through <1>rbw</1> or KeePassXC, GPG-encrypt files, run network checks, switch audio, Bluetooth, dark mode and wallpapers, and sync dotfiles to a private repo.
+68 | Find a command, click to copy it
+69 | Try <1>git</1>, <2>vault</2>, <3>pdf</3>, <4>music</4> or <5>ai</5>.
+70 | Filter 36 commands: clipboard, docker, calendar, ocr…
+71 | Filter Spotlight commands
+72 | Build it on your distro in three steps
+73 | The build and install run as your normal user. Only the dependency step uses <1>sudo</1>.
+74 | Install dependencies (or install directly with Nix)
+75 | Copy
+76 | Clone, build, and launch (requires stable Rust)
+77 | Bind Meta+Space on KDE & enable optional login autostart
+78 | Windows 10 & 11
+79 | Spotlight for Windows
+80 | The same Rust + GTK 4 launcher, packaged with its own GTK runtime. Per-user install, no administrator rights, opens with <1>Alt</1>+<2>Space</2>.
+= | Spotlight-0.4.0-windows-x64.zip
+82 | 31 MB · x64 · contains <1>spotlight.exe</1>, GTK 4 runtime and installer
+83 | Checksum & notes
+84 | Extract the zip
+85 | Right-click → Extract All. Keep the folder together; the exe needs the GTK files beside it.
+86 | Run <1>Install Spotlight.cmd</1>
+87 | Installs to <1>%LOCALAPPDATA%\Programs\Spotlight</1>, adds a Start Menu entry and starts at login.
+88 | Press <1>Alt</1>+<2>Space</2>
+89 | Falls back to <1>Alt</1>+<2>Shift</2>+<3>Space</3> if another launcher such as PowerToys Run owns it. <4>Esc</4> hides.
+90 | Works on Windows
+91 | Start Menu apps and files in your user folder
+92 | Calculator, units, currency, emoji, colors
+93 | Quick notes, todos, snippets, links
+94 | Window switching and layouts, color picker, screenshots
+95 | Keep awake, volume and media keys, ending processes
+96 | Encrypted clipboard vault pins & WASM workflows
+97 | Opening files, folders and URLs with their default apps
+98 | Start at login · data in <1>%APPDATA%\Spotlight</1>
+99 | Linux / KDE only
+100 | KWin virtual-desktop control
+101 | Klipper clipboard history, Bluetooth, audio output switching
+102 | Package managers, systemd services, PIM helpers
+103 | Microsoft Store apps are not listed yet
+104 | CLI-backed tools need gpg, ffmpeg, git, python… on PATH
+105 | Built automatically on GitHub Actions from the <1><2>windows</2> branch</1>. Windows may show a SmartScreen prompt because the app is unsigned: choose <3>More info → Run anyway</3>.
+106 | More by Danny
+107 | Other apps I built
+108 | Every project below is free, open-source, and has its own dedicated website — starting with the Linux companions that pair best with Spotlight.
+109 | Linux & GTK 4 companions
+110 | Built with the same native Rust, GTK 4, and Linux-first workflow
+111 | Related
+= | ArchEasy
+113 | Rust + GTK 4 software browser and system manager for Arch Linux covering Pacman, AUR, Flatpak, GitHub builds, and backups.
+= | Arch Linux
+115 | Website ↗
+= | Fastfetch Studio
+117 | One-click Fastfetch config studio with live PTY preview, 5 top community packs, custom PNG/SVG logo upload & resize, and backups.
+= | Linux
+= | FileWheel
+120 | Native Rust + GTK 4 radial drag-and-drop file converter and tool wheel for images, audio, video, docs, and archives.
+121 | NixOS & Dotfiles
+122 | Declarative NixOS Flakes, Home Manager, Hyprland & GNOME desktop configs, automated backups, and k3s homelab setup.
+= | NixOS
+124 | More apps and websites
+125 | Desktop widgets, file tools, and Windows & Linux utilities
+126 | Files
+= | Orbit File Manager
+128 | Fast, modern file manager with tabs, multiple views, instant fuzzy search, quick preview, themes, and locked folders.
+129 | Sidebar
+= | Sidestage
+131 | Favourite apps and minimized window preview cards tucked cleanly into one edge sidebar, inspired by Stage Manager.
+132 | Notch
+= | Easy Notch
+134 | Dynamic Island-style desktop notch for clock, weather, now playing, focus timer, notes, clipboard, and per-app volume mixer.
+135 | Telemetry
+= | Prism Monitor
+137 | Always-on-top quiet telemetry widget showing game FPS, CPU & GPU temps, fan speeds, and Bluetooth batteries.
+138 | Clock
+= | Still
+140 | Quiet, deeply customizable desktop clock widget with 16 presets, zero telemetry, and no admin rights.
+= | @danny19862025
+142 | All Projects on GitHub
+143 | Explore every repository, release binary, and upcoming open-source experiment directly on my GitHub profile.
+144 | Open Source
+145 | Explore ↗
+146 | Previous
+147 | Next
+148 | Close
+149 | Screenshot viewer
+150 | <1>Spotlight</1> · Native Rust + GTK 4 Launcher for Linux & Windows · MIT License
+151 | Windows Download
+152 | More Apps
+153 | Full User Guide
+154 | Install Guide
+155 | Tools Reference
+156 | Security & AI
+157 | WASM SDK
+158 | Main Launcher
+159 | Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Arrow keys move the selection; the accent marks the active row.
+160 | Fuzzy app ranking with favorites (Ctrl+F) and usage memory
+161 | Persistent Tab / Ctrl+K actions hint in the footer
+162 | Native Rust + GTK 4 drawing, no Electron runtime
+163 | File Search
+164 | Dedicated File Search & Quick Actions
+165 | Search File carries over text already typed in main search and indexes up to 25,000 home files lazily in a background thread with image thumbnails and ~/.spotlightignore support.
+166 | Press Tab on any file for Reveal in Dolphin, Copy Path, Open With, Info, or Trash
+167 | Stream inside-file matches with ripgrep (rg rust, in: notes keyword)
+168 | Recent view reads real XDG recently-used.xbel and KDE RecentDocuments
+169 | Clipboard Vault
+170 | Secure Clipboard Vault & Paste Queue
+171 | Protect sensitive clipboard text and PNG images with a master password, automatic 1-hour pin expiry, sensitive clipboard metadata, and an ordered Paste Queue.
+172 | Authenticated encryption on disk (mode 0600) with zeroized in-memory keys
+173 | Copied pins carry sensitive hints and auto-clear after 30 seconds
+174 | Paste Queue streams over an in-memory pipe — zero plaintext temp files
+175 | WASM Workflows
+176 | Visual No-Code Builder
+177 | Visual No-Code WASM Workflow Builder
+178 | Chain 1–12 typed actions visually — like Screenshot → OCR → Translate Locally → Save Note — and compile them into real, import-free binary WebAssembly modules.
+179 | 8 built-in actions: Input, Clipboard, Screenshot, OCR, Translate, Summarize, Note, Copy
+180 | Runs inside the Wasmi sandbox with 0 host imports and a 10,000-fuel budget
+181 | Reuse any saved chain with workflow run <name>
+182 | Local AI
+183 | 100% Loopback Ollama
+184 | Context-aware local AI
+185 | Ask questions about your active project, open KDE windows, and todos.md using verified local-only Ollama — with an exact context preview before anything is sent.
+186 | Requires OLLAMA_NO_CLOUD=1 on 127.0.0.1 and refuses redirects or cloud endpoints
+187 | Toggle Project, Open Windows, and todos.md sources individually
+188 | Explicit Send locally, Copy Answer, and Save Answer as Note buttons
+189 | Dev & Git/Docker
+190 | Git Dashboard, Docker Logs & HTTP Scratch
+191 | Jump into VS Code/JetBrains projects, inspect all dirty Git repos under ~/Projects, tail live Docker/Podman logs, test REST APIs, and diff .env files without leaving the keyboard.
+192 | git status lists all dirty repos with branch and change counts
+193 | docker logs nginx streams live stdout/stderr; docker exec opens an interactive shell
+194 | get https://... opens an in-memory REST client with pretty-printed JSON
+195 | Media & Image/PDF
+196 | Local File Toolkit
+197 | Screenshot, Image, PDF & Music Toolkit
+198 | Extract 5-color palettes, compress images to WebP, resize to 1080p, extract PDF text, run Tesseract OCR, decode QR codes, and control MPRIS music players over D-Bus.
+199 | Screenshot capture immediately offers Copy, OCR, QR Decode, Compress, Pin & Save
+200 | All image conversions preserve original files and pick unused sibling filenames
+201 | Direct MPRIS controls: music, pause, next track, and play lofi
+202 | Calendar & KDE
+203 | Plasma + Wayland Native
+204 | Natural Calendar Events, Pomodoro & KDE Layouts
+205 | Create GNOME/Evolution or local calendar events by typing natural text, launch Pomodoro sessions with auto-Caffeinate, and save/restore full KDE KWin window layouts.
+206 | Type add event Dinner on July 13 at 6pm and review before saving
+207 | pomodoro 25m automatically keeps your screen awake and survives restarts
+208 | layout save work / layout work arranges open apps across connected monitors
+209 | Fuzzy-launch any installed Linux app
+210 | Everyday
+211 | Search home files & folders with thumbnails + Tab actions
+212 | Stream ripgrep content matches with inline preview
+213 | Instant calculator & offline unit conversion
+214 | Daily currency conversion via Frankfurter
+215 | English dictionary definitions & examples
+216 | Offline local dictd / FreeDict translation
+217 | Copyable command cheat sheets inline
+218 | Quick note capture (auto-connects Obsidian vault)
+219 | Append Markdown checkbox to todos.md
+220 | Argon2id + XChaCha20-Poly1305 encrypted clipboard vault
+221 | Security
+222 | Ordered text & PNG paste queue over in-memory pipe
+223 | Copy passwords via rbw or KeePassXC (30s auto-clear)
+224 | Local GPG encryption, SHA-256 checksum & shredder
+225 | Visual no-code WASM workflow builder & runner
+226 | Context-aware local Ollama AI with exact preview
+227 | Summarize clipboard text locally (OLLAMA_NO_CLOUD=1)
+228 | Reopen recent VS Code / VSCodium / JetBrains projects
+229 | Dev
+230 | Dashboard of all dirty Git repos under ~/Projects
+231 | Live-tail Docker/Podman logs inside Spotlight
+232 | Open interactive container shell in terminal
+233 | In-memory HTTP Scratch REST client with pretty JSON
+234 | Compare .env against .env.example safely
+235 | Search ~/.ssh/config aliases & launch in Konsole
+236 | Search open GitHub PRs & issues for current project
+237 | Offline text, checksum, JSON, case & QR generators
+238 | Desktop portal capture with OCR, QR, Compress & Pin
+239 | Media
+240 | Save quality-50 WebP (keeps original)
+241 | Extract 5 dominant colors or PDF text locally
+242 | Direct MPRIS media player controls over D-Bus
+243 | Desktop
+244 | Search local Firefox, Chrome, Chromium & Brave data
+245 | Create GNOME/Evolution or local calendar event
+246 | Focus timer with automatic Caffeinate
+247 | Save & restore KDE KWin window positions
+248 | Wayland eyedropper (HEX/RGB/HSL) & pixel ruler
+249 | Instant KDE desktop & audio controls
+250 | Copied
+251 | Command copied
+252 | No command matches “{text}”.
+253 | Copied {text}

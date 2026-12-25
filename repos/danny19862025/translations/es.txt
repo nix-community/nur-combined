@@ -1,0 +1,235 @@
+1 | Spotlight — Lanzador nativo en Rust + GTK 4 para Linux y Windows
+2 | Un lanzador rápido y nativo en Rust y GTK 4 para KDE Plasma en Wayland, ahora también en Windows 10/11. Abre apps, busca archivos, cifra el portapapeles, crea flujos WASM y usa IA local con Ollama.
+4 | Inicio de Spotlight
+5 | Capturas
+6 | Funciones
+7 | Comandos
+8 | Instalar
+11 | Navegación principal
+12 | v0.4 · Rust + GTK 4 · KDE Plasma en Wayland · Windows 10 y 11
+13 | Un atajo para todo tu escritorio Linux.
+14 | Un lanzador nativo para apps, archivos, elementos cifrados del portapapeles, flujos WASM y un modelo Ollama local. Sin Electron, sin cuenta, sin telemetría.
+15 | Instalar en Linux
+16 | Descargar para Windows
+17 | Leer la guía de usuario <1/>
+18 | Interfaz
+19 | Rust + GTK 4, dibujo nativo. Sin Electron.
+20 | Guía
+21 | 103 temas con búsqueda en <1>F1</1>
+22 | Bóveda del portapapeles
+24 | Flujos
+25 | Entorno Wasmi aislado, sin acceso al sistema
+27 | Ollama en 127.0.0.1 con <1>OLLAMA_NO_CLOUD=1</1>
+28 | Datos técnicos
+29 | Ocho capturas reales de la app GTK 4
+30 | Elige una vista para saber qué hace o abre cualquier captura a tamaño completo.
+31 | Vistas de capturas
+32 | Lanzador principal de Spotlight
+33 | Abrir la captura a tamaño completo
+34 | Captura real de GTK 4
+35 | Lanzador principal
+36 | Fácil el primer día, profundo cuando lo necesitas.
+37 | Doce grupos de herramientas, todo incluido. Filtra por lo que más haces.
+38 | Los <1>12</1>
+39 | Búsqueda diaria
+40 | Seguridad e IA local
+41 | Para desarrollar
+42 | Escritorio y multimedia
+43 | Filtrar funciones
+44 | Apps, archivos, recientes y ripgrep
+45 | Abre apps con búsqueda aproximada según favoritos y uso. Search File y Recent están bajo el buscador, con miniaturas, <1>~/.spotlightignore</1>, acciones con Tab y búsqueda de contenido con <2>ripgrep</2>.
+46 | Calculadora, unidades, divisas e idiomas
+47 | Trigonometría, potencias y porcentajes, conversión de unidades sin conexión, divisas diarias de Frankfurter, definiciones en inglés, traducción FreeDict sin conexión y páginas <1>tldr</1>.
+48 | Notas, Obsidian, tareas y fragmentos
+49 | Toma notas Markdown desde cualquier sitio, con detección de Obsidian. Gestiona tareas en <1>todos.md</1> y expande fragmentos como <2>;sig</2> en Spotlight o en todo el escritorio con Espanso.
+50 | Bóveda del portapapeles y cola de pegado
+51 | El texto y los PNG fijados se cifran con Argon2id + XChaCha20-Poly1305. Caducan en una hora, las copias se borran a los 30 segundos y la cola de pegado los envía en orden desde la memoria.
+52 | Flujos WASM visuales
+53 | Encadena de 1 a 12 pasos, como captura → OCR → traducir → guardar nota. Cada cadena se compila en un módulo <1>.wasm</1> sin importaciones que corre en Wasmi con un límite de 10 000 unidades.
+54 | IA local con Ollama
+55 | Pregunta por tu proyecto, las ventanas de KWin y <1>todos.md</1>, o resume el portapapeles. Spotlight solo habla con Ollama local con <2>OLLAMA_NO_CLOUD=1</2> y muestra el contexto exacto antes de enviar.
+56 | Git, proyectos de IDE y GitHub
+57 | Reabre proyectos de VS Code, VSCodium y JetBrains, define el activo, lista los repos con cambios en <1>~/Projects</1>, clona y consulta PR e incidencias abiertas.
+58 | Contenedores, HTTP y dotenv
+59 | Inicia y detén contenedores Docker o Podman, sigue registros, abre su shell, prueba REST con JSON formateado, compara <1>.env</1> con <2>.env.example</2> y abre alias SSH en Konsole.
+60 | Tienda de extensiones y generadores
+61 | Instala plugins WASM verificados con SHA-256 desde <1>community-plugins.toml</1> o usa tus scripts. Incluye UUID, SHA/MD5, Base64, JSON, mayúsculas, Lorem Ipsum, QR y OCR sin conexión.
+62 | Capturas, imágenes, PDF y color
+63 | Captura la pantalla y aplica OCR, lee QR, comprime o fija. Convierte a WebP, reduce a 1080p, extrae 5 colores y texto de PDF, toma colores y mide píxeles.
+64 | Ventanas KDE, calendario y Pomodoro
+65 | Coloca ventanas en mitades y cuartos, cambia de ventana o escritorio KWin, guarda y restaura diseños, crea eventos con texto, encuentra huecos para reuniones y usa Pomodoro sin que se apague la pantalla.
+66 | Música, navegadores, sistema y contraseñas
+67 | Controla reproductores MPRIS, busca en el historial y marcadores de Firefox, Chrome y Brave, copia secretos con <1>rbw</1> o KeePassXC, cifra con GPG, revisa la red, cambia audio, Bluetooth, modo oscuro y fondos, y sincroniza dotfiles.
+68 | Encuentra un comando y cópialo con un clic
+69 | Prueba <1>git</1>, <2>vault</2>, <3>pdf</3>, <4>music</4> o <5>ai</5>.
+70 | Filtra 36 comandos: clipboard, docker, calendar, ocr…
+71 | Filtrar comandos de Spotlight
+72 | Compílalo en tu distribución en tres pasos
+73 | Se compila e instala con tu usuario normal. Solo las dependencias usan <1>sudo</1>.
+74 | Instala las dependencias (o todo directamente con Nix)
+75 | Copiar
+76 | Clona, compila y abre (requiere Rust estable)
+77 | Asigna Meta+Space en KDE y activa el inicio opcional
+78 | Windows 10 y 11
+79 | Spotlight para Windows
+80 | El mismo lanzador Rust + GTK 4 con su propio GTK. Instalación por usuario, sin administrador, y se abre con <1>Alt</1>+<2>Space</2>.
+82 | 31 MB · x64 · incluye <1>spotlight.exe</1>, GTK 4 e instalador
+83 | Suma y notas
+84 | Descomprime el zip
+85 | Clic derecho → Extraer todo. Mantén la carpeta unida; el exe necesita los archivos GTK.
+86 | Ejecuta <1>Install Spotlight.cmd</1>
+87 | Se instala en <1>%LOCALAPPDATA%\Programs\Spotlight</1>, se añade al menú Inicio y arranca al iniciar sesión.
+88 | Pulsa <1>Alt</1>+<2>Space</2>
+89 | Si otro lanzador como PowerToys Run lo usa, pasa a <1>Alt</1>+<2>Shift</2>+<3>Space</3>. <4>Esc</4> lo oculta.
+90 | Funciona en Windows
+91 | Apps del menú Inicio y archivos de tu carpeta
+92 | Calculadora, unidades, divisas, emoji, colores
+93 | Notas, tareas, fragmentos, enlaces
+94 | Ventanas y diseños, selector de color, capturas
+95 | Pantalla activa, volumen y multimedia, cerrar procesos
+96 | Portapapeles cifrado y flujos WASM
+97 | Abrir archivos, carpetas y URL con su app
+98 | Inicio automático · datos en <1>%APPDATA%\Spotlight</1>
+99 | Solo Linux / KDE
+100 | Control de escritorios virtuales KWin
+101 | Historial de Klipper, Bluetooth, salida de audio
+102 | Gestores de paquetes, servicios systemd, PIM
+103 | Las apps de Microsoft Store aún no aparecen
+104 | Algunas herramientas necesitan gpg, ffmpeg, git, python… en PATH
+105 | Se compila automáticamente en GitHub Actions desde la <1>rama <2>windows</2></1>. SmartScreen puede avisar porque la app no está firmada: elige <3>Más información → Ejecutar de todas formas</3>.
+106 | Más de Danny
+107 | Otras apps que he creado
+108 | Todos los proyectos son gratuitos, de código abierto y tienen su propio sitio, empezando por los que mejor acompañan a Spotlight en Linux.
+109 | Compañeras para Linux y GTK 4
+110 | Con la misma base nativa en Rust y GTK 4 pensada para Linux
+111 | Relacionada
+113 | Explorador de software y gestor del sistema en Rust + GTK 4 para Arch Linux: Pacman, AUR, Flatpak, compilaciones de GitHub y copias.
+115 | Sitio ↗
+117 | Configura Fastfetch con un clic: vista previa PTY en vivo, 5 colecciones populares de la comunidad, logotipos PNG/SVG propios con cambio de tamaño y copias de seguridad.
+120 | Conversor de archivos y rueda de herramientas nativa en Rust + GTK 4 con arrastrar y soltar, para imágenes, audio, vídeo, documentos y archivos comprimidos.
+121 | NixOS y Dotfiles
+122 | Configuración declarativa con NixOS Flakes, Home Manager, escritorios Hyprland y GNOME, copias automáticas y un homelab con k3s.
+124 | Más apps y sitios
+125 | Widgets, herramientas de archivos y utilidades para Windows y Linux
+126 | Archivos
+128 | Gestor de archivos rápido y moderno con pestañas, varias vistas, búsqueda aproximada instantánea, vista previa, temas y carpetas bloqueadas.
+129 | Barra lateral
+131 | Apps favoritas y vistas de ventanas minimizadas en una barra lateral, inspirada en Stage Manager.
+132 | Notch
+134 | Notch de escritorio al estilo Dynamic Island con reloj, tiempo, música en curso, temporizador, notas, portapapeles y mezclador por app.
+135 | Monitorización
+137 | Widget discreto siempre visible con FPS del juego, temperatura de CPU y GPU, velocidad de ventiladores y baterías Bluetooth.
+138 | Reloj
+140 | Widget de reloj discreto y muy personalizable con 16 ajustes, sin telemetría ni permisos de administrador.
+142 | Todos los proyectos en GitHub
+143 | Explora todos los repositorios, versiones y próximos experimentos de código abierto en mi perfil de GitHub.
+144 | Código abierto
+145 | Explorar ↗
+146 | Anterior
+147 | Siguiente
+148 | Cerrar
+149 | Visor de capturas
+150 | <1>Spotlight</1> · Lanzador nativo en Rust + GTK 4 para Linux y Windows · Licencia MIT
+151 | Descarga para Windows
+152 | Más apps
+153 | Guía de usuario completa
+154 | Guía de instalación
+155 | Referencia de herramientas
+156 | Seguridad e IA
+157 | SDK de WASM
+158 | Lanzador principal
+159 | Apps y comandos en el centro, con Search File y Recent siempre bajo el buscador. Las flechas mueven la selección y el color marca la fila activa.
+160 | Orden aproximado con favoritos (Ctrl+F) y memoria de uso
+161 | Ayuda de Tab / Ctrl+K siempre visible abajo
+162 | Dibujo nativo en Rust + GTK 4, sin Electron
+163 | Buscar archivos
+164 | Búsqueda de archivos y acciones rápidas
+165 | Search File conserva el texto escrito e indexa hasta 25 000 archivos en segundo plano, con miniaturas y ~/.spotlightignore.
+166 | Tab sobre un archivo: ver en Dolphin, copiar ruta, abrir con, información o papelera
+167 | Busca dentro de los archivos con ripgrep (rg rust, in: notes keyword)
+168 | Recent lee recently-used.xbel y los documentos recientes de KDE
+169 | Bóveda del portapapeles
+170 | Bóveda segura y cola de pegado
+171 | Protege texto e imágenes PNG con contraseña maestra, caducidad de una hora, metadatos sensibles y una cola de pegado ordenada.
+172 | Cifrado autenticado en disco (0600) y claves borradas de la memoria
+173 | Las copias se marcan como sensibles y se borran a los 30 segundos
+174 | La cola pasa por la memoria, sin archivos temporales en claro
+175 | Flujos WASM
+176 | Creador visual sin código
+177 | Creador visual de flujos WASM sin código
+178 | Encadena de 1 a 12 acciones, como captura → OCR → traducir en local → guardar nota, y compílalas en módulos WebAssembly reales sin importaciones.
+179 | 8 acciones: entrada, portapapeles, captura, OCR, traducir, resumir, nota, copiar
+180 | Corre en Wasmi, sin acceso al sistema y con límite de 10 000 unidades
+181 | Reutiliza cualquier cadena con workflow run <name>
+182 | IA local
+183 | Ollama 100 % local
+184 | IA local que conoce tu contexto
+185 | Pregunta por tu proyecto activo, las ventanas de KDE y todos.md con Ollama solo local, viendo el contexto exacto antes de enviar.
+186 | Exige OLLAMA_NO_CLOUD=1 en 127.0.0.1 y rechaza redirecciones o servicios en la nube
+187 | Activa por separado proyecto, ventanas y todos.md
+188 | Botones claros: enviar en local, copiar y guardar como nota
+189 | Dev y Git/Docker
+190 | Panel Git, registros Docker y HTTP
+191 | Abre proyectos de VS Code/JetBrains, revisa los repos con cambios en ~/Projects, sigue registros de Docker/Podman, prueba API REST y compara .env sin soltar el teclado.
+192 | git status lista los repos con cambios, su rama y cuántos
+193 | docker logs nginx muestra la salida en vivo; docker exec abre una shell
+194 | get https://... abre un cliente REST con JSON formateado
+195 | Imagen, PDF y multimedia
+196 | Herramientas locales
+197 | Capturas, imágenes, PDF y música
+198 | Extrae 5 colores, comprime a WebP, reduce a 1080p, saca texto de PDF, usa OCR Tesseract, lee QR y controla reproductores MPRIS.
+199 | Tras capturar: copiar, OCR, QR, comprimir, fijar y guardar
+200 | Las conversiones conservan el original y eligen un nombre libre
+201 | Control MPRIS directo: music, pause, next track y play lofi
+202 | Calendario y KDE
+203 | Nativo en Plasma + Wayland
+204 | Eventos en texto, Pomodoro y diseños KDE
+205 | Crea eventos de GNOME/Evolution o locales con texto natural, usa Pomodoro sin que se apague la pantalla y guarda o restaura diseños de KWin.
+206 | Escribe add event Dinner on July 13 at 6pm y revisa antes de guardar
+207 | pomodoro 25m mantiene la pantalla activa y sobrevive a reinicios
+208 | layout save work / layout work ordena las apps en tus monitores
+209 | Abre cualquier app de Linux con búsqueda aproximada
+210 | Diario
+211 | Busca archivos y carpetas con miniaturas y acciones Tab
+212 | Resultados de ripgrep con vista previa
+213 | Calculadora y conversión de unidades sin conexión
+214 | Cambio de divisas diario con Frankfurter
+215 | Definiciones y ejemplos en inglés
+216 | Traducción sin conexión con dictd / FreeDict
+217 | Chuletas de comandos para copiar
+218 | Nota rápida (conecta con Obsidian)
+219 | Añade una tarea a todos.md
+220 | Bóveda cifrada con Argon2id + XChaCha20-Poly1305
+221 | Seguridad
+222 | Cola ordenada de texto y PNG desde la memoria
+223 | Copia contraseñas con rbw o KeePassXC (se borran en 30 s)
+224 | Cifrado GPG, SHA-256 y borrado seguro
+225 | Creador y ejecutor visual de flujos WASM
+226 | IA local Ollama con contexto exacto
+227 | Resume el portapapeles en local (OLLAMA_NO_CLOUD=1)
+228 | Reabre proyectos de VS Code / VSCodium / JetBrains
+229 | Dev
+230 | Panel de repos con cambios en ~/Projects
+231 | Registros Docker/Podman en vivo
+232 | Shell interactiva del contenedor
+233 | Cliente REST en memoria con JSON formateado
+234 | Compara .env con .env.example sin riesgo
+235 | Busca alias de ~/.ssh/config y abre Konsole
+236 | Busca PR e incidencias del proyecto
+237 | Generadores sin conexión: texto, checksum, JSON, QR
+238 | Captura con OCR, QR, compresión y fijado
+239 | Multimedia
+240 | Guarda un WebP de calidad 50 (conserva el original)
+241 | Extrae 5 colores o texto de PDF
+242 | Control directo de reproductores MPRIS
+243 | Escritorio
+244 | Busca en Firefox, Chrome, Chromium y Brave
+245 | Crea un evento de GNOME/Evolution o local
+246 | Temporizador con pantalla activa
+247 | Guarda y restaura ventanas de KWin
+248 | Cuentagotas (HEX/RGB/HSL) y regla de píxeles
+249 | Controles de KDE y audio al instante
+250 | Copiado
+251 | Comando copiado
+252 | Ningún comando coincide con “{text}”.
+253 | Copiado: {text}
