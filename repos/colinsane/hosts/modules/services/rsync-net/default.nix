@@ -10,7 +10,7 @@ let
     pname = "sane-backup-rsync-net";
     packages = {
       inherit (pkgs)
-        net-tools
+        hostname
         openssh
         rsync
         sane-vpn

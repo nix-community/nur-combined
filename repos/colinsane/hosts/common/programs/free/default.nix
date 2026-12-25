@@ -1,7 +1,7 @@
-{ pkgs, ... }:
+{ ... }:
 {
   sane.programs.free = {
-    packageUnwrapped = pkgs.linkBinIntoOwnPackage pkgs.procps "free";
-    sandbox.extraPaths = [ "/proc/meminfo" ];
+    # /proc/meminfo is the same in the sandbox's default procfs as in the root ns
+    # sandbox.extraPaths = [ "/proc/meminfo" ];
   };
 }

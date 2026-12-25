@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i python3 ../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.bunpen ps.iproute2 ps.networkmanager-split.nmcli ps.python3 ps.sane-ip-check ps.systemd ]'
+#!nix-shell -i python3 ../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.bunpen ps.iproute2 ps.networkmanager-split.nmcli ps.python3 ps.sane-ip-check ps.systemctl ]'
 # vim: set filetype=python :
 USAGE = """
 sane-vpn: tool to route all system internet traffic through some VPN, or just one application's
@@ -180,10 +180,6 @@ def get_dns_resolvers_for_dev(dev: str) -> list[str]:
         if nameservers == []:
             nameservers = ["127.0.0.1 "]  # libc default if unspecified
 
-    # old logic from when i was using systemd-resolved (127.0.0.53, which pasta couldn't reach). safe to remove?
-    # if "127.0.0.1" in nameservers:
-    #     return [ "127.0.0.1" ]
-
     return nameservers
 
 
@@ -261,8 +257,9 @@ def get_vpn(vpn_name: str) -> VpnConfig:
         return VpnConfig(dev=dev or "all", addr_v4=addr_v4, dns=dns)
     elif vpn_name == "unmetered":
         for dev in get_connected_networks():
+            addr_v4 = get_addr_v4_for_dev(dev)
             dns = get_dns_resolvers_for_dev(dev)
-            return VpnConfig(dev=dev, dns=dns)
+            return VpnConfig(dev=dev, addr_v4=addr_v4, dns=dns)
     else:
         vpns = load_vpns()
         v = vpns.get(vpn_name) or vpns.get(f"ovpnd-{vpn_name}")

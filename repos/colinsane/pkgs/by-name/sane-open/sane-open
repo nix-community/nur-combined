@@ -1,7 +1,10 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.glib ps.jq ps.mimeo-query-desktop ps.procps ps.sway ps.util-linux ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gdbus ps.jq ps.kill ps.mimeo-query-desktop ps.pidof ps.sway ]'
 
 set -e
+
+# disable the bash `kill` builtin so that `kill` invokes the external `kill` binary.
+enable -n kill
 
 usage() {
   echo "usage: sane-open [options] <org.my.desktop | /path/to/file | URI>"
@@ -245,9 +248,8 @@ _setKeyboard() {
     ("show")
       log "show keyboard $_keyboardPid"
       for p in $_keyboardPid; do
-        # `env` so that we get the util-linux `kill` binary instead of bash's builtin
         # break in case of multiple keyboard processes (might not be necessary?)
-        if env kill -s USR2 "$p"; then
+        if kill -s USR2 "$p"; then
           break
         fi
       done
@@ -258,7 +260,7 @@ _setKeyboard() {
     ("hide")
       log "hide keyboard $_keyboardPid"
       for p in $_keyboardPid; do
-        if env kill -s USR1 "$p"; then
+        if kill -s USR1 "$p"; then
           break
         fi
       done

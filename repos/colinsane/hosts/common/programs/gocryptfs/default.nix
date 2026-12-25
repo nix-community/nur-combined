@@ -19,8 +19,10 @@
     ];
     sandbox.tryKeepUsers = true;
     sandbox.keepPids = true;
-    suggestedPrograms = [
-      "util-linux" # gocryptfs complains that it can't exec `logger`, otherwise. TODO(2024-09-09): is this still needed?
-    ];
+    # suggestedPrograms = [
+    #   # XXX(2024-09-09): gocryptfs complains that it can't exec `logger`, otherwise.
+    #   # XXX(2026-12-24): invoke with `-nosyslog` to avoid the path which invokes `logger`, or patch `"logger"` in daemonize.go
+    #   "logger" # "util-linux"
+    # ];
   };
 }

@@ -13,7 +13,7 @@ in
     suggestedPrograms = [
       "difftastic"
       "git-cinnabar"
-      "git-lfs" # LLMs like to use it
+      # "git-lfs" # LLMs like to use it
       "git-sane"
       "ssh"
     ];

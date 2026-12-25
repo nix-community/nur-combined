@@ -93,6 +93,7 @@ fn pasta_restrict(net: resources::net_subset) void = {
         ipc = false,
         net = true,
         pid = false,
+        uts = false,
         // TODO: run pasta as an isolated user.
         // dropping user will require some coordination from the layer above:
         // pasta joins the netns of the parent thread: linux allows that so

@@ -146,6 +146,9 @@ export fn ingest_cli_opts(opts: cli_opts) (cli_request | exec_params | help) = {
   //---- ingest `keep_pid` ----//
   req.resources.pid = opts.keep_pid;
 
+  //---- ingest `keep_uts` ----//
+  req.resources.uts = opts.keep_uts;
+
   //---- ingest `paths` ----//
   ingest_paths(&req.resources.paths, opts.paths, env);
 

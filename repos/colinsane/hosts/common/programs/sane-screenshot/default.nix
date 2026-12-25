@@ -13,11 +13,12 @@
     suggestedPrograms = [
       "grim"
       "jq"
+      "kill"
       "libnotify"
+      "printf"
       "slurp"
       "swappy"
       # "sway-contrib.grimshot"
-      "util-linux"
       "wl-clipboard-rs"
     ];
   };

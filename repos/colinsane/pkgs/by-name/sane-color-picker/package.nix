@@ -2,6 +2,7 @@
   copyDesktopItems,
   gnugrep,
   makeDesktopItem,
+  printf,
   static-nix-shell,
   wl-clipboard-rs,
   zenity,
@@ -12,6 +13,7 @@ static-nix-shell.mkBash {
   packages = {
     inherit
       gnugrep
+      printf
       wl-clipboard-rs
       zenity
       ;

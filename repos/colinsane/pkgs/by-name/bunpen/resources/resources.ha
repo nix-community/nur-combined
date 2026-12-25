@@ -14,6 +14,8 @@ export type resources = struct {
   // true to allow operations on other processes (e.g. viewing their cmdline,
   // killing them, etc).
   pid: bool,
+  // true to keep the parent's UTS namespace
+  uts: bool,
   // try to keep access to the current user namespace, but let it go if holding
   // onto it would prevent us from sandboxing further
   try_users: bool,

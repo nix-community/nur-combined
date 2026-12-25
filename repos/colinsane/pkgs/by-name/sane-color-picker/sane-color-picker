@@ -1,13 +1,15 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gnugrep ps.wl-clipboard-rs ps.zenity ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gnugrep ps.printf ps.wl-clipboard-rs ps.zenity ]'
 
 set -eu
+
+# use the external printf, not the shell builtin, as the builtin doesn't support `%q`.
+enable -n printf
 
 die() {
   local fmt="$1"
   shift
-  # env printf to use coreutils' printf, where `%q` works as you'd expect
-  env printf "fatal: $fmt\n" "$@" >&2
+  printf "fatal: $fmt\n" "$@" >&2
   exit 1
 }
 

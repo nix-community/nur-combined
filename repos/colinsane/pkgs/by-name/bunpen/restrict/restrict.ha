@@ -68,6 +68,7 @@ export fn restrict(what: *resources::resources) void = {
     net = any_net,
     pid = outer_pid,
     try_users = what.try_users,
+    uts = what.uts,
   };
   ns::namespace_restrict(&outer_ns_resources);
 
@@ -145,6 +146,7 @@ export fn restrict(what: *resources::resources) void = {
     net = any_net,
     pid = what.pid,
     try_users = what.try_users,
+    uts = what.uts,
   };
   ns::namespace_restrict(&user_ns_resources);
   if (do_set_lo_up) {

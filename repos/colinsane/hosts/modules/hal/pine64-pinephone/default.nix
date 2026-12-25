@@ -141,7 +141,7 @@ in
 
     systemd.services.unl0kr.preStart =
       let
-        dmesg = lib.getExe' pkgs.util-linux "dmesg";
+        dmesg = lib.getExe' pkgs.dmesg "dmesg";
         grep = lib.getExe pkgs.gnugrep;
         modprobe = lib.getExe' pkgs.kmod "modprobe";
       in

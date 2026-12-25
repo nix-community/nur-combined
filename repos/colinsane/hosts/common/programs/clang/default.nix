@@ -1,0 +1,4 @@
+{ ... }:
+{
+  sane.programs.clang = { };
+}

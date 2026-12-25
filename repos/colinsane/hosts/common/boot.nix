@@ -182,7 +182,7 @@
       # - 6: informational and more severe
       # - 7: debug and more severe
       # N.B. `dmesg` itself, plus syslog/journalctl still get all messages; this just controls what's forcibly printed to the console
-      ExecStart = "${lib.getExe' pkgs.util-linux "dmesg"} --console-level 1";
+      ExecStart = "${lib.getExe' pkgs.dmesg "dmesg"} --console-level 1";
     };
   };
 }

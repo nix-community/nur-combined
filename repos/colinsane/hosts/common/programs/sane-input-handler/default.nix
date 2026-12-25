@@ -137,11 +137,14 @@ in
     suggestedPrograms = [
       "bonsai"
       # dependencies which get pulled in unconditionally:
+      "kill"
       "killall"
+      "pidof"
       "playerctl"
-      "procps" # TODO: reduce to just those parts of procps which are really needed
       "sane-open"
+      "setsid" # each command is launched behind `setsid -f`, above; TODO: drop or ues `daemonise`?
       # "sway"  # TODO: circular dependency :-(
+      "systemctl"
       "wireplumber"
       # optional integrations:
       "megapixels"

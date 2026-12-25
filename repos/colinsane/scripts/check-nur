@@ -17,7 +17,7 @@ cd $REPO_ROOT/integrations/nur
 # although nur allows IFD, it operates within an immutable store and gives errors like
 # "path '/nix/store/....' is not valid" if the thing-to-be-imported doesn't already exist in-store.
 timeout -v 15 /bin/sh -c \
-  "env -i NIXPKGS_ALLOW_UNSUPPORTED_SYSTEM=1 $(which nix-env) -f . -qa \* --meta --xml \
+  "env -i NIXPKGS_ALLOW_UNSUPPORTED_SYSTEM=1 nix-env -f . -qa \* --meta --xml \
   --allowed-uris https://static.rust-lang.org \
   --option restrict-eval true \
   --option allow-import-from-derivation true \

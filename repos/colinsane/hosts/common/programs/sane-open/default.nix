@@ -3,6 +3,8 @@
   sane.programs.sane-open = {
     suggestedPrograms = [
       "gdbus"
+      "jq"
+      "kill"
       "mimeo-query-desktop"
     ];
 

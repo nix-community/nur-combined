@@ -2,13 +2,14 @@
   copyDesktopItems,
   grim,
   jq,
+  kill,
   libnotify,
   makeDesktopItem,
+  printf,
   slurp,
   static-nix-shell,
   swappy,
   sway,
-  util-linux,
   wl-clipboard-rs,
 }:
 static-nix-shell.mkBash {
@@ -18,11 +19,12 @@ static-nix-shell.mkBash {
     inherit
       grim
       jq
+      kill
       libnotify
+      printf
       slurp
       swappy
       sway
-      util-linux
       wl-clipboard-rs
       ;
   };

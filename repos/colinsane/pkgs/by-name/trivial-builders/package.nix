@@ -9,6 +9,51 @@
   symlinkJoin,
   writeSymlinkFile,
 }:
+let
+  nameFor =
+    {
+      pkg,
+      path,
+    }:
+    let
+      pname = lib.getName pkg;
+      version = lib.getVersion pkg; # = "" if no version
+      paths = lib.toList path;
+      isSingle = [ path ] == paths;
+      singlePath = lib.throwIfNot isSingle "${toString paths} contains multiple entries" (lib.head paths);
+      concretePaths = lib.filter (p: !(lib.hasInfix "*" p)) paths;
+      primaryPath =
+        if concretePaths != [ ] then
+          lib.head concretePaths
+        else if paths != [ ] then
+          lib.head paths
+        else
+          "null-subpath";
+      # always keep the original derivation name
+      pieces.pname = pname;
+      # if a single sub-path, then name it like:
+      # - "bin/${pname}" -> "bin"
+      # - "bin/other" -> "bin/other" (it will be sanitized later)
+      pieces.onlyPath = lib.optional isSingle (lib.removeSuffix "/${pname}" singlePath);
+      pieces.firstConcrete = lib.optional (!isSingle) (lib.removeSuffix "/${pname}" primaryPath);
+      pieces.andOtherPaths = lib.optional (lib.length concretePaths > 1) "and-other-paths";
+      pieces.version = lib.optional (version != "") version;
+      allPieces = lib.flatten [
+        pieces.pname
+        pieces.onlyPath
+        pieces.firstConcrete
+        pieces.andOtherPaths
+        pieces.version
+      ];
+      # `share/doc/*` -> `share-doc`
+      #   - sanitizeDerivationName "share/doc/*" -> "share-doc-"
+      #   - so follow by removeSuffix "-"
+      sanitizedPieces = lib.map (
+        piece: lib.removeSuffix "-" (lib.strings.sanitizeDerivationName piece)
+      ) allPieces;
+    in
+    lib.concatStringsSep "-" sanitizedPieces;
+in
 {
   writeSymlinkFile =
     {
@@ -79,23 +124,6 @@
       // env
     );
 
-  # given some package and a path, extract the item at `${package}/${path}` into
-  # its own package, but otherwise keeping the same path.
-  # this is done by copying the bits, so as to avoid including the item's neighbors
-  # in its runtime closure.
-  copyIntoOwnPackage =
-    pkg: path:
-    let
-      paths = if lib.isList path then path else [ path ];
-      suffix = (lib.head paths) + (if paths != [ path ] then "-and-other-paths" else "");
-    in
-    runCommandLocalOverridable "${pkg.pname or pkg.name}-${suffix}" { } ''
-      for item in ${lib.escapeShellArgs paths}; do
-        mkdir -p "$out/$(dirname $item)"
-        cp -a "${pkg}/$item" "$out/$item"
-      done
-    '';
-
   # link a subset of `pkg` (a single package, or an array of packages) into its own derivation.
   # no paths are renamed or "lifted up" to a new root -- the new derivation is just a subset of the old.
   linkIntoOwnPackage =
@@ -106,14 +134,14 @@
       ...
     }@args:
     let
-      paths = if lib.isList path then path else [ path ];
-      suffix = (lib.head paths) + (if paths != [ path ] then "-and-other-paths" else "");
+      name = nameFor { inherit pkg path; };
+      paths = lib.toList path;
       separateMan' =
         if separateMan == null then builtins.any (p: lib.hasPrefix "share/man" p) paths else separateMan;
       separateDoc' =
         if separateDoc == null then builtins.any (p: lib.hasPrefix "share/doc" p) paths else separateDoc;
     in
-    runCommandLocalOverridable "${pkg.name}-${suffix}"
+    runCommandLocalOverridable name
       (
         {
           ${if pkg ? pname then "pname" else null} = pkg.pname;
@@ -182,33 +210,37 @@
     pkg: path:
     let
       path' = if path == [ ] then "" else path; # if handed an empty list, then link all of `bin`
-      paths = if lib.isList path' then path else [ path' ]; # coerce to list
-      paths' = [
-        # we can't always tell which files under here are associated with a _particular_ binary,
-        # so link them all
-        "share/doc"
-        # note the `*`; man sections are almost always just 1-8, however there is occasionally a suffix (e.g. `1p` for posix binaries)
-        # "share/man/man0*"  # non-standard; only used by posix headers (0p)?
-        # "share/man/man1*"  # binaries
-        # "share/man/man2*"  # system calls
-        # "share/man/man3*"  # library functions
-        "share/man/man4*" # special files
-        "share/man/man5*" # file formats
-        "share/man/man6*" # games
-        "share/man/man7*" # misc
-        # "share/man/man8*" # sysadmin commands
-        # "share/man/man9*"  # kernel routines
-      ]
-      ++ (lib.concatMap (p: [
-        "bin/${p}"
-        # XXX: this is i18n-unaware; doesn't link `share/man/$lang/man1/$binName.1`
-        "share/man/man1*/${p}" # binaries (without the .1 or .gz suffix; TODO: does anything actually match this?)
-        "share/man/man1*/${p}.*" # binaries
-        "share/man/man8*/${p}" # sysadmin commands (without the .8 or .gz suffix; TODO: does anything actually match this?)
-        "share/man/man8*/${p}.*" # sysadmin commands
-      ]) paths);
+      paths = lib.toList path';
+      paths' =
+        (lib.concatMap (p: [
+          "bin/${p}"
+          # XXX: this is i18n-unaware; doesn't link `share/man/$lang/man1/$binName.1`
+          "share/man/man1*/${p}" # binaries (without the .1 or .gz suffix; TODO: does anything actually match this?)
+          "share/man/man1*/${p}.*" # binaries
+          "share/man/man8*/${p}" # sysadmin commands (without the .8 or .gz suffix; TODO: does anything actually match this?)
+          "share/man/man8*/${p}.*" # sysadmin commands
+        ]) paths)
+        ++ [
+          # we can't always tell which files under here are associated with a _particular_ binary,
+          # so link them all
+          "share/doc/*"
+          # note the `*`; man sections are almost always just 1-8, however there is occasionally a suffix (e.g. `1p` for posix binaries)
+          # "share/man/man0*"  # non-standard; only used by posix headers (0p)?
+          # "share/man/man1*"  # binaries
+          # "share/man/man2*"  # system calls
+          # "share/man/man3*"  # library functions
+          "share/man/man4*" # special files
+          "share/man/man5*" # file formats
+          "share/man/man6*" # games
+          "share/man/man7*" # misc
+          # "share/man/man8*" # sysadmin commands
+          # "share/man/man9*"  # kernel routines
+        ];
     in
     linkIntoOwnPackage pkg paths' {
+      meta = lib.optionalAttrs (paths == [ path ]) {
+        mainProgram = path;
+      };
       postInstallCheck = ''
         # assert that there's *something* in `bin/`
         # if there isn't, the wildcard won't expand, and the `test -x` will fail.

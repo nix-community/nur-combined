@@ -1,9 +1,9 @@
 {
   dconf,
   libsecret,
-  procps,
+  pkill,
   static-nix-shell,
-  systemdMinimal,
+  systemctl,
 }:
 static-nix-shell.mkBash {
   pname = "sane-wipe";
@@ -12,8 +12,8 @@ static-nix-shell.mkBash {
     inherit
       dconf
       libsecret
-      procps
-      systemdMinimal
+      pkill
+      systemctl
       ;
   };
 }

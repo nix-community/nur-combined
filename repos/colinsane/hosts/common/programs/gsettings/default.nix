@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -16,7 +15,6 @@ let
 in
 {
   sane.programs.gsettings = {
-    packageUnwrapped = pkgs.linkBinIntoOwnPackage pkgs.glib "gsettings";
     # most things don't actually need this persistence.
     # the strategy is to selectively grant consumers access to this directory -- and only those who actually need persistence.
     persist.byStore.private = [ ".config/glib-2.0/settings" ];

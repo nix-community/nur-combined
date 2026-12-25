@@ -36,7 +36,7 @@
 # - `systemctl start stamp`
 { config, lib, ... }:
 let
-  cfg = config.sane.programs."stamp";
+  cfg = config.sane.programs.stamp;
 in
 {
   sane.programs.stamp = {

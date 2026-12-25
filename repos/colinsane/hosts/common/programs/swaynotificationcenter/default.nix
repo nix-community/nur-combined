@@ -38,7 +38,7 @@ in
       pname = "swaync-service-dispatcher";
       srcRoot = ./.;
       packages = {
-        inherit (pkgs) systemdMinimal;
+        inherit (pkgs) systemctl;
       };
     };
     sandbox.whitelistSystemctl = true;
@@ -56,9 +56,8 @@ in
       packages = {
         inherit (pkgs)
           feedbackd
-          procps
+          pkill
           swaynotificationcenter
-          util-linux
           ;
       };
     };

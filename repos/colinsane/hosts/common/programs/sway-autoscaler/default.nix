@@ -34,9 +34,9 @@ in
       pname = "sway-autoscaler";
       pkgs = {
         inherit (pkgs)
+          getopt
           jq
           sway
-          util-linux
           ;
       };
       srcRoot = ./.;

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.util-linux ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.mount ps.umount ]'
 
 set -eu
 
@@ -39,10 +39,13 @@ parseArgs() {
 
 main() {
   local mntpoint=/mnt/persist/private
-  if mountpoint -q "$mntpoint"; then
-    # don't mount/unmount if it already exists (re-entrancy)
-    mntpoint=
-  fi
+
+  # XXX(2026-12-23): it's OK to double-mount/umount /mnt/persist/private; the newer mount just shadows the older one until unmounted.
+  # ideally, this whole thing should be namespaced though.
+  # if mountpoint -q "$mntpoint"; then
+  #   # don't mount/unmount if it already exists (re-entrancy)
+  #   mntpoint=
+  # fi
 
   local external_cmd=("${cmd[@]}")
   if ! ((${#x[@]})); then

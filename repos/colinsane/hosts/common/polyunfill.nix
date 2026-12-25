@@ -164,6 +164,9 @@ in
         "newuidmap"
         "sg"
         "su"
+        # from: <repo:nixos/nixpkgs:nixos/modules/security/sudo.nix>
+        # "sudo"
+        "sudoedit"
         # from: <repo:nixos/nixpkgs:nixos/modules/security/pam.nix>
         # requires associated `pam` patch to not hardcode unix_chkpwd path
         "unix_chkpwd"
@@ -208,42 +211,48 @@ in
     apply =
       let
         pkgsToRemove = [
-          pkgs.wirelesstools # assigned: <repo:nixos/nixpkgs:nixos/modules/tasks/network-interfaces.nix>
-          # pkgs.stdenv.cc.libc # assigned: <repo:nixos/nixpkgs:nixos/modules/config/system-path.nix>
-          # config.programs.ssh.package  # assigned: <repo:nixos/nixpkgs:nixos/modules/programs/ssh.nix>
+          # from <repo:nixos/nixpkgs:nixos/modules/tasks/network-interfaces.nix>
+          pkgs.host
+          pkgs.hostname
+          # pkgs.iproute2
+          pkgs.iputils # ping
+          # ---
+          pkgs.stdenv.cc.libc # assigned: <repo:nixos/nixpkgs:nixos/modules/config/system-path.nix>
+          config.programs.ssh.package  # assigned: <repo:nixos/nixpkgs:nixos/modules/programs/ssh.nix>
         ];
         lowPrioPkgsToRemove =
           map (pkg: lib.setPrio ((pkg.meta.priority or lib.meta.defaultPriority) + 3) pkg)
             [
-              # pkgs.acl
-              # pkgs.attr
+              # nixos/modules/config/system-path.nix populates these with meta.priority + 3:
+              pkgs.acl
+              pkgs.attr
               # pkgs.bashInteractive
-              # pkgs.bzip2
+              pkgs.bzip2
               # pkgs.coreutils-full
-              # pkgs.cpio
-              # pkgs.curl
-              # pkgs.diffutils
+              pkgs.cpio
+              pkgs.curl
+              pkgs.diffutils
               # pkgs.findutils
-              # pkgs.gawk
-              # pkgs.getent
-              # pkgs.getconf
-              # pkgs.gnugrep
-              # pkgs.gnupatch
-              # pkgs.gnused
-              # pkgs.gnutar
+              pkgs.gawk
+              pkgs.getent
+              pkgs.getconf
+              pkgs.gnugrep
+              pkgs.gnupatch
+              pkgs.gnused
+              pkgs.gnutar
               # pkgs.gzip
-              # pkgs.xz
+              pkgs.xz
               pkgs.less
               # pkgs.libcap  # implicitly required by NetworkManager/wpa_supplicant!
-              # pkgs.ncurses
+              pkgs.ncurses
               pkgs.netcat
-              # pkgs.mkpasswd
+              pkgs.mkpasswd
               pkgs.procps
-              # pkgs.su
-              # pkgs.time
-              # pkgs.util-linux
-              # pkgs.which
-              # pkgs.zstd
+              pkgs.su # N.B.: provides the `sg`/`newgrp` binary, but all else is spam
+              pkgs.time # N.B.: `time` is a shell builtin for bash and zsh
+              pkgs.util-linux
+              pkgs.which # `which` is a shell builtin for zsh, but not for bash.
+              pkgs.zstd
             ];
       in
       lib.filter (p: !(lib.elem p (pkgsToRemove ++ lowPrioPkgsToRemove)));
@@ -266,6 +275,19 @@ in
     # dosfstools actually makes its way into the initrd (`fsck.vfat`).
     # mtools is like "MS-DOS for Linux", ancient functionality i'll never use.
     apply = lib.filter (p: p != pkgs.mtools);
+  };
+
+  options.users.users = lib.mkOption {
+    type = with lib.types; attrsOf (submodule ({ name, config, ... }: {
+      # options = { };
+      config = {
+        # every system user's shell gets added to environment.systemPackages.
+        # the default shell is `pkgs.shadow`, with 30 binaries.
+        # `pkgs.shadow.shellPath == "/bin/nologin"` though, so let's ship just that to keep the rest off $PATH.
+        # `lib.mkOveride 1100` is a weaker binding than `lib.mkDefault` (1000); might be extraneous.
+        shell = lib.mkOverride 1100 pkgs.nologin;
+      };
+    }));
   };
 
   config = {
@@ -402,6 +424,7 @@ in
     # environment.systemPackages = [ pkgs.lvm2 ];
 
     security.pam.package = suidlessPam;
+    # security.shadow.enable = lib.mkDefault false;
 
     system.disableInstallerTools = lib.mkDefault true;
     # system.tools.nixos-generate-config.enable = false;

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.net-tools ps.openssh ps.rsync ps.sane-vpn ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.openssh ]'
 
 # secret should include RN_USER
 source /run/secrets/rsync-net-env
@@ -11,15 +11,19 @@ fail() {
   rc=1
 }
 
+ssh_rn() {
+  BUNPEN_APPEND="--bunpen-path $RN_ID" ssh -i "$RN_ID" "$RN_USER@$RN_USER.rsync.net" "$@"
+}
+
 set -x
-ssh -i "$RN_ID" "$RN_USER@$RN_USER.rsync.net" ls -al
+ssh_rn ls -al
 set +x
 
 for host in desko lappy moby servo; do
   dir=nix/persist/private
   now=$(date +'%s')
-  last_attempted=$(ssh -i "$RN_ID" "$RN_USER@$RN_USER.rsync.net" -- cat "$host/$dir/zzz-rsync-net/last-attempted")
-  last_completed=$(ssh -i "$RN_ID" "$RN_USER@$RN_USER.rsync.net" -- cat "$host/$dir/zzz-rsync-net/last-completed")
+  last_attempted=$(ssh_rn -- cat "$host/$dir/zzz-rsync-net/last-attempted")
+  last_completed=$(ssh_rn -- cat "$host/$dir/zzz-rsync-net/last-completed")
   age_attempted_s=$(("$now" - "${last_attempted:-0}"))
   age_completed_s=$(("$now" - "${last_completed:-0}"))
   age_attempted_hr=$(("$age_attempted_s" / 3600))

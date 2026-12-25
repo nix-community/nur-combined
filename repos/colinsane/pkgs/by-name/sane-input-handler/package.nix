@@ -1,12 +1,12 @@
 {
-  coreutils,
+  kill,
   killall,
+  pidof,
   playerctl,
-  procps,
   sane-open,
   static-nix-shell,
   sway,
-  util-linux,
+  systemctl,
   wireplumber,
 }:
 static-nix-shell.mkYsh {
@@ -14,13 +14,13 @@ static-nix-shell.mkYsh {
   srcRoot = ./.;
   packages = {
     inherit
-      coreutils
+      kill
       killall
+      pidof
       playerctl
-      procps
       sane-open
       sway
-      util-linux
+      systemctl
       wireplumber
       ;
   };

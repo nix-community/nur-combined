@@ -5,10 +5,10 @@
 #   <https://gitlab.gnome.org/GNOME/geary/-/issues/1212>
 { config, lib, ... }:
 let
-  cfg = config.sane.programs."geary";
+  cfg = config.sane.programs.geary;
 in
 {
-  sane.programs."geary" = {
+  sane.programs.geary = {
     configOption =
       with lib;
       mkOption {

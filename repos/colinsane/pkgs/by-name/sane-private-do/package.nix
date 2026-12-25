@@ -1,11 +1,12 @@
 {
+  mount,
   static-nix-shell,
-  util-linux,
+  umount,
 }:
 static-nix-shell.mkBash {
   pname = "sane-private-do";
   srcRoot = ./.;
   packages = {
-    inherit util-linux;
+    inherit mount umount;
   };
 }

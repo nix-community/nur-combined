@@ -92,7 +92,6 @@ callPackagesInTree {
 // {
   ## aliases
   inherit (callPackage ({ trivial-builders }: trivial-builders) { })
-    copyIntoOwnPackage
     deepLinkIntoOwnPackage
     linkBinIntoOwnPackage
     linkIntoOwnPackage

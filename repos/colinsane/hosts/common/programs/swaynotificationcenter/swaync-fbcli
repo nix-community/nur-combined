@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.feedbackd ps.procps ps.swaynotificationcenter ps.util-linux ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.feedbackd ps.pkill ps.swaynotificationcenter ]'
 
 # this script does some really unusual indirection with the `start` action:
 # IT'S INTENTIONAL.
@@ -63,7 +63,14 @@ start() {
 
   log "$0 start-inline $event"
   # XXX(2024/04/15): don't pass stdin/stdout/stderr, else swaync is liable to get confused and peg CPU to 100%
-  setsid -f "$0" start-inline "$event" >/dev/null 2>/dev/null </dev/null || true
+  # `set -m ; cmd & ; disown` is equivalent to `setsid -f cmd`, but with only shell builtins.
+  # `set -m` means to give each job its own process group:
+  # launching `start-inline` as its own process group allows it to `kill 0` to reap all its children (see `cleanup`)
+  (
+    set -m
+    "$0" start-inline "$event" >/dev/null 2>/dev/null </dev/null &
+    disown
+  )
 }
 
 stop() {

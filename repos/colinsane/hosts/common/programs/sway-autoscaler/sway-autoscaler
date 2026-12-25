@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.jq ps.sway ps.util-linux ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.getopt ps.jq ps.sway ]'
 
 help() {
   echo "queries the focused window and apply an appropriate display-wide scale."
@@ -15,7 +15,7 @@ help() {
   # - SWAY_SCALE_org.gnome.Maps=1  ; ...
 }
 
-options=$(getopt -l h,loop-sec:,verbose -o h,v -- "" "${@}")
+options=$(getopt -l help,loop-sec:,verbose -o h,v -- "" "${@}")
 eval "set -- ${options}"
 
 verbose=false

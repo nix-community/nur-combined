@@ -1,14 +1,14 @@
 {
   copyDesktopItems,
-  glib,
+  gdbus,
   jq,
+  kill,
   makeDesktopItem,
   mimeo-query-desktop,
-  procps,
+  pidof,
   sane-open,
   static-nix-shell,
   sway,
-  util-linux,
   wl-clipboard-rs,
 }:
 static-nix-shell.mkBash {
@@ -16,12 +16,12 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
-      glib
+      gdbus
       jq
+      kill
       mimeo-query-desktop
-      procps
+      pidof
       sway
-      util-linux
       ;
   };
   nativeBuildInputs = [

@@ -4,7 +4,7 @@
   networkmanager-split,
   sane-ip-check,
   static-nix-shell,
-  systemd,
+  systemctl,
 }:
 static-nix-shell.mkPython3 {
   pname = "sane-vpn";
@@ -13,9 +13,9 @@ static-nix-shell.mkPython3 {
     inherit
       bunpen
       iproute2
-      systemd
+      sane-ip-check
+      systemctl
       ;
     "networkmanager-split.nmcli" = networkmanager-split.nmcli;
-    "sane-ip-check" = sane-ip-check;
   };
 }

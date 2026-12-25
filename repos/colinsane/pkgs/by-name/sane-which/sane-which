@@ -4,7 +4,7 @@
 # finally, prints the content of the file
 
 cur="$1"
-next="$(which "$cur")"
+next="$(type -P "$cur")"
 
 getExists() {
   [ -e "$1" ] && echo "$1"

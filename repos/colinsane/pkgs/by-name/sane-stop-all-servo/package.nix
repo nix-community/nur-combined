@@ -1,11 +1,11 @@
 {
   static-nix-shell,
-  systemd,
+  systemctl,
 }:
 static-nix-shell.mkYsh {
   pname = "sane-stop-all-servo";
   srcRoot = ./.;
   packages = {
-    inherit systemd;
+    inherit systemctl;
   };
 }

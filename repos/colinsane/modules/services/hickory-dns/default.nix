@@ -9,7 +9,7 @@ let
     pname = "hickory-dns-nmhook";
     srcRoot = ./.;
     pkgs = {
-      inherit (pkgs) systemd;
+      inherit (pkgs) systemctl;
     };
   };
   cfg = config.sane.services.hickory-dns;

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i ysh ../../.. -A static-nix-shell.mkYsh --arg packages 'ps: [ ps.coreutils ps.killall ps.oils-for-unix ps.playerctl ps.procps ps.sane-open ps.sway ps.util-linux ps.wireplumber ]'
+#!nix-shell -i ysh ../../.. -A static-nix-shell.mkYsh --arg packages 'ps: [ ps.kill ps.killall ps.oils-for-unix ps.pidof ps.playerctl ps.sane-open ps.sway ps.systemctl ps.wireplumber ]'
 # vim: set filetype=bash :
 
 # input map considerations
@@ -334,11 +334,10 @@ proc toggleKeyboard {
   }
 
   for p in (keyboardPids) {
-    # `env` so that we get the right `kill` binary instead of bash's builtin
     # `kill` only one keyboard process. in the case of e.g. sandboxing,
     # the keyboard might consist of multiple processes and each one we signal would cause a toggle
     try {
-      effect env kill -s RTMIN+0 "$p"
+      effect invoke --extern kill -s RTMIN+0 "$p"
     }
     if ! failed {
       break

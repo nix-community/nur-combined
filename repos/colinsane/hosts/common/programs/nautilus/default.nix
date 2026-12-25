@@ -1,6 +1,6 @@
 { pkgs, ... }:
 {
-  sane.programs."nautilus" = {
+  sane.programs.nautilus = {
     # some of its dbus services don't even refer to real paths
     packageUnwrapped = pkgs.rmDbusServicesInPlace (
       pkgs.nautilus.overrideAttrs (orig: {

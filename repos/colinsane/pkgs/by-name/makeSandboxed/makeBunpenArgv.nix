@@ -27,6 +27,7 @@ let
     ];
     keepIpc = [ "--bunpen-keep-ipc" ];
     keepPids = [ "--bunpen-keep-pid" ];
+    keepUts = [ "--bunpen-keep-uts" ];
     method =
       m:
       assert m == "bunpen";
@@ -106,6 +107,7 @@ in
   extraEnv ? { },
   keepIpc ? false,
   keepPids ? false,
+  keepUts ? false,
   tryKeepUsers ? false,
   netDev ? null,
   netGateway ? null,
@@ -142,6 +144,7 @@ in
 ++ lib.optionals (autodetectCliPaths != null) (gen.autodetectCliPaths autodetectCliPaths)
 ++ lib.optionals keepIpc gen.keepIpc
 ++ lib.optionals keepPids gen.keepPids
+++ lib.optionals keepUts gen.keepUts
 ++ lib.optionals privateLo gen.privateLo
 ++ lib.optionals tryKeepUsers gen.tryKeepUsers
 ++ lib.optionals whitelistPwd gen.whitelistPwd

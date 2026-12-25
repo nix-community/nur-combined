@@ -22,6 +22,7 @@ export type cli_opts = struct {
   keep_ipc: bool,
   keep_net: bool,
   keep_pid: bool,
+  keep_uts: bool,
   paths: []str,
   try_keep_users: bool,
 
@@ -63,6 +64,8 @@ export fn usage() void = {
   fmt::println("      allow unrestricted access to the network")!;
   fmt::println("  --bunpen-keep-pid")!;
   fmt::println("      allow this process to see other processes running on the machine")!;
+  fmt::println("  --bunpen-keep-uts")!;
+  fmt::println("      keep this process in the same UTS namespace (hostname/time) as its parent")!;
   fmt::println("  --bunpen-try-keep-users")!;
   fmt::println("      if we have permissions to perform all other operations without creating a new user namespace, then don't create a user namespace")!;
   fmt::println("  --bunpen-path <path>")!;
@@ -199,6 +202,7 @@ fn parse_args_into(parsed: *cli_opts, args: []str) (void | errors::invalid) = {
         case "--bunpen-keep-ipc"        =>  parsed.keep_ipc = true;
         case "--bunpen-keep-net"        =>  parsed.keep_net = true;
         case "--bunpen-keep-pid"        =>  parsed.keep_pid = true;
+        case "--bunpen-keep-uts"        =>  parsed.keep_uts = true;
         case "--bunpen-net-dev"         =>  idx += 1; parsed.net_dev = expect_arg("--bunpen-net-dev", next)?;
         case "--bunpen-net-gateway"     =>  idx += 1; parsed.net_gateway = expect_arg("--bunpen-net-gateway", next)?;
         case "--bunpen-private-lo"      =>  parsed.private_lo = true;

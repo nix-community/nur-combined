@@ -12,7 +12,7 @@ in
     (lib.mkIf cfg.enable {
       # enable opt-in emulation of any package at runtime.
       # i.e. `nix build '.#hostPkgs.moby.bash' ; qemu-aarch64 ./result/bin/bash`.
-      sane.programs.qemu.enableFor.user.colin = true;
+      sane.programs.qemu-aarch64.enableFor.user.colin = true;
 
       # act as a remote builder
       nix.settings.trusted-users = [ "nixremote" ];

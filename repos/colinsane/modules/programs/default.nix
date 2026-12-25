@@ -135,6 +135,7 @@ let
             extraEnv
             keepIpc
             keepPids
+            keepUts
             method
             tryKeepUsers
             whitelistPwd
@@ -498,6 +499,13 @@ let
             description = ''
               if `true`, then the process keeps its pid namespace (`keepPids`) AND retains access to all of /proc.
               this is usually wanted above just `keepPids`: it's rare to want to keep your pidspace but not access /proc.
+            '';
+          };
+          sandbox.keepUts = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              if `false`, then the process is placed in a new UTS namespace, if the sandboxer supports that.
             '';
           };
           sandbox.tryKeepUsers = mkOption {

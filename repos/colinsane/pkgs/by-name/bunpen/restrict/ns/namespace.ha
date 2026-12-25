@@ -19,6 +19,7 @@ export type ns_resources = struct {
   net: bool,
   pid: bool,
   try_users: bool,
+  uts: bool,
 };
 
 export fn namespace_restrict(what: *ns_resources) void = {
@@ -51,6 +52,11 @@ export fn namespace_restrict(what: *ns_resources) void = {
   if (what.pid) {
     log::println("[namespace] keeping pid namespace");
     want_unshared &= ~rt::ext::clone_flag::NEWPID;
+  };
+
+  if (what.uts) {
+    log::println("[namespace] keeping uts namespace");
+    want_unshared &= ~rt::ext::clone_flag::NEWUTS;
   };
 
   if (what.try_users) {

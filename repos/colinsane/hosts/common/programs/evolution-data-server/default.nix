@@ -78,10 +78,10 @@
 #  - then remove the `evolution` passwords from gnome-keyring to ensure reproducibility
 { config, pkgs, ... }:
 let
-  cfg = config.sane.programs."evolution-data-server";
+  cfg = config.sane.programs.evolution-data-server;
 in
 {
-  sane.programs."evolution-data-server" = {
+  sane.programs.evolution-data-server = {
     packageUnwrapped = pkgs.evolution-data-server.override {
       # disable the UI; avoid a dep on webkitgtk (if this is too blunt, specify `enableOAuth2 = false;` instead)
       withGtk3 = false;

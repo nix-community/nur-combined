@@ -16,7 +16,15 @@ let
 in
 {
   sane.programs.starship = {
-    sandbox.method = null; # TODO: sandbox
+    sandbox.whitelistPwd = true;
+    sandbox.extraHomePaths = [
+      # copied from `sane.programs.git.sandbox`
+      # even with `whitelistPwd`, starship has to crawl *up* the path -- which isn't necessarily in the sandbox -- to locate parent .git files
+      "dev"
+      "knowledge"
+      "nixos"
+      "ref"
+    ];
 
     fs.".config/zsh/rc.d/10-starship.zsh".symlink.target = ./rc.zsh;
     fs.".config/starship.toml".symlink.target =

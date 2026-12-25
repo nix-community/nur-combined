@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../../ -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.net-tools ps.openssh ps.rsync ps.sane-vpn ]'
+#!nix-shell -i bash ../../../../ -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.openssh ps.rsync ]'
 
 # rsync password auth doesn't work with rsync.net.
 # ssh keyfile auth *does* work, so i use that.
@@ -21,7 +21,7 @@ destdir="$2"
 RN_ROOT="$RN_USER@$RN_USER.rsync.net"
 
 if [ -z "$destdir" ]; then
-  ssh -i "$RN_ID" "$RN_ROOT" ls "$srcdir"
+  BUNPEN_APPEND="--bunpen-path $RN_ID" ssh -i "$RN_ID" "$RN_ROOT" ls "$srcdir"
 else
-  rsync -e "ssh -i $RN_ID" -rlptgov "$RN_ROOT:$srcdir" "$destdir"
+  BUNPEN_APPEND="--bunpen-path $RN_ID" rsync -e "ssh -i $RN_ID" -rlptgov "$RN_ROOT:$srcdir" "$destdir"
 fi

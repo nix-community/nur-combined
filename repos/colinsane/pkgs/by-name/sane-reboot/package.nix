@@ -1,5 +1,5 @@
 {
-  net-tools,
+  hostname,
   static-nix-shell,
   systemd,
 }:
@@ -8,7 +8,7 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
-      net-tools
+      hostname
       systemd
       ;
   };

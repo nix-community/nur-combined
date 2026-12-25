@@ -1,7 +1,7 @@
 {
   coreutils,
   static-nix-shell,
-  systemdMinimal,
+  systemctl,
 }:
 static-nix-shell.mkBash {
   pname = "sane-private-unlock";
@@ -9,7 +9,7 @@ static-nix-shell.mkBash {
   packages = {
     inherit
       coreutils
-      systemdMinimal
+      systemctl
       ;
   };
 }

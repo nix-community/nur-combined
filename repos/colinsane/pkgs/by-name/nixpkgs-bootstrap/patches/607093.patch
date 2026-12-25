@@ -1,0 +1,556 @@
+From 97beab14fa418c4a247704df03cd99be64262ea6 Mon Sep 17 00:00:00 2001
+From: Colin <colin@uninsane.org>
+Date: Thu, 24 Dec 2026 13:59:42 +0000
+Subject: [PATCH 1/2] nixos/lemmy: test nginx integration, not just caddy
+
+N.B.: `nixosTests.lemmy.nginx` currently fails, due to a nginx.conf
+lint failure. this will be fixed in the next commit.
+---
+ nixos/tests/all-tests.nix |   2 +-
+ nixos/tests/lemmy.nix     | 199 ++++++++++++++++++++------------------
+ 2 files changed, 104 insertions(+), 97 deletions(-)
+
+diff --git a/nixos/tests/all-tests.nix b/nixos/tests/all-tests.nix
+index 95c01bfbcc4b5a7a6b4014f49f5e4241300ccb06..9f1562c335889639caeaa2fb996ea68f38e8bfcc 100644
+--- a/nixos/tests/all-tests.nix
++++ b/nixos/tests/all-tests.nix
+@@ -1036,7 +1036,7 @@ in
+   lavalink = runTest ./lavalink.nix;
+   leaps = runTest ./leaps.nix;
+   legit = runTest ./legit.nix;
+-  lemmy = runTest ./lemmy.nix;
++  lemmy = import ./lemmy.nix { inherit lib runTest; };
+   lemurs = runTest ./lemurs/lemurs.nix;
+   lemurs-wayland = runTest ./lemurs/lemurs-wayland.nix;
+   lemurs-wayland-script = runTest ./lemurs/lemurs-wayland-script.nix;
+diff --git a/nixos/tests/lemmy.nix b/nixos/tests/lemmy.nix
+index 475aee3e28905820b67be07324731d207fd269d6..f5512b423496e05fd481523483f138b2bb07c30a 100644
+--- a/nixos/tests/lemmy.nix
++++ b/nixos/tests/lemmy.nix
+@@ -1,106 +1,113 @@
+-{ pkgs, lib, ... }:
++{ lib, runTest }:
+ let
+   uiPort = 1234;
+   backendPort = 5678;
+   lemmyNodeName = "server";
+-in
+-{
+-  name = "lemmy";
+-  meta = {
+-    maintainers = with lib.maintainers; [
+-      mightyiam
+-      lucasew
+-    ];
+-    teams = [ lib.teams.ngi ];
+-  };
+-
+-  nodes = {
+-    client = { };
+-
+-    "${lemmyNodeName}" = {
+-      services.lemmy = {
+-        enable = true;
+-        ui.port = uiPort;
+-        database.createLocally = true;
+-        settings = {
+-          hostname = "http://${lemmyNodeName}";
+-          port = backendPort;
+-          # Without setup, the /feeds/* and /nodeinfo/* API endpoints won't return 200
+-          setup = {
+-            admin_username = "mightyiam";
+-            site_name = "Lemmy FTW";
+-            admin_email = "mightyiam@example.com";
+-          };
+-        };
+-        adminPasswordFile = /etc/lemmy-admin-password.txt;
+-        caddy.enable = true;
++
++  mkTest =
++    webserver:
++    runTest {
++      name = "lemmy-${webserver}";
++      meta = {
++        maintainers = with lib.maintainers; [
++          mightyiam
++          lucasew
++        ];
++        teams = [ lib.teams.ngi ];
+       };
+ 
+-      environment.etc."lemmy-admin-password.txt".text = "ThisIsWhatIUseEverywhereTryIt";
++      nodes = {
++        client = { };
++
++        "${lemmyNodeName}" = {
++          services.lemmy = {
++            enable = true;
++            ui.port = uiPort;
++            database.createLocally = true;
++            settings = {
++              hostname = "http://${lemmyNodeName}";
++              port = backendPort;
++              # Without setup, the /feeds/* and /nodeinfo/* API endpoints won't return 200
++              setup = {
++                admin_username = "mightyiam";
++                site_name = "Lemmy FTW";
++                admin_email = "mightyiam@example.com";
++              };
++            };
++            adminPasswordFile = /etc/lemmy-admin-password.txt;
++            ${webserver}.enable = true;
++          };
++
++          environment.etc."lemmy-admin-password.txt".text = "ThisIsWhatIUseEverywhereTryIt";
++
++          networking.firewall.allowedTCPPorts = [ 80 ];
+ 
+-      networking.firewall.allowedTCPPorts = [ 80 ];
++          # pict-rs seems to need more than 1025114112 bytes
++          virtualisation.memorySize = 2000;
++        };
++      };
+ 
+-      # pict-rs seems to need more than 1025114112 bytes
+-      virtualisation.memorySize = 2000;
++      testScript = ''
++        server = ${lemmyNodeName}
++
++        with subtest("the merged config is secure"):
++            server.wait_for_unit("lemmy.service")
++            config_permissions = server.succeed("stat --format %A /run/lemmy/config.hjson").rstrip()
++            assert config_permissions == "-rw-------", f"merged config permissions {config_permissions} are insecure"
++            directory_permissions = server.succeed("stat --format %A /run/lemmy").rstrip()
++            assert directory_permissions[5] == directory_permissions[8] == "-", "merged config can be replaced"
++
++        with subtest("the backend starts and responds"):
++            server.wait_for_open_port(${toString backendPort})
++            # wait until succeeds, it just needs few seconds for migrations, but lets give it 50s max
++            server.wait_until_succeeds("curl --fail localhost:${toString backendPort}/api/v3/site", 50)
++
++        with subtest("the UI starts and responds"):
++            server.wait_for_unit("lemmy-ui.service")
++            server.wait_for_open_port(${toString uiPort})
++            server.succeed("curl --fail localhost:${toString uiPort}")
++
++        with subtest("Lemmy-UI responds through the ${webserver} reverse proxy"):
++            server.systemctl("start network-online.target")
++            server.wait_for_unit("network-online.target")
++            server.wait_for_unit("${webserver}.service")
++            server.wait_for_open_port(80)
++            body = server.execute("curl --fail --location ${lemmyNodeName}")[1]
++            assert "Lemmy" in body, f"String Lemmy not found in response for ${lemmyNodeName}: \n{body}"
++
++        with subtest("the server is exposed externally"):
++            client.systemctl("start network-online.target")
++            client.wait_for_unit("network-online.target")
++            client.succeed("curl -v --fail ${lemmyNodeName}")
++
++        with subtest("${webserver} correctly routes backend requests"):
++            # Make sure we are not hitting frontend
++            server.execute("systemctl stop lemmy-ui.service")
++
++            def assert_http_code(url, expected_http_code, extra_curl_args=""):
++                _, http_code = server.execute(f'curl --location --silent -o /dev/null {extra_curl_args} --fail --write-out "%{{http_code}}" {url}')
++                assert http_code == str(expected_http_code), f"expected http code {expected_http_code}, got {http_code}"
++
++            # ${webserver} responds with HTTP code 502 if it cannot handle the requested path
++            assert_http_code("${lemmyNodeName}/obviously-wrong-path/", 502)
++
++            assert_http_code("${lemmyNodeName}/static/js/client.js", 200)
++            assert_http_code("${lemmyNodeName}/api/v3/site", 200)
++
++            # A 404 confirms that the request goes to the backend
++            # No path can return 200 until after we upload an image to pict-rs
++            assert_http_code("${lemmyNodeName}/pictrs/", 404)
++
++            assert_http_code("${lemmyNodeName}/feeds/all.xml", 200)
++            assert_http_code("${lemmyNodeName}/nodeinfo/2.0.json", 200)
++
++            assert_http_code("${lemmyNodeName}/some-other-made-up-path/", 404, "-X POST")
++            assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/activity+json'")
++            assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"'")
++      '';
+     };
+-  };
+-
+-  testScript = ''
+-    server = ${lemmyNodeName}
+-
+-    with subtest("the merged config is secure"):
+-        server.wait_for_unit("lemmy.service")
+-        config_permissions = server.succeed("stat --format %A /run/lemmy/config.hjson").rstrip()
+-        assert config_permissions == "-rw-------", f"merged config permissions {config_permissions} are insecure"
+-        directory_permissions = server.succeed("stat --format %A /run/lemmy").rstrip()
+-        assert directory_permissions[5] == directory_permissions[8] == "-", "merged config can be replaced"
+-
+-    with subtest("the backend starts and responds"):
+-        server.wait_for_open_port(${toString backendPort})
+-        # wait until succeeds, it just needs few seconds for migrations, but lets give it 50s max
+-        server.wait_until_succeeds("curl --fail localhost:${toString backendPort}/api/v3/site", 50)
+-
+-    with subtest("the UI starts and responds"):
+-        server.wait_for_unit("lemmy-ui.service")
+-        server.wait_for_open_port(${toString uiPort})
+-        server.succeed("curl --fail localhost:${toString uiPort}")
+-
+-    with subtest("Lemmy-UI responds through the caddy reverse proxy"):
+-        server.systemctl("start network-online.target")
+-        server.wait_for_unit("network-online.target")
+-        server.wait_for_unit("caddy.service")
+-        server.wait_for_open_port(80)
+-        body = server.execute("curl --fail --location ${lemmyNodeName}")[1]
+-        assert "Lemmy" in body, f"String Lemmy not found in response for ${lemmyNodeName}: \n{body}"
+-
+-    with subtest("the server is exposed externally"):
+-        client.systemctl("start network-online.target")
+-        client.wait_for_unit("network-online.target")
+-        client.succeed("curl -v --fail ${lemmyNodeName}")
+-
+-    with subtest("caddy correctly routes backend requests"):
+-        # Make sure we are not hitting frontend
+-        server.execute("systemctl stop lemmy-ui.service")
+-
+-        def assert_http_code(url, expected_http_code, extra_curl_args=""):
+-            _, http_code = server.execute(f'curl --location --silent -o /dev/null {extra_curl_args} --fail --write-out "%{{http_code}}" {url}')
+-            assert http_code == str(expected_http_code), f"expected http code {expected_http_code}, got {http_code}"
+-
+-        # Caddy responds with HTTP code 502 if it cannot handle the requested path
+-        assert_http_code("${lemmyNodeName}/obviously-wrong-path/", 502)
+-
+-        assert_http_code("${lemmyNodeName}/static/js/client.js", 200)
+-        assert_http_code("${lemmyNodeName}/api/v3/site", 200)
+-
+-        # A 404 confirms that the request goes to the backend
+-        # No path can return 200 until after we upload an image to pict-rs
+-        assert_http_code("${lemmyNodeName}/pictrs/", 404)
+-
+-        assert_http_code("${lemmyNodeName}/feeds/all.xml", 200)
+-        assert_http_code("${lemmyNodeName}/nodeinfo/2.0.json", 200)
+-
+-        assert_http_code("${lemmyNodeName}/some-other-made-up-path/", 404, "-X POST")
+-        assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/activity+json'")
+-        assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"'")
+-  '';
++in
++{
++  caddy = mkTest "caddy";
++  nginx = mkTest "nginx";
+ }
+
+From 3f7e9680bf3eefed9af62a7eaab86414fe6658c1 Mon Sep 17 00:00:00 2001
+From: Colin <colin@uninsane.org>
+Date: Thu, 24 Dec 2026 17:31:02 +0000
+Subject: [PATCH 2/2] nixos/lemmy: fix nginx/gixy config errors
+
+nginx.conf is linted more aggressively after
+<https://github.com/NixOS/nixpkgs/pull/471466> and largely doesn't
+permit `if` inside of `location { ... }` blocks.
+
+so: populate `$lemmy_proxypass` inside the outer `server { ... }` block
+instead (`virtualHosts.*.extraConfig` in nixpkgs).
+
+additionally, nixosTests.lemmy is modified slightly so as to support
+both caddy and nginx. previously, the test stopped the UI and then
+did `assert_http_code("${lemmyNodeName}/static/js/client.js", 200)`.
+that's a UI file: the only reason it's reachable after stopping the UI
+is because the caddy config special-cases `/static` to serve directly.
+nginx does not special-case `/static`, so i moved that test to before we
+stop the UI.
+---
+ nixos/modules/services/web-apps/lemmy.nix |  65 ++++----
+ nixos/tests/lemmy.nix                     | 194 +++++++++++-----------
+ 2 files changed, 134 insertions(+), 125 deletions(-)
+
+diff --git a/nixos/modules/services/web-apps/lemmy.nix b/nixos/modules/services/web-apps/lemmy.nix
+index accfe8a892bcb60835a5a3ba77aec0d5e9839580..86ddb1022496e706d9b4306646b2f6ebf4d9bacc 100644
+--- a/nixos/modules/services/web-apps/lemmy.nix
++++ b/nixos/modules/services/web-apps/lemmy.nix
+@@ -246,42 +246,45 @@ in
+ 
+       services.nginx = lib.mkIf cfg.nginx.enable {
+         enable = lib.mkDefault true;
+-        virtualHosts."${cfg.settings.hostname}".locations =
++        virtualHosts."${cfg.settings.hostname}" =
+           let
+             ui = "http://127.0.0.1:${toString cfg.ui.port}";
+             backend = "http://127.0.0.1:${toString cfg.settings.port}";
+           in
+           {
+-            "~ ^/(api|pictrs|feeds|nodeinfo|.well-known)" = {
+-              # backend requests
+-              proxyPass = backend;
+-              proxyWebsockets = true;
+-              recommendedProxySettings = true;
+-            };
+-            "/" = {
+-              # mixed frontend and backend requests, based on the request headers
+-              extraConfig = ''
+-                set $proxpass "${ui}";
+-                if ($http_accept = "application/activity+json") {
+-                  set $proxpass "${backend}";
+-                }
+-                if ($http_accept = "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+-                  set $proxpass "${backend}";
+-                }
+-                if ($request_method = POST) {
+-                  set $proxpass "${backend}";
+-                }
+-
+-                # Cuts off the trailing slash on URLs to make them valid
+-                rewrite ^(.+)/+$ $1 permanent;
+-
+-                proxy_pass $proxpass;
+-                # Proxied `Host` header is required to validate ActivityPub HTTP signatures for incoming events.
+-                # The other headers are optional, for the sake of better log data.
+-                proxy_set_header X-Real-IP $remote_addr;
+-                proxy_set_header Host $host;
+-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+-              '';
++            # mixed frontend and backend requests, based on the request headers
++            extraConfig = ''
++              set $lemmy_proxypass "${ui}";
++              if ($http_accept = "application/activity+json") {
++                set $lemmy_proxypass "${backend}";
++              }
++              if ($http_accept = "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
++                set $lemmy_proxypass "${backend}";
++              }
++              if ($request_method = POST) {
++                set $lemmy_proxypass "${backend}";
++              }
++            '';
++            locations = {
++              "~ ^/(api|pictrs|feeds|nodeinfo|.well-known)" = {
++                # backend requests
++                proxyPass = backend;
++                proxyWebsockets = true;
++                recommendedProxySettings = true;
++              };
++              "/" = {
++                extraConfig = ''
++                  # Cuts off the trailing slash on URLs to make them valid
++                  rewrite ^(.+)/+$ $1 permanent;
++
++                  proxy_pass $lemmy_proxypass;
++                  # Proxied `Host` header is required to validate ActivityPub HTTP signatures for incoming events.
++                  # The other headers are optional, for the sake of better log data.
++                  proxy_set_header X-Real-IP $remote_addr;
++                  proxy_set_header Host $host;
++                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
++                '';
++              };
+             };
+           };
+       };
+diff --git a/nixos/tests/lemmy.nix b/nixos/tests/lemmy.nix
+index f5512b423496e05fd481523483f138b2bb07c30a..8d6d0972e3a412451cd22c3dc78e88382c59336a 100644
+--- a/nixos/tests/lemmy.nix
++++ b/nixos/tests/lemmy.nix
+@@ -6,106 +6,112 @@ let
+ 
+   mkTest =
+     webserver:
+-    runTest {
+-      name = "lemmy-${webserver}";
+-      meta = {
+-        maintainers = with lib.maintainers; [
+-          mightyiam
+-          lucasew
+-        ];
+-        teams = [ lib.teams.ngi ];
+-      };
+-
+-      nodes = {
+-        client = { };
+-
+-        "${lemmyNodeName}" = {
+-          services.lemmy = {
+-            enable = true;
+-            ui.port = uiPort;
+-            database.createLocally = true;
+-            settings = {
+-              hostname = "http://${lemmyNodeName}";
+-              port = backendPort;
+-              # Without setup, the /feeds/* and /nodeinfo/* API endpoints won't return 200
+-              setup = {
+-                admin_username = "mightyiam";
+-                site_name = "Lemmy FTW";
+-                admin_email = "mightyiam@example.com";
++    runTest (
++      { config, ... }: {
++        name = "lemmy-${webserver}";
++        meta = {
++          maintainers = with lib.maintainers; [
++            mightyiam
++            lucasew
++          ];
++          teams = [ lib.teams.ngi ];
++        };
++
++        nodes = {
++          client = { };
++
++          "${lemmyNodeName}" = {
++            services.lemmy = {
++              enable = true;
++              ui.port = uiPort;
++              database.createLocally = true;
++              settings = {
++                hostname = "http://${lemmyNodeName}";
++                port = backendPort;
++                # Without setup, the /feeds/* and /nodeinfo/* API endpoints won't return 200
++                setup = {
++                  admin_username = "mightyiam";
++                  site_name = "Lemmy FTW";
++                  admin_email = "mightyiam@example.com";
++                };
+               };
++              adminPasswordFile = /etc/lemmy-admin-password.txt;
++              ${webserver}.enable = true;
+             };
+-            adminPasswordFile = /etc/lemmy-admin-password.txt;
+-            ${webserver}.enable = true;
+-          };
+ 
+-          environment.etc."lemmy-admin-password.txt".text = "ThisIsWhatIUseEverywhereTryIt";
++            environment.etc."lemmy-admin-password.txt".text = "ThisIsWhatIUseEverywhereTryIt";
+ 
+-          networking.firewall.allowedTCPPorts = [ 80 ];
++            networking.firewall.allowedTCPPorts = [ 80 ];
+ 
+-          # pict-rs seems to need more than 1025114112 bytes
+-          virtualisation.memorySize = 2000;
++            # pict-rs seems to need more than 1025114112 bytes
++            virtualisation.memorySize = 2000;
++          };
+         };
+-      };
+-
+-      testScript = ''
+-        server = ${lemmyNodeName}
+-
+-        with subtest("the merged config is secure"):
+-            server.wait_for_unit("lemmy.service")
+-            config_permissions = server.succeed("stat --format %A /run/lemmy/config.hjson").rstrip()
+-            assert config_permissions == "-rw-------", f"merged config permissions {config_permissions} are insecure"
+-            directory_permissions = server.succeed("stat --format %A /run/lemmy").rstrip()
+-            assert directory_permissions[5] == directory_permissions[8] == "-", "merged config can be replaced"
+-
+-        with subtest("the backend starts and responds"):
+-            server.wait_for_open_port(${toString backendPort})
+-            # wait until succeeds, it just needs few seconds for migrations, but lets give it 50s max
+-            server.wait_until_succeeds("curl --fail localhost:${toString backendPort}/api/v3/site", 50)
+-
+-        with subtest("the UI starts and responds"):
+-            server.wait_for_unit("lemmy-ui.service")
+-            server.wait_for_open_port(${toString uiPort})
+-            server.succeed("curl --fail localhost:${toString uiPort}")
+-
+-        with subtest("Lemmy-UI responds through the ${webserver} reverse proxy"):
+-            server.systemctl("start network-online.target")
+-            server.wait_for_unit("network-online.target")
+-            server.wait_for_unit("${webserver}.service")
+-            server.wait_for_open_port(80)
+-            body = server.execute("curl --fail --location ${lemmyNodeName}")[1]
+-            assert "Lemmy" in body, f"String Lemmy not found in response for ${lemmyNodeName}: \n{body}"
+-
+-        with subtest("the server is exposed externally"):
+-            client.systemctl("start network-online.target")
+-            client.wait_for_unit("network-online.target")
+-            client.succeed("curl -v --fail ${lemmyNodeName}")
+-
+-        with subtest("${webserver} correctly routes backend requests"):
+-            # Make sure we are not hitting frontend
+-            server.execute("systemctl stop lemmy-ui.service")
+-
+-            def assert_http_code(url, expected_http_code, extra_curl_args=""):
+-                _, http_code = server.execute(f'curl --location --silent -o /dev/null {extra_curl_args} --fail --write-out "%{{http_code}}" {url}')
+-                assert http_code == str(expected_http_code), f"expected http code {expected_http_code}, got {http_code}"
+-
+-            # ${webserver} responds with HTTP code 502 if it cannot handle the requested path
+-            assert_http_code("${lemmyNodeName}/obviously-wrong-path/", 502)
+-
+-            assert_http_code("${lemmyNodeName}/static/js/client.js", 200)
+-            assert_http_code("${lemmyNodeName}/api/v3/site", 200)
+-
+-            # A 404 confirms that the request goes to the backend
+-            # No path can return 200 until after we upload an image to pict-rs
+-            assert_http_code("${lemmyNodeName}/pictrs/", 404)
+-
+-            assert_http_code("${lemmyNodeName}/feeds/all.xml", 200)
+-            assert_http_code("${lemmyNodeName}/nodeinfo/2.0.json", 200)
+-
+-            assert_http_code("${lemmyNodeName}/some-other-made-up-path/", 404, "-X POST")
+-            assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/activity+json'")
+-            assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"'")
+-      '';
+-    };
++
++        testScript = ''
++          server = ${lemmyNodeName}
++
++          with subtest("the merged config is secure"):
++              server.wait_for_unit("lemmy.service")
++              config_permissions = server.succeed("stat --format %A /run/lemmy/config.hjson").rstrip()
++              assert config_permissions == "-rw-------", f"merged config permissions {config_permissions} are insecure"
++              directory_permissions = server.succeed("stat --format %A /run/lemmy").rstrip()
++              assert directory_permissions[5] == directory_permissions[8] == "-", "merged config can be replaced"
++
++          with subtest("the backend starts and responds"):
++              server.wait_for_open_port(${toString backendPort})
++              # wait until succeeds, it just needs few seconds for migrations, but lets give it 50s max
++              server.wait_until_succeeds("curl --fail localhost:${toString backendPort}/api/v3/site", 50)
++
++          with subtest("the UI starts and responds"):
++              server.wait_for_unit("lemmy-ui.service")
++              server.wait_for_open_port(${toString uiPort})
++              server.succeed("curl --fail localhost:${toString uiPort}")
++
++          with subtest("Lemmy-UI responds through the ${webserver} reverse proxy"):
++              server.systemctl("start network-online.target")
++              server.wait_for_unit("network-online.target")
++              server.wait_for_unit("${webserver}.service")
++              server.wait_for_open_port(80)
++              body = server.execute("curl --fail --location ${lemmyNodeName}")[1]
++              assert "Lemmy" in body, f"String Lemmy not found in response for ${lemmyNodeName}: \n{body}"
++
++          with subtest("the server is exposed externally"):
++              client.systemctl("start network-online.target")
++              client.wait_for_unit("network-online.target")
++              client.succeed("curl -v --fail ${lemmyNodeName}")
++
++          def assert_http_code(url, expected_http_code, extra_curl_args=""):
++              _, http_code = server.execute(f'curl --location --silent -o /dev/null {extra_curl_args} --fail --write-out "%{{http_code}}" {url}')
++              assert http_code == str(expected_http_code), f"expected http code {expected_http_code}, got {http_code}"
++
++          with subtest("${webserver} correctly routes ui requests"):
++              assert_http_code("${lemmyNodeName}/static/${
++                config.nodes.${lemmyNodeName}.services.lemmy.ui.package.version
++              }/js/client.js", 200)
++
++          with subtest("${webserver} correctly routes backend requests"):
++              # Make sure we are not hitting frontend
++              server.execute("systemctl stop lemmy-ui.service")
++
++              # ${webserver} responds with HTTP code 502 if it cannot handle the requested path
++              assert_http_code("${lemmyNodeName}/obviously-wrong-path/", 502)
++
++              assert_http_code("${lemmyNodeName}/api/v3/site", 200)
++
++              # A 404 confirms that the request goes to the backend
++              # No path can return 200 until after we upload an image to pict-rs
++              assert_http_code("${lemmyNodeName}/pictrs/", 404)
++
++              assert_http_code("${lemmyNodeName}/feeds/all.xml", 200)
++              assert_http_code("${lemmyNodeName}/nodeinfo/2.0.json", 200)
++
++              assert_http_code("${lemmyNodeName}/some-other-made-up-path/", 404, "-X POST")
++              assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/activity+json'")
++              assert_http_code("${lemmyNodeName}/some-other-path", 404, "-H 'Accept: application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"'")
++        '';
++      }
++    );
+ in
+ {
+   caddy = mkTest "caddy";

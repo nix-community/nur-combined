@@ -1,5 +1,4 @@
 {
-  inetutils,
   miniupnpc,
   sane-ssdp,
   static-nix-shell,
@@ -9,7 +8,6 @@ static-nix-shell.mkPython3 {
   srcRoot = ./.;
   packages = {
     inherit
-      inetutils
       miniupnpc
       sane-ssdp
       ;

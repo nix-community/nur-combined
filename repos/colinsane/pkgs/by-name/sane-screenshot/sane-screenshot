@@ -1,5 +1,10 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.grim ps.jq ps.libnotify ps.slurp ps.swappy ps.sway ps.util-linux ps.wl-clipboard-rs ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.grim ps.jq ps.kill ps.libnotify ps.printf ps.slurp ps.swappy ps.sway ps.wl-clipboard-rs ]'
+
+# use the external kill, as the shell builtin doesn't support `--timeout`, etc
+enable -n kill
+# use the external printf, as the shell builtin behaves differently for `%q`
+enable -n printf
 
 # loosely inspired by reddit user u/dragobich
 # - <https://www.reddit.com/r/hyprland/comments/12tal0f/comment/jh8j4sy/>
@@ -121,11 +126,10 @@ handleAction() {
 
 delayedCancel() {
   # kill the given pid after the given timeout in seconds.
-  # if the pid exits, then this function returns early.
+  # N.B. `--signal 0` tells `kill` to *not* send any initial signal (instead, wait 1000 * $2, then send SIGTERM)
   local pid="$1"
-  waitpid --timeout="$2" "$pid" ||
-    kill "$pid" ||
-    true
+  local timeout_ms="$((1000 * $2))"
+  kill --signal 0 --timeout "$timeout_ms" TERM "$pid" || true
 }
 
 name="$(date "+$DATEFMT").png"
