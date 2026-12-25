@@ -120,6 +120,12 @@ in
     # plain source tree, and some build hooks shell out to git.
     env.SETUPTOOLS_SCM_PRETEND_VERSION = attrs.version;
 
+    # The derivations are deliberately named kalico-plugin-*, which does not
+    # match the upstream distribution name (e.g. kalico-plugin-cartographer
+    # ships metadata for cartographer3d-plugin), so pythonMetadataCheckPhase
+    # cannot find them by pname.
+    dontCheckPythonMetadata = true;
+
     doCheck = false;
 
     meta = {
