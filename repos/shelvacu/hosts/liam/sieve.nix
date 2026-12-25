@@ -1000,16 +1000,6 @@ let
   pigeonhole_pkg = config.services.dovecot2.package.dovecot_pigeonhole;
 in
 {
-  imports = [
-    # Allow running a sieve filter when a message gets moved to another folder in imap
-    # see https://doc.dovecot.org/2.3/configuration_manual/sieve/plugins/imapsieve/
-    {
-      services.dovecot2.settings = {
-        plugin.sieve_plugins = [ "sieve_imapsieve" ];
-        "protocol imap".mail_plugins = "$mail_plugins imap_sieve";
-      };
-    }
-  ];
   options.vacu.checkSieve = lib.mkOption {
     readOnly = true;
     default = pkgs.writers.writeBashBin "check-liam-sieve" ''
@@ -1024,7 +1014,7 @@ in
         "some-rando@example.com"
         "-a"
         "shelvacu@liam.dis8.net"
-        config.services.dovecot2.sieve.scripts.before
+        config.vacu.liam-sieve-script
         "/dev/null"
       ]}
     '';
@@ -1038,26 +1028,26 @@ in
   config = {
     vacu.packages = [ pigeonhole_pkg ];
     vacu.expose.vacu-liam-sieve = config.vacu.liam-sieve-script;
-    services.dovecot2.sieve = {
-      extensions = [
-        "fileinto"
-        "mailbox"
-        "editheader"
-        "vnd.dovecot.debug"
-      ];
-      scripts.before = config.vacu.liam-sieve-script;
+    services.dovecot2.settings = {
+      sieve_plugins.sieve_imapsieve = true;
+      "protocol imap".mail_plugins.imap_sieve = true;
+      sieve_extensions = {
+        fileinto = true;
+        mailbox = true;
+        editheader = true;
+        "vnd.dovecot.debug" = true;
+      };
+      "protocol lmtp"."sieve_script before" = {
+        type = "before";
+        path = config.vacu.liam-sieve-script;
+      };
+      # Run the filter when a message gets moved to another folder in imap
+      "mailbox *"."sieve_script imapsieve-before" = {
+        type = "before";
+        cause = "APPEND COPY FLAG";
+        path = config.vacu.liam-sieve-script;
+      };
     };
-    services.dovecot2.imapsieve.mailbox = [
-      {
-        name = "*";
-        causes = [
-          "APPEND"
-          "COPY"
-          "FLAG"
-        ];
-        before = config.vacu.liam-sieve-script;
-      }
-    ];
     # services.dovecot2.mailboxes."magic-refilter".auto = "create";
   };
 }

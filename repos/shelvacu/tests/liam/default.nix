@@ -173,6 +173,7 @@ in
     imports = [
       /${vacuRoot}/common
       /${vacuRoot}/hosts/liam
+      ./dovecot23.nix
     ];
     vacu.underTest = true;
     vacu.sops.secretsPath = "${sopsTestSecretsFolder}";
@@ -180,7 +181,7 @@ in
       shelvacuAlt = "[badhost.blarg]:587";
       allDomains = "[${relayDomain}]:587";
     };
-    system.activationScripts.sopsHack.text = "ln -s ${testAgeSecretFile} /run/secretKey";
+    system.activationScripts.sopsHack.text = "ln -sfn ${testAgeSecretFile} /run/secretKey";
     system.activationScripts.setupSecrets.deps = [ "sopsHack" ];
     # systemd.services."acme-order-renew-liam.dis8.net".enable = lib.mkForce false;
     sops.age.keyFile = "/run/secretKey";

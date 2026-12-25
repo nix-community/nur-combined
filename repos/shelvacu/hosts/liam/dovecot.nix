@@ -19,20 +19,38 @@
   vacu.acmeCertDependencies."liam.dis8.net" = [ "dovecot.service" ];
   services.dovecot2 = {
     enable = true;
-    package = pkgs.dovecot_2_3;
+    package = pkgs.dovecot;
     enablePAM = false;
     createMailUser = true;
     settings = {
-      ssl_key = "<" + config.security.acme.certs."liam.dis8.net".directory + "/key.pem";
-      ssl_cert = "<" + config.security.acme.certs."liam.dis8.net".directory + "/full.pem";
-      protocols = "imap lmtp sieve";
-      mail_location = "mdbox:~/mail";
+      dovecot_config_version = "2.4.0";
+      dovecot_storage_version = "2.3.0";
+      ssl = "required";
+      ssl_server_key_file = config.security.acme.certs."liam.dis8.net".directory + "/key.pem";
+      ssl_server_cert_file = config.security.acme.certs."liam.dis8.net".directory + "/full.pem";
+      ssl_min_protocol = "TLSv1.2";
+      ssl_cipher_list = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-CHACHA20-POLY1305";
+      ssl_server_prefer_ciphers = "client";
+      auth_allow_cleartext = false;
+      protocols = {
+        imap = true;
+        lmtp = true;
+        sieve = true;
+      };
+      mail_driver = "mdbox";
+      mail_path = "~/mail";
       mail_uid = "vmail";
       mail_gid = "vmail";
-      mail_home = "/var/lib/mail/%n";
+      mail_home = "/var/lib/mail/%{user | username}";
       mail_max_userip_connections = 100;
       # mail_debug = true;
-      mail_plugins = "$mail_plugins notify mail_log";
+      mail_plugins = {
+        notify = true;
+        mail_log = true;
+      };
+      mail_log_events = "delete undelete expunge save copy mailbox_create mailbox_delete mailbox_rename flag_change";
+      mail_log_fields = "uid box msgid size from";
+      auth_username_format = "%{user | username | lower}";
       service = [
         {
           _section.name = "auth";
@@ -79,46 +97,25 @@
 
       "protocol lmtp" = {
         postmaster_address = "postmaster@shelvacu.com";
-        mail_plugins = "$mail_plugins sieve";
+        mail_plugins.sieve = true;
       };
 
-      "protocol imaps" = {
-        disable_plaintext_auth = true;
-        ssl = "required";
-        ssl_min_protocol = "TLSv1.2";
-        ssl_cipher_list = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-CHACHA20-POLY1305";
-        ssl_prefer_server_ciphers = false;
+      "userdb passwd-file" = {
+        passwd_file_path = config.sops.secrets."dovecot-passwd".path;
+        fields = {
+          uid = config.services.dovecot2.settings.mail_uid;
+          gid = config.services.dovecot2.settings.mail_gid;
+        };
       };
 
-      "protocol imap" = {
-        disable_plaintext_auth = true;
-        ssl = "required";
-        ssl_min_protocol = "TLSv1.2";
-        ssl_cipher_list = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-CHACHA20-POLY1305";
-        ssl_prefer_server_ciphers = false;
+      "passdb passwd-file" = {
+        passwd_file_path = config.sops.secrets."dovecot-passwd".path;
       };
 
-      userdb = {
-        driver = "passwd-file";
-        args = "username_format=%n ${config.sops.secrets."dovecot-passwd".path}";
-        override_fields = "uid=${config.services.dovecot2.settings.mail_uid} gid=${config.services.dovecot2.settings.mail_gid} user=%n";
-      };
-
-      passdb = {
-        driver = "passwd-file";
-        args = "username_format=%n ${config.sops.secrets."dovecot-passwd".path}";
-        override_fields = "user=%n";
-      };
-
-      namespace = {
+      "namespace inbox" = {
         separator = ".";
         inbox = true;
         "mailbox MagicRefilter".auto = "create";
-      };
-
-      plugin = {
-        mail_log_events = "delete undelete expunge save copy mailbox_create mailbox_delete mailbox_rename flag_change";
-        mail_log_fields = "uid box msgid size from";
       };
     };
   };

@@ -30,6 +30,24 @@ checker.succeed("wget http://liam.dis8.net/.well-known/acme-challenge/test")
 
 liam.wait_for_unit("postfix.service")
 liam.wait_for_unit("dovecot.service")
+# only imaps
+liam.succeed("timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/993'")
+liam.fail("timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/143'")
+
+
+def switch_to(system: str):
+    # acme-order-renew can't reach a CA in the test, so its restart fails (exit 4)
+    status, out = liam.execute(f"{system}/bin/switch-to-configuration test")
+    assert status in (0, 4), out
+    liam.fail("systemctl --failed --plain --no-legend | grep -v '^acme-order-renew-'")
+
+
+# start on 2.3 so there's old mail for the upgrade check below
+switch_to("/run/current-system/specialisation/dovecot23")
+liam.wait_for_unit("dovecot.service")
+liam.succeed(
+    "readlink /proc/$(systemctl show -p MainPID --value dovecot.service)/exe | grep dovecot-2.3"
+)
 liam.succeed("doveadm mailbox create -u shelvacu testFolder")
 relay.wait_for_unit("mailpit.service")
 
@@ -275,6 +293,24 @@ class Defaults:
         )
 
 
+# mail stored by 2.3 is still there after switching to 2.4
+d = Defaults(
+    smtp={"mailfrom": "whoeve2@example.com", "rcptto": "sieve2est@shelvacu.com"},
+    username="shelvacu",
+)
+old_b = d.make_tester().smtp_accepted()
+old_moved = d.make_tester().smtp_accepted().imap_move_to("testFolder")
+old_julie = d.make_tester(username="julie").smtp_accepted(rcptto="julie@shelvacu.com")
+switch_to("/run/booted-system")
+liam.wait_for_unit("dovecot.service")
+liam.succeed(
+    "readlink /proc/$(systemctl show -p MainPID --value dovecot.service)/exe | grep dovecot-2.4"
+)
+upgraded_at = liam.succeed("date +%s").strip()
+old_b.imap_found_in("B").imap_move_to("MagicRefilter").imap_found_in("B")
+old_moved.imap_found_in("testFolder")
+old_julie.imap_found_in("INBOX")
+
 # The order of these shouldn't matter, other than what fails first. Whatever is at the top is probably whatever I was working on most recently.
 
 d = Defaults(
@@ -298,6 +334,17 @@ d.make_tester().smtp_accepted().imap_move_to("testFolder").imap_found_in("testFo
 d.make_tester().smtp_accepted().imap_move_to("INBOX").imap_found_in("INBOX")
 # test the sieve script is working
 d.make_tester().smtp_accepted().imap_found_in("B")
+# login with the full address
+d.make_tester(
+    imap={"username": "shelvacu@shelvacu.com", "password": "shelvacu"}
+).smtp_accepted().imap_found_in("B")
+# mail_log is loaded alongside the per-protocol plugins
+liam.succeed(
+    f"journalctl -u dovecot.service -o cat --since @{upgraded_at} | grep -E '^imap\\(shelvacu\\).*copy from B: box=testFolder'"
+)
+liam.succeed(
+    f"journalctl -u dovecot.service -o cat --since @{upgraded_at} | grep -E '^lmtp\\(shelvacu\\).*save.*box=B'"
+)
 # refilter doesnt activate on julie's
 d.make_tester(username="julie").smtp_accepted(rcptto="julie@shelvacu.com").imap_move_to(
     "MagicRefilter"
@@ -377,3 +424,10 @@ liam.fail("journalctl -u dnsbl-milter -o cat | grep -q 'failed'")
 
 # now that there's a bunch of mail and logs and stuff, we can still run a borg backup, right?
 liam.succeed("systemctl start auto-borg.service")
+# rotated journals are in the backup, the active ones aren't
+borg = f"sudo -u fm2382 env BORG_PASSPHRASE={shlex.quote(DATA['testBorgKey'])} {DATA['borgExe']}"
+repo = "/home/fm2382/borg-repos/liam-backup"
+latest = rsyncnet.succeed(f"{borg} list --short --last 1 {repo}").strip()
+archive_files = rsyncnet.succeed(f"{borg} list --short {repo}::{latest}").splitlines()
+assert any("/system@" in f for f in archive_files), archive_files
+assert not any(f.endswith("/system.journal") for f in archive_files), archive_files

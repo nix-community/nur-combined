@@ -87,6 +87,12 @@ in
       type = types.listOf types.path;
       default = [ ];
     };
+    rotateJournal = mkOption {
+      type = types.bool;
+      default = lib.any (p: lib.hasPrefix "${p}/" "/var/log/journal/") cfg.paths;
+      defaultText = "whether paths includes /var/log/journal";
+      description = "Rotate the journal before backing up, and skip the active journal files, so borg only reads immutable archives.";
+    };
     keyName = mkOption { type = types.str; };
     keyPath = mkOption {
       type = types.path;
@@ -140,6 +146,7 @@ in
           --show-version
           --stats
           --atime
+          ${lib.optionalString cfg.rotateJournal "--exclude 're:^var/log/journal/[^/]+/[^@/]+\\.journal$'"}
           "::$archive_name"
           ${lib.escapeShellArgs cfg.paths}
         )
@@ -147,6 +154,7 @@ in
       '';
       serviceConfig = commonServiceConfig // {
         ReadOnlyPaths = lib.mkDefault (cfg.paths ++ [ cfg.keyPath ]);
+        ExecStartPre = lib.mkIf cfg.rotateJournal "+${config.systemd.package}/bin/journalctl --rotate";
       };
     };
     systemd.timers.auto-borg = {
