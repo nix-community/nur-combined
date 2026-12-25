@@ -13,11 +13,11 @@
 
 ## Try it without installing
 
-Flakes must be enabled in your Nix configuration.
+Flakes must be enabled in your Nix configuration. `jq` comes from Nix too, so there is nothing to install first.
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/qrcode-ai-com/qrcode-barcode-scanner-rust/main/docs/assets/scenes/market.jpg
-nix run github:qrcode-ai-com/nix-packages -- --budget-ms 0 market.jpg | jq -ac '.detections[] | [.symbology, .content.text]'
+nix run github:qrcode-ai-com/nix-packages -- --budget-ms 0 market.jpg | nix run nixpkgs#jq -- -ac '.detections[] | [.symbology, .content.text]'
 ```
 
 <p align="center">
@@ -37,7 +37,7 @@ nix run github:qrcode-ai-com/nix-packages -- --budget-ms 0 market.jpg | jq -ac '
 ["code128","48120612"]
 ```
 
-The first run compiles the program once, so it takes a while; the next runs start at once. The photo stays on your computer.
+The first run compiles the program once, in about three minutes on 16 cores; the next runs start at once. The photo stays on your computer.
 
 ## Install it
 
