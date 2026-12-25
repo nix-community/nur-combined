@@ -9,13 +9,13 @@ let
   pname = "pi-furry-partner-hd";
   # Tracks the upstream release tag. Note that the HD edition carries its own
   # manifest version (`editions/hd/package.json`, currently 2.5.1-preview.8) and
-  # is released from `hd-v2.5.1-preview.*` tags; `v2.5.6` is the repository
+  # is released from `hd-v2.5.1-preview.*` tags; `v2.5.7` is the repository
   # release the HD edition currently builds from.
-  version = "2.5.6";
-  rev = "b9058a9c00267e36eef8528a3654314bdf6cd613";
+  version = "2.5.7";
+  rev = "f9dc3cd990cfe5e76b8b1423558eb2b9044d8f8f";
 
-  # Pinned to a commit on top of the v2.5.6 release tag. Bump this deliberately
-  # instead of following the branch, so a rebuild always describes the same tree.
+  # Pinned to the v2.5.7 release tag commit. Bump this deliberately instead of
+  # following the branch, so a rebuild always describes the same tree.
   #
   # Upstream filters this tree down to `editions/hd` with `cleanSourceWith`,
   # because there `src` is the flake's own `self`. That does not carry over:
@@ -27,7 +27,7 @@ let
     owner = "KouzakiUmi";
     repo = "pi-furry-partner";
     inherit rev;
-    hash = "sha256-yDyMlkWRzLEfWwzTj0eIF7AL2JLUd3qAYXT/MuAG6aI=";
+    hash = "sha256-8XSW3M6U+1mJ2qKzACaFqkyPva1W5lnN7IC56yFagZA=";
   };
 
   node = pkgs.nodejs_24;
@@ -37,7 +37,7 @@ let
     pythonPackages.pillow
   ]);
 
-  # The HD build runs its suite against four pinned Pi runtimes. They are pure
+  # The HD build runs its suite against five pinned Pi runtimes. They are pure
   # npm dependency closures, so pin the dependency hashes exactly like upstream
   # does rather than installing anything at build time. Copying the runtime
   # directories in a derivation (instead of `builtins.path`) keeps evaluation
@@ -63,19 +63,19 @@ let
   piTestRuntime12 = mkPiTestRuntime {
     runtimeName = "pi-1.2";
     version = "1.2.0";
-    npmDepsHash = "sha256-ekvuj0ET7Ppze0NYOXHiMlJBRAz03DhdZ0h2nnYk7dA=";
+    npmDepsHash = "sha256-1LI0u9alYerPEmtB6pishRAW+c+67BZryR5Jx7ib3ns=";
   };
 
   piTestRuntime13 = mkPiTestRuntime {
     runtimeName = "pi-1.3";
     version = "1.3.0";
-    npmDepsHash = "sha256-4Ji/yjhDhOAU+tZKQ5EF+DkczowJgzxWlnwzF5la4gU=";
+    npmDepsHash = "sha256-k3s+pWxacIxLWuWcGPYVcUThjksqnx8mpMCngPazrd4=";
   };
 
   piTestRuntime14 = mkPiTestRuntime {
     runtimeName = "pi-1.4";
     version = "1.4.0";
-    npmDepsHash = "sha256-KkB5B+ZbsOn1ZXVjZ1hbrVRX4qKEpV5jPqsZL3aV9Cw=";
+    npmDepsHash = "sha256-SQv7BZ4HiqgTtX4QDdRDYdGYRIVTjd0ljJmOaVtKT9w=";
   };
 
   piTestRuntime15 = mkPiTestRuntime {
@@ -83,10 +83,16 @@ let
     version = "1.5.0";
     npmDepsHash = "sha256-sdGC7Bpjual3rhCXZ6eeeV25PZ7N3dDaUyHGwRRyI/s=";
   };
+
+  piTestRuntime16 = mkPiTestRuntime {
+    runtimeName = "pi-1.6";
+    version = "1.6.1";
+    npmDepsHash = "sha256-8Nyj8Z9hgS6IQ551OThKyBDtQH1XdnLd9cg6T0ZGDU8=";
+  };
 in
 # Mirrors the upstream `pi-hd-extension` output. `out` is the unpacked Pi
 # extension tree; `bundle` is the release archive with its reports. Both come
-# from one verified build because either output must pass the same four-runtime
+# from one verified build because either output must pass the same five-runtime
 # suite, edition audit and packaging smoke test.
 pkgs.stdenvNoCC.mkDerivation {
   inherit pname version;
@@ -100,6 +106,7 @@ pkgs.stdenvNoCC.mkDerivation {
     piTestRuntime13
     piTestRuntime14
     piTestRuntime15
+    piTestRuntime16
   ];
   dontConfigure = true;
 
@@ -114,7 +121,8 @@ pkgs.stdenvNoCC.mkDerivation {
       --test-modules "${piTestRuntime12}/node_modules" \
       --test-modules "${piTestRuntime13}/node_modules" \
       --test-modules "${piTestRuntime14}/node_modules" \
-      --test-modules "${piTestRuntime15}/node_modules"
+      --test-modules "${piTestRuntime15}/node_modules" \
+      --test-modules "${piTestRuntime16}/node_modules"
     python tools/audit-edition-bundles.py
     python tools/write-edition-release.py
     runHook postBuild
@@ -126,6 +134,8 @@ pkgs.stdenvNoCC.mkDerivation {
     cp -R "$NIX_BUILD_TOP/$sourceRoot/editions/hd/dist/releases/." "$bundle/"
     python "$NIX_BUILD_TOP/$sourceRoot/editions/hd/tools/rebase-release-report-paths.py" \
       --directory "$bundle"
+    cp "$bundle/edition-audit.json" \
+      "$bundle/edition-audit-full-animation.json"
     cp -R "$NIX_BUILD_TOP/$sourceRoot/editions/hd/dist/verified/full-animation-pi/package/." \
       "$out/"
     test -f "$out/package.json"
