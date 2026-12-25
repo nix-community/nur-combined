@@ -24,10 +24,7 @@
         "packages"
         "nixosModules"
       ];
-      # `stdenvAdapters` is not a package: expose it through the overlay only.
-      packages = removeAttrs config.overlayAttrs [
-        "stdenvAdapters"
-      ];
+      packages = config.overlayAttrs;
     };
 
   flake = {

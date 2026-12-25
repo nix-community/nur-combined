@@ -4,15 +4,6 @@
 }:
 let
   fetchedSrc = pkgs.callPackage ../_sources/generated.nix { };
-  mkBaldUnwrapped = pkgs: pkgs.callPackage ./bald-unwrapped/package.nix { };
-  mkBald =
-    pkgs:
-    pkgs.callPackage ./bald/package.nix {
-      bald-unwrapped = mkBaldUnwrapped pkgs;
-      buildPackages = pkgs.buildPackages // {
-        bald-unwrapped = mkBaldUnwrapped pkgs.buildPackages;
-      };
-    };
   stableVersion = src: lib.removePrefix "v" src.version;
   unstableVersion = src: ver: "${toString ver}-unstable-${src.date}";
   modules = import ../modules/module-list.nix;
@@ -22,10 +13,6 @@ lib.makeScope pkgs.newScope (
   {
     # keep-sorted start block=yes newline_separated=yes
     avm = self.callPackage ./avm { };
-
-    bald = mkBald pkgs;
-
-    bald-unwrapped = mkBaldUnwrapped pkgs;
 
     daed = self.callPackage ./daed/package.nix { };
 
@@ -77,12 +64,7 @@ lib.makeScope pkgs.newScope (
       inherit (pkgs) nix-update-script;
     };
 
-    honk-core = self.callPackage ./honk-core/package.nix {
-      # honk-core needs Rust 1.100 (`Default for Once`)
-      # eBPF stays on the default platform to match the shared rust-src
-      rustPlatform = pkgs.rust_1_100.packages.stable.rustPlatform;
-      ebpfRustPlatform = pkgs.rustPlatform;
-    };
+    honk-core = self.callPackage ./honk-core/package.nix { };
 
     jj-lsp = self.callPackage ./jj-lsp rec {
       sources = fetchedSrc.jj-lsp;
@@ -224,13 +206,6 @@ lib.makeScope pkgs.newScope (
     zhuque = self.callPackage ./zhuque/package.nix { };
 
     # keep-sorted end
-
-    stdenvAdapters = pkgs.stdenvAdapters // {
-      useBaldLinker = import ./bald/use-bald-linker.nix {
-        inherit lib pkgs;
-        bald = mkBald pkgs.buildPackages;
-      };
-    };
   }
   // modules
 )

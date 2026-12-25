@@ -14,7 +14,7 @@
 }:
 let
   adapters = [
-    stdenvAdapters.useBaldLinker
+    stdenvAdapters.useMoldLinker
   ];
   customStdenv = lib.pipe clangStdenv adapters;
 in
