@@ -382,6 +382,7 @@ in
       maintenance-notice = ''
         { [[ ! -v DIRENV_USING_BWRAP ]] && ${getExe on-mains-power}; } || return 0
         local flag="$XDG_RUNTIME_DIR/maintenance-notice-ran"; [[ ! -e "$flag" ]] || return 0; touch "$flag"
+        find "$(systemd-path user-configuration)/systemd/user" '(' -type f -o -type l ! -lname '/nix/store/*' ')' | awk 'NR == 1 { print "Unexpected user systemd files:"; } { print "  - " $0; }'
         ${getExe audit-nix-roots}
         [[ ! -e '/run/motd.d/85-fwupd' ]] || cat '/run/motd.d/85-fwupd'
       '';
