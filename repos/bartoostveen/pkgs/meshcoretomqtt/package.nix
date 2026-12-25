@@ -8,7 +8,7 @@
 }:
 
 python3Packages.buildPythonApplication {
-  pname = "meshcoretomqtt";
+  pname = "mctomqtt";
   version = "0-unstable-2026-10-13";
 
   format = "other";
@@ -40,6 +40,8 @@ python3Packages.buildPythonApplication {
   pythonImportsCheck = [
     "mctomqtt"
   ];
+
+  dontCheckPythonMetadata = true;
 
   nativeInstallInputs = [
     makeWrapper

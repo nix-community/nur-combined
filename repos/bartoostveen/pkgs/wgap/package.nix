@@ -8,7 +8,7 @@
 }:
 
 python3Packages.buildPythonApplication {
-  pname = "wgap";
+  pname = "wgap_daemon";
   version = "0-unstable-2026-12-13";
 
   pyproject = true;
@@ -18,7 +18,8 @@ python3Packages.buildPythonApplication {
     owner = "koen";
     repo = "wg-lan-autodiscovery";
     rev = "15d642a8e3ea9425446e7f3d26ef9e7f619105e3";
-    hash = "sha256-TC+4PUV1O+jOMK5zkcK3VUIa8+GJ0eeJs9hEl/TFrKc=";
+    hash = "sha256-AGxguJwwb5348XN4XlLLlIPmKBJynzIdbjep64mf+Qg=";
+    leaveDotGit = true;
   };
 
   postPatch = ''

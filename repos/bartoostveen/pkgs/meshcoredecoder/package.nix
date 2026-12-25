@@ -26,6 +26,7 @@ pythonPackages.buildPythonApplication (finalAttrs: {
     cryptography
     pycryptodome
     wheel
+    pynacl
   ];
 
   optional-dependencies = with pythonPackages; {

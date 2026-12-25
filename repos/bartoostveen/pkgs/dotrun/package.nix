@@ -54,6 +54,7 @@ python3Packages.buildPythonApplication {
   pythonRelaxDeps = [
     "docker"
     "python-dotenv"
+    "python-slugify"
   ];
 
   pythonImportsCheck = [

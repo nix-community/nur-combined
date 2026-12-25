@@ -19,6 +19,8 @@ python3Packages.buildPythonApplication {
     hash = "sha256-dR36Um3HoKVLrYFgL4XhUT5GSWtuGlEV6xXxL04df5Q=";
   };
 
+  dontCheckPythonMetadata = true;
+
   nativeInstallInputs = [
     makeWrapper
   ];
