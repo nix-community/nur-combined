@@ -4,7 +4,7 @@
   stdenv,
 }:
 rec {
-  version = "evi10.0-preview-0-unstable-2026-12-15";
+  version = "evi10.0-release-unstable-2026-12-25";
 
   outputs = [
     "out"
@@ -15,8 +15,8 @@ rec {
     domain = "codeberg.org";
     owner = "evi-editor";
     repo = "evi";
-    rev = "7fdd92bdc75985f4f360fa5d39164f487835f101";
-    hash = "sha256-TNKN4dRIzI42bDoH5wANyGyxu5rMSpZA1ZgTC2fS3HI=";
+    rev = "f9aec0c8d7f6fd480fc3219267ed294d58ce7edb";
+    hash = "sha256-mKhPvP0abnJalueDRm2ElUqurMkDxNu0q2WiRDw8igo=";
   };
 
   enableParallelBuilding = true;

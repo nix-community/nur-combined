@@ -12,7 +12,7 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 
 | Name | Attr | Description |
 | --- | --- | --- |
-| [3beans-release-unstable-2026-12-18](https://github.com/Hydr8gon/3Beans) | \_3beans | A low-level 3DS emulator (maybe) |
+| [3beans-release-unstable-2026-12-22](https://github.com/Hydr8gon/3Beans) | \_3beans | A low-level 3DS emulator (maybe) |
 | [3dslink-0.6.3](https://github.com/devkitPro/3dslink) | \_3dslink | Send 3DSX files to the Homebrew Launcher on 3DS |
 | [3dstool-1.2.6](https://github.com/dnasdw/3dstool) | \_3dstool | An all-in-one tool for extracting/creating 3ds roms. |
 | [3dstools-1.3.1](https://github.com/devkitpro/3dstools) | \_3dstools | Tools for 3DS homebrew |
@@ -28,9 +28,9 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 | [cxitool-unstable-2019-04-10](https://github.com/devkitpro/3dstools) | cxitool | Convert 3dsx to CXI |
 | [darctool-1.2.0](https://github.com/dnasdw/darctool) | darctool | A tool for extracting/creating darc file. |
 | [darctool-yls8-0-unstable-2015-11-21](https://github.com/yellows8/darctool) | darctool-yls8 | Tool for extracting and building 3DS darc archive files. |
-| [DiscordWikiBot-0-unstable-2026-12-17](https://github.com/stjohann/DiscordWikiBot) | discordwikibot | Discord bot for Wikimedia projects and MediaWiki wiki sites |
-| [evi-evi10.0-preview-0-unstable-2026-12-15](https://codeberg.org/evi-editor/evi) | evi | EVi, a hard-fork of Vim v9.1.0 (Jan 2024) before AI was used in the project |
-| [evi-full-evi10.0-preview-0-unstable-2026-12-15](https://codeberg.org/evi-editor/evi) | evi-full | EVi, a hard-fork of Vim v9.1.0 (Jan 2024) before AI was used in the project |
+| [DiscordWikiBot-0-unstable-2026-12-24](https://github.com/stjohann/DiscordWikiBot) | discordwikibot | Discord bot for Wikimedia projects and MediaWiki wiki sites |
+| [evi-evi10.0-release-unstable-2026-12-25](https://codeberg.org/evi-editor/evi) | evi | EVi, a hard-fork of Vim v9.1.0 (Jan 2024) before AI was used in the project |
+| [evi-full-evi10.0-release-unstable-2026-12-25](https://codeberg.org/evi-editor/evi) | evi-full | EVi, a hard-fork of Vim v9.1.0 (Jan 2024) before AI was used in the project |
 | [ftpd-3.2.1](https://github.com/mtheall/ftpd) | ftpd | FTP Server for 3DS/Switch (and Linux) |
 | [gmodpatchtool-20260722](https://github.com/ticky/lnshot) | gmodpatchtool | Patches for Garry's Mod. Updates/Improves CEF and Fixes common launch/performance issues (esp. on Linux/Proton/macOS) |
 | [kame-editor-1.4.1-unstable-2025-06-04](https://beelzy.gitlab.io/kame-editor/) | kame-editor | GUI frontend for kame-tools; makes custom 3DS themes. |
@@ -42,16 +42,16 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 | [makerom-0.19.0](https://github.com/3DSGuy/Project_CTR) | makerom | make 3ds roms |
 | ~~[mediawiki-1.39.17](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_39~~ | ~~The collaborative editing software that runs Wikipedia~~ |
 | ~~[mediawiki-core-1.39.17](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_39\_core~~ | ~~The collaborative editing software that runs Wikipedia (without bundled extensions)~~ |
-| [mediawiki-1.43.14](https://www.mediawiki.org/) | mediawiki\_1\_43 | The collaborative editing software that runs Wikipedia |
-| [mediawiki-core-1.43.14](https://www.mediawiki.org/) | mediawiki\_1\_43\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
+| [mediawiki-1.43.15](https://www.mediawiki.org/) | mediawiki\_1\_43 | The collaborative editing software that runs Wikipedia |
+| [mediawiki-core-1.43.15](https://www.mediawiki.org/) | mediawiki\_1\_43\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
 | ~~[mediawiki-1.44.6](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_44~~ | ~~The collaborative editing software that runs Wikipedia~~ |
 | ~~[mediawiki-core-1.44.6](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_44\_core~~ | ~~The collaborative editing software that runs Wikipedia (without bundled extensions)~~ |
-| ~~[mediawiki-1.45.9](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_45~~ | ~~The collaborative editing software that runs Wikipedia~~ |
-| ~~[mediawiki-core-1.45.9](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_45\_core~~ | ~~The collaborative editing software that runs Wikipedia (without bundled extensions)~~ |
-| [mediawiki-1.46.5](https://www.mediawiki.org/) | mediawiki\_1\_46 | The collaborative editing software that runs Wikipedia |
-| [mediawiki-core-1.46.5](https://www.mediawiki.org/) | mediawiki\_1\_46\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
-| [mediawiki-1.47.1](https://www.mediawiki.org/) | mediawiki\_1\_47 | The collaborative editing software that runs Wikipedia |
-| [mediawiki-core-1.47.1](https://www.mediawiki.org/) | mediawiki\_1\_47\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
+| ~~[mediawiki-1.45.10](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_45~~ | ~~The collaborative editing software that runs Wikipedia~~ |
+| ~~[mediawiki-core-1.45.10](https://www.mediawiki.org/)~~ | ~~mediawiki\_1\_45\_core~~ | ~~The collaborative editing software that runs Wikipedia (without bundled extensions)~~ |
+| [mediawiki-1.46.6](https://www.mediawiki.org/) | mediawiki\_1\_46 | The collaborative editing software that runs Wikipedia |
+| [mediawiki-core-1.46.6](https://www.mediawiki.org/) | mediawiki\_1\_46\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
+| [mediawiki-1.47.2](https://www.mediawiki.org/) | mediawiki\_1\_47 | The collaborative editing software that runs Wikipedia |
+| [mediawiki-core-1.47.2](https://www.mediawiki.org/) | mediawiki\_1\_47\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
 | [mrpack-install-0.21.0-beta-unstable-2026-03-11](https://github.com/nothub/mrpack-install) | mrpack-install | Modrinth Modpack server deployment |
 | [noods-release-unstable-2026-08-09](https://github.com/Hydr8gon/NooDS) | noods | A (hopefully!) speedy DS emulator |
 | [notepad++-8.9.9.1](https://notepad-plus-plus.org) | notepad-plus-plus | Source code editor for Windows (Wine wrapper) |
@@ -81,11 +81,11 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 | [vacuumtube-2.1.1](https://github.com/shy1132/VacuumTube) | vacuumtube | YouTube Leanback on the desktop, with enhancements |
 | [vanilla-continuous-unstable-2026-12-10](https://github.com/vanilla-wiiu/vanilla) | vanilla | A software clone of the Wii U GamePad for Linux |
 | [wfs-tools-1.2.3-unstable-2025-03-19](https://github.com/koolkdev/wfs-tools) | wfs-tools | WFS (WiiU File System) Tools |
-| [wheelwizard-2.6.13](https://github.com/TeamWheelWizard/WheelWizard) | wheelwizard | Retro Rewind Launcher |
+| [wheelwizard-2.6.17](https://github.com/TeamWheelWizard/WheelWizard) | wheelwizard | Retro Rewind Launcher |
 | [wifiboot-host-unstable-2023-07-02](https://github.com/danny8376/wifiboot-host) | wifiboot-host | command line version uploader for https://problemkaputt.de/wifiboot.htm |
 | [winscp-6.7.1](https://winscp.net) | winscp | SFTP, FTP, WebDAV, S3 and SCP client for Windows (Wine wrapper) |
 | [xenonrecomp-0-unstable-2025-08-04](https://github.com/hedge-dev/XenonRecomp) | xenonrecomp | A tool for recompiling Xbox 360 games to native executables. |
-| [yt-dlp-2026.12.12-unstable-2026-12-18](https://github.com/yt-dlp/yt-dlp/) | yt-dlp-master | Feature-rich command-line audio/video downloader (master branch) |
+| [yt-dlp-2026.12.12-unstable-2026-12-22](https://github.com/yt-dlp/yt-dlp/) | yt-dlp-master | Feature-rich command-line audio/video downloader (master branch) |
 | [ytdl-nfo-0.3.0-unstable-2026-01-31](https://github.com/owdevel/ytdl-nfo) | ytdl-nfo | youtube-dl JSON metadata to Kodi-style NFO converter (fork with setuptools fix) |
 
 ## Overlay

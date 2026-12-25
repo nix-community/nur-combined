@@ -98,30 +98,30 @@ rec {
   kwin-move-window = callPackage ./pkgs/kwin-move-window/package.nix { };
 
   mediawiki_1_43 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.14";
-    hash = "sha256-W9JGKrOSzScNtUKC3U8t52ynHk5eXogwNF6jaFzXmOc=";
+    version = "1.43.15";
+    hash = "sha256-9P27v84s5wOoS8XYxPd2+WOwshpHKGH1V1poiv6AO/k=";
   };
   mediawiki_1_43_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.14";
-    hash = "sha256-3MvK2DCJuBdGtrjgjS8Owtu6kgoC6N4PNfB6i1x9CtY=";
+    version = "1.43.15";
+    hash = "sha256-cOr7IpV/U4zMnmDWajcdC83vCO4ky7zyy7XqQw64O1M=";
     core = true;
   };
   mediawiki_1_46 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.5";
-    hash = "sha256-F4kGH3k8loPOD1DOCKR9M0TIwQWRuFZEleUzWfRKWPA=";
+    version = "1.46.6";
+    hash = "sha256-nSDr575tjhQfq/8f7GOYX1efH6cc08EVQtz1WaQsVvU=";
   };
   mediawiki_1_46_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.5";
-    hash = "sha256-3s3EF9dOG6D3WL9D/25JAk0YTM44CDJ4Sxs1DD2FQp4=";
+    version = "1.46.6";
+    hash = "sha256-obfz7rnAK4hwR9xmqO/Zt4IHgXA/qkGP6ha6v9d/vEY=";
     core = true;
   };
   mediawiki_1_47 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.47.1";
-    hash = "sha256-cMXR+HfajaONdybhIJGKis73y7ls08MUzJ/16Y616m4=";
+    version = "1.47.2";
+    hash = "sha256-n9RAXmvYVhHb93xUhj1f4cQZgCWKQ27RdwsEyGL/ioc=";
   };
   mediawiki_1_47_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.47.1";
-    hash = "sha256-5UNsYO0MfIq+BtBhF6ygGapRCsiCbRuHCSvuvyUN12Q=";
+    version = "1.47.2";
+    hash = "sha256-LfVySWFI1eRPsO8G99oG2iEhQHiHA8PtCrP3HinOrkQ=";
     core = true;
   };
 
@@ -149,13 +149,13 @@ rec {
     core = true;
   };
   mediawiki_1_45 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.9";
-    hash = "sha256-9PtqR1ePHG5smVgoYIm4G/jqfvmNGjb5HoM4h5yiozg=";
+    version = "1.45.10";
+    hash = "sha256-/y4zSpRLnF9tm4fdyp8GgDVm16Ekd/FoAlT5INp90W4=";
     knownVulnerabilities = [ "MediaWiki 1.45 has been end-of-life since 2026-12." ];
   };
   mediawiki_1_45_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.9";
-    hash = "sha256-hr979+K7C1TKq9aSoDTi5SZxypX4jQsKkOUVhT6RWu0=";
+    version = "1.45.10";
+    hash = "sha256-7xahCo2NT7gb6sikDwVkwDHvsx2EAa/+s6sFbXzzp3s=";
     core = true;
     knownVulnerabilities = [ "MediaWiki 1.45 has been end-of-life since 2026-12." ];
   };
