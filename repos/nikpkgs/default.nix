@@ -11,8 +11,13 @@
   lib  ? pkgs.lib,
 }:
 let
+  # Helper functions
   myLib = import ./lib { inherit pkgs; };
   sources = myLib.nvfetcherLoader ./_sources/generated.nix;
+  pkgsAarch64 = if pkgs.stdenv.hostPlatform.system == "aarch64-linux" then pkgs else pkgs.pkgsCross.aarch64-multiplatform;
+
+  # Kernel
+  patchedKernel = pkgsAarch64.callPackage ./pkgs/linux-tvbox-sbc-patched { };
 in
 {
   # Alphabetical sorting
@@ -27,14 +32,7 @@ in
   plank-themes = pkgs.callPackage ./pkgs/plank-themes { };
   pw_wp_bluetooth_rpi_speaker = pkgs.callPackage ./pkgs/pw_wp_bluetooth_rpi_speaker { };
   qemu-3dfx = pkgs.callPackage ./pkgs/qemu-3dfx { };
-} // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") (
-  let
-    patchedKernel = pkgs.callPackage ./pkgs/linux-tvbox-sbc-patched { };
-  in
-  {
-    linux-tvbox-sbc-patched = patchedKernel;
-    linux-tvbox-sbc-patched-dev = patchedKernel.dev;
-    linux-tvbox-sbc-patched-modules = patchedKernel.modules;
-  }
-)
-
+  linux-tvbox-sbc-patched = patchedKernel;
+  linux-tvbox-sbc-patched-dev = patchedKernel.dev;
+  linux-tvbox-sbc-patched-modules = patchedKernel.modules;
+}

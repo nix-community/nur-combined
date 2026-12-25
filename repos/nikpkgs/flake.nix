@@ -38,7 +38,19 @@
         );
       });
 
-      legacyPackages = eachSystem (pkgs: import ./default.nix { inherit pkgs; });
+      legacyPackages = eachSystem (pkgs:
+        (import ./default.nix { inherit pkgs; })
+        // {
+          pkgsCross = {
+            aarch64-multiplatform = import ./default.nix {
+              pkgs = pkgs.pkgsCross.aarch64-multiplatform;
+            };
+            gnu64 = import ./default.nix {
+              pkgs = pkgs.pkgsCross.gnu64;
+            };
+          };
+        }
+      );
 
       packages = eachSystem (
         pkgs:
