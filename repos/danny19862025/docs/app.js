@@ -241,6 +241,10 @@ const DISTROS = {
     label: 'openSUSE Tumbleweed',
     deps: `sudo zypper refresh\nsudo zypper install gcc git curl ca-certificates pkgconf-pkg-config gtk4-devel sqlite3-devel`,
   },
+  gentoo: {
+    label: 'Gentoo',
+    deps: `sudo emerge --ask --noreplace dev-vcs/git net-misc/curl app-misc/ca-certificates virtual/pkgconfig gui-libs/gtk:4 dev-db/sqlite dev-lang/rust-bin`,
+  },
   nix: {
     label: 'Nix / NixOS',
     deps: `nix profile install github:danny19862025/spotlight`,
