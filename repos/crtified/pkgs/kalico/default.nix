@@ -59,6 +59,11 @@ let
     ];
 
     postPatch = ''
+            # Upstream's release tags use the YYYY.MM.NN scheme while
+            # pyproject.toml still carries the old 0.x version, which makes
+            # pythonMetadataCheckPhase reject the installed metadata.
+            sed -i 's/^version = .*/version = "${version}"/' pyproject.toml
+
             # Remove version pinning from pyproject.toml to use nixpkgs versions
             sed -i 's/"cffi==\([^"]*\)"/"cffi"/' pyproject.toml
             sed -i 's/"greenlet==\([^"]*\)"/"greenlet"/' pyproject.toml

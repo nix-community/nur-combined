@@ -1,7 +1,7 @@
-{
-  lib,
-  stdenv,
-  fetchFromGitHub,
+{ lib
+, stdenv
+, fetchFromGitHub
+,
 }:
 
 # Vendored from nixpkgs: smarty was dropped upstream ("removed as it was
@@ -12,13 +12,13 @@
 # Smarty 5, which moved to namespaced classes.
 stdenv.mkDerivation (finalAttrs: {
   pname = "smarty4";
-  version = "4.6.1";
+  version = "4.6.5";
 
   src = fetchFromGitHub {
     owner = "smarty-php";
     repo = "smarty";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-YfXYlWaJGe3UkUMtwdtwnwdbxIBLSqeSlEbrBOM5oxg=";
+    hash = "sha256-lg2X4sUYwg8ilB/+7S8+miYN8ma7L9S/+ssmPTpK+Vw=";
   };
 
   installPhase = ''
