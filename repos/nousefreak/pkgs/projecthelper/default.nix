@@ -9,24 +9,24 @@ system ? builtins.currentSystem
 }:
 let
   shaMap = {
-    i686-linux = "1dqf668sg0byrnh7w8zc71ga47wkkk91dlp6q0qsnlp7f2vdr0wn";
-    x86_64-linux = "1bicygqk5xpac81l5iqra1wf121r3wid07fsji6bll9y1687kghx";
-    aarch64-linux = "0rs6mhl375mmvzgbxym5mscxip0h1jvrpbcafkvdzjm2x411kcx1";
-    x86_64-darwin = "19mri79998vjplwhs4svnibdmpg1jj5dj1bwjjh1nkhpgihz9345";
-    aarch64-darwin = "0ma3bprjq3nxchwdi0igq65bb6d3ayiwymbrkxbbwsacpdybnks4";
+    i686-linux = "15vhbdam14h44xhyrh77xwr5m36ijx3dwg2ivfdbcbx6p0f4zrpl";
+    x86_64-linux = "0g3vx3n986ary528i55iiwrbdbcwkfgx5k5p2a37zlvlf4kicw5l";
+    aarch64-linux = "02pvx8rypfbg1jm3fmpqamp8kxrmnm7d374lp648m8jrkqd91c83";
+    x86_64-darwin = "17n1h09jj3rf5qd7zxqi0gmb27p6r0cy09d6zb2d6k8lhash6d5n";
+    aarch64-darwin = "00knxgh13b0k9qn0f1mw8qypa6g25ja4cj9axcprv0rmnk0phn6d";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.0/projecthelper_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.0/projecthelper_Linux_x86_64.tar.gz";
-    aarch64-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.0/projecthelper_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.0/projecthelper_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.0/projecthelper_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.1/projecthelper_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.1/projecthelper_Linux_x86_64.tar.gz";
+    aarch64-linux = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.1/projecthelper_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.1/projecthelper_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/NoUseFreak/projecthelper/releases/download/v0.8.1/projecthelper_Darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "projecthelper";
-  version = "0.8.0";
+  version = "0.8.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
