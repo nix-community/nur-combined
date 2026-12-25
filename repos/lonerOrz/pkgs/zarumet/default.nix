@@ -10,17 +10,17 @@
 
 rustPlatform.buildRustPackage (finallAttrs: {
   pname = "zarumet";
-  version = "0-unstable-2026-12-05";
+  version = "0-unstable-2026-12-25";
 
   # https://github.com/Immelancholy/Zarumet
   src = fetchFromGitHub {
     owner = "Immelancholy";
     repo = "Zarumet";
-    rev = "7d2d8b6047aa31f42bb41131ca4dfc37f7248f0d";
-    hash = "sha256-HBQQAMVBSa65YaEDC498O3ZGrnbIQQatoJgCAm8qMvg=";
+    rev = "656e1c70703d399e908836069be3aa21588b1385";
+    hash = "sha256-/hjHe2GM/3UE+S3upPAFXeL0rr8f4oBwdTrnSvzMbW0=";
   };
 
-  cargoHash = "sha256-WsLLgWPT71Q4YQQAG5HQkeG1Ob6fvu41q/nIdoUlfDs=";
+  cargoHash = "sha256-ioWsfxKv0K8BAn3QkiYcCS2L4Fk5/oD0/G4LZT70Hlg=";
 
   nativeBuildInputs = [
     pkg-config
