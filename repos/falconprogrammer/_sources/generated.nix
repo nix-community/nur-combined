@@ -66,15 +66,15 @@
   };
   timew-sync-client = {
     pname = "timew-sync-client";
-    version = "dadd76fcb76f6a8f90db82a0626b785ff57ede9b";
+    version = "9dc36311e39195fc80c2df6503954f7ceee6d4d7";
     src = fetchFromGitHub {
       owner = "timewarrior-synchronize";
       repo = "timew-sync-client";
-      rev = "dadd76fcb76f6a8f90db82a0626b785ff57ede9b";
+      rev = "9dc36311e39195fc80c2df6503954f7ceee6d4d7";
       fetchSubmodules = false;
-      sha256 = "sha256-HK3lYxupTwwXnXxb9Aqp1RTs67Q/ZHDEAQQD8x+PS8A=";
+      sha256 = "sha256-2i6KYCruGuK/a2Jc6GeMVX7ORFq2J3CdIh+hZmMsZo4=";
     };
-    date = "2026-12-13";
+    date = "2026-12-24";
   };
   xgen = {
     pname = "xgen";
