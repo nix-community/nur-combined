@@ -1,6 +1,6 @@
 {
   lib,
-  stdenv,
+  stdenvNoCC,
   perl,
   glibcLocales,
   fetchFromGitHub,
@@ -20,7 +20,7 @@ let
     p.FileTemp
   ]);
 in
-stdenv.mkDerivation rec {
+stdenvNoCC.mkDerivation rec {
   pname = "rpl";
   version = "3.4.0";
   src = fetchFromGitHub {
