@@ -25,7 +25,7 @@ buildGo126Module {
   meta = {
     description = "🌳 Git worktree manager with fuzzy finder - Work on multiple branches simultaneously, perfect for parallel AI coding workflows";
     homepage = "https://github.com/d-kuro/gwq";
-    license = lib.licenses.apsl20;
+    license = lib.licenses.asl20;
     platforms = lib.platforms.all;
     mainProgram = "gwq";
   };

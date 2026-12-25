@@ -1,4 +1,4 @@
-{ lib, stdenv, fetchFromGitHub, nodejs, pnpm_10, makeWrapper }:
+{ lib, stdenv, fetchFromGitHub, fetchPnpmDeps, nodejs, pnpm_11, pnpmConfigHook, makeWrapper }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "vde-layout";
   version = "1.1.3";
@@ -10,15 +10,17 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-p/QO40lgySwi1iDQegv6Byg0lqzhCkx5YHnpuk8Qe2E=";
   };
 
-  pnpmDeps = pnpm_10.fetchDeps {
+  pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
-    fetcherVersion = 4;
-    hash = "sha256-S23FawDZBQ0mybe++ASUlWha0J5++4HfDGE+DN7imBc=";
+    pnpm = pnpm_11;
+    fetcherVersion = 5;
+    hash = "sha256-Bxa5gZhsLcAouRpAtUNDhjn6gEn5Isl57Kf/JX7B9Vo=";
   };
 
   nativeBuildInputs = [
     nodejs
-    pnpm_10.configHook
+    pnpm_11
+    pnpmConfigHook
     makeWrapper
   ];
 
