@@ -23,11 +23,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "codexplusplus";
-  version = "2.9.13";
+  version = "2.9.19";
 
   src = fetchurl {
     url = "https://github.com/BigPizzaV3/CodexPlusPlus/releases/download/v${finalAttrs.version}/CodexPlusPlus-${finalAttrs.version}-linux-amd64.deb";
-    hash = "sha256-gOrj7Hc6XvDm2tdolUhe68xcpdu9R/PEcD7H+mkKyBU=";
+    hash = "sha256-WfcPe2AVXpJ49dSAGH/syVhyQGwiq6ZXjwjGxADU16E=";
   };
 
   nativeBuildInputs = [
