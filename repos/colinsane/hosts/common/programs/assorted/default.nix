@@ -42,9 +42,11 @@ in
 
     coreShellUtils = declPackageSet [
       "btop"
+      "coreutils"
       "curl"
       "dig"
       "file"
+      "findutils"
       "free"
       "gnutar"
       "gzip"
@@ -118,6 +120,7 @@ in
       # "ipmitool"
       # "inetutils" # for telnet
       "iotop"
+      "iproute2"
       # "iptables"
       # "iw"
       "lftp"
@@ -547,11 +550,14 @@ in
 
     cinnamon-screenshot.sandbox.method = null;
 
+    coreutils.sandbox.method = null; # TODO: sandbox?? or, reduce in scope
+    coreutils.packageUnwrapped = pkgs.coreutils-full;
+
     ctags-lsp.sandbox.method = null; # TODO: sandbox
 
     # duplicity = { };
 
-    findutils.sandbox.enable = false; # `find -exec FOO`, needs to exec arbitrary commands
+    findutils.sandbox.enable = false; # `find -exec CMD`; `... | xargs CMD`: needs to exec arbitrary commands
     # findutils.sandbox.autodetectCliPaths = "existing";
     # findutils.sandbox.whitelistPwd = true;
     # findutils.sandbox.extraHomePaths = [

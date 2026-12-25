@@ -224,7 +224,7 @@ in
           # from <repo:nixos/nixpkgs:nixos/modules/tasks/network-interfaces.nix>
           pkgs.host
           pkgs.hostname
-          # pkgs.iproute2
+          pkgs.iproute2
           pkgs.iputils # ping
           # ---
           pkgs.stdenv.cc.libc # assigned: <repo:nixos/nixpkgs:nixos/modules/config/system-path.nix>
@@ -236,13 +236,13 @@ in
               # nixos/modules/config/system-path.nix populates these with meta.priority + 3:
               pkgs.acl
               pkgs.attr
-              # pkgs.bashInteractive
+              pkgs.bashInteractive
               pkgs.bzip2
-              # pkgs.coreutils-full
+              pkgs.coreutils-full
               pkgs.cpio
               pkgs.curl
               pkgs.diffutils
-              # pkgs.findutils
+              pkgs.findutils
               pkgs.gawk
               pkgs.getent
               pkgs.getconf
