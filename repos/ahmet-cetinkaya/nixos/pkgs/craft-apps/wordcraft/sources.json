@@ -1,5 +1,5 @@
 {
-  "version": "0.21.0",
-  "x86_64-linux": "c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7",
-  "aarch64-linux": "ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be"
+  "version": "0.22.0",
+  "x86_64-linux": "44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293",
+  "aarch64-linux": "dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da"
 }
