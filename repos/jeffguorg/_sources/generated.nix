@@ -198,10 +198,10 @@
   };
   dsh-tui = {
     pname = "dsh-tui";
-    version = "0.21.3";
+    version = "0.21.4";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.3.tgz";
-      sha256 = "sha256-rud7ggWBPOsphvclTxnDlACyfXgit5ovJbBLfsYVb7Q=";
+      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.4.tgz";
+      sha256 = "sha256-AYeKO6ZXp30MgFIgqmWfa3a+zwDAvm7Yr6lwQY3RQMs=";
     };
   };
   garble = {
