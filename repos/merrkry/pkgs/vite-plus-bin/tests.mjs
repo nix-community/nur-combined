@@ -5,18 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-const [prefix] = process.argv.slice(2);
+const [prefix, version] = process.argv.slice(2);
 const cwd = mkdtempSync(join(tmpdir(), "vite-plus-test-"));
-const run = (command, args) =>
-  execFileSync(join(prefix, "bin", command), args, { cwd, encoding: "utf8", timeout: 30_000 });
-const vp = (args) => run("vp", args);
+const run = (command, args, input) =>
+  execFileSync(join(prefix, "bin", command), args, { cwd, input, encoding: "utf8", timeout: 30_000 });
+const vp = (args, input) => run("vp", args, input);
 
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
 test("the global CLI loads its bundled toolchain and native tools offline", () => {
   const toolchain = JSON.parse(vp(["toolchain", "--global", "--json"]));
   assert.equal(toolchain.source.scope, "global");
-  assert.ok(toolchain.nodes.some((node) => node.id === "vite-plus"));
+  assert.equal(toolchain.source.vitePlusVersion, version);
 
   writeFileSync(
     join(cwd, "package.json"),
@@ -39,6 +39,17 @@ test("the global CLI loads its bundled toolchain and native tools offline", () =
 
   assert.equal(run("vpx", ["node", "-p", "40 + 2"]).trim(), "42");
   assert.match(run("vpr", ["greeting"]), /\b42\b/);
+});
+
+test("sync-versions uses the release's bundled toolchain manifest", () => {
+  const contents = JSON.stringify({ dependencies: { "vite-plus": "1.0.0" } });
+  const request = JSON.stringify({
+    schemaVersion: 1,
+    workspace: ".",
+    manifests: [{ kind: "packageJson", path: "package.json", contents }],
+  });
+  const plan = JSON.parse(vp(["sync-versions", "--json"], request));
+  assert.equal(JSON.parse(plan.replacements[0].after).dependencies["vite-plus"], version);
 });
 
 test("task caching restores outputs and tracks changes to inputs", () => {
