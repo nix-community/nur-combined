@@ -12,14 +12,14 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "zed-blood";
-  version = "0.0.22";
+  version = "0.0.23";
 
   src = fetchFromGitHub {
     owner = "anomalyco";
     repo = "blood";
     tag = "v${finalAttrs.version}";
     sparseCheckout = [ "editors/zed" ];
-    hash = "sha256-iRxZrX0Zhd9E3IZKwXNANK7oUka3mDHVsW/2w2RimLM=";
+    hash = "sha256-H7s0H1blgreDSaQcOlzphHwV5AX94u3gFoiFyiHKqF4=";
   };
   sourceRoot = "${finalAttrs.src.name}/editors/zed";
 
