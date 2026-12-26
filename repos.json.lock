@@ -708,8 +708,8 @@
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
         "claymorwan": {
-            "rev": "d2a9c8fb924efa552dc9a59f0b7d281bce782e70",
-            "sha256": "1grcphgwn3m8bagz7nvyyspr0h5kv49sf90v8if5d71kli7xdxi5",
+            "rev": "71573253194506137c2df8f199065596bac044ee",
+            "sha256": "1f3q7ly2r34ncfd68m9l16dgdh8z5nvnxh9sh9yvvll1d7wh82pl",
             "url": "https://github.com/claymorwan/nurpkgs"
         },
         "clefru": {
@@ -1913,8 +1913,8 @@
             "url": "https://github.com/milahu/nur-packages"
         },
         "minegameYTB": {
-            "rev": "d17f621aab752c9f2938e8f74869ea3792ab0428",
-            "sha256": "1cjgkfg6wq7yzg2iwss1ach4ckyyd1p5sna066sfd534hhhig53n",
+            "rev": "7309bceefabc160de21d59e786058d9b0077e767",
+            "sha256": "08l0xkbykp0asy8kzglqi9351s9gmwwq3x35xldwbrf5hpw8yf4z",
             "url": "https://github.com/minegameYTB/nurpkgs-repo"
         },
         "minion3665": {
