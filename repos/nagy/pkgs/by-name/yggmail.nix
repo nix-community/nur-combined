@@ -7,16 +7,16 @@
 
 buildGoModule {
   pname = "yggmail";
-  version = "0-unstable-2026-10-24";
+  version = "0-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "neilalexander";
     repo = "yggmail";
-    rev = "6973c70228a870b9cf8281af785085a85ca0322a";
-    hash = "sha256-xDVex5AFw8v69uVLB6ZUosSOqTRjiCDvNNNJj+49Z+A=";
+    rev = "29dbbe9250e29043bc15288ba92407bd45320fe5";
+    hash = "sha256-bICQPhNl0Qdsutw4sPlx8Ds2GI67kZZPNboGoDPqc+0=";
   };
 
-  vendorHash = "sha256-5Iy95KzTCdXfAL2uEFB0F957/Svk7RwWTZbgSi2RoHg=";
+  vendorHash = "sha256-J+Tpe8Qqtd8paBMiJpxH7HvI2/d4ItNjmF6tGoIKacM=";
 
   ldflags = [
     "-s"
