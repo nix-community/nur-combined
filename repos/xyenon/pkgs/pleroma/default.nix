@@ -39,6 +39,11 @@ beamPackages.mixRelease rec {
     substituteInPlace "$MIX_DEPS_PATH/vix/c_src/g_object/g_param_spec.c" \
       --replace-fail 'G_IS_PARAM_SPEC_OBJECT(pspec))' \
         'G_IS_PARAM_SPEC_OBJECT(pspec) || G_IS_PARAM_SPEC_POINTER(pspec))'
+
+    # Clang rejects the write-only global under -Werror.
+    substituteInPlace "$MIX_DEPS_PATH/vix/c_src/vips_operation.c" \
+      --replace-fail 'static ERL_NIF_TERM ATOM_VIPS_ARGUMENT_NONE;' "" \
+      --replace-fail 'ATOM_VIPS_ARGUMENT_NONE = make_atom' 'make_atom'
   '';
 
   nativeBuildInputs = [

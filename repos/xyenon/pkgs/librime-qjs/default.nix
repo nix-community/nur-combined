@@ -19,6 +19,12 @@ stdenvNoCC.mkDerivation {
     hash = "sha256-kr5ZkIrs4U+qurF6d1BTo51TuIZxpZ+Op/l9phynnUg=";
   };
 
+  postPatch = ''
+    # Count an empty argument list as zero even in strict C++ mode.
+    substituteInPlace src/engines/for_each_macros.h \
+      --replace-fail '_, ##__VA_ARGS__' '_ __VA_OPT__(,) __VA_ARGS__'
+  '';
+
   installPhase = ''
     runHook preInstall
 

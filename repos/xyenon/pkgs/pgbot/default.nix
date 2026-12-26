@@ -31,6 +31,9 @@ buildGoLatestModule (finalAttrs: {
 
   checkPhase = ''
     runHook preCheck
+    # The store prunes snapshots older than 90 days on every save.
+    substituteInPlace cmd/pgbot/config_override_history_test.go \
+      --replace-fail 'time.Date(2026, 9, 22, 9, 0, 0, 0, time.UTC)' 'time.Now().UTC().Add(-time.Minute)'
     # Tests locate documentation and schemas relative to runtime.Caller paths.
     go test -trimpath=false ./...
     runHook postCheck
