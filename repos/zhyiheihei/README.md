@@ -61,13 +61,13 @@ Build artifacts are cached in the Attic binary cache:
 | - [x] |  | `docker-proxy` | [docker-proxy](https://github.com/dqzboy/Docker-Proxy) | 5.1.9 | Self-hosted Docker registry proxy with host-based upstream routing |
 | - [x] |  | `docker-proxy-hubcmdui` | [docker-proxy-hubcmdui](https://github.com/dqzboy/Docker-Proxy) | 5.1.9 | Web management panel for the Docker-Proxy registry proxy |
 | - [ ] |  | `epd-food-server` | [epd-food-server](https://github.com/zhyiheihei/EPD-Dashboard) | 0.1.0 | 家庭食品存储看板服务端（REST API + PostgreSQL + BLE 推送） |
-| - [x] |  | `filecodebox` | [filecodebox](https://github.com/vastsa/FileCodeBox) | 2.10.2 | Lightweight anonymous file sharing server with a FastAPI backend and Vue 3 theme |
+| - [x] |  | `filecodebox` | [filecodebox](https://github.com/vastsa/FileCodeBox) | 2.12.0 | Lightweight anonymous file sharing server with a FastAPI backend and Vue 3 theme |
 | - [ ] |  | `hubproxy` | [hubproxy](https://github.com/sky22333/hubproxy) | 1.2.5 | Lightweight multi-purpose proxy for Docker images, GitHub and Hugging Face acceleration |
 | - [ ] |  | `imou-bridge` | [imou-bridge](https://github.com/home-assistant-tools/imou-life) | 2026-08-16 | Imou/Lechange P2P bridge for Home Assistant and Frigate (go2rtc RTSP restream) |
 | - [x] |  | `jieba-next` | [jieba-next](https://github.com/mxcoras/jieba-next) | 1.0.0rc1 | Modern jieba fork with Rust speedups |
 | - [ ] | `x86_64-linux` | `lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.140 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
-| - [ ] |  | `nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.5.1342 | Dependency-aware todo client: shows what can be done right now |
+| - [ ] |  | `nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.6.1425 | Dependency-aware todo client: shows what can be done right now |
 | - [x] |  | `nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.5 | Media library manager with automated downloading, media organization and subscription workflows |
 | - [ ] |  | `nexus-media-web` | [nexus-media-web](https://github.com/linyuan0213/nexus-media-web) | 5.15.5 | Vue 3 web frontend for the Nexus Media media library manager |
 | - [x] |  | `pinyin2hanzi` | [Pinyin2Hanzi](https://github.com/someus/Pinyin2Hanzi) | 0.1.1 | Pinyin to Chinese character conversion engine |
@@ -117,12 +117,12 @@ Build artifacts are cached in the Attic binary cache:
 | - [ ] |  | `uncategorized.docker-proxy` | [docker-proxy](https://github.com/dqzboy/Docker-Proxy) | 5.1.9 | Self-hosted Docker registry proxy with host-based upstream routing |
 | - [ ] |  | `uncategorized.docker-proxy-hubcmdui` | [docker-proxy-hubcmdui](https://github.com/dqzboy/Docker-Proxy) | 5.1.9 | Web management panel for the Docker-Proxy registry proxy |
 | - [ ] |  | `uncategorized.epd-food-server` | [epd-food-server](https://github.com/zhyiheihei/EPD-Dashboard) | 0.1.0 | 家庭食品存储看板服务端（REST API + PostgreSQL + BLE 推送） |
-| - [ ] |  | `uncategorized.filecodebox` | [filecodebox](https://github.com/vastsa/FileCodeBox) | 2.10.2 | Lightweight anonymous file sharing server with a FastAPI backend and Vue 3 theme |
+| - [ ] |  | `uncategorized.filecodebox` | [filecodebox](https://github.com/vastsa/FileCodeBox) | 2.12.0 | Lightweight anonymous file sharing server with a FastAPI backend and Vue 3 theme |
 | - [ ] |  | `uncategorized.hubproxy` | [hubproxy](https://github.com/sky22333/hubproxy) | 1.2.5 | Lightweight multi-purpose proxy for Docker images, GitHub and Hugging Face acceleration |
 | - [ ] |  | `uncategorized.imou-bridge` | [imou-bridge](https://github.com/home-assistant-tools/imou-life) | 2026-08-16 | Imou/Lechange P2P bridge for Home Assistant and Frigate (go2rtc RTSP restream) |
 | - [ ] | `x86_64-linux` | `uncategorized.lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.140 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `uncategorized.navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
-| - [ ] |  | `uncategorized.nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.5.1342 | Dependency-aware todo client: shows what can be done right now |
+| - [ ] |  | `uncategorized.nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.6.1425 | Dependency-aware todo client: shows what can be done right now |
 | - [ ] |  | `uncategorized.nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.5 | Media library manager with automated downloading, media organization and subscription workflows |
 | - [ ] |  | `uncategorized.nexus-media-web` | [nexus-media-web](https://github.com/linyuan0213/nexus-media-web) | 5.15.5 | Vue 3 web frontend for the Nexus Media media library manager |
 | - [ ] | `x86_64-linux` | `uncategorized.qingjian` | [qingjian](https://qingjian.app) | 0.4.0 | Pinyin input method with translation hints for language learners |

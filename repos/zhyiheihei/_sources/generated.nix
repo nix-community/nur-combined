@@ -67,24 +67,24 @@
   };
   filecodebox = {
     pname = "filecodebox";
-    version = "v2.10.2";
+    version = "v2.12.0";
     src = fetchFromGitHub {
       owner = "vastsa";
       repo = "FileCodeBox";
-      tag = "v2.10.2";
-      hash = "sha256-V7+69tLzMRHPkeUEbbhrdkbbQBYMrL9aLspKcx7Uy1g=";
+      tag = "v2.12.0";
+      hash = "sha256-HSps5FTmaRGRPtYacnR3OGhe+DJxPoyM82KNt9kDj8M=";
     };
   };
   filecodebox-frontend = {
     pname = "filecodebox-frontend";
-    version = "6dfc4aab9357f61c8ad8d02635d209dccc31bc03";
+    version = "34282aa171a516b8de37b0986bf6b0781cb24bdd";
     src = fetchgit {
       url = "https://github.com/vastsa/FileCodeBoxFronted.git";
-      rev = "6dfc4aab9357f61c8ad8d02635d209dccc31bc03";
+      rev = "34282aa171a516b8de37b0986bf6b0781cb24bdd";
       fetchSubmodules = false;
-      hash = "sha256-u72/zzmNFzkbZaWIZA2+yK8cHEDKe3DPvzjA87xHdeo=";
+      hash = "sha256-0VdrbB1pT5gJ3IHKHvONICm11HW6k+2BrGe/rmYrPZA=";
     };
-    date = "2026-12-25";
+    date = "2026-12-26";
   };
   hubproxy = {
     pname = "hubproxy";
@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.5.1342";
+    version = "1.6.1425";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-arm64";
-      hash = "sha256-65WervQJ7wasxLMba1VP55QbVIXXMMaoX14atWV7/lQ=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-arm64";
+      hash = "sha256-3NVgve2mvVENW0w182VHRtnMXWLsaf6vAp3o3BoCNQI=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.5.1342";
+    version = "1.6.1425";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-x64";
-      hash = "sha256-LqbjBlsxNQlTqSaJLEc0Qmijw+vCSXsHlrhB+X4etV8=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-x64";
+      hash = "sha256-5iYhHM3iVKWAmVoVkU4zDTjJdEPOmSZ72xSmpmnJhPg=";
     };
   };
   nexus-media = {

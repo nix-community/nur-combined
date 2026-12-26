@@ -132,16 +132,16 @@
             "name": null,
             "owner": "vastsa",
             "repo": "FileCodeBox",
-            "rev": "v2.10.2",
-            "sha256": "sha256-V7+69tLzMRHPkeUEbbhrdkbbQBYMrL9aLspKcx7Uy1g=",
+            "rev": "v2.12.0",
+            "sha256": "sha256-HSps5FTmaRGRPtYacnR3OGhe+DJxPoyM82KNt9kDj8M=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2.10.2"
+        "version": "v2.12.0"
     },
     "filecodebox-frontend": {
         "cargoLock": null,
-        "date": "2026-12-25",
+        "date": "2026-12-26",
         "extract": null,
         "name": "filecodebox-frontend",
         "passthru": null,
@@ -151,13 +151,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "6dfc4aab9357f61c8ad8d02635d209dccc31bc03",
-            "sha256": "sha256-u72/zzmNFzkbZaWIZA2+yK8cHEDKe3DPvzjA87xHdeo=",
+            "rev": "34282aa171a516b8de37b0986bf6b0781cb24bdd",
+            "sha256": "sha256-0VdrbB1pT5gJ3IHKHvONICm11HW6k+2BrGe/rmYrPZA=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/vastsa/FileCodeBoxFronted.git"
         },
-        "version": "6dfc4aab9357f61c8ad8d02635d209dccc31bc03"
+        "version": "34282aa171a516b8de37b0986bf6b0781cb24bdd"
     },
     "hubproxy": {
         "cargoLock": null,
@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-65WervQJ7wasxLMba1VP55QbVIXXMMaoX14atWV7/lQ=",
+            "sha256": "sha256-3NVgve2mvVENW0w182VHRtnMXWLsaf6vAp3o3BoCNQI=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-arm64"
         },
-        "version": "1.5.1342"
+        "version": "1.6.1425"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-LqbjBlsxNQlTqSaJLEc0Qmijw+vCSXsHlrhB+X4etV8=",
+            "sha256": "sha256-5iYhHM3iVKWAmVoVkU4zDTjJdEPOmSZ72xSmpmnJhPg=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-x64"
         },
-        "version": "1.5.1342"
+        "version": "1.6.1425"
     },
     "nexus-media": {
         "cargoLock": null,
