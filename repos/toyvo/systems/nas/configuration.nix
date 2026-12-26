@@ -12,6 +12,18 @@
 }:
 let
   inherit (config.networking) hostName;
+  # Bigger microVM image: upstream spec is 4GiB/2vCPU/24GiB persist,
+  # which OOMs/disk-fills on nixcfg host builds (Framework alone
+  # allocates >24GiB). Same image contents; only spec.json numbers
+  # change (persist.img is created per-run at the spec size).
+  spindleImageBig = pkgs.runCommand "spindle-nixos-image-big" { } ''
+    mkdir -p $out
+    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/kernel $out/kernel
+    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/initrd $out/initrd
+    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/store-disk $out/store-disk
+    ${pkgs.jq}/bin/jq '.memoryMiB = 16384 | .vcpus = 4 | .volumes[0].sizeMiB = 102400' \
+      ${inputs.tangled.packages.${system}.spindle-nixos-image}/spec.json > $out/spec.json
+  '';
 in
 {
   imports = [
@@ -335,6 +347,12 @@ in
       # above (owner + allowlist). sharePrivateBuilds stays false, so
       # private repos' builds are not uploaded to the shared cache.
       pipelines.nixCache.uploadUrl = "local";
+      # Guests only trust cache.nixos.org by default, so everything
+      # served by our harmonia (and spindle's own imported paths) was
+      # ignored as unsigned and rebuilt from source in every VM.
+      pipelines.nixCache.trustedPublicKeys = [
+        "cache.toyvo.dev:6bv4Qc2/SVaWnWzDOUcoB4pT3i3l4wcM+WrhRBFb7E4="
+      ];
     };
     harmonia.cache = {
       enable = true;
@@ -669,7 +687,7 @@ in
     # Tangled spindle state on the POOL (service runs as root) + microVM image
     # symlink per upstream docs (module imageDir default is /var/lib/spindle/images).
     "d /mnt/POOL/tangled/spindle 0750 root root -"
-    "L+ /var/lib/spindle/images/nixos - - - - ${inputs.tangled.packages.${system}.spindle-nixos-image}"
+    "L+ /var/lib/spindle/images/nixos - - - - ${spindleImageBig}"
   ];
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
