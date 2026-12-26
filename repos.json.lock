@@ -121,13 +121,13 @@
             "url": "https://github.com/Freed-Wu/nur-packages"
         },
         "Greep": {
-            "rev": "1a83207d15ce432387e6d69ded50ef0e9a5af611",
-            "sha256": "007sdik6wj91kk1nzqx93gf375g688ibch3xvnx47bpdz2kf9ag9",
+            "rev": "6e0cd6a8ebae661a303f6d6c8b7388761a93a3ff",
+            "sha256": "1fbww99ysr8fq67i1z51cq4wrnx3cc5s2krbirybh5xhd3sl4vn2",
             "url": "https://github.com/GreepTheSheep/nix-nurpkgs"
         },
         "GriefNorth": {
-            "rev": "724234cb80e61c690019e062211af53f2021082a",
-            "sha256": "11iqw3a3085pswqs747mgw9336l9ahm29giw8i6jy35dqza3cyyh",
+            "rev": "65e6ac7d967cdd74ac1a3e763c0a308a24f0ad90",
+            "sha256": "0r8rmf8xxdrggsb3n2cp05a3gvj6f627lqn704rc0vlanlk6vw0g",
             "url": "https://github.com/GriefNorth/nur-packages"
         },
         "HeyImKyu": {
@@ -2867,8 +2867,8 @@
             "url": "https://github.com/tox-rs/nur-tox"
         },
         "toyvo": {
-            "rev": "85078191698e87abc9e2f2b1a459586743f3f545f9affd59d0cc39696b9feee5",
-            "sha256": "1w73la3pmgahgrk9gc3kphhjhd4ni5fdg6d027aszvw24xw1svz1",
+            "rev": "f826028aa73b69fd2261ca1dbb46fb4ca5165575fb477c596c3f7c0f2f41587f",
+            "sha256": "1wkljhsq8rc8bkapgrcds02mvlx9hzl09mw6l89fb752bvynplvw",
             "url": "https://github.com/ToyVo/nixcfg"
         },
         "trev": {
