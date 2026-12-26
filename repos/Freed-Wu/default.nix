@@ -56,8 +56,7 @@ let
 
     bash-prompt = callPackage ./pkgs/development/bash-modules/bash-prompt { };
 
-    # datamodel-code-generator broken
-    # translate-shell = callPackage ./pkgs/development/python-modules/translate-shell { };
+    translate-shell = callPackage ./pkgs/development/python-modules/translate-shell { };
     mulimgviewer = callPackage ./pkgs/development/python-modules/mulimgviewer { };
 
     pyrime = callPackage ./pkgs/development/python-modules/pyrime { };
@@ -76,7 +75,8 @@ let
     requirements-language-server =
       callPackage ./pkgs/development/python-modules/requirements-language-server
         { };
-    termux-language-server = callPackage ./pkgs/development/python-modules/termux-language-server { };
+    # datamodel-code-generator broken
+    # termux-language-server = callPackage ./pkgs/development/python-modules/termux-language-server { };
 
     sublime-syntax-language-server =
       callPackage ./pkgs/development/python-modules/sublime-syntax-language-server

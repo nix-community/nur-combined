@@ -94,10 +94,10 @@
   };
   tmux-language-server = {
     pname = "tmux-language-server";
-    version = "0.1.2";
+    version = "0.1.3";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/t/tmux_language_server/tmux_language_server-0.1.2.tar.gz";
-      sha256 = "sha256-Mztpx1vh5+/SfHfj5+AY0D8NwQLSGFcAm7aw5r5S6AM=";
+      url = "https://pypi.org/packages/source/t/tmux_language_server/tmux_language_server-0.1.3.tar.gz";
+      sha256 = "sha256-DXOox/pTqi1jvlkWWk8u46owl/zNXp6LwJRYLE3L2QQ=";
     };
   };
   translate-shell = {
