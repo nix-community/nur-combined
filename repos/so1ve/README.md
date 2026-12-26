@@ -34,6 +34,7 @@ Ray's personal [NUR](https://github.com/nix-community/NUR) repository
 | `herdr` | [Upstream](https://github.com/herdrdev/herdr) |
 | `kelivo` | [Upstream](https://github.com/Chevey339/kelivo) |
 | `kotlin-lsp` | [Usage](pkgs/kotlin-lsp/README.md) |
+| `maaend` | [Upstream](https://github.com/MaaEnd/MaaEnd) |
 | `magpie` | [Upstream](https://github.com/yetone/magpie) |
 | `peazip-rar` | [Usage](pkgs/peazip-rar/README.md) |
 | `pocket-id` | [Upstream](https://github.com/pocket-id/pocket-id) |
