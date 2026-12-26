@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "0.6.0";
-  rev = "v0.6.0";
+  version = "0.7.0";
+  rev = "v0.7.0";
   src = fetchzip {
-    url = "https://codeload.github.com/Guang233/CirrusMusic/tar.gz/v0.6.0";
-    hash = "sha256-VLCEadNmO+pQ93vbloilXjvLrr7dHVo6NNs8jy9rc2g=";
+    url = "https://codeload.github.com/Guang233/CirrusMusic/tar.gz/v0.7.0";
+    hash = "sha256-jE+QXwxhgZ0E38TzeftAUQksIClT4ZGZXPMcGrAHHsY=";
     extension = "tar.gz";
   };
 in
