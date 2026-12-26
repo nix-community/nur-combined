@@ -2,7 +2,7 @@
   lib,
   fetchurlAria2,
   runCommandLocal,
-  unar,
+  unrar,
   findutils,
 }:
 
@@ -17,13 +17,13 @@ runCommandLocal "Gran-Turismo-4-NTSC.iso"
   {
     nativeBuildInputs = [
       findutils
-      unar
+      unrar
     ];
   }
   ''
     extractDir="$TMPDIR/gt4"
     mkdir -p "$extractDir"
-    unar -q -f -o "$extractDir" ${lib.escapeShellArg (toString archive)}
+    unrar x -idq -o+ ${lib.escapeShellArg (toString archive)} "$extractDir/"
     iso="$(find "$extractDir" -type f -iname '*.iso' -print -quit)"
     if [ -z "$iso" ]; then
       echo "gt4: archive contains no ISO image" >&2

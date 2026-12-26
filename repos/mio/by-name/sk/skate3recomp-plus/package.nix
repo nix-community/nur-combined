@@ -47,7 +47,7 @@ in
   pkg-config,
   xdvdfs-cli,
   unzip,
-  unar,
+  libarchive,
   gtk3,
   gsettings-desktop-schemas,
   libx11,
@@ -234,7 +234,7 @@ let
     if skate2DiscArchive == null then
       null
     else
-      runCommandLocal "Skate_2-disc" { nativeBuildInputs = [ unar ]; } ''
+      runCommandLocal "Skate_2-disc" { nativeBuildInputs = [ libarchive ]; } ''
         mkdir -p $out
         source=${lib.escapeShellArg (toString skate2DiscArchive)}
         if [ -d "$source" ]; then
@@ -243,7 +243,7 @@ let
           ln -s "$source" "$out/disc"
         else
           mkdir -p "$out/extract"
-          unar -q -f -o "$out/extract" "$source"
+          bsdtar -xf "$source" -C "$out/extract"
           disc=$(find "$out/extract" -type f -name default.xex -print -quit)
           if [ -n "$disc" ]; then
             mv "$(dirname "$disc")" "$out/disc"
@@ -275,7 +275,7 @@ clangStdenv.mkDerivation {
     ninja
     pkg-config
     python
-    unar
+    libarchive
   ]
   ++ lib.optional (discImage != null) xdvdfs-cli
   ++ lib.optional stdenv.hostPlatform.isLinux wrapGAppsHook3
@@ -432,7 +432,7 @@ clangStdenv.mkDerivation {
         ln -s ${lib.escapeShellArg (toString skate2Dlc)} "$out/bin/Skate_2_DLC"
       else
         mkdir -p "$out/bin/Skate_2_DLC"
-        unar -q -f -o "$out/bin/Skate_2_DLC" ${lib.escapeShellArg (toString skate2Dlc)}
+        bsdtar -xf ${lib.escapeShellArg (toString skate2Dlc)} -C "$out/bin/Skate_2_DLC"
       fi
     ''}
     ${lib.optionalString (discImage != null && skate3Dlc != null) ''
@@ -440,7 +440,7 @@ clangStdenv.mkDerivation {
         ln -s ${lib.escapeShellArg (toString skate3Dlc)} "$out/bin/Skate_3_DLC"
       else
         mkdir -p "$out/bin/Skate_3_DLC"
-        unar -q -f -o "$out/bin/Skate_3_DLC" ${lib.escapeShellArg (toString skate3Dlc)}
+        bsdtar -xf ${lib.escapeShellArg (toString skate3Dlc)} -C "$out/bin/Skate_3_DLC"
       fi
     ''}
     ${lib.optionalString prepareCities ''

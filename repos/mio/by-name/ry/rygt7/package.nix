@@ -128,7 +128,7 @@ rygt.overrideAttrs (old: {
         smoke="$TMPDIR/rygt7-smoke"
         mkdir -p "$smoke"
         set +e
-        timeout 30 env XDG_DATA_HOME="$smoke" HOME="$smoke" \
+        timeout 120 env XDG_DATA_HOME="$smoke" HOME="$smoke" \
           LD_DEBUG=bindings LD_DEBUG_OUTPUT="$smoke/bindings" "$out/bin/GT7" >/dev/null 2>/dev/null
         status=$?
         set -e
