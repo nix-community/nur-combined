@@ -1,12 +1,12 @@
 { nu_scripts, fetchFromGitHub }:
 nu_scripts.overrideAttrs (
   final: prev: {
-    version = "0-unstable-2026-12-25";
+    version = "0-unstable-2026-12-26";
     src = fetchFromGitHub {
       owner = "nushell";
       repo = "nu_scripts";
-      rev = "4e8607a384f7bfebb1a9555a786308e704649057";
-      hash = "sha256-xy+/o0ow4om2FonvXEUakcWZ99G2ZvuwSxohU1A0nl8=";
+      rev = "7abbe46bb9e5084344f387aa8bc9a48ecccd4204";
+      hash = "sha256-4lTmmMy56Y7LDidrm7uwPD+rcUZfJDOzka0UB+8Swn8=";
     };
   }
 )
