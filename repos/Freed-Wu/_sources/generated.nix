@@ -19,10 +19,10 @@
   };
   lsp-tree-sitter = {
     pname = "lsp-tree-sitter";
-    version = "0.2.20";
+    version = "0.2.21";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/l/lsp_tree_sitter/lsp_tree_sitter-0.2.20.tar.gz";
-      sha256 = "sha256-9zkH6sZiz8isYT91/9TTqbVo3e0ySWM3OADOGhvioUM=";
+      url = "https://pypi.org/packages/source/l/lsp_tree_sitter/lsp_tree_sitter-0.2.21.tar.gz";
+      sha256 = "sha256-5Oc3vjm/erzA6HChAClNCs5AvoHuW40nAFsdDJk2rpM=";
     };
   };
   manpager = {
@@ -46,10 +46,10 @@
   };
   mutt-language-server = {
     pname = "mutt-language-server";
-    version = "0.1.2";
+    version = "0.1.4";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/m/mutt_language_server/mutt_language_server-0.1.2.tar.gz";
-      sha256 = "sha256-YyuX+fr2hvajWyUIbFpTDC2T7QkwXPuQS4XxZex9XZ0=";
+      url = "https://pypi.org/packages/source/m/mutt_language_server/mutt_language_server-0.1.4.tar.gz";
+      sha256 = "sha256-ctQeSholCRD89ixwHoqZWTVYyREfszA3KXoSFDUuDwk=";
     };
   };
   pyrime = {
@@ -62,10 +62,10 @@
   };
   requirements-language-server = {
     pname = "requirements-language-server";
-    version = "0.1.5";
+    version = "0.1.6";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/r/requirements_language_server/requirements_language_server-0.1.5.tar.gz";
-      sha256 = "sha256-KLDYTGiUpwb/goAuXUw/rpqRV7UL47c3u6tM/GFpVXA=";
+      url = "https://pypi.org/packages/source/r/requirements_language_server/requirements_language_server-0.1.6.tar.gz";
+      sha256 = "sha256-VgzMccgkh0S8pC7SYHZ7CWdZcTz6noTO68Ynw9DjooM=";
     };
   };
   sublime-syntax-language-server = {
@@ -78,10 +78,10 @@
   };
   termux-language-server = {
     pname = "termux-language-server";
-    version = "0.1.18";
+    version = "0.1.19";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/t/termux_language_server/termux_language_server-0.1.18.tar.gz";
-      sha256 = "sha256-Hq7FfZ1gPYMdDlO+RxgFRmcIWWaieDiB0bDXU786c8c=";
+      url = "https://pypi.org/packages/source/t/termux_language_server/termux_language_server-0.1.19.tar.gz";
+      sha256 = "sha256-dZ9IEkvDTxTkToHVYajs15cDqLrxobALYTIq1XxhsS8=";
     };
   };
   tmux-language-server = {
@@ -159,10 +159,10 @@
   };
   zathura-language-server = {
     pname = "zathura-language-server";
-    version = "0.1.4";
+    version = "0.1.5";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/z/zathura_language_server/zathura_language_server-0.1.4.tar.gz";
-      sha256 = "sha256-OObdfFhsxacIZMUAfJLGI72FSdBdFJ48pjcLXdkKb6Q=";
+      url = "https://pypi.org/packages/source/z/zathura_language_server/zathura_language_server-0.1.5.tar.gz";
+      sha256 = "sha256-b1NNS71a2zxin58yZVsBo8qKzwypBy/Mr+CyW+gK88c=";
     };
   };
 }
