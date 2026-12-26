@@ -46,6 +46,13 @@ let
       wasmtime = deps.wasmtime.overrideAttrs (old: {
         nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.pkg-config ];
         buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zstd ];
+
+        # Cargo 1.100 moved build script outputs from <crate>-<hash> to <crate>/<hash>.
+        postInstall =
+          lib.replaceStrings
+            [ "wasmtime-c-api-impl-*/out/include" ]
+            [ "wasmtime-c-api-impl{-,/}*/out/include" ]
+            old.postInstall;
       });
 
       nix-store = packages.nix-store.overrideAttrs {
