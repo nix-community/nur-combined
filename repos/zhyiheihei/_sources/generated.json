@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.62.0",
-            "sha256": "sha256-Q7rv7SvbdzZRUkLvftaF4UaXhehMjH5YzcDtT3kuHEQ=",
+            "rev": "v1.63.0",
+            "sha256": "sha256-cq60LFQj1oHanEZhde0FiHyVrRACG+Ic8sgg5qtc+DQ=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.62.0"
+        "version": "v1.63.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -100,7 +100,7 @@
     },
     "epd-food-server": {
         "cargoLock": null,
-        "date": "2026-12-23",
+        "date": "2026-12-25",
         "extract": null,
         "name": "epd-food-server",
         "passthru": null,
@@ -110,13 +110,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "b7410a654a9e8f006a96ad0a175161284863f46b",
-            "sha256": "sha256-KQGoOVg7/cevH4VYRGLXnLBZj5P4e9x1UOHti9+b0mw=",
+            "rev": "d5fdd1fbf594de7827b0c965445af2bef288c4da",
+            "sha256": "sha256-VHFL3cA/FBjiSF1pTcxnpfNZKSUKx3WlFTiiZaaUHeE=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/zhyiheihei/EPD-Dashboard.git"
         },
-        "version": "b7410a654a9e8f006a96ad0a175161284863f46b"
+        "version": "d5fdd1fbf594de7827b0c965445af2bef288c4da"
     },
     "filecodebox": {
         "cargoLock": null,
@@ -132,16 +132,16 @@
             "name": null,
             "owner": "vastsa",
             "repo": "FileCodeBox",
-            "rev": "v2.10.0",
-            "sha256": "sha256-aTOpP19DVjAOihafJgnhXCcEncsv8TbDlD0uRGHAR+0=",
+            "rev": "v2.10.2",
+            "sha256": "sha256-V7+69tLzMRHPkeUEbbhrdkbbQBYMrL9aLspKcx7Uy1g=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2.10.0"
+        "version": "v2.10.2"
     },
     "filecodebox-frontend": {
         "cargoLock": null,
-        "date": "2026-12-11",
+        "date": "2026-12-25",
         "extract": null,
         "name": "filecodebox-frontend",
         "passthru": null,
@@ -151,13 +151,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2",
-            "sha256": "sha256-hBrTB8+HneK/Ee6l2dLCoykJi+5jkHInIKhQMAqW1DM=",
+            "rev": "6dfc4aab9357f61c8ad8d02635d209dccc31bc03",
+            "sha256": "sha256-u72/zzmNFzkbZaWIZA2+yK8cHEDKe3DPvzjA87xHdeo=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/vastsa/FileCodeBoxFronted.git"
         },
-        "version": "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2"
+        "version": "6dfc4aab9357f61c8ad8d02635d209dccc31bc03"
     },
     "hubproxy": {
         "cargoLock": null,
@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-uoHa0UFtIr0OYv+wk3SQkAxsttHFyfQU/w0UENJVRWE=",
+            "sha256": "sha256-65WervQJ7wasxLMba1VP55QbVIXXMMaoX14atWV7/lQ=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-arm64"
         },
-        "version": "1.4.1304"
+        "version": "1.5.1342"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-wcMfzpMMkl7HetsZ1mgZn4jlk85d1XUaJZ/MuFg0JgM=",
+            "sha256": "sha256-LqbjBlsxNQlTqSaJLEc0Qmijw+vCSXsHlrhB+X4etV8=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-x64"
         },
-        "version": "1.4.1304"
+        "version": "1.5.1342"
     },
     "nexus-media": {
         "cargoLock": null,

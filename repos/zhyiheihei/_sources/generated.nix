@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.62.0";
+    version = "v1.63.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.62.0";
-      hash = "sha256-Q7rv7SvbdzZRUkLvftaF4UaXhehMjH5YzcDtT3kuHEQ=";
+      tag = "v1.63.0";
+      hash = "sha256-cq60LFQj1oHanEZhde0FiHyVrRACG+Ic8sgg5qtc+DQ=";
     };
   };
   aioshutil = {
@@ -56,35 +56,35 @@
   };
   epd-food-server = {
     pname = "epd-food-server";
-    version = "b7410a654a9e8f006a96ad0a175161284863f46b";
+    version = "d5fdd1fbf594de7827b0c965445af2bef288c4da";
     src = fetchgit {
       url = "https://github.com/zhyiheihei/EPD-Dashboard.git";
-      rev = "b7410a654a9e8f006a96ad0a175161284863f46b";
+      rev = "d5fdd1fbf594de7827b0c965445af2bef288c4da";
       fetchSubmodules = false;
-      hash = "sha256-KQGoOVg7/cevH4VYRGLXnLBZj5P4e9x1UOHti9+b0mw=";
+      hash = "sha256-VHFL3cA/FBjiSF1pTcxnpfNZKSUKx3WlFTiiZaaUHeE=";
     };
-    date = "2026-12-23";
+    date = "2026-12-25";
   };
   filecodebox = {
     pname = "filecodebox";
-    version = "v2.10.0";
+    version = "v2.10.2";
     src = fetchFromGitHub {
       owner = "vastsa";
       repo = "FileCodeBox";
-      tag = "v2.10.0";
-      hash = "sha256-aTOpP19DVjAOihafJgnhXCcEncsv8TbDlD0uRGHAR+0=";
+      tag = "v2.10.2";
+      hash = "sha256-V7+69tLzMRHPkeUEbbhrdkbbQBYMrL9aLspKcx7Uy1g=";
     };
   };
   filecodebox-frontend = {
     pname = "filecodebox-frontend";
-    version = "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2";
+    version = "6dfc4aab9357f61c8ad8d02635d209dccc31bc03";
     src = fetchgit {
       url = "https://github.com/vastsa/FileCodeBoxFronted.git";
-      rev = "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2";
+      rev = "6dfc4aab9357f61c8ad8d02635d209dccc31bc03";
       fetchSubmodules = false;
-      hash = "sha256-hBrTB8+HneK/Ee6l2dLCoykJi+5jkHInIKhQMAqW1DM=";
+      hash = "sha256-u72/zzmNFzkbZaWIZA2+yK8cHEDKe3DPvzjA87xHdeo=";
     };
-    date = "2026-12-11";
+    date = "2026-12-25";
   };
   hubproxy = {
     pname = "hubproxy";
@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.4.1304";
+    version = "1.5.1342";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-arm64";
-      hash = "sha256-uoHa0UFtIr0OYv+wk3SQkAxsttHFyfQU/w0UENJVRWE=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-arm64";
+      hash = "sha256-65WervQJ7wasxLMba1VP55QbVIXXMMaoX14atWV7/lQ=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.4.1304";
+    version = "1.5.1342";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.4.1304/nexttodo-linux-x64";
-      hash = "sha256-wcMfzpMMkl7HetsZ1mgZn4jlk85d1XUaJZ/MuFg0JgM=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.5.1342/nexttodo-linux-x64";
+      hash = "sha256-LqbjBlsxNQlTqSaJLEc0Qmijw+vCSXsHlrhB+X4etV8=";
     };
   };
   nexus-media = {
