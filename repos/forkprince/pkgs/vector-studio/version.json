@@ -4,22 +4,22 @@
     "type": "redirect",
     "version_regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
   },
-  "version": "0.1.48",
+  "version": "0.1.49",
   "platforms": {
     "aarch64-darwin": {
       "redirect_url": "https://tenzen.studio/api/v1/vector-studio/download?platform=darwin&arch=arm64&kind=dmg",
-      "url": "https://downloads.tenzen.studio/vector-studio/stable/darwin/0.1.48/Vector-Studio-0.1.48-mac-arm64.dmg",
-      "hash": "sha256-QBOpjTc50IbZp2DDNMMBZfPAayD6Q+VSOOMG3X8PEe4="
+      "url": "https://downloads.tenzen.studio/vector-studio/stable/darwin/0.1.49/Vector-Studio-0.1.49-mac-arm64.dmg",
+      "hash": "sha256-5QC+LR87jp8SJJzXKYczYr7IGTlQzmS+zcW3c/dO94A="
     },
     "aarch64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/vector-studio/download?platform=linux&arch=arm64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/vector-studio/stable/linux/0.1.48/Vector-Studio-0.1.48-linux-arm64.AppImage",
-      "hash": "sha256-sWPSm40aHduTkern8gFJtw+vRNmuw/5PpFvZvDs9N0c="
+      "url": "https://downloads.tenzen.studio/vector-studio/stable/linux/0.1.49/Vector-Studio-0.1.49-linux-arm64.AppImage",
+      "hash": "sha256-BxPjvY5Y9sz76GBzhuCQ4LmWcR1wTlEEbDjn385QMEI="
     },
     "x86_64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/vector-studio/download?platform=linux&arch=x64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/vector-studio/stable/linux/0.1.48/Vector-Studio-0.1.48-linux-x64.AppImage",
-      "hash": "sha256-+3jRRIIUIJLTf7abL10AbXBJZymzY9Hfakso7f8zTgA="
+      "url": "https://downloads.tenzen.studio/vector-studio/stable/linux/0.1.49/Vector-Studio-0.1.49-linux-x64.AppImage",
+      "hash": "sha256-CO6GferMQvaKVhojeG7A7dtqbzh+hFYyBXDTRJIrzY4="
     }
   }
 }

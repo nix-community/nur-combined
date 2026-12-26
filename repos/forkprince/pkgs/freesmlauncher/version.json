@@ -5,19 +5,19 @@
     "repo": "FreesmTeam/FreesmLauncher",
     "skip_prerelease": true
   },
-  "version": "3.0.0",
+  "version": "3.1.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "FreesmLauncher-macOS-{version}.dmg",
-      "hash": "sha256-cpppfTRaU6HytFQKKzeQFsiLNHwK8O6kvdnIZfvJWco="
+      "hash": "sha256-PJOMkC3a4ndF7TnpzS2QAO9nGNELqheosdD5PanrlVg="
     },
     "aarch64-linux": {
       "file": "FreesmLauncher-Linux-aarch64.AppImage",
-      "hash": "sha256-pXa+pzAy3T8j+3v44AHjgusxPUb7PjMm+QwMimkhaFg="
+      "hash": "sha256-hc/64wX0D3/fYoV77bk7OAWJKvoWUJZKOAEfc+Dz4VM="
     },
     "x86_64-linux": {
       "file": "FreesmLauncher-Linux-x86_64.AppImage",
-      "hash": "sha256-wDpfEfVEGEw6eW27mqs2Mybyzw301DVxZ87jXcKnF0U="
+      "hash": "sha256-f/V2LhOMUQMwSOfqYVmIYc6y5ppJvp2ou6Iqkx8iZcQ="
     }
   }
 }
