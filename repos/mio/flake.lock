@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798232473,
-        "narHash": "sha256-+LQMkFz1BYYCm5pzbBNwJAUpPcMuriV/Osgp7mLbaMQ=",
+        "lastModified": 1798249652,
+        "narHash": "sha256-de4LhIxBs9LtDxCC8mPxXvNA1lFuKy1nyLuy55WBFY4=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "828170620cf62d5f99525345287160647ed2d591",
+        "rev": "eb087f03b628559d68b8eb65c061735218c6c365",
         "type": "github"
       },
       "original": {
