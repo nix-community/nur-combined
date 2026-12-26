@@ -60,8 +60,11 @@ in
       # Access ACLs on the directories themselves + default ACLs for inheritance.
       # IMPORTANT: systemd-tmpfiles a+ rules REPLACE the entire ACL via acl_set_file().
       # If multiple a+ rules target the same path, the last one wins and wipes previous
-      # entries. We must generate a SINGLE a+ (and A+) rule per directory that includes
+      # entries. We must generate a SINGLE a+ rule per directory that includes
       # ALL users, not one rule per user.
+      # Deliberately no recursive A+ rule: it walked every POOL tree inside
+      # systemd-tmpfiles-setup (4.5 min, blocking sysinit.target on every boot).
+      # apply-generated-acls below does the recursive pass without blocking boot.
       systemd.tmpfiles.rules = lib.concatLists (
         lib.mapAttrsToList (
           directory: uids:
@@ -70,7 +73,6 @@ in
           in
           [
             "a+ ${directory} - - - - ${userAcls}g::---,m::rwx"
-            "A+ ${directory} - - - - ${userAcls}g::---,m::rwx"
           ]
         ) cfg
       );
@@ -104,6 +106,17 @@ in
                   find "${directory}" -type d -exec ${pkgs.acl}/bin/setfacl -d -m m::rwx,u:${toString uid}:rwx {} + || true
                   find "${directory}" -type d -name ".ssh" -exec ${pkgs.acl}/bin/setfacl -R -x u:${toString uid} {} + || true
                   find "${directory}" -type d -name ".ssh" -exec ${pkgs.acl}/bin/setfacl -R -d -x u:${toString uid} {} + || true
+                  # Private dirs (.ssh, secretspec-keys, proton-pass
+                  # .session, .gnupg): also drop the mask to --- (files
+                  # pass above sets m::rw-, which ssh rejects as "too
+                  # open" on 0400 keys, pass-cli rejects on its session
+                  # dir, and named users would gain read access).
+                  # Default-mask --- keeps new files (e.g. secretspec
+                  # sync) inheriting a clean mask despite default ACLs.
+                  find "${directory}" -type d \( -name ".ssh" -o -name "secretspec-keys" -o -name ".session" -o -name ".gnupg" \) -exec ${pkgs.acl}/bin/setfacl -R -m m::--- {} + || true
+                  find "${directory}" -type d \( -name ".ssh" -o -name "secretspec-keys" -o -name ".session" -o -name ".gnupg" \) -exec ${pkgs.acl}/bin/setfacl -R -d -m m::--- {} + || true
+                  find "${directory}" -type d \( -name "secretspec-keys" -o -name ".session" -o -name ".gnupg" \) -exec ${pkgs.acl}/bin/setfacl -R -x u:${toString uid} {} + || true
+                  find "${directory}" -type d \( -name "secretspec-keys" -o -name ".session" -o -name ".gnupg" \) -exec ${pkgs.acl}/bin/setfacl -R -d -x u:${toString uid} {} + || true
                 fi
               '') uids
             ) cfg

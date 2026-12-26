@@ -21,7 +21,9 @@ in
         mask = ''\xff\xff\xff\xff\x00\x00\x00\x00\xff\xff\xff'';
         magicOrExtension = ''\x7fELF....AI\x02'';
       };
-      plymouth.enable = true;
+      # Headless hosts set boot.plymouth.enable = false: the splash only
+      # hides boot/stage-1 output from whatever monitor gets plugged in.
+      plymouth.enable = lib.mkDefault true;
     };
   };
 }

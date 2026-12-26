@@ -630,12 +630,15 @@
   };
   publicKeys = {
     "git_toyvo_sign_mldsa44_ed25519.pub" = builtins.readFile ./keys/git_toyvo_sign_mldsa44_ed25519.pub;
-    "github_toyvo_auth_mldsa44_ed25519.pub" =
-      builtins.readFile ./keys/github_toyvo_auth_mldsa44_ed25519.pub;
+    "tangled_toyvo_auth_mldsa44_ed25519.pub" =
+      builtins.readFile ./keys/tangled_toyvo_auth_mldsa44_ed25519.pub;
     "ssh_toyvo_auth_mldsa44_ed25519.pub" = builtins.readFile ./keys/ssh_toyvo_auth_mldsa44_ed25519.pub;
-    "git_toyvo_sign_rsa4096.pub" = builtins.readFile ./keys/git_toyvo_sign_rsa4096.pub;
     "github_toyvo_auth_rsa4096.pub" = builtins.readFile ./keys/github_toyvo_auth_rsa4096.pub;
     "herdr_mobile_pixel10a_ed25519.pub" =
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILbApZSu6caJno0csqUoyDbVPLssy5xSYug94LZ3JIGW herdr-mobile";
+    "ssh_nix_remote_builder_auth_mldsa44_ed25519.pub" =
+      builtins.readFile ./keys/ssh_nix_remote_builder_auth_mldsa44_ed25519.pub;
+    "ssh_host_nas_mldsa44_ed25519_key.pub" =
+      builtins.readFile ./keys/ssh_host_nas_mldsa44_ed25519_key.pub;
   };
 }

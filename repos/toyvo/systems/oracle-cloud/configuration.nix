@@ -52,6 +52,7 @@
     sharedModules = [ ./home.nix ];
   };
   boot = {
+    plymouth.enable = false; # headless
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
     initrd.availableKernelModules = [
@@ -63,12 +64,13 @@
   home-manager.users.toyvo.programs.beets.enable = lib.mkForce false;
   networking = {
     hostName = "oracle-cloud-nixos";
-    # knot.toyvo.dev's public record is Cloudflare-proxied (no SSH over it);
-    # pin it to the nas's NetBird IP so git-over-SSH works from oracle.
-    # Only affects NSS clients (ssh/git); dig still shows the public record.
-    extraHosts = ''
-      100.89.162.33 knot.toyvo.dev
-    '';
+    # knot.toyvo.dev: do NOT pin in extraHosts. A hosts pin is
+    # protocol-blind — it also hijacked the HTTPS fetch path
+    # (tangled.org 307-redirects git-upload-pack to knot.toyvo.dev:443,
+    # where the nas's NetBird IP has no listener; Traefik terminates
+    # 443 on the router/LAN path). The NetBird-IP pin now lives only in
+    # SSH (programs.ssh HostName in ./home.nix), where it belongs:
+    # Cloudflare-proxied DNS can't carry git-over-SSH pushes.
     firewall = {
       allowedTCPPorts = [
         443

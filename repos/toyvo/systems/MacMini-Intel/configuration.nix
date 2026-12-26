@@ -65,6 +65,7 @@
     hostName = "MacMini-Intel-NixOS";
   };
   boot = {
+    plymouth.enable = false; # headless
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
     initrd.availableKernelModules = [

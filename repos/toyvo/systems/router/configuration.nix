@@ -110,28 +110,31 @@ let
         svcTargetName = ".";
         svcParams = "alpn|h2";
       }
-      # Tangled knot/spindle: same A/AAAA/HTTPS triplet pattern as git/cache
+      # Tangled spindle: same A/AAAA/HTTPS triplet pattern as git/cache
       # above (LAN edge at the router, no ECH param; public DNS via dyndns).
+      # NOTE: no LAN override for knot.toyvo.dev (removed 2026-12-24):
+      # the spindle's guest DNS proxy forwards via this resolver and
+      # strips private-range answers, so the override's 10.1.0.1 made
+      # knot.toyvo.dev unresolvable inside microVMs (clones failed).
+      # LAN git-over-SSH uses the router IP directly via ssh config
+      # HostName (modules/home/users/toyvo.nix); LAN https hairpins
+      # via the public (proxied) records.
       {
-        name = "knot";
+        name = "spindle";
         ttl = "300";
         type = "A";
         value = "10.1.0.1";
         zone = "toyvo.dev";
       }
-      # NOTE: no LAN override for spindle.toyvo.dev (removed 2026-12-24):
-      # the knot's validating resolver (hickory) rejects Technitium's
-      # unsigned synthesized answers, so its outbox could never reach
-      # the spindle. LAN clients hairpin via the public records instead.
       {
-        name = "knot";
+        name = "spindle";
         ttl = "300";
         type = "AAAA";
         value = "${ipv6NetworkPrefix}::1";
         zone = "toyvo.dev";
       }
       {
-        name = "knot";
+        name = "spindle";
         ttl = "300";
         type = "HTTPS";
         zone = "toyvo.dev";
@@ -320,6 +323,7 @@ in
     };
   };
   boot = {
+    plymouth.enable = false; # headless
     kernel.sysctl = {
       # Prevent IP spoofing
       "net.ipv4.conf.all.rp_filter" = 1;

@@ -1,5 +1,6 @@
 {
   ekaPkgs,
+  config,
   homelab,
   inputs,
   lib,
@@ -32,6 +33,7 @@
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
+    inputs.secretspec.nixosModules.default
   ];
   catppuccin = {
     enable = true;
@@ -66,6 +68,88 @@
     ];
     kernelModules = [ "kvm-amd" ];
   };
+  # Remote building on the nas: kernel (Jovian/Valve) builds take hours
+  # locally and aren't on cache.nixos.org. Non-mandatory builder, so an
+  # unreachable nas (travel) falls back to local builds; at home the
+  # speedFactor makes the scheduler prefer the nas. Private builder key
+  # is delivered by the system-level secretspec below (root-owned;
+  # `sshKey` above points at its resolved path).
+  nix = {
+    distributedBuilds = true;
+    buildMachines = [
+      {
+        hostName = "nix-remote-builder@${homelab.nas.ip}:2222";
+        sshKey = config.services.secretspec.secrets.SSH_NIX_REMOTE_BUILDER_AUTH_MLDSA44_ED25519.path;
+        protocol = "ssh-ng";
+        system = "x86_64-linux";
+        maxJobs = 16;
+        speedFactor = 2;
+        supportedFeatures = [
+          "big-parallel"
+          "kvm"
+          "nixos-test"
+          "benchmark"
+        ];
+        mandatoryFeatures = [ ];
+      }
+    ];
+    settings.builders-use-substitutes = true;
+  };
+  programs.ssh.knownHosts."[${homelab.nas.ip}]:2222".publicKey =
+    homelab.publicKeys."ssh_host_nas_mldsa44_ed25519_key.pub";
+  # System-level secretspec (mirrors nas/Protectli): delivers the nix
+  # remote-builder private key to the root nix daemon. PAT is the
+  # imperative per-machine file /var/lib/secretspec/proton-pass-pat
+  # (0600 root, provisioned by hand — never in git/store). Dedicated
+  # per-host manifest (only the builder key): the root manifest would
+  # put ~90 declarations into the plan as required secrets. writeText
+  # keeps the manifest in the toplevel closure (Protectli lesson).
+  services.secretspec = {
+    enable = true;
+    manifest = pkgs.writeText "steamdeck-secretspec.toml" (builtins.readFile ./secretspec.toml);
+    profile = "default";
+    buildFeatures = [ "cli" ];
+    extraPackages = [ pkgs.proton-pass-cli ];
+    useSystemdActivation = true;
+    secrets.SSH_NIX_REMOTE_BUILDER_AUTH_MLDSA44_ED25519.mode = "0400";
+  };
+  systemd.services.secretspec = {
+    serviceConfig = {
+      Environment = [
+        "PROTON_PASS_KEY_PROVIDER=fs"
+        "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
+        "HOME=/var/lib/secretspec/home"
+      ];
+      ReadWritePaths = [
+        "/var/lib/secretspec/pass-session"
+        "/var/lib/secretspec/home"
+      ];
+      # Lazy PAT renewal (sessions expire after ~2h); warn-and-continue
+      # so a failed login falls back to the encrypted cache.
+      ExecStartPre = toString (
+        pkgs.writeShellScript "secretspec-protonpass-login" ''
+          if ${pkgs.proton-pass-cli}/bin/pass-cli info >/dev/null 2>&1; then
+            exit 0
+          fi
+          echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
+          pat_file=/var/lib/secretspec/proton-pass-pat
+          if [ ! -f "$pat_file" ]; then
+            echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
+            exit 0
+          fi
+          IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
+          export PROTON_PASS_PERSONAL_ACCESS_TOKEN
+          ${pkgs.proton-pass-cli}/bin/pass-cli logout --force >/dev/null 2>&1 || true
+          ${pkgs.proton-pass-cli}/bin/pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
+          exit 0
+        ''
+      );
+    };
+  };
+  systemd.tmpfiles.rules = [
+    "d /var/lib/secretspec/pass-session 0700 root root -"
+    "d /var/lib/secretspec/home 0700 root root -"
+  ];
   nixcfg = {
     nix.enable = true;
     security.enable = true;

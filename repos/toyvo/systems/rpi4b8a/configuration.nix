@@ -47,6 +47,7 @@
   powerManagement.cpuFreqGovernor = lib.mkDefault "ondemand";
   networking.hostName = "rpi4b8a";
   boot = {
+    plymouth.enable = false; # headless
     loader.grub.enable = false;
     loader.generic-extlinux-compatible = {
       enable = true;
