@@ -66,18 +66,18 @@
   };
   chatgpt-aarch64 = {
     pname = "chatgpt-aarch64";
-    version = "26.1212.42035";
+    version = "26.1218.51550";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1212.42035_arm64.deb";
-      sha256 = "sha256-i8C6m+WWdrI5O+OrkmHik6GvY5dtuso6TQDZqTATO6E=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.51550_arm64.deb";
+      sha256 = "sha256-te63elVq6DvFc+Ghx1bfHkoSbo0eNKuXd2iKXi7r7CY=";
     };
   };
   chatgpt-x86_64 = {
     pname = "chatgpt-x86_64";
-    version = "26.1212.42035";
+    version = "26.1218.51550";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1212.42035_amd64.deb";
-      sha256 = "sha256-/SRKXQyk2htFG3jvMQhx5Elg0V5cBbS6Eqat/Agclk8=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.51550_amd64.deb";
+      sha256 = "sha256-yyNjmfhOfHH1UHvzxfG+vtXh0j5pyUH/0zaJmgBEQgE=";
     };
   };
   classin-aarch64 = {
@@ -180,22 +180,22 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "af7df487ca2c31850c3a9b6e5da9f99ed50b0553";
+    version = "bcdad1966a3f910bf520aa3f24a8fde75845f211";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "af7df487ca2c31850c3a9b6e5da9f99ed50b0553";
+      rev = "bcdad1966a3f910bf520aa3f24a8fde75845f211";
       fetchSubmodules = false;
-      sha256 = "sha256-cTVKmBOvF1OCVHmrzyO07SF9spRgq2PA5MAFFHXT/dk=";
+      sha256 = "sha256-qYdQPttzrS7LeatyavTWwOkditZX9iOA6/CnUpCjUgo=";
     };
-    date = "2026-12-15";
+    date = "2026-12-26";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
-    version = "0.2.36";
+    version = "0.2.46";
     src = fetchurl {
-      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.36/linuxqq-wayland-fix_0.2.36-1.debian12_amd64.deb";
-      sha256 = "sha256-hk/c55GlHvcZ/dXD1MO1P9D3yRn+8/kiistUqv1bsqM=";
+      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.46/linuxqq-wayland-fix_0.2.46-1.debian12_amd64.deb";
+      sha256 = "sha256-C+uA5ZzhDRNDoyfulNPae5YrYPvsXLMuAMacmB6eBFI=";
     };
   };
   qq-x86_64 = {
@@ -208,44 +208,44 @@
   };
   rikkahub-desktop = {
     pname = "rikkahub-desktop";
-    version = "v2.0.0-preview-v6";
+    version = "v2.0.0-preview-v9";
     src = fetchFromGitHub {
       owner = "yuh-G";
       repo = "rikkahub-desktop";
-      rev = "v2.0.0-preview-v6";
+      rev = "v2.0.0-preview-v9";
       fetchSubmodules = false;
-      sha256 = "sha256-a7XqiGEtcmgtM+ewVGvzEBv/Fq0U5Z6d1VrQVk2guGk=";
+      sha256 = "sha256-GJMcuSbLrvPbnUyft4rsJ+FpFYSoHA5ldwfL0GT+p24=";
     };
     extract = {
-      "pc-server/bun.lock" = ./. + "/sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/pc-server/bun.lock";
-      "web-ui/bun.lock" = ./. + "/sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/web-ui/bun.lock";
+      "pc-server/bun.lock" = ./. + "/sha256-GJMcuSbLrvPbnUyft4rsJ+FpFYSoHA5ldwfL0GT+p24=/pc-server/bun.lock";
+      "web-ui/bun.lock" = ./. + "/sha256-GJMcuSbLrvPbnUyft4rsJ+FpFYSoHA5ldwfL0GT+p24=/web-ui/bun.lock";
     };
   };
   rikkahub-desktop-bin = {
     pname = "rikkahub-desktop-bin";
-    version = "2.0.0-preview-v6";
+    version = "2.0.0-preview-v9";
     src = fetchurl {
-      url = "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v6/Rikkahub_2.0.0-preview-v6_linux_x64.tar.gz";
-      sha256 = "sha256-SWxyARNifDea5BQlpfJ07TmNCPJEgSokhQWd2XR9c/c=";
+      url = "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v9/Rikkahub_2.0.0-preview-v9_linux_x64.tar.gz";
+      sha256 = "sha256-u24eJdig5jJbUQjPyBgulkXiY8Su700pm+e/n4EABwo=";
     };
   };
   wl-longshot = {
     pname = "wl-longshot";
-    version = "1d9ef89766b6242b1c4bf01020010be246ab0a68";
+    version = "f13066e09141a9de7f2967f20806e34f496529f3";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "wl-longshot";
-      rev = "1d9ef89766b6242b1c4bf01020010be246ab0a68";
+      rev = "f13066e09141a9de7f2967f20806e34f496529f3";
       fetchSubmodules = false;
-      sha256 = "sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc/JE/Grk0yKnNSNsC0=";
+      sha256 = "sha256-QodIAObGhaxRXgLmri0Wbdw4qCcW5Shh3VsD7rQDtww=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc_JE_Grk0yKnNSNsC0=/Cargo.lock";
+      lockFile = ./. + "/sha256-QodIAObGhaxRXgLmri0Wbdw4qCcW5Shh3VsD7rQDtww=/Cargo.lock";
       outputHashes = {
 
       };
     };
-    date = "2026-10-23";
+    date = "2026-12-22";
   };
   xwaylandvideobridge = {
     pname = "xwaylandvideobridge";
