@@ -311,13 +311,13 @@
   };
   svt-av1-hdr = {
     pname = "svt-av1-hdr";
-    version = "v4.3.1";
+    version = "v4.3.2";
     src = fetchFromGitHub {
       owner = "juliobbv-p";
       repo = "svt-av1-hdr";
-      rev = "v4.3.1";
+      rev = "v4.3.2";
       fetchSubmodules = false;
-      sha256 = "sha256-GmTXVO6otyhUtpvlwwWn4eWWwcvS7ba86vn+AN0qovk=";
+      sha256 = "sha256-0lGlUFHb8k1KAr8V9jIipn6m63o5x5DSoa2CmCTfEYo=";
     };
   };
   uosc-danmaku-git = {
