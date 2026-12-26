@@ -207,7 +207,7 @@ in
         "usermod"
         # from <repo:nixos/nixpkgs:nixos/modules/system/boot/systemd/user.nix>
         "systemd-run0"
-        "systemd-user"  # N.B.: this causes the `systemd --user` service manager to fail 224/PAM!
+        "systemd-user" # N.B.: this causes the `systemd --user` service manager to fail 224/PAM!
       ])
     );
   };
