@@ -44,7 +44,7 @@ python3.pkgs.buildPythonApplication rec {
     runHook postInstall
     '';
 
-  format = "other";
+  pyproject = false;
 
   meta = {
     description = "Python3 script to download archive.org books in PDF format";

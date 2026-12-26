@@ -55,16 +55,21 @@ buildDotnetModule (finalAttrs: {
     vtracer
   ];
 
+  # short flags: vtracer 1.0 renamed --color_precision etc. to kebab-case,
+  # the short forms work with both 0.6.x and 1.x
   postPatch = ''
     vtracer \
-      --colormode color \
-      --color_precision 8 \
-      --filter_speckle 0 \
-      --gradient_step 0 \
+      -p 8 \
+      -f 0 \
+      -g 0 \
       --hierarchical stacked \
       --input Stardrop/Assets/icon.ico \
       --output Stardrop/Assets/stardrop.svg
-  '';
+    '';
+
+  # --color_precision 8 \                                 
+  # --filter_speckle 0 \                                 
+  # --gradient_step 0 \   
 
 
   postInstall = ''

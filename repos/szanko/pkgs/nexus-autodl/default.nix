@@ -18,7 +18,7 @@ in
       hash  = "sha256-KCbFl2kmFcShbg7zBX26lm8ueV2LOvTMXu92W2/yg58=";
     };
 
-    format = "other";
+    pyproject = false;
     dontBuild = true;
 
     nativeBuildInputs = [ makeWrapper ];

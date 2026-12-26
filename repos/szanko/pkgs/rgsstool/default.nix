@@ -15,7 +15,7 @@ python3.pkgs.buildPythonApplication {
     rev = "5396d8741eb434e45f933961953d9e4e16385d01";
     hash = "sha256-z34iP3tLg00MoyGcwSDCXd0a87BzJ/TRNAo3ihnuVkw=";
   };
-  format = "other";
+  pyproject = false;
   nativeBuildInputs = [ 
     makeWrapper 
   ];
