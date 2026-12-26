@@ -58,7 +58,30 @@
  
    ideaSrc = fetchFromGitHub {
      owner = "jetbrains";
-@@ -99,8 +134,10 @@
+@@ -71,11 +106,20 @@
+   restarter = rustPlatform.buildRustPackage {
+     pname = "restarter";
+     version = buildNumber;
+-    inherit src;
+-    sourceRoot = "${src.name}/native/restarter";
++    src = "${src}/native/restarter";
+ 
+     cargoHash = restarterHash;
+ 
++    # Cargo's build-dir layout places integration test binaries under
++    # target/<triple>/<profile>/build/<pkg>/<hash>/out/, breaking tests.rs's
++    # assumption that current_exe().parent().parent() holds the restarter binary.
++    postPatch = ''
++      substituteInPlace tests/tests.rs \
++        --replace-fail 'let test_file = env::current_exe().unwrap();' 'let restarter_file = std::path::PathBuf::from(env!("CARGO_BIN_EXE_restarter"));' \
++        --replace-fail 'let bin_dir = test_file.parent().unwrap().parent().unwrap();' 'let bin_dir = restarter_file.parent().unwrap();' \
++        --replace-fail 'let restarter_file = bin_dir.join(if cfg!(target_os = "windows") { "restarter.exe" } else { "restarter" });' ""
++    '';
++
+     # Allow static linking
+     buildInputs = [
+       # keep-sorted start
+@@ -99,8 +143,10 @@
        makeWrapper
        # keep-sorted end
      ];
@@ -71,7 +94,7 @@
      buildPhase = ''
        runHook preBuild
  
-@@ -115,7 +152,8 @@
+@@ -115,7 +161,8 @@
        mkdir -p $out/share/java/
        cp "$BUILD_HOME/jps-bootstrap.classes.jar" $out/share/java/jps-bootstrap.jar
        cp -r "$BUILD_HOME/jps-bootstrap.out.lib" $out/share/java/jps-bootstrap-classpath
@@ -81,7 +104,7 @@
          --add-flags "-cp $out/share/java/jps-bootstrap-classpath/'*' org.jetbrains.jpsBootstrap.JpsBootstrapMain"
  
        runHook postInstall
-@@ -194,56 +232,92 @@
+@@ -194,56 +241,92 @@
      jps-bootstrap
      p7zip
      # keep-sorted end
@@ -191,7 +214,7 @@
        --java-argfile-target=java_argfile \
        "$PWD" \
        ${targetClass} \
-@@ -254,17 +328,29 @@
+@@ -254,17 +337,29 @@
    buildPhase = ''
      runHook preBuild
  
