@@ -3092,8 +3092,8 @@
             "url": "https://github.com/drmikecrowe/nur-packages"
         },
         "xyenon": {
-            "rev": "3df3fabfd30d473a46cb28d84ab567afbe9000f4",
-            "sha256": "10pdg2cji4nabphcdni52fqh5s4gq9xfj9ig39wyb4hq2m423ram",
+            "rev": "07b78b1d3d365a836bf572efb1c305145395681f",
+            "sha256": "1m4yy0wffgx3xf7h7icqfdi21mg0ap11sr1c48p5lv8spnzzaa7g",
             "url": "https://github.com/XYenon/nur-packages"
         },
         "yakkhini": {
