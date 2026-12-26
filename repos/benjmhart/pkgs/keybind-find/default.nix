@@ -16,16 +16,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "keybind-find";
-  version = "1.5.2";
+  version = "1.5.4";
 
   src = fetchFromGitHub {
     owner = "Benjmhart";
     repo = "keybind-find";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-d90ut6vPLE06H5hV6yYfyD8t0Lo9rYqzFSdG672EoL4=";
+    hash = "sha256-SE1dEf5NO0ZOuuFrsE3fZDuKQOFScqA6nC2nvVdhMn4=";
   };
 
-  cargoHash = "sha256-b+n18WC1lieL4QiC9XW9PBRcibshChM5GYLIGwJta5o=";
+  cargoHash = "sha256-UWuQtQr0L8ZuBDIOqVjRGpX3j1in5+GG7IRxqk5eDZs=";
 
   nativeBuildInputs = [
     installShellFiles
@@ -71,6 +71,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "providers::mpv::tests::flatpak_config_dir_reaches_mpv"
     "providers::mpv::tests::temp_script_removed_after_success_failure_and_timeout"
     "providers::pinned::tests::a_probe_that_fails_is_unknown"
+    "providers::plugins::tests::env_wrappers_list_and_add_a_plugin"
     "providers::qutebrowser::tests::the_fallback"
     "providers::qutebrowser::tests::the_interpreter"
     "providers::qutebrowser::tests::the_live_read"
