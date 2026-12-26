@@ -1,6 +1,5 @@
 {
   _7zz,
-  applyPatches,
   asar,
   ast-grep,
   at-spi2-core,
@@ -28,17 +27,6 @@
 }:
 
 let
-  patchedSrc = applyPatches {
-    name = "gemini-desktop-linux-${source.version}-patched";
-    src = source.src;
-    patches = [
-      ./patches/nixos-support.patch
-      ./patches/proxy-fetch.patch
-      ./patches/wayland-capture.patch
-      ./patches/nixos-capture.patch
-    ];
-  };
-
   capturePython = python3.withPackages (ps: [
     ps.pygobject3
     ps.gst-python
@@ -63,7 +51,7 @@ let
     pname = "gemini-native-linux";
     version = source.version;
 
-    src = patchedSrc;
+    src = source.src;
     cargoRoot = "gemini-desktop-bin";
     buildAndTestSubdir = "gemini-desktop-bin";
     cargoDeps = rustPlatform.importCargoLock (import ./cargo-lock.nix);
@@ -95,7 +83,7 @@ let
     pname = "gemini-connector";
     version = source.version;
 
-    src = patchedSrc;
+    src = source.src;
     modRoot = "gemini-desktop-bin/connector";
     vendorHash = source.vendorHash;
 
@@ -108,7 +96,7 @@ let
 
     nativeCheckInputs = [ python3 ];
     postCheck = ''
-      go test ./internal/...
+      HOME="$TMPDIR" go test ./internal/...
     '';
 
     meta = {
@@ -153,18 +141,25 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     asar extract "payload/app-${finalAttrs.version}/resources/app.asar" app
     rm -f app/src/gemini_native.node app/assets/icon.ico
 
-    GEMINI_PKGVER="${finalAttrs.version}" node "${patchedSrc}/gemini-desktop-bin/prepare.cjs" \
-      "$PWD/app" "${patchedSrc}/gemini-desktop-bin/linux-patches.json"
+    GEMINI_PKGVER="${finalAttrs.version}" node "${source.src}/gemini-desktop-bin/prepare.cjs" \
+      "$PWD/app" "${source.src}/gemini-desktop-bin/linux-patches.json"
 
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux.cjs" app/src/linux.cjs
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux-auth.cjs" app/src/linux-auth.cjs
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux-capture.cjs" app/src/linux-capture.cjs
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux-capture.py" app/src/linux-capture.py
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux-userscripts.cjs" app/src/linux-userscripts.cjs
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/linux-settings-userscripts.js" \
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux.cjs" app/src/linux.cjs
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-auth.cjs" app/src/linux-auth.cjs
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-capture.cjs" app/src/linux-capture.cjs
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-capture.py" app/src/linux-capture.py
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-userscripts.cjs" app/src/linux-userscripts.cjs
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-settings-userscripts.js" \
       app/src/settings/linux-settings-userscripts.js
+    install -Dm644 "${source.src}/gemini-desktop-bin/linux-whats-new.cjs" app/src/linux-whats-new.cjs
+    install -Dm644 "${source.src}/gemini-desktop-bin/release-notes.json" app/release-notes.json
 
-    for builtin in "${patchedSrc}/userscripts/"*.js; do
+    for wn_file in "${source.src}/gemini-desktop-bin/whats_new/"*; do
+      [ -f "$wn_file" ] || continue
+      install -Dm644 "$wn_file" "app/src/whats_new/$(basename "$wn_file")"
+    done
+
+    for builtin in "${source.src}/userscripts/"*.js; do
       [ -f "$builtin" ] || continue
       install -Dm644 "$builtin" "app/userscripts/$(basename "$builtin")"
     done
@@ -185,12 +180,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         node --check app/src/linux-capture.cjs
         node --check app/src/linux-userscripts.cjs
         node --check app/src/settings/linux-settings-userscripts.js
+        node --check app/src/linux-whats-new.cjs
+        node --check app/src/whats_new/whats_new.js
+        node --check app/src/whats_new/whats_new_preload.js
+        node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' app/release-notes.json
         for builtin in app/userscripts/*.js; do
           [ -f "$builtin" ] || continue
           node --check "$builtin"
         done
 
-        export GEMINI_CAPTURE_PYTHON="${capturePython}/bin/python3"
+        export GEMINI_SCREEN_CAPTURE_PYTHON="${capturePython}/bin/python3"
         export GI_TYPELIB_PATH="${giTypelibPath}"
         export GST_PLUGIN_SCANNER="${gstPluginScanner}"
         export GST_PLUGIN_SCANNER_1_0="${gstPluginScanner}"
@@ -211,9 +210,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         raise SystemExit(f"missing GStreamer elements: {missing}")
     '
 
-        HOME="$TMPDIR" node --test "${patchedSrc}/gemini-desktop-bin/linux-userscripts.test.cjs"
-        HOME="$TMPDIR" node --test "${patchedSrc}/gemini-desktop-bin/linux-render-throttle.test.cjs"
-        HOME="$TMPDIR" node --test "${patchedSrc}/gemini-desktop-bin/linux-capture.test.cjs"
+        HOME="$TMPDIR" node --test "${source.src}/gemini-desktop-bin/linux-render-throttle.test.cjs"
+        HOME="$TMPDIR" node --test "${source.src}/gemini-desktop-bin/linux-capture.test.cjs"
 
         HOME="$TMPDIR" ELECTRON_RUN_AS_NODE=1 "${electron_44}/bin/electron" -e '
     const addon = require(process.argv[1]);
@@ -233,15 +231,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mkdir -p "$out/lib/gemini-desktop" "$out/bin"
     cp -a app/. "$out/lib/gemini-desktop/"
 
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/com.google.Gemini.desktop" \
+    install -Dm644 "${source.src}/gemini-desktop-bin/com.google.Gemini.desktop" \
       "$out/share/applications/com.google.Gemini.desktop"
     install -Dm644 app/assets/icon.png \
       "$out/share/icons/hicolor/256x256/apps/gemini-desktop.png"
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/LICENSE" \
+    install -Dm644 "${source.src}/gemini-desktop-bin/LICENSE" \
       "$out/share/licenses/gemini-desktop-linux/LICENSE"
-    install -Dm644 "${patchedSrc}/gemini-desktop-bin/UPSTREAM-NOTICE" \
+    install -Dm644 "${source.src}/gemini-desktop-bin/UPSTREAM-NOTICE" \
       "$out/share/licenses/gemini-desktop-linux/UPSTREAM-NOTICE"
-    install -Dm644 "${patchedSrc}/README.md" \
+    install -Dm644 "${source.src}/README.md" \
       "$out/share/doc/gemini-desktop-linux/README.md"
 
     install -Dm755 "${./gemini-desktop.sh}" "$out/bin/gemini-desktop"

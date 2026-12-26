@@ -51,7 +51,7 @@ fi
 export PATH="${PATH:+$PATH:}@runtimePath@"
 export ELECTRON_FORCE_IS_PACKAGED=true
 export GEMINI_DESKTOP_EXEC="@out@/bin/gemini-desktop"
-export GEMINI_CAPTURE_PYTHON="${GEMINI_CAPTURE_PYTHON:-@capturePython@/bin/python3}"
+export GEMINI_SCREEN_CAPTURE_PYTHON="${GEMINI_SCREEN_CAPTURE_PYTHON:-@capturePython@/bin/python3}"
 export GI_TYPELIB_PATH="@giTypelibPath@${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 export GST_PLUGIN_SCANNER="${GST_PLUGIN_SCANNER:-@gstPluginScanner@}"
 export GST_PLUGIN_SCANNER_1_0="${GST_PLUGIN_SCANNER_1_0:-@gstPluginScanner@}"

@@ -3,11 +3,11 @@
 { fetchurl, stdenv }:
 
 let
-  version = "3.1.1";
+  version = "3.2.0";
   sources = {
     "x86_64-linux" = {
-      url = "https://github.com/qier222/YesPlayMusic/releases/download/v3.1.1/YesPlayMusic-3.1.1-linux-x64.tar.gz";
-      hash = "sha256-witG4nbwp3bovQ9k2hNQDL42dsvIupZVJ7LKZqVU3dU=";
+      url = "https://github.com/qier222/YesPlayMusic/releases/download/v3.2.0/YesPlayMusic-3.2.0-linux-x64.tar.gz";
+      hash = "sha256-MY3UGByBsAwbLd9L5kzVHbzk/lq5qHnZAQ+UN/7t/t4=";
     };
   };
   source =

@@ -2,17 +2,15 @@
   autoPatchelfHook,
   callPackage,
   coreutils,
-  fontconfig,
-  gtk3,
+  gtk4,
   lib,
-  libepoxy,
   makeShellWrapper,
   mpv-unwrapped,
   plugins ? [ ],
   source ? callPackage ./source.nix { },
   stdenv,
-  wayland,
-  wrapGAppsHook3,
+  webkitgtk_6_0,
+  wrapGAppsHook4,
   writeShellApplication,
   xdg-utils,
   yesplaymusic-plugins ? { },
@@ -90,24 +88,13 @@ let
       autoPatchelfHook
     ];
 
-    buildInputs = [
-      fontconfig
-      gtk3
-      libepoxy
-      stdenv.cc.cc.lib
-      wayland
-    ];
-
     dontConfigure = true;
     dontBuild = true;
 
     installPhase = ''
       runHook preInstall
 
-      mkdir -p $out/app/yesplaymusic
-      cp -r yesplaymusic lib data $out/app/yesplaymusic
-      chmod +x $out/app/yesplaymusic/yesplaymusic
-
+      install -Dm755 yesplaymusic $out/libexec/yesplaymusic
       install -Dm444 yesplaymusic.desktop \
         $out/share/applications/yesplaymusic.desktop
       install -Dm444 yesplaymusic.png \
@@ -144,11 +131,12 @@ let
 
       nativeBuildInputs = [
         makeShellWrapper
-        wrapGAppsHook3
+        wrapGAppsHook4
       ];
 
       buildInputs = [
-        gtk3
+        gtk4
+        webkitgtk_6_0
       ];
 
       installPhase = ''
@@ -162,10 +150,14 @@ let
       '';
 
       preFixup = ''
-        makeShellWrapper ${unwrapped}/app/yesplaymusic/yesplaymusic $out/bin/${pname} \
+        makeShellWrapper ${unwrapped}/libexec/yesplaymusic $out/bin/${pname} \
           "''${gappsWrapperArgs[@]}" \
-          --prefix LD_LIBRARY_PATH : "${unwrapped}/app/yesplaymusic/lib:${
-            lib.makeLibraryPath [ mpv-unwrapped ]
+          --prefix LD_LIBRARY_PATH : "${
+            lib.makeLibraryPath [
+              gtk4
+              mpv-unwrapped
+              webkitgtk_6_0
+            ]
           }" \
           ${
             lib.optionalString (pluginRuntimeDeps != [ ]) ''

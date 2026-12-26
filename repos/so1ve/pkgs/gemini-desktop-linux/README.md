@@ -29,17 +29,10 @@ The wrapper reads `$XDG_CONFIG_HOME/gemini-desktop-flags.conf` and uses
 Use `.override { ... }` to change `enableBubblewrap`, `extraArgs`, or
 `extraRuntimePackages`.
 
-## Patches
-
-The package applies these patches on top of the pinned upstream release:
-
-- `patches/nixos-support.patch`: [PR #10](https://github.com/xxnuo/gemini-desktop-linux/pull/10), NixOS bubblewrap paths and non-FHS autostart.
-- `patches/proxy-fetch.patch`: [PR #4](https://github.com/xxnuo/gemini-desktop-linux/pull/4), Electron `net.fetch` for OAuth so the system proxy and CA store are honored.
-- `patches/wayland-capture.patch`: [PR #9](https://github.com/xxnuo/gemini-desktop-linux/pull/9), Wayland portal/PipeWire screen sharing that reuses a stream instead of reopening the portal for every frame.
-- `patches/nixos-capture.patch`: local fix to use `GEMINI_CAPTURE_PYTHON` instead of `/usr/bin/python3`.
+## Wayland Screen Sharing
 
 Wayland screen sharing uses the packaged PyGObject, GStreamer, and PipeWire
-runtime. The wrapper exports `GEMINI_CAPTURE_PYTHON`, `GI_TYPELIB_PATH`, and
+runtime. The wrapper exports `GEMINI_SCREEN_CAPTURE_PYTHON`, `GI_TYPELIB_PATH`,
 `GST_PLUGIN_SCANNER`, `GST_PLUGIN_SCANNER_1_0`, and
 `GST_PLUGIN_SYSTEM_PATH_1_0` so `pipewiresrc`, `videoconvertscale`, `pngenc`,
 `fakesink`, and `videotestsrc` are available without system packages.
