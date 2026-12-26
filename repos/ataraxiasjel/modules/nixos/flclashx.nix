@@ -48,6 +48,8 @@ in
       }
     ];
 
+    environment.systemPackages = [ cfg.package ];
+
     systemd.services.flclashx-helper = {
       description = "FlClashX Helper starts the FlClash Core with the privileges TUN mode needs.";
 
