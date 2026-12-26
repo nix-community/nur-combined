@@ -708,8 +708,8 @@
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
         "claymorwan": {
-            "rev": "611ad80d01303e18699523b98874ba3b7d171d9e",
-            "sha256": "0g2671yq3qpg6kiisd1d5yx519ca6syyqsm9q8z8im10syi5hldm",
+            "rev": "1d47e444a6824a37a52a7111a59796abf6de154b",
+            "sha256": "0y21rvsk3dw0yv2mz2flxfmfxz26nhaz2whdj3zn8zwbd8qynd6k",
             "url": "https://github.com/claymorwan/nurpkgs"
         },
         "clefru": {
@@ -2867,8 +2867,8 @@
             "url": "https://github.com/tox-rs/nur-tox"
         },
         "toyvo": {
-            "rev": "c31f4279f5713096e02db83b4c922afb158aa5829663858592b3dc88a58aed78",
-            "sha256": "038pzw03x9ydwdj21w54xwy4vld6xdqra9nbwa015hkayrmm5rix",
+            "rev": "d42ee9262171d8bb58c9fa8c2f4b5d1a0d898ff395a98e3d6811788dc70f5b53",
+            "sha256": "1z580c6wdj4xa9hxcnsg8n6bd4a6mf14dkdbp6mpbwpvq8wylv6q",
             "url": "https://github.com/ToyVo/nixcfg"
         },
         "trev": {
@@ -3052,8 +3052,8 @@
             "url": "https://github.com/wyzdwdz/nur-pkgs"
         },
         "x71c9": {
-            "rev": "93e5ff3ef6394f2500e3ec3c9cdda38cecd7513c",
-            "sha256": "1gy6prhp8lx7fgjmqlz2w6iziq5r81ailws4nf91k2zy42bkx361",
+            "rev": "ffac09729e3b76d79eef37b86cb83844154bcba6",
+            "sha256": "1dpd8gybn210c3wg57dnwadiqazr2548rplq73mm8i91nxjp557s",
             "url": "https://github.com/x71c9/nur-packages"
         },
         "xddxdd": {
