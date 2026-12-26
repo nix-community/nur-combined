@@ -1697,8 +1697,8 @@
             "url": "https://github.com/PhotonQuantum/nur-packages"
         },
         "lihaoze123": {
-            "rev": "e9d9497a4209e28222d0d1763358f730d6580bef",
-            "sha256": "0s3yjzxrsrl5ryrh97svphvn7d9v9a3hn593n0nrjya67x2wk3m7",
+            "rev": "5eb52424311742b4dc02c2bf6f2eec376d920d0f",
+            "sha256": "0p51vkicjxfbk4bkl5dr1wwzrg5yil9lbzafdyqha18mjni9vjc0",
             "url": "https://github.com/lihaoze123/nur-packages"
         },
         "lillian0x": {
@@ -1958,8 +1958,8 @@
             "url": "https://github.com/moaxcp/nur"
         },
         "momiji-rs": {
-            "rev": "04ade68a6d74b16f5fbd8670e08e82f7d3ceffbf",
-            "sha256": "1kbid5hcw9jm2lsifjfih8zhnvynk5403flv9yfacxlgk4i8j1iw",
+            "rev": "3a11055b8e713fe6ec8774c0fd8b188f65097962",
+            "sha256": "1wqkbfgan914l8r53wag1a59bv1mpdafjzkrapi7j78nxzkk6xh4",
             "url": "https://github.com/momiji-rs/sasso"
         },
         "moonlight-os": {
