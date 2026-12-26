@@ -357,6 +357,14 @@ pub(super) fn require<'v>(
     })
 }
 
+pub(crate) fn verify_css_mixin_args(
+    args: &[Value],
+    named: &[(String, Value)],
+    pos: Pos,
+) -> Result<(), Error> {
+    verify_args(&f("css", None, &["module"], 1), args, named, pos)
+}
+
 /// dart's `ArgumentDeclaration.verify` for a built-in, in the order dart
 /// raises it. Measured 2026-09-28 against dart-sass 1.104.1 across all 116
 /// module members; the numbers are how many of them answered each way.
@@ -1167,6 +1175,8 @@ const fn ends_in_rest(params: &[&str]) -> bool {
 /// anything here (r4118793518). A number in a comment cannot fail, so the one
 /// that can is in [`tests::the_table_holds_no_more_and_no_less`] — this
 /// paragraph is a dated measurement record, and that test is the guard.
+/// Dart Sass 1.109.0 (2026-12-24) adds get-module, load and the css mixin
+/// to sass:meta, bringing the counts to 118 functions, 3 mixins and 7 variables.
 fn members_of(module: &str) -> Option<&'static Members> {
     Some(match module {
         "math" => &MATH_MEMBERS,
@@ -1425,9 +1435,10 @@ static META_MEMBERS: Members = Members {
         f("get-function", None, &["name", "css", "module"], 1),
         f("get-mixin", None, &["name", "module"], 1),
         f("get-module", None, &["module"], 1),
+        f("load", None, &["url", "with"], 1),
         f_kw("call", None, &["function", "args..."], 1),
     ],
-    mixins: &["load-css", "apply"],
+    mixins: &["css", "load-css", "apply"],
     variables: &[],
 };
 
@@ -1443,20 +1454,8 @@ static META_MEMBERS: Members = Members {
 /// a namespace that is not a built-in; the caller has resolved the namespace
 /// by then.
 pub(crate) fn module_function_names(module: &str) -> Vec<&'static str> {
-    members_of(module).map_or_else(Vec::new, |m| {
-        m.functions
-            .iter()
-            .map(|f| f.name)
-            .filter(|n| !(module == "meta" && UNANNOUNCED_META.contains(n)))
-            .collect()
-    })
+    members_of(module).map_or_else(Vec::new, |m| m.functions.iter().map(|f| f.name).collect())
 }
-
-/// `sass:meta` members of dart-sass 1.105 that this build implements but
-/// does not list yet. CI's parity runs against the pinned dart (1.104.1),
-/// whose `meta.module-functions("meta")` has none of them; they join the list
-/// in the pin flip that completes #281 (#284).
-const UNANNOUNCED_META: &[&str] = &["get-module"];
 
 /// A built-in module's MIXIN members, in dart's order.
 pub(crate) fn module_mixin_names(module: &str) -> &'static [&'static str] {
@@ -1829,6 +1828,8 @@ mod tests {
                 "module-mixins",
                 "get-function",
                 "get-mixin",
+                "get-module",
+                "load",
                 "call",
             ],
         ),
@@ -2375,10 +2376,10 @@ mod tests {
             counts.1 += super::module_mixin_names(module).len();
             counts.2 += super::module_variable_names(module).len();
         }
-        // dart-sass 1.104.1, measured 2026-09-28 by
+        // dart-sass 1.109.0, measured 2026-12-24 by
         // `list.length(map.keys(meta.module-{functions,mixins,variables}($m)))`
         // summed over the seven modules.
-        assert_eq!(counts, (116, 2, 7), "(functions, mixins, variables)");
+        assert_eq!(counts, (118, 3, 7), "(functions, mixins, variables)");
     }
 
     /// Every variable the table lists resolves to a value.

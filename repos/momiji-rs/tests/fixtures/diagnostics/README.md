@@ -4,11 +4,10 @@ This directory is the **single source of truth** for byte-matching sasso's stder
 diagnostics against dart-sass. Every observation here was captured by driving a
 real dart-sass binary; nothing is inferred from documentation.
 
-New captures use the pinned dart-sass (see `AGENTS.md`). The exception is the
-`extend-cross-media-*` group, which pins the labelled error of dart-sass 1.105.1
-([#282](https://github.com/momiji-rs/sasso/issues/282)); 1.104.1 words it
-differently. Every `.stderr` file was recaptured on 2026-12-24: 1.105.1 (npm)
-reproduces all 145, 1.104.1 (npm) the 91 outside that group. The notes below that
+New captures use the pinned dart-sass (see `AGENTS.md`). On 2026-12-24,
+native Dart Sass 1.109.0 reproduced all 145 `.stderr` files byte for byte,
+including the labelled errors in `extend-cross-media-*`
+([#282](https://github.com/momiji-rs/sasso/issues/282)). The notes below that
 name 1.100 were written against 1.100.0 and have not been re-measured.
 
 ## How the fixtures are laid out

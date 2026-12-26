@@ -11,6 +11,30 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+### Added
+
+- `meta.load()` returns a live module reference. `@include meta.css()` emits a
+  module's CSS at the include site and checks its extensions there. Unused
+  references leave emitted selectors unchanged. CSS value errors follow
+  declarations through placeholder removal. Each explicit CSS include gets
+  its own copy even inside a legacy import.
+- The Rust and JS deprecation registries accept `deprecation-version`,
+  `color-opacity` and `meta-escape`. Alpha channel calls now report
+  `color-opacity` where Dart Sass 1.109.0 does.
+
+### Changed
+
+- Target Dart Sass 1.109.0 and sass-spec `bcf90e2b`. The expanded suite
+  passes all 14,505 attempted cases and compressed passes 14,503.
+  Identifier escapes, keyword arguments, number units, selector escapes
+  and generic at-rule names follow the updated spelling rules. Attribute
+  names preserve namespace separators and escape private-use characters once.
+  Every spelling of a variable, parameter, function, mixin or namespace name
+  finds the same member (`$\-foo` is `$-foo`), and an escaped leading hyphen
+  no longer makes a module member public.
+- Color conversions and interpolation preserve missing channel groups.
+  Out-of-gamut HWB grays now serialize with `0%` saturation.
+
 ## [0.23.4] - 2026-12-24
 
 ### Changed

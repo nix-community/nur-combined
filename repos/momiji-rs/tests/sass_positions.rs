@@ -481,7 +481,9 @@ fn an_invalid_escape_resolves_like_the_parser_resolves_it() {
     // `@import`'s "nothing may be indented" rule to it.
     assert_eq!(
         sass("@import\\D800 foo\n  a: b\n", "f.sass").unwrap(),
-        "@charset \"UTF-8\";\n@import\u{FFFD}foo {\n  a: b;\n}"
+        // Dart Sass 1.109.0 (2026-12-24) preserves the raw spelling of
+        // the generic rule after classifying its decoded keyword.
+        "@import\\D800 foo {\n  a: b;\n}"
     );
 }
 

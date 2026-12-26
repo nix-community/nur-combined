@@ -109,7 +109,11 @@ impl<'a> Evaluator<'a> {
         if let Value::Module(_) = v {
             return Ok(v.clone());
         }
-        let (name, target) = match self.module_ref(v, pos)? {
+        Ok(Self::module_value(self.module_ref(v, pos)?))
+    }
+
+    pub(super) fn module_value(module: ModuleRef) -> Value {
+        let (name, target) = match module {
             ModuleRef::Builtin(builtin) => (
                 Some(builtin.to_string()),
                 crate::value::ModuleTarget::Builtin(builtin),
@@ -119,7 +123,7 @@ impl<'a> Evaluator<'a> {
                 crate::value::ModuleTarget::User(module as Rc<dyn std::any::Any>),
             ),
         };
-        Ok(Value::Module(Rc::new(crate::value::SassModule { name, target })))
+        Value::Module(Rc::new(crate::value::SassModule { name, target }))
     }
 
     /// The module this scope `@use`d under namespace `ns`.
@@ -294,6 +298,7 @@ impl<'a> Evaluator<'a> {
             "content-exists" => Some(self.meta_content_exists(pos_args, pos)),
             "get-function" => Some(self.meta_get_function(pos_args, named, pos)),
             "get-mixin" => Some(self.meta_get_mixin(pos_args, named, pos)),
+            "load" => Some(self.meta_load(pos_args, named, pos, None).map(Self::module_value)),
             "get-module" => Some(self.meta_get_module(pos_args, named, pos)),
             "call" => Some(self.meta_call(pos_args, named, pos, length)),
             "module-variables" => Some(self.meta_module_members(pos_args, named, pos, MemberKind::Variable)),

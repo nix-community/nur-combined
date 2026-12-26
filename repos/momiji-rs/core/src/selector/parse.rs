@@ -324,7 +324,7 @@ pub(crate) fn is_css_whitespace(c: char) -> bool {
 /// that one, not as two. And a backslash before a newline is a line
 /// continuation inside a string, contributing nothing, where "newline" again
 /// means LF, CR, CRLF or form feed.
-fn decode_css_escapes(raw: &str) -> String {
+pub(super) fn decode_css_escapes(raw: &str) -> String {
     if !raw.contains('\\') {
         return raw.to_string();
     }
@@ -379,6 +379,9 @@ fn decode_css_escapes(raw: &str) -> String {
 /// (`[a="-leading"]` is `[a=-leading]`) but not two (`--two` stays quoted),
 /// and a leading digit keeps its quotes.
 fn is_attr_identifier(v: &str) -> bool {
+    if v.chars().any(|c| crate::value::is_private_use(c as u32)) {
+        return false;
+    }
     let body = v.strip_prefix('-').unwrap_or(v);
     let mut chars = body.chars();
     let starts = chars
@@ -400,23 +403,27 @@ pub(crate) fn normalize_attribute(text: &str) -> String {
     };
     let cs: Vec<char> = inner.chars().collect();
     let mut i = 0usize;
-    let is_name_char =
-        |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '\\') || (c as u32) >= 0x80;
-    // Optional namespace + name. A `|` is part of the name unless followed
-    // by `=` (the `|=` operator).
-    let name_start = i;
-    while i < cs.len() {
-        let c = cs[i];
-        if is_name_char(c) || c == '*' || (c == '|' && cs.get(i + 1) != Some(&'=')) {
-            i += 1;
-        } else {
-            break;
-        }
+    // Dart Sass 1.109.0 (2026-12-26) consumes escapes within each
+    // identifier before writing private-use characters. Keep namespace
+    // delimiters separate from escaped pipes and the |= operator.
+    let mut name = if cs.first() == Some(&'*') {
+        i += 1;
+        String::from("*")
+    } else {
+        read_ident(&cs, &mut i).unwrap_or_default()
+    };
+    if cs.get(i) == Some(&'|') && cs.get(i + 1) != Some(&'=') {
+        i += 1;
+        let Some(local) = read_ident(&cs, &mut i) else {
+            return text.to_string();
+        };
+        name.push('|');
+        name.push_str(&local);
     }
-    if i == name_start {
+    if name.is_empty() {
         return text.to_string();
     }
-    let name: String = cs[name_start..i].iter().collect();
+    let name = crate::parser::source_name(&name);
     let mut j = i;
     while j < cs.len() && is_css_whitespace(cs[j]) {
         j += 1;
@@ -472,14 +479,25 @@ pub(crate) fn normalize_attribute(text: &str) -> String {
         let vstart = j;
         while j < cs.len() && !is_css_whitespace(cs[j]) && cs[j] != ']' {
             if cs[j] == '\\' {
+                j = escape_end(&cs, j);
+            } else {
                 j += 1;
             }
-            j += 1;
         }
         if j == vstart {
             return text.to_string();
         }
-        value = cs[vstart..j].iter().collect();
+        let raw: String = cs[vstart..j].iter().collect();
+        value = if !raw.is_ascii() || raw.contains('\\') {
+            let decoded = decode_css_escapes(&raw);
+            if decoded.chars().any(|c| crate::value::is_private_use(c as u32)) {
+                crate::value::serialize_quoted(&decoded)
+            } else {
+                raw
+            }
+        } else {
+            raw
+        };
     }
     while j < cs.len() && is_css_whitespace(cs[j]) {
         j += 1;

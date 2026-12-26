@@ -1,4 +1,4 @@
 repo:   https://github.com/sass/sass-spec.git
-commit: b39c3276821a6dc3dd4a0f7e1f63c48cb15e269b
-date:   2026-09-08T15:09:31-07:00
-fetched_at: 2026-09-16T04:17:08Z
+commit: bcf90e2b5364d07ec9e1d92546b2d04df6031133
+date:   2026-12-08T21:02:09Z
+fetched_at: 2026-12-25T03:04:24Z

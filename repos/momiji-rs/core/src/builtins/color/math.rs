@@ -94,16 +94,28 @@ pub(crate) fn convert_modern(mc: &ModernColor, target: ColorSpace) -> ModernColo
     // linear spaces, glibc-rounded `pow`, and dart's formula shapes — see
     // `builtins::colorspace`.
     let out = crate::builtins::colorspace::convert(mc.space, target, src);
-    // For each output channel, become missing if the analogous source channel
-    // was missing.
-    let missing_in_src = |cat: ChannelCategory| {
-        (0..3).any(|i| mc.channels[i].is_none() && channel_category(mc.space, i) == Some(cat))
-    };
-    let mk = |i: usize| match channel_category(target, i) {
-        Some(cat) if missing_in_src(cat) => None,
-        _ => Some(out[i]),
-    };
-    let mut channels = [mk(0), mk(1), mk(2)];
+    let mut channels = out.map(Some);
+    if mc.channels.contains(&None) {
+        // Dart Sass 1.109.0 (2026-12-24): match analogous channels first.
+        // The remaining channels correspond as a group. Lab's a and b
+        // therefore carry into LCH's chroma and hue when BOTH are missing.
+        // One missing component alone still participates in the math as 0.
+        let source = [0, 1, 2].map(|i| channel_category(mc.space, i));
+        let dest = [0, 1, 2].map(|i| channel_category(target, i));
+        let group_missing = source
+            .iter()
+            .enumerate()
+            .all(|(i, category)| mc.channels[i].is_none() || dest.contains(category));
+        for (channel, category) in channels.iter_mut().zip(dest) {
+            let missing = match source.iter().position(|&c| c == category) {
+                Some(i) => mc.channels[i].is_none(),
+                None => group_missing,
+            };
+            if missing {
+                *channel = None;
+            }
+        }
+    }
     // A hue that is powerless in the result becomes a missing channel,
     // matching dart-sass's conversion behavior: lch/oklch at zero chroma, hsl
     // at fuzzy-zero saturation, and hwb when whiteness+blackness covers

@@ -1,9 +1,9 @@
 //! Live parity tests against dart-sass.
 //!
-//! These are **opt-in**: they only run when `SASSO_PARITY=1` is set and
-//! a dart-sass CLI is reachable (via `$SASS_BIN`, default `npx --yes sass`).
-//! Otherwise each test returns early so a plain `cargo test` stays fast and
-//! offline. CI sets the env var and installs dart-sass.
+//! Set `SASSO_PARITY=1` to run live comparisons against `$SASS_BIN`
+//! (default `npx --yes sass@1.109.0`). When enabled, the CSS assertions
+//! require successful reference compilation in each output style.
+//! Without the flag the live comparisons stay offline.
 
 use std::io::Write as _;
 use std::process::{Command, Stdio};
@@ -29,7 +29,7 @@ fn dart_sass_styled(scss: &str, style: Option<&str>) -> Option<String> {
     let bin = std::env::var("SASS_BIN").unwrap_or_else(|_| "npx".to_string());
     let mut cmd = if bin == "npx" {
         let mut c = Command::new("npx");
-        c.args(["--yes", "sass", "--no-source-map", "--stdin"]);
+        c.args(["--yes", "sass@1.109.0", "--no-source-map", "--stdin"]);
         c
     } else {
         let mut c = Command::new(bin);
@@ -65,10 +65,8 @@ fn assert_parity(scss: &str) {
         return;
     }
     let ours = compile(scss, &Options::default()).expect("our compile failed");
-    match dart_sass(scss) {
-        Some(theirs) => assert_eq!(ours, theirs, "\n--- scss ---\n{scss}\n"),
-        None => eprintln!("skipping parity case: dart-sass unavailable"),
-    }
+    let theirs = dart_sass(scss).expect("Dart Sass failed to compile expanded reference CSS");
+    assert_eq!(ours, theirs, "\n--- scss (expanded) ---\n{scss}\n");
 }
 
 /// Assert both sasso and dart-sass REJECT `scss` (error-spec parity).
@@ -103,12 +101,8 @@ fn assert_parity_compressed(scss: &str) {
     }
     let ours =
         compile(scss, &Options::default().with_style(OutputStyle::Compressed)).expect("our compile failed");
-    match dart_sass_compressed(scss) {
-        // `dart_sass_styled` already strips the CLI's trailing newline, and our
-        // compressed output never has one, so compare the bytes directly.
-        Some(theirs) => assert_eq!(ours, theirs, "\n--- scss (compressed) ---\n{scss}\n"),
-        None => eprintln!("skipping compressed parity case: dart-sass unavailable"),
-    }
+    let theirs = dart_sass_compressed(scss).expect("Dart Sass failed to compile compressed reference CSS");
+    assert_eq!(ours, theirs, "\n--- scss (compressed) ---\n{scss}\n");
 }
 
 /// Compressed legacy-color serialization must match dart-sass byte-for-byte:
@@ -8165,7 +8159,7 @@ fn assert_module_parity(files: &[(&str, &str)]) {
     let bin = std::env::var("SASS_BIN").unwrap_or_else(|_| "npx".to_string());
     let mut cmd = if bin == "npx" {
         let mut c = Command::new("npx");
-        c.args(["--yes", "sass", "--no-source-map", "input.scss"]);
+        c.args(["--yes", "sass@1.109.0", "--no-source-map", "input.scss"]);
         c
     } else {
         let mut c = Command::new(bin);
@@ -8398,7 +8392,13 @@ fn dart_sass_indented(sass: &str) -> Option<String> {
     let bin = std::env::var("SASS_BIN").unwrap_or_else(|_| "npx".to_string());
     let mut cmd = if bin == "npx" {
         let mut c = Command::new("npx");
-        c.args(["--yes", "sass", "--no-source-map", "--stdin", "--indented"]);
+        c.args([
+            "--yes",
+            "sass@1.109.0",
+            "--no-source-map",
+            "--stdin",
+            "--indented",
+        ]);
         c
     } else {
         let mut c = Command::new(bin);
@@ -8504,7 +8504,7 @@ fn parity_sass_imports_scss_partial() {
     let bin = std::env::var("SASS_BIN").unwrap_or_else(|_| "npx".to_string());
     let mut cmd = if bin == "npx" {
         let mut c = Command::new("npx");
-        c.args(["--yes", "sass", "--no-source-map", "input.sass"]);
+        c.args(["--yes", "sass@1.109.0", "--no-source-map", "input.sass"]);
         c
     } else {
         let mut c = Command::new(bin);
@@ -8582,7 +8582,7 @@ fn dart_sass_error(scss: &str) -> Option<String> {
     let bin = std::env::var("SASS_BIN").unwrap_or_else(|_| "npx".to_string());
     let mut cmd = if bin == "npx" {
         let mut c = Command::new("npx");
-        c.args(["--yes", "sass", "--no-source-map", "--stdin"]);
+        c.args(["--yes", "sass@1.109.0", "--no-source-map", "--stdin"]);
         c
     } else {
         let mut c = Command::new(bin);
@@ -15522,4 +15522,53 @@ fn a_minus_before_any_name_start_after_a_quoted_string_starts_a_term() {
         let css = compile(scss, &Options::default().with_style(OutputStyle::Compressed)).unwrap();
         assert_eq!(css, compressed, "{scss} (compressed)");
     }
+}
+
+/// Every combination of missing channels in every source and destination
+/// space. Using a single stylesheet keeps this to two Dart Sass invocations.
+#[test]
+fn missing_channel_groups_across_color_spaces() {
+    if !enabled() {
+        return;
+    }
+    use std::fmt::Write;
+    let spaces = [
+        "rgb",
+        "hsl",
+        "hwb",
+        "lab",
+        "lch",
+        "oklab",
+        "oklch",
+        "srgb",
+        "srgb-linear",
+        "display-p3",
+        "display-p3-linear",
+        "a98-rgb",
+        "prophoto-rgb",
+        "rec2020",
+        "xyz",
+        "xyz-d50",
+    ];
+    let mut scss = String::from("@use \"sass:color\"; a {\n");
+    for src in spaces {
+        let (function, channels) = match src {
+            "rgb" => (format!("{src}("), ["31", "52", "84"]),
+            "hsl" | "hwb" => (format!("{src}("), ["27", "20%", "40%"]),
+            "lab" | "lch" => (format!("{src}("), ["50%", "25", "15"]),
+            "oklab" => (format!("{src}("), ["50%", "0.1", "0.1"]),
+            "oklch" => (format!("{src}("), ["50%", "0.1", "15"]),
+            _ => (format!("color({src} "), ["0.1", "0.2", "0.3"]),
+        };
+        for mask in 0..8 {
+            let args = [0, 1, 2].map(|i| if mask & (1 << i) == 0 { channels[i] } else { "none" });
+            let color = format!("{function}{})", args.join(" "));
+            for dest in spaces {
+                writeln!(scss, "c-{src}-{mask}-{dest}: color.to-space({color}, {dest});").unwrap();
+            }
+        }
+    }
+    scss.push('}');
+    assert_parity(&scss);
+    assert_parity_compressed(&scss);
 }

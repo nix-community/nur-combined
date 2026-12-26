@@ -10,10 +10,12 @@
 #   <bin> [--style=expanded|compressed] <input-file>   -> CSS on stdout
 #   deprecation/other warnings go to stderr (we capture stdout only).
 #
-# DART_SASS_VERSION pins the package: unset, npx resolves whatever is current,
-# which is fine for validating the harness but NOT for generating an oracle.
-# spec/gen_compressed.py sets it to the pinned version for that reason.
-#
-# --no-source-map keeps stdout pure CSS.
-exec npx --yes "sass${DART_SASS_VERSION:+@$DART_SASS_VERSION}" \
-    --no-source-map "$@"
+# Follow the same 1.x oracle as CI. An unversioned npx invocation would
+# silently run the 2.x language against the pinned 1.x expectations.
+set -eu
+if [ -z "${DART_SASS_VERSION:-}" ]; then
+    here="$(cd "$(dirname "$0")" && pwd)"
+    DART_SASS_VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["dart_sass"])' "$here/BASELINE.json")"
+fi
+
+exec npx --yes "sass@$DART_SASS_VERSION" --no-source-map "$@"

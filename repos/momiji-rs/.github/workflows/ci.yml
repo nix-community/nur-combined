@@ -122,7 +122,7 @@ jobs:
         shell: pwsh
         run: |
           # Pinned with the parity job's `npm install -g sass@…`; bump together.
-          $ver = '1.104.1'
+          $ver = '1.109.0'
           $url = "https://github.com/sass/dart-sass/releases/download/$ver/dart-sass-$ver-windows-x64.zip"
           Invoke-WebRequest -Uri $url -OutFile dart-sass.zip
           Expand-Archive -Path dart-sass.zip -DestinationPath dart-sass-dist -Force
@@ -243,7 +243,7 @@ jobs:
         # with a behavior catch-up (and the sass-spec pin + BASELINE.json),
         # never ad hoc — an unpinned latest turns every upstream behavior
         # change into red CI on unrelated PRs.
-        run: npm install -g sass@1.104.1
+        run: npm install -g sass@1.109.0
       - name: parity tests vs dart-sass
         run: SASSO_PARITY=1 SASS_BIN=sass cargo test --test parity -- --nocapture
 

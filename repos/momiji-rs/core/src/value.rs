@@ -219,8 +219,8 @@ impl SassFunction {
     /// The `inspect()` / debug form, `get-function("name")` (dart-sass).
     pub(crate) fn inspect(&self) -> String {
         format!(
-            "get-function(\"{}\")",
-            declared_name(self.user.as_ref(), &self.name)
+            "get-function({})",
+            serialize_quoted(&declared_name(self.user.as_ref(), &self.name))
         )
     }
 }
@@ -235,7 +235,7 @@ fn declared_name<'a>(
     name: &'a str,
 ) -> std::borrow::Cow<'a, str> {
     match user.and_then(|u| u.downcast_ref::<crate::eval::UserCallable>()) {
-        Some(c) => std::borrow::Cow::Owned(c.def.name.replace('_', "-")),
+        Some(c) => crate::parser::fold_underscores(&c.def.name),
         None => std::borrow::Cow::Borrowed(name),
     }
 }
@@ -306,7 +306,10 @@ impl PartialEq for SassMixin {
 impl SassMixin {
     /// The `inspect()` / debug form, `get-mixin("name")` (dart-sass).
     pub(crate) fn inspect(&self) -> String {
-        format!("get-mixin(\"{}\")", declared_name(self.user.as_ref(), &self.name))
+        format!(
+            "get-mixin({})",
+            serialize_quoted(&declared_name(self.user.as_ref(), &self.name))
+        )
     }
 }
 
@@ -593,7 +596,7 @@ fn write_calc_number(out: &mut String, n: &Number, compressed: bool) {
         // A finite value rides on the first numerator unit when there is one.
         push_num(out, n.value, compressed);
         if let Some(u) = numer.next() {
-            out.push_str(u);
+            push_unit_escaped(out, u);
         }
     } else {
         out.push_str(if n.value.is_nan() {
@@ -607,12 +610,12 @@ fn write_calc_number(out: &mut String, n: &Number, compressed: bool) {
     for u in numer {
         out.push_str(star);
         out.push('1');
-        out.push_str(u);
+        push_unit_escaped(out, u);
     }
     for u in n.denom_units() {
         out.push_str(slash);
         out.push('1');
-        out.push_str(u);
+        push_unit_escaped(out, u);
     }
 }
 
@@ -1767,6 +1770,17 @@ fn numbers_eq(a: &Number, b: &Number) -> bool {
 /// character (a decoded `1\9` IE hack) re-serializes as a hex escape with
 /// its terminating space (`1\9 `); ordinary units append verbatim.
 fn push_unit_escaped(out: &mut String, unit: &str) {
+    // Dart Sass 1.109.0 (2026-12-25) escapes both E1 and e1 as \65 1
+    // only when writing a dimension. math.unit() observes the original case.
+    let unit = if matches!(
+        unit.as_bytes(),
+        [b'e' | b'E', b'0'..=b'9', ..] | [b'e' | b'E', b'-', b'0'..=b'9', ..]
+    ) {
+        out.push_str("\\65 ");
+        &unit[1..]
+    } else {
+        unit
+    };
     if unit.chars().all(|c| (c as u32) >= 0x20 && (c as u32) != 0x7F) {
         out.push_str(unit);
         return;

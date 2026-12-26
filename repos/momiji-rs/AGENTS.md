@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Cursor, Cop
 
 ## What this project is
 
-`sasso` is a from-scratch, pure-Rust SCSS/Sass → CSS compiler whose goal is **byte-for-byte parity with a pinned dart-sass** (currently 1.104.1 — the pin lives in `spec/BASELINE.json` and the `parity` job in `.github/workflows/ci.yml`). Two consequences shape almost every change:
+`sasso` is a from-scratch, pure-Rust SCSS/Sass → CSS compiler whose goal is **byte-for-byte parity with a pinned dart-sass** (currently 1.109.0 — the pin lives in `spec/BASELINE.json` and the `parity` job in `.github/workflows/ci.yml`). Two consequences shape almost every change:
 
 - **The oracle is dart-sass's observed output, not the Sass specification.** Expected strings in tests, fixtures and docs are produced by running the pinned dart-sass, never written by hand or inferred from documentation. That includes error messages, warning text, stack frames and source maps, not only CSS.
 - **Zero runtime dependencies is a hard constraint** (pure `std`; the single exception is `chrono`, Windows-only, behind the default `cli-clock` feature, for the CLI's timestamp). This is why the repo carries its own ports of Ryū (`ryu.rs`), musl `pow` (`musl_math.rs`), FxHash, a Source Map encoder and a TZif reader instead of crates. Do not add a dependency to `core/`, `macros/` or the root crate.
@@ -49,10 +49,10 @@ python3 spec/regress.py BEFORE.json AFTER.json       # exit 1 if any case that p
 ### Live parity against dart-sass
 
 ```sh
-SASSO_PARITY=1 SASS_BIN=<path to dart-sass 1.104.1> cargo test --test parity -- --nocapture
+SASSO_PARITY=1 SASS_BIN=<path to dart-sass 1.109.0> cargo test --test parity -- --nocapture
 ```
 
-Opt-in: without `SASSO_PARITY=1` every parity test returns early, so a plain `cargo test` passing says nothing about them. `SASS_BIN` must be the **pinned dart-sass** (`npm install sass@1.104.1 --prefix <dir>`), not whatever `sass` is on `PATH`. The same switch enables gated differentials in `tests/sourcemap.rs`, `tests/cli_sourcemap.rs` and `tests/cli_dart_compat.rs`.
+Opt-in: without `SASSO_PARITY=1` every parity test returns early, so a plain `cargo test` passing says nothing about them. `SASS_BIN` must be the **pinned dart-sass** (`npm install sass@1.109.0 --prefix <dir>`), not whatever `sass` is on `PATH`. The same switch enables gated differentials in `tests/sourcemap.rs`, `tests/cli_sourcemap.rs` and `tests/cli_dart_compat.rs`.
 
 ### Crates outside the workspace
 

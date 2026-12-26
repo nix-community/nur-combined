@@ -12,7 +12,7 @@
 
 /// Deprecation ids `--silence-deprecation` accepts.
 ///
-/// The full `Deprecation` enum of dart-sass 1.104.1, in its own declaration
+/// The full `Deprecation` enum of dart-sass 1.109.0, in its own declaration
 /// order. Taken from the enum itself, not from a guess: an earlier version of
 /// this list was assembled by probing candidate names one at a time, which
 /// silently missed seven ids — everything dart added from 1.88.0 on, including
@@ -28,7 +28,7 @@
 ///
 /// The CLI is what reads it (`sasso` binary, through `crate::__private`); it
 /// lives here, beside the constructors, so that test can read this file.
-pub const DEPRECATION_IDS: [&str; 31] = [
+pub const DEPRECATION_IDS: [&str; 34] = [
     "call-string",
     "elseif",
     "moz-document",
@@ -58,6 +58,9 @@ pub const DEPRECATION_IDS: [&str; 31] = [
     "if-function",
     "function-name",
     "adjacent-compounds",
+    "deprecation-version",
+    "color-opacity",
+    "meta-escape",
     "user-authored",
     "calc-interp",
 ];
@@ -151,6 +154,17 @@ impl Deprecation {
         }
     }
 
+    pub(crate) fn color_opacity(name: &str, module: bool) -> Self {
+        let prefix = if module { "color." } else { "" };
+        Deprecation {
+            id: "color-opacity",
+            message: format!(
+                "{prefix}{name}() is deprecated. Suggestion:\n\ncolor.channel($color, \"alpha\")"
+            ),
+            more_info: Some("More info: https://sass-lang.com/d/color-opacity".to_string()),
+        }
+    }
+
     /// The `color-module-compat` deprecation for a `sass:color` member reached
     /// in its plain-CSS *filter* sense: `color.grayscale(1)` is going away as a
     /// way to write `filter: grayscale(1)`. `number` is the argument as Sass
@@ -161,17 +175,12 @@ impl Deprecation {
     /// The GLOBAL spelling carries no deprecation at all: `grayscale(1)` IS the
     /// CSS filter there, and warning about it was #122.
     ///
-    /// ⚠ dart's `opacity` message is missing the closing parenthesis after the
-    /// number — `Passing a number (1 to color.opacity()` — where `grayscale`
-    /// and `invert` have it (its string constant starts at `" to "`). That is
-    /// not a transcription slip here: sass-spec locks the typo
-    /// (`spec/core_functions/modules/color/css_overloads.hrx`), so byte parity
-    /// means reproducing it.
+    /// Dart Sass 1.109.0 (2026-12-24) closes the number's parentheses
+    /// for all three filters, including opacity.
     pub(crate) fn color_module_compat_number(member: &str, number: &str, filter: &str) -> Self {
-        let close = if member == "opacity" { "" } else { ")" };
         Deprecation {
             id: "color-module-compat",
-            message: format!("Passing a number ({number}{close} to color.{member}() is deprecated."),
+            message: format!("Passing a number ({number}) to color.{member}() is deprecated."),
             more_info: Some(format!("Recommendation: {filter}")),
         }
     }
@@ -300,15 +309,18 @@ More info and automated migrator: https://sass-lang.com/d/import
     }
 
     #[test]
-    fn the_list_is_dart_1_104_1s_enum() {
+    fn the_list_is_dart_1_109_0s_enum() {
         // Guards a careless edit: the count is the whole enum, including the
         // three obsolete ids and the two future ones dart still accepts.
-        assert_eq!(DEPRECATION_IDS.len(), 31);
+        assert_eq!(DEPRECATION_IDS.len(), 34);
         for id in [
             "if-function",
             "calc-interp",
             "user-authored",
             "adjacent-compounds",
+            "deprecation-version",
+            "color-opacity",
+            "meta-escape",
         ] {
             assert!(DEPRECATION_IDS.contains(&id), "missing {id:?}");
         }

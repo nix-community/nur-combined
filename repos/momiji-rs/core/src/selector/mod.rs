@@ -220,28 +220,85 @@ fn compress_into(out: &mut String, chars: &[char]) {
     }
 }
 
-/// Append one `[…]` attribute selector, compressed. Its insides are copied
-/// through, except that a QUOTED value loses the space before its modifier:
-/// dart writes `[a="x y"i]`, because the closing quote already ends the
-/// value. An unquoted value keeps it (`[a=x i]`), since there the space is
-/// what ends it.
+/// Compress the quoted value and its modifier while preserving the
+/// separator required after an unquoted value.
 fn push_attribute(out: &mut String, attr: &[char]) {
-    // The normalized form ends `…<quote> <letter>]` when a quoted value has a
-    // modifier; the quote has to be the value's own close, found by skipping
-    // the string from its open (the name and operator hold no quote).
-    let n = attr.len();
-    if n >= 5 && attr[n - 1] == ']' && attr[n - 2].is_ascii_alphabetic() && attr[n - 3] == ' ' {
-        let mut k = 1;
-        while k < n && !matches!(attr[k], '"' | '\'') {
-            k += if attr[k] == '\\' { 2 } else { 1 };
-        }
-        if k < n && skip_quoted(attr, k) == n - 3 {
-            out.extend(&attr[..n - 3]);
-            out.extend(&attr[n - 2..]);
-            return;
-        }
+    let mut open = 1;
+    while open < attr.len() && !matches!(attr[open], '"' | '\'') {
+        open += if attr[open] == '\\' { 2 } else { 1 };
     }
-    out.extend(attr);
+    if open >= attr.len() {
+        out.extend(attr);
+        return;
+    }
+    let end = skip_quoted(attr, open);
+    if end <= open + 1 || attr[end - 1] != attr[open] {
+        out.extend(attr);
+        return;
+    }
+    let body = &attr[open + 1..end - 1];
+    // Private-use characters in a quoted value are literal in compressed
+    // CSS. Keep every other normalized spelling unchanged.
+    out.extend(&attr[..open]);
+    if body.contains(&'\\') {
+        let decoded = parse::decode_css_escapes(&body.iter().collect::<String>());
+        if decoded.chars().any(|c| crate::value::is_private_use(c as u32)) {
+            crate::value::push_quoted_styled(out, &decoded, true);
+        } else {
+            out.extend(&attr[open..end]);
+        }
+    } else {
+        out.extend(&attr[open..end]);
+    }
+    match &attr[end..] {
+        [' ', modifier, ']'] if modifier.is_ascii_alphabetic() => out.extend(&attr[end + 1..]),
+        rest => out.extend(rest),
+    }
+}
+
+fn takes_selector_list(unv: &str) -> bool {
+    matches!(
+        unv,
+        "not" | "is" | "where" | "has" | "matches" | "any" | "host" | "host-context" | "current" | "slotted"
+    ) || unv.ends_with("-any")
+}
+
+// Dart Sass 1.109.0 (2026-12-25) escapes private-use identifier characters
+// in both styles. Opaque pseudo arguments retain even literal private-use
+// characters. Scan the whole selector before indenting continuation lines.
+pub(crate) fn escape_selector_names(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.is_ascii() || !text.chars().any(|c| crate::value::is_private_use(c as u32)) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let chars: Vec<_> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let end = match chars[i] {
+            '\\' => escape_end(&chars, i),
+            '[' => skip_attribute(&chars, i),
+            '(' => {
+                let start = chars[..i].iter().rposition(|&c| c == ':').map_or(0, |j| j + 1);
+                let name: String = chars[start..i].iter().collect();
+                let unv = unvendor(&name);
+                if takes_selector_list(unv) || matches!(unv, "nth-child" | "nth-last-child") {
+                    i + 1
+                } else {
+                    (matching_paren(&chars, i) + 1).min(chars.len())
+                }
+            }
+            c if crate::value::is_private_use(c as u32) => {
+                use std::fmt::Write;
+                let _ = write!(out, "\\{:x} ", c as u32);
+                i += 1;
+                continue;
+            }
+            _ => i + 1,
+        };
+        out.extend(&chars[i..end]);
+        i = end;
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 /// Append one pseudo's argument, compressed according to what that pseudo
@@ -262,11 +319,7 @@ fn compress_pseudo_arg(out: &mut String, name: &str, inner: &[char]) {
         }
         return;
     }
-    let is_selector_pseudo = matches!(
-        unv,
-        "not" | "is" | "where" | "has" | "matches" | "any" | "host" | "host-context" | "current" | "slotted"
-    ) || unv.ends_with("-any");
-    if is_selector_pseudo {
+    if takes_selector_list(unv) {
         let arg: String = inner.iter().collect();
         compress_selector_list(out, &arg);
     } else {
@@ -498,6 +551,41 @@ fn skip_attribute(chars: &[char], start: usize) -> usize {
     chars.len()
 }
 
+// In Dart Sass 1.109.0 (2026-12-24), escapes in An+B are interpreted
+// before keyword recognition. Leave any selector following "of" intact.
+fn decode_nth(arg: &str) -> std::borrow::Cow<'_, str> {
+    if !arg.contains('\\') && !arg.as_bytes().windows(2).any(|w| w.eq_ignore_ascii_case(b"of")) {
+        return std::borrow::Cow::Borrowed(arg);
+    }
+    let chars: Vec<_> = arg.chars().collect();
+    let bounds = nth_of_bounds(&chars);
+    let prefix = &chars[..bounds.map_or(chars.len(), |(start, _)| start)];
+    let mut decoded = String::with_capacity(arg.len());
+    let mut i = 0;
+    while i < prefix.len() {
+        if prefix[i] == '\\' {
+            let end = escape_end(prefix, i);
+            let raw: String = prefix[i..end].iter().collect();
+            let token = parse::decode_css_escapes(&raw);
+            // An escaped sign or digit is not arithmetic syntax.
+            if token.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) {
+                decoded.push_str(&token);
+            } else {
+                decoded.push_str(&raw);
+            }
+            i = end;
+        } else {
+            decoded.push(prefix[i]);
+            i += 1;
+        }
+    }
+    if let Some((_, tail)) = bounds {
+        decoded.push_str(" of ");
+        decoded.extend(&chars[tail..]);
+    }
+    std::borrow::Cow::Owned(decoded)
+}
+
 /// Normalize a `:nth-child(…)` / `:nth-last-child(…)` pseudo's An+B argument
 /// (`2n + 1` → `2n+1`, `2N + 1` → `2n+1`, `3n - 2` → `3n-2`), preserving an
 /// `of <selector>` tail. Only the lowercase `nth-child`/`nth-last-child`
@@ -513,7 +601,8 @@ pub(crate) fn normalize_nth(text: &str) -> Option<String> {
     if name != ":nth-child" && name != ":nth-last-child" {
         return None;
     }
-    let arg = &text[open + 1..text.len() - 1];
+    let decoded = decode_nth(&text[open + 1..text.len() - 1]);
+    let arg = decoded.as_ref();
     // Split off an `of <selector>` tail at a whitespace-bounded `of` keyword.
     let lower = arg.to_ascii_lowercase();
     let (anb, of_sel) = match find_of_keyword(&lower) {
@@ -550,7 +639,7 @@ pub(crate) fn normalize_nth(text: &str) -> Option<String> {
 ///   After the An+B, an optional ` of <selector>` tail (whitespace-introduced)
 ///   is allowed; any other trailing content is rejected.
 pub(crate) fn validate_nth(arg: &str) -> Result<(), &'static str> {
-    let chars: Vec<char> = arg.chars().collect();
+    let chars: Vec<char> = decode_nth(arg).chars().collect();
     let mut i = 0usize;
     let skip_ws = |i: &mut usize| {
         while *i < chars.len() && is_css_whitespace(chars[*i]) {
@@ -638,7 +727,7 @@ fn finish_nth(chars: &[char], mut i: usize) -> Result<(), &'static str> {
     }
     let of_complete = match chars.get(i + 2) {
         None => true,
-        Some(c) => !(c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || (*c as u32) >= 0x80),
+        Some(c) => !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '\\') || (*c as u32) >= 0x80),
     };
     if !of_complete {
         return Err("Expected \"of\"");
@@ -666,22 +755,25 @@ fn nth_of_selector(inner: &[char]) -> Option<String> {
 /// Where the `of` clause's selector list starts in an already-validated
 /// `:nth-child` argument, or `None` when there is no `of` clause.
 pub(crate) fn nth_of_offset(inner: &[char]) -> Option<usize> {
-    let mut i = 0usize;
-    // Find a whitespace-bounded `of` that is a complete identifier.
-    while i + 1 < inner.len() {
-        let before_ws = i > 0 && is_css_whitespace(inner[i - 1]);
-        let of_complete = match inner.get(i + 2) {
-            None => true,
-            Some(c) => !(c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || (*c as u32) >= 0x80),
-        };
-        if before_ws && matches!(inner[i], 'o' | 'O') && matches!(inner[i + 1], 'f' | 'F') && of_complete {
-            let mut j = i + 2;
-            while j < inner.len() && is_css_whitespace(inner[j]) {
-                j += 1;
-            }
-            return Some(j);
+    nth_of_bounds(inner).map(|(_, tail)| tail)
+}
+
+// Offsets in the original selector, shared by normalization, recursive
+// validation and stray-character diagnostics. The whitespace terminating
+// an escaped n also separates it from of. After of a class can start
+// immediately, but an identifier continuation belongs to the keyword.
+fn nth_of_bounds(inner: &[char]) -> Option<(usize, usize)> {
+    for i in 1..inner.len() {
+        if !is_css_whitespace(inner[i - 1]) || !matches!(inner[i], 'o' | 'O' | '\\') {
+            continue;
         }
-        i += 1;
+        let (keyword, mut tail) = crate::parser::decode_ident(inner, i);
+        if keyword.eq_ignore_ascii_case("of") {
+            while inner.get(tail).is_some_and(|&c| is_css_whitespace(c)) {
+                tail += 1;
+            }
+            return Some((i, tail));
+        }
     }
     None
 }

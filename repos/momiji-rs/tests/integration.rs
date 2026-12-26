@@ -5200,3 +5200,395 @@ fn a_removed_sass_color_member_spells_its_arguments_as_a_diagnostic_does() {
         );
     }
 }
+
+// Captured with Dart Sass 1.109.0 on 2026-12-24.
+#[test]
+fn module_references_emit_css_only_when_requested() {
+    let dir = std::env::temp_dir().join(format!("sasso_meta_load_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, source) in [
+        ("theme", "$value: base !default; .item { color: $value }"),
+        ("invalid", "a {@extend missing}"),
+        ("bad", "a {b:(c:d)}"),
+        ("base", ".base{x:1}"),
+        ("ref", r#"@use "base"; .ref{@extend .base}"#),
+        ("outer", r#"@use "sass:meta"; @include meta.load-css("bad");"#),
+        ("prop", "a {font:(x:y) {size:1px}}"),
+        ("child", r#"a {font:(x:y) {@error "child"}}"#),
+    ] {
+        std::fs::write(dir.join(format!("_{name}.scss")), source).unwrap();
+    }
+    let imp = sasso::FsImporter::new(vec![dir.clone()]);
+    let opts = Options::default().with_importer(&imp);
+    let src = r#"@use "sass:meta";
+$m: meta.load("theme", $with: (value: red));
+a { before: meta.inspect(meta.module-variables($m)) }
+.wrap { @include meta.css($m) }
+@include meta.apply(meta.get-mixin("css", $module: "meta"), $m);"#;
+    assert_eq!(
+        compile(src, &opts).unwrap(),
+        "a {\n  before: (\"value\": red);\n}\n\n.wrap .item {\n  color: red;\n}\n\n.item {\n  color: red;\n}"
+    );
+    for name in ["invalid", "bad", "outer", "prop"] {
+        let src = format!(r#"@use "sass:meta"; $m: meta.load("{name}");"#);
+        assert_eq!(compile(&src, &opts).unwrap(), "");
+        assert!(compile(&format!("{src} @include meta.css($m);"), &opts).is_err());
+    }
+    // Dart Sass 1.109.0 (2026-12-25). A reference can extend a shared
+    // dependency only in the copy emitted by meta.css().
+    let src = r#"@use "sass:meta"; @use "base"; $m:meta.load("ref");"#;
+    assert_eq!(compile(src, &opts).unwrap(), ".base {\n  x: 1;\n}");
+    assert_eq!(
+        compile(&format!("{src} @include meta.css($m);"), &opts).unwrap(),
+        ".base {\n  x: 1;\n}\n\n.base, .ref {\n  x: 1;\n}"
+    );
+    let src = r#"@use "sass:meta"; $m:meta.load("invalid"); @include meta.css($m); @error "later";"#;
+    assert_eq!(
+        compile(src, &opts).unwrap_err().message,
+        "The target selector was not found.\nUse \"@extend missing !optional\" to avoid this error."
+    );
+    let src = r#"@use "sass:meta"; $m:meta.load("child");"#;
+    assert_eq!(compile(src, &opts).unwrap_err().message, "\"child\"");
+    let src = r#"@use "sass:meta"; $m:meta.load("bad"); @include meta.css($m);"#;
+    let err = compile(src, &opts.with_url("entry.scss"))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("1 │ a {b:(c:d)}\n  │      ^^^^^"), "{err}");
+    assert!(err.contains("_bad.scss 1:6"), "{err}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// Captured with Dart Sass 1.109.0 on 2026-12-24.
+#[test]
+fn identifiers_keep_canonical_escapes_and_generic_at_rules_keep_source_spelling() {
+    let src = r#"@use "sass:meta";
+@function \$() {@return 1}
+@f\6Fo { a: b }
+a { x: meta.function-exists("\\$"); y: meta.function-exists("$"); z: 1\% == 1%; }"#;
+    assert_eq!(
+        css(src),
+        "@f\\6Fo {\n  a: b;\n}\na {\n  x: true;\n  y: false;\n  z: false;\n}\n"
+    );
+    assert_eq!(
+        css(r"a { b: \0x; c: 1\%; d: \110000; e: \0 }"),
+        "@charset \"UTF-8\";\na {\n  b: �x;\n  c: 1\\%;\n  d: �;\n  e: \\0 ;\n}\n"
+    );
+}
+
+// GOV.UK Frontend uses this media query. Captured from Dart Sass 1.109.0
+// on 2026-12-24, including the charset and the replacement characters.
+#[test]
+fn nul_in_a_media_type_or_unit_is_a_replacement_character() {
+    let input = r"@media screen\0 { a{b:c} } @media \0 {a{b:c}} a{ b:1\0 }";
+    assert_eq!(css(input), "@charset \"UTF-8\";\n@media screen� {\n  a {\n    b: c;\n  }\n}\n@media � {\n  a {\n    b: c;\n  }\n}\na {\n  b: 1�;\n}\n");
+    assert_eq!(
+        css_compressed(input),
+        "\u{feff}@media screen�{a{b:c}}@media �{a{b:c}}a{b:1�}"
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-24. An unmatched group of missing channels
+// survives a conversion and can borrow another color's channels during mix.
+#[test]
+fn color_conversion_carries_missing_groups_and_normalizes_hwb_grays() {
+    let input = r#"@use "sass:color";
+a {
+  all: color.to-space(color(srgb none none none), lab);
+  pair: color.to-space(lab(50% none none), oklch);
+  one: color.to-space(lab(50% none 30), xyz);
+  mixed: color.mix(lab(20% none none), lch(50% none none), $method: oklch);
+  hwb: color.to-space(hsl(10deg none none), hwb);
+  legacy: color.mix(hsl(120deg 10% 20%), lab(50% none none), $method: oklch);
+  above: color.hwb(0, 150%, -20%);
+  below: color.hwb(0, -20%, 150%);
+}"#;
+    assert_eq!(
+        css(input),
+        r#"a {
+  all: lab(none none none);
+  pair: oklch(56.8965517241% none none);
+  one: color(xyz 0.1692860178 0.1822655741 0.0791361472);
+  mixed: lab(35% none none);
+  hwb: red;
+  legacy: hsl(119.669130857, 6.6488786052%, 32.4911149973%);
+  above: hsl(0, 0%, 115.3846153846%);
+  below: hsl(0, 0%, -15.3846153846%);
+}
+"#
+    );
+    assert_eq!(
+        css_compressed(input),
+        r#"a{all:lab(none none none);pair:oklch(.5689655172 none none);one:color(xyz .1692860178 .1822655741 .0791361472);mixed:lab(35 none none);hwb:red;legacy:rgb(30.3546460332%,34.6514097909%,30.3308202036%);above:hsl(0,0%,115.3846153846%);below:hsl(0,0%,-15.3846153846%)}"#
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-25.
+#[test]
+fn escaped_source_names_units_and_selector_arguments() {
+    let units =
+        r#"@use "sass:math";a{x:math.unit(1\65 1); y:1\45 1 == 1\65 1; z:1\45 1 1\65 1;w:math.unit(1\-)}"#;
+    assert_eq!(
+        css(units),
+        "a {\n  x: \"e1\";\n  y: false;\n  z: 1\\65 1 1\\65 1;\n  w: \"\\\\2d \";\n}\n"
+    );
+    assert_eq!(
+        css("@f\\09{a:b}@f\\6Fo#{\"x\"}{a:b}"),
+        "@f\\09 {\n  a: b;\n}\n@f\\6Fox {\n  a: b;\n}\n"
+    );
+    assert_eq!(
+        css(":nth-child(2n \\6f f .foo\\+bar){a:b}"),
+        ":nth-child(2n of .foo\\+bar) {\n  a: b;\n}\n"
+    );
+    assert_eq!(compile_err(":nth-child(\\2b n){a:b}"), "Error: Expected \"n\".");
+    assert_eq!(compile_err(":nth-child(\\31 n){a:b}"), "Error: Expected \"n\".");
+    for name in [r"\e000 ", "\u{e000}"] {
+        let source = format!(
+            r#"@use "sass:meta";@function {name}() {{@return 1}}a{{
+              x:meta.function-exists("\\e000 ");y:meta.function-exists("\e000 ");z:\e000 ()
+            }}"#
+        );
+        assert_eq!(css(&source), "a {\n  x: true;\n  y: false;\n  z: 1;\n}\n");
+    }
+    assert_eq!(
+        css(":lang(\\\u{e000}){a:b}"),
+        "@charset \"UTF-8\";\n:lang(\\\u{e000}) {\n  a: b;\n}\n"
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-25.
+#[test]
+fn meta_css_argument_validation_order() {
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css($foo:1)"),
+        "Error: Missing argument $module."
+    );
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css(1,$module:1)"),
+        "Error: Argument $module was passed both by position and by name."
+    );
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css(1,$foo:1)"),
+        "Error: No parameter named $foo."
+    );
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css(1,2)"),
+        "Error: Only 1 argument allowed, but 2 were passed."
+    );
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css(1,$foo:1,$bar:2)"),
+        "Error: No parameters named $foo or $bar."
+    );
+    assert_eq!(
+        compile_err("@use \"sass:meta\";@include meta.css(1,2,$foo:1)"),
+        "Error: Only 1 positional argument allowed, but 2 were passed."
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-25. The declaration error follows its rule,
+// while explicit includes combine their own extension stores immediately.
+#[test]
+fn buffered_module_css_checks_only_surviving_declarations_and_visible_targets() {
+    let dir = std::env::temp_dir().join(format!("sasso_buffered_css_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, source) in [
+        ("bad", "a {@extend missing}"),
+        ("outer", r#"@use "sass:meta"; @include meta.load-css("bad");"#),
+        ("theme", "%unused {bad: (x:y)}"),
+        ("ignored", ".a > + x {a:b}"),
+        ("lib", ".item{x:y}"),
+        (
+            "imp",
+            r#"@use "sass:meta";$m:meta.load("lib");.one{@include meta.css($m)}.two{@include meta.css($m)}"#,
+        ),
+        ("sh", "%b{m:1}"),
+        ("ma", r#"@use "sh";.a1{@extend %b}.a2{@extend %b}"#),
+        ("mb", r#"@use "sh";.b1{@extend %b}"#),
+        ("mc", r#"@use "sh";.c1{@extend %b}.c2{@extend %b}"#),
+        ("wrap", r#"@use "sass:meta";@include meta.load-css("lib");"#),
+        ("\u{e000}", "$value: 1;"),
+    ] {
+        std::fs::write(dir.join(format!("_{name}.scss")), source).unwrap();
+    }
+    let imp = sasso::FsImporter::new(vec![dir.clone()]);
+    let opts = Options::default().with_importer(&imp);
+    let render = |s: &str| compile(s, &opts);
+    let theme = r#"@use "sass:meta";$m:meta.load("theme");@include meta.css($m);"#;
+    assert_eq!(render(theme).unwrap(), "");
+    assert_eq!(
+        render(&format!("{theme}.b{{@extend %unused}}"))
+            .unwrap_err()
+            .message,
+        "(x: y) isn't a valid CSS value."
+    );
+    for (src, target) in [
+        (r#"@use "sass:meta";$m:meta.load("outer");"#, "missing"),
+        (r#"@use "sass:meta";$m:meta.load("ignored");.b{@extend x}"#, "x"),
+    ] {
+        assert_eq!(
+            render(src).unwrap_err().message,
+            format!(
+                "The target selector was not found.\nUse \"@extend {target} !optional\" to avoid this error."
+            )
+        );
+    }
+    assert_eq!(
+        render(r#"@import "imp";"#).unwrap(),
+        ".one .item {\n  x: y;\n}\n\n.two .item {\n  x: y;\n}"
+    );
+    assert_eq!(
+        render(r#"@use "sass:meta";@use "ma";@use "mc";@use "mb";$m:meta.load("wrap");"#).unwrap(),
+        ".b1, .c1, .c2, .a1, .a2 {\n  m: 1;\n}"
+    );
+    for src in [
+        r#"@use "\e000";a{x:\e000 .$value}"#,
+        r#"@use "\e000" as \e000 ;a{x:\e000 .$value}"#,
+    ] {
+        assert_eq!(render(src).unwrap(), "a {\n  x: 1;\n}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// Native Dart Sass 1.109.0, 2026-12-25.
+#[test]
+fn escaped_unit_and_variable_boundaries() {
+    let src = r"a { b: 1e\-2 1e\-\32  1E\-\33  }";
+    assert_eq!(css(src), "a {\n  b: 1e \\-2 1\\65 -2 1\\65 -3;\n}\n");
+    assert_eq!(css_compressed(src), r"a{b:1e \-2 1\65 -2 1\65 -3}");
+    assert_eq!(css(r"$_x:1;a{v:$\_x}"), "a {\n  v: 1;\n}\n");
+    assert_eq!(css(r"$_\31 :2;a{v:$_1}"), "a {\n  v: 2;\n}\n");
+}
+
+#[test]
+fn pseudo_arguments_keep_opaque_text_and_validate_escaped_of_tails() {
+    let src = ":lang(\"\u{e000}\"),::part(\u{e000}),.\u{e000}{a:b}";
+    assert_eq!(
+        css(src),
+        "@charset \"UTF-8\";\n:lang(\"\u{e000}\"), ::part(\u{e000}), .\\e000  {\n  a: b;\n}\n"
+    );
+    assert_eq!(
+        css_compressed(src),
+        "\u{feff}:lang(\"\u{e000}\"),::part(\u{e000}),.\\e000 {a:b}"
+    );
+    assert_eq!(
+        css(r":nth-child(\6e of .foo){a:b}"),
+        ":nth-child(n of .foo) {\n  a: b;\n}\n"
+    );
+    for arg in [r"2n o\66 .KEEP", "2n of.KEEP"] {
+        assert_eq!(
+            css(&format!(":nth-child({arg}){{a:b}}")),
+            ":nth-child(2n of .KEEP) {\n  a: b;\n}\n"
+        );
+    }
+    assert_eq!(
+        compile_err(r":nth-child(2n \6f f :not()){a:b}"),
+        "Error: expected selector."
+    );
+    assert_eq!(
+        compile_err(r":nth-child(2n \6f f .x$y){a:b}"),
+        "Error: expected \")\"."
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-25.
+#[test]
+fn attribute_names_and_values_escape_private_use_differently() {
+    for src in ["[a=\"\u{e000}\"]{a:b}", "[a=\u{e000}]{a:b}", r"[a=\e000]{a:b}"] {
+        assert_eq!(css(src), "[a=\"\\e000\"] {\n  a: b;\n}\n");
+        assert_eq!(css_compressed(src), "\u{feff}[a=\"\u{e000}\"]{a:b}");
+    }
+    assert_eq!(css("[\u{e000}]{a:b}"), "[\\e000 ] {\n  a: b;\n}\n");
+    assert_eq!(
+        compile_err(r":nth-child(2n of\2e foo){a:b}"),
+        "Error: Expected \"of\""
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-26. An escaped literal and a hex escape
+// both name the same private-use character, including in a namespace.
+#[test]
+fn attribute_name_escapes_preserve_namespace_boundaries() {
+    let src = concat!(
+        "[\\\u{e000}],[ns|\\\u{e000}],[\\\u{e000}|a],[*|\\\u{e000}],",
+        "[|\\\u{e000}],[a\\|b\\\u{e000}],[ns|\\\u{e000}|=en],[\\00E000]{a:b}",
+    );
+    assert_eq!(
+        css(src),
+        concat!(
+            r"[\e000 ], [ns|\e000 ], [\e000 |a], [*|\e000 ], [|\e000 ], ",
+            r"[a\|b\e000 ], [ns|\e000 |=en], [\e000 ]",
+            " {\n  a: b;\n}\n",
+        )
+    );
+    assert_eq!(
+        css_compressed(src),
+        concat!(
+            r"[\e000 ],[ns|\e000 ],[\e000 |a],[*|\e000 ],[|\e000 ],",
+            r"[a\|b\e000 ],[ns|\e000 |=en],[\e000 ]{a:b}",
+        )
+    );
+}
+
+// Dart Sass 1.109.0, 2026-12-26: every spelling of a name is one name.
+#[test]
+fn an_escaped_hyphen_names_the_same_member() {
+    for src in [
+        r"$-foo:1;a{v:$\-foo}",
+        r"$-foo:1;a{v:$\2d foo}",
+        r"$\-foo:1;a{v:$_foo}",
+        r"$--foo:1;a{v:$-\-foo}",
+        r"$--foo:1;a{v:$\-\-foo}",
+        r"$-\31 a:1;a{v:$\-\31 a}",
+        r"a{$\-l:1;v:$-l}",
+        r"@function f($\-a){@return $-a}a{v:f($-a:1)}",
+        r"@function f($-a){@return $\-a}a{v:f($\2d a:1)}",
+        r#"@function f($-a){@return $\-a}a{v:f(("-a":1)...)}"#,
+        r"@function \-f(){@return 1}a{v:-f()}",
+        r"@function -f(){@return 1}a{v:\2d f()}",
+        r"@mixin \-m{v:1}a{@include -m}",
+        r"@mixin -m{v:1}a{@include \-m}",
+        // `_` folds to `-` before the escape positions are decided.
+        r"$_1:1;a{v:$\2d 1}",
+        r"$-\31 :1;a{v:$_1}",
+        r"$_:1;a{v:$\-}",
+        r"@function _1(){@return 1}a{v:-\31 ()}",
+        r"@function _(){@return 1}a{v:\-()}",
+        r"@mixin _1{v:1}a{@include -\31 }",
+        r"@mixin \-{v:1}a{@include _}",
+        r"@function f($_1){@return $_1}a{v:f($-\31 :1)}",
+        r#"@use "sass:math" as \-m;a{v:-m.div(2,2)}"#,
+        r#"@use "sass:math" as -m;a{v:\-m.div(2,2)}"#,
+    ] {
+        assert_eq!(css(src), "a {\n  v: 1;\n}\n", "{src}");
+    }
+    assert_eq!(
+        css(
+            r#"@use "sass:meta";$\-foo:1;a{x:meta.variable-exists("-foo");y:meta.variable-exists("\\-foo")}"#
+        ),
+        "a {\n  x: true;\n  y: false;\n}\n"
+    );
+    assert_eq!(
+        compile_err(r"@function f($\-a,$-a){@return 1}"),
+        "Error: Duplicate parameter."
+    );
+    assert_eq!(
+        css(
+            r#"@use "sass:meta";$_1:1;a{x:meta.variable-exists("_1");y:meta.variable-exists("-\\31 ");z:meta.variable-exists("-1")}"#
+        ),
+        "a {\n  x: true;\n  y: true;\n  z: false;\n}\n"
+    );
+    // The message quotes the declaration's own spelling.
+    assert_eq!(
+        compile_err(r"@function f($\-a){@return 1}a{v:f()}"),
+        r"Error: Missing argument $\-a."
+    );
+    assert_eq!(
+        compile_err("@function f($a_b){@return 1}a{v:f()}"),
+        "Error: Missing argument $a_b."
+    );
+    // A value keeps its spelling, a call does not.
+    assert_eq!(css(r"a{v:\-b;w:\-b(1)}"), "a {\n  v: \\-b;\n  w: -b(1);\n}\n");
+    assert_eq!(
+        css(r#"@#{x}y\-\31 z#{q}\@-1w{a:b}"#),
+        "@xy\\-\\31 zq\\@-1w {\n  a: b;\n}\n"
+    );
+}

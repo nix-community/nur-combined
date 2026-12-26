@@ -1,4 +1,14 @@
+use super::meta::ModuleRef;
 use super::*;
+
+#[derive(Clone, Copy, PartialEq)]
+enum LoadMode {
+    Use,
+    LoadCss,
+    // Dart Sass 1.109.0 (2026-12-24): meta.load evaluates a live module
+    // without emitting it or attaching its CSS to the caller's extension graph.
+    Reference,
+}
 
 /// The evaluator file-context fields swapped by [`Evaluator::enter_origin_file`]
 /// and restored by [`Evaluator::leave_module_file`]:
@@ -6,6 +16,23 @@ use super::*;
 pub(super) type SavedModuleFile = (Rc<str>, Rc<str>, Option<Rc<str>>, Rc<CanonicalUrl>);
 
 impl<'a> Evaluator<'a> {
+    pub(super) fn module_closure(&self, start: &str) -> crate::fxhash::FxHashSet<String> {
+        let deps = self.module_deps.borrow();
+        let mut seen: crate::fxhash::FxHashSet<String> = crate::fxhash::FxHashSet::default();
+        seen.insert(start.to_string());
+        let mut stack = vec![start.to_string()];
+        while let Some(k) = stack.pop() {
+            if let Some(nexts) = deps.get(&k) {
+                for n in nexts {
+                    if seen.insert(n.clone()) {
+                        stack.push(n.clone());
+                    }
+                }
+            }
+        }
+        seen
+    }
+
     /// Register an `@extend` directive: validate the (interpolation-resolved)
     /// target, then record one [`PendingExtend`] per comma-separated target.
     /// `parents` is the enclosing style-rule selector list; `@extend` outside a
@@ -217,37 +244,40 @@ impl<'a> Evaluator<'a> {
     /// Post-eval extension pass: rewrite every emitted style-rule selector list
     /// according to the collected `@extend` directives, drop placeholder-only
     /// rules, and error on an unmatched non-`!optional` extend.
-    pub(super) fn apply_extends(&mut self, out: &mut Vec<OutNode>) -> Result<(), Error> {
+    pub(super) fn apply_extends(
+        &mut self,
+        out: &mut Vec<OutNode>,
+        copy_start: Option<usize>,
+    ) -> Result<(), Error> {
         // Per-origin upstream closures over the recorded load edges (the
         // module keys each origin can see, including itself).
         let deps = self.module_deps.borrow();
-        let bfs = |start: &str| {
-            let mut seen: crate::fxhash::FxHashSet<String> = crate::fxhash::FxHashSet::default();
-            seen.insert(start.to_string());
-            let mut stack = vec![start.to_string()];
-            while let Some(k) = stack.pop() {
-                if let Some(nexts) = deps.get(&k) {
-                    for n in nexts {
-                        if seen.insert(n.clone()) {
-                            stack.push(n.clone());
-                        }
-                    }
-                }
-            }
-            seen
-        };
         let mut raw_cache: HashMap<String, crate::fxhash::FxHashSet<String>> = HashMap::default();
         for pe in &self.extends {
             if raw_cache.contains_key(&pe.origin) {
                 continue;
             }
-            let seen = bfs(&pe.origin);
+            let seen = self.module_closure(&pe.origin);
             raw_cache.insert(pe.origin.clone(), seen);
         }
         // A `meta.load-css` or `@import` copy scope is visible to any origin
         // inside the copied subtree (the clone carries that subtree's own
         // extensions, plus any re-cloned embedded copy scopes).
         let copies = self.load_css_copies.borrow();
+        // A meta.css() check sees only copies created by this include. The
+        // final pass sees only edges reachable from the entrypoint, including
+        // copies embedded in emitted modules. A reference is not a load edge.
+        let main_reach = match copy_start {
+            Some(start) => copies[start..].iter().map(|c| c.copy_key.clone()).collect(),
+            None if self.extends.is_empty() => crate::fxhash::FxHashSet::default(),
+            None => self.module_closure(""),
+        };
+        let copied: crate::fxhash::FxHashSet<_> = copies
+            .iter()
+            .filter(|c| main_reach.contains(&c.copy_key))
+            .map(|c| c.source_module.clone())
+            .collect();
+        raw_cache.retain(|origin, _| main_reach.contains(origin) || copied.contains(origin));
         let cloned_from_map: HashMap<&str, &str> = copies
             .iter()
             .map(|c| (c.copy_key.as_str(), c.cloned_from.as_str()))
@@ -297,7 +327,6 @@ impl<'a> Evaluator<'a> {
             let snap = raw_cache.clone();
             let copy_keys: crate::fxhash::FxHashSet<&str> =
                 copies.iter().map(|c| c.copy_key.as_str()).collect();
-            let main_reach = bfs("");
             for (origin, set) in raw_cache.iter_mut() {
                 if !origin.is_empty() && !main_reach.contains(origin) {
                     set.retain(|s| copy_keys.contains(s.as_str()));
@@ -319,6 +348,9 @@ impl<'a> Evaluator<'a> {
             .collect();
         let mut extensions: Vec<crate::selector::Extension> = Vec::new();
         for (reg_idx, pe) in self.extends.iter().enumerate() {
+            if !closure_cache.contains_key(&pe.origin) {
+                continue;
+            }
             let mut extenders = Vec::new();
             let mut extender_breaks = Vec::new();
             for (i, ext) in pe.extenders.iter().enumerate() {
@@ -384,7 +416,7 @@ impl<'a> Evaluator<'a> {
             if !copies.is_empty() {
                 let base_count = sites.len();
                 for (copy_idx, copy) in copies.iter().enumerate() {
-                    if copy.media_unreachable {
+                    if copy.media_unreachable || !main_reach.contains(&copy.copy_key) {
                         continue;
                     }
                     for (orig_idx, orig) in sites[..base_count].iter().enumerate() {
@@ -475,10 +507,10 @@ impl<'a> Evaluator<'a> {
         for (i, pe) in self.extends.iter().enumerate() {
             first_reg.entry(pe.origin.clone()).or_insert(i);
         }
-        let has_import_clones = !self.load_css_copies.borrow().is_empty()
+        let has_import_clones = !copied.is_empty()
             || rev_deps
                 .keys()
-                .any(|k| k.contains("#import") || k.contains("#copy"));
+                .any(|k| main_reach.contains(k) && (k.contains("#import") || k.contains("#copy")));
         if has_import_clones {
             // Legacy order for @import-mixed compiles (the store-merge model
             // below assumes pure-@use module identity): downstream-first by
@@ -528,8 +560,11 @@ impl<'a> Evaluator<'a> {
                 crate::selector::Simple::Placeholder(n) if n.starts_with('-') || n.starts_with('_'));
             if !ext.optional
                 && !ext.matched.get()
-                && !self.bogus_selectors.iter().any(|b| b.site().contains(&pe.target))
-                && !(self.placeholder_rules.iter().map(TargetSite::site))
+                && !self
+                    .placeholder_rules
+                    .iter()
+                    .chain(&self.bogus_selectors)
+                    .map(TargetSite::site)
                     .chain(self.empty_rules.iter().map(EmptyRule::site))
                     .any(|p| {
                         let visible = if private {
@@ -593,7 +628,18 @@ impl<'a> Evaluator<'a> {
                 pos,
             ));
         }
-        let mut iter = pos_args.into_iter();
+        self.meta_load(&pos_args, &named, pos, Some((parents, sink)))?;
+        Ok(())
+    }
+
+    pub(super) fn meta_load(
+        &mut self,
+        pos_args: &[Value],
+        named: &[(String, Value)],
+        pos: Pos,
+        output: Option<(&[String], &mut Sink<'_>)>,
+    ) -> Result<ModuleRef, Error> {
+        let mut iter = pos_args.iter().cloned();
         let mut url_val = iter.next();
         let mut with_val = iter.next();
         if iter.next().is_some() {
@@ -602,7 +648,7 @@ impl<'a> Evaluator<'a> {
                 pos,
             ));
         }
-        for (n, v) in named {
+        for (n, v) in named.iter().cloned() {
             match n.as_str() {
                 "url" => url_val = Some(v),
                 "with" => with_val = Some(v),
@@ -622,7 +668,7 @@ impl<'a> Evaluator<'a> {
         // Build the configuration from the `$with` map (string keys → variables).
         let mut config: HashMap<String, (Value, bool)> = HashMap::default();
         match with_val.take() {
-            None => {}
+            None | Some(Value::Null) => {}
             // An empty literal `()` parses as an empty list, not a map.
             Some(Value::List(l)) if l.items.is_empty() => {}
             Some(Value::Map(m)) => {
@@ -655,14 +701,14 @@ impl<'a> Evaluator<'a> {
         }
         // A built-in `sass:*` module emits no CSS (and can't be configured).
         if let Some(m) = url.strip_prefix("sass:") {
-            if crate::builtins::is_module(m) {
+            if let Some(module) = crate::builtins::module_name(m) {
                 if !config.is_empty() {
                     return Err(Error::at(
                         format!("Built-in module sass:{m} can't be configured."),
                         pos,
                     ));
                 }
-                return Ok(());
+                return Ok(ModuleRef::Builtin(module));
             }
             return Err(Error::at("Can't find stylesheet to import.".to_string(), pos));
         }
@@ -672,16 +718,18 @@ impl<'a> Evaluator<'a> {
         // matter where load-css is invoked (dart-sass) — then splice the emitted
         // nodes into the caller's position.
         let mut buf: Vec<OutNode> = Vec::new();
-        let consumed = {
+        let (parents, mode) = match &output {
+            Some((parents, _)) => (*parents, LoadMode::LoadCss),
+            None => (&[][..], LoadMode::Reference),
+        };
+        let (module, consumed) = {
             let mut module_sink = Sink::Top(&mut buf);
             let config_id = if config.is_empty() {
                 0
             } else {
                 self.fresh_config_id()
             };
-            let (_module, consumed) =
-                self.load_module(&url, config, config_id, pos, parents, true, &mut module_sink)?;
-            consumed
+            self.load_module(&url, config, config_id, pos, parents, mode, &mut module_sink)?
         };
         if conf_keys.iter().any(|k| !consumed.contains(k)) {
             return Err(Error::at(
@@ -689,7 +737,31 @@ impl<'a> Evaluator<'a> {
                 pos,
             ));
         }
-        splice_nodes(sink, buf);
+        if let Some((_, sink)) = output {
+            splice_nodes(sink, buf);
+        }
+        Ok(ModuleRef::User(module))
+    }
+
+    pub(super) fn css_evaled(
+        &mut self,
+        args: Vec<Value>,
+        named: Vec<(String, Value)>,
+        content: Option<Rc<[Stmt]>>,
+        pos: Pos,
+        parents: &[String],
+        sink: &mut Sink<'_>,
+    ) -> Result<(), Error> {
+        if content.is_some() {
+            return Err(Error::at("Mixin doesn't accept a content block.", pos));
+        }
+        crate::builtins::verify_css_mixin_args(&args, &named, pos)?;
+        let value = args.first().unwrap_or_else(|| &named[0].1);
+        if let ModuleRef::User(module) = self.module_ref(value, pos)? {
+            let nodes = self.explicit_css_copy(&module.key)?;
+            let nodes = regroup_load_css_copy(nodes, &mut false);
+            splice_nodes(sink, reparent_nodes(nodes, parents));
+        }
         Ok(())
     }
 
@@ -782,7 +854,7 @@ impl<'a> Evaluator<'a> {
         // in the module (parse or eval) carries the loader chain
         // (dart: `_mod.scss 3:19  @use` / `main.scss 1:1  root stylesheet`).
         let saved_member = self.enter_call(pos, 0, Rc::from("@use"));
-        let result = self.load_module(url, conf, config_id, pos, parents, false, sink);
+        let result = self.load_module(url, conf, config_id, pos, parents, LoadMode::Use, sink);
         self.leave_call(saved_member);
         let (module, consumed) = result?;
         // Any configured variable the module did not consume via a `!default`
@@ -1137,6 +1209,27 @@ impl<'a> Evaluator<'a> {
         out
     }
 
+    // Dart Sass 1.109.0 (2026-12-25) combines each explicit CSS include
+    // independently, even inside a legacy import or a buffered reference.
+    // Check the copy before reparenting. The final pass still needs the
+    // original nodes to apply extensions registered later by the caller.
+    fn explicit_css_copy(&mut self, key: &str) -> Result<Vec<OutNode>, Error> {
+        let start = self.load_css_copies.borrow().len();
+        let import = self.import_clone.take();
+        let nodes = self.clone_module_css(key);
+        self.import_clone = import;
+        let copies = self.load_css_copies.borrow();
+        let needs_check = self
+            .extends
+            .iter()
+            .any(|e| copies[start..].iter().any(|c| c.source_module == e.origin));
+        drop(copies);
+        if needs_check {
+            self.apply_extends(&mut nodes.clone(), Some(start))?;
+        }
+        Ok(nodes)
+    }
+
     /// The per-module copy scopes and subtree CSS for one forced re-emit. Inside
     /// a module-loading `@import`, all loads share the import's visited map (a
     /// diamond's shared upstream emits once per import); a `meta.load-css` call
@@ -1168,7 +1261,7 @@ impl<'a> Evaluator<'a> {
         config_id: usize,
         pos: Pos,
         parents: &[String],
-        force_reemit: bool,
+        mode: LoadMode,
         sink: &mut Sink<'_>,
     ) -> Result<(Rc<Module>, Vec<String>), Error> {
         // Inside a module-loading `@import`, every load re-emits as a clone.
@@ -1176,8 +1269,8 @@ impl<'a> Evaluator<'a> {
         // the combined css node-by-node, so every re-visited top-level style
         // rule re-acquires isGroupEnd — the copy's rules blank-separate like
         // freshly written ones (reveal.js print/pdf.scss).
-        let is_load_css = force_reemit;
-        let force_reemit = force_reemit || self.import_clone.is_some();
+        let is_load_css = mode == LoadMode::LoadCss;
+        let force_reemit = mode != LoadMode::Use || self.import_clone.is_some();
         let importer = self.options.importer;
         // The caller's importer runs OUTSIDE the arena scope: anything it
         // allocates (e.g. a cache of paths it owns) must survive past this
@@ -1341,18 +1434,19 @@ impl<'a> Evaluator<'a> {
             // in place, and dart-sass 1.104.1 no longer re-emits the ones that
             // preceded the module's first load.
             push_run(sink, own_run);
+            if mode == LoadMode::Reference {
+                return Ok((existing, consumed));
+            }
             if force_reemit {
                 // A `meta.load-css` copy re-emits the module's whole SUBTREE
                 // at the call site with per-module copy scopes: the caller's
                 // extensions apply to them (caller -> copy edges), each module's
                 // own extensions apply to its own clone, and other loaders'
                 // extensions do not (dart `_combineCss` with `clone: true`).
-                let nodes = self.clone_module_css(&key);
                 let nodes = if is_load_css {
-                    let mut prev_rule = false;
-                    regroup_load_css_copy(nodes, &mut prev_rule)
+                    regroup_load_css_copy(self.explicit_css_copy(&key)?, &mut false)
                 } else {
-                    nodes
+                    self.clone_module_css(&key)
                 };
                 splice_nodes(sink, reparent_nodes(nodes, parents));
             } else if !existing.emitted_main.get() {
@@ -1470,6 +1564,8 @@ impl<'a> Evaluator<'a> {
         if outside {
             self.outside_main.push(crate::fxhash::FxHashSet::default());
         }
+        let was_loading_reference = self.loading_reference;
+        self.loading_reference |= mode == LoadMode::Reference;
         let evaluated = {
             let mut buf_sink = Sink::Top(&mut css_buf);
             self.eval_module(
@@ -1484,6 +1580,7 @@ impl<'a> Evaluator<'a> {
                 is_css,
             )
         };
+        self.loading_reference = was_loading_reference;
         let embedded = if outside {
             self.outside_main.pop().unwrap_or_default()
         } else {
@@ -1497,17 +1594,18 @@ impl<'a> Evaluator<'a> {
             .borrow_mut()
             .insert(key.clone(), Rc::clone(&module));
         push_run(sink, own_run);
+        if mode == LoadMode::Reference {
+            return Ok((module, consumed));
+        }
         // A first load through `meta.load-css` (force_reemit) splices the
         // module's whole subtree under per-module copy scopes at the call site;
         // an ordinary `@use`/`@forward` load wraps its own CSS in its module
         // scope.
         if force_reemit {
-            let nodes = self.clone_module_css(&key);
             let nodes = if is_load_css {
-                let mut prev_rule = false;
-                regroup_load_css_copy(nodes, &mut prev_rule)
+                regroup_load_css_copy(self.explicit_css_copy(&key)?, &mut false)
             } else {
-                nodes
+                self.clone_module_css(&key)
             };
             splice_nodes(sink, reparent_nodes(nodes, parents));
         } else {
@@ -1754,6 +1852,7 @@ impl<'a> Evaluator<'a> {
         let mixin_origins_canonical = mixin_origins.keys().all(|k| !k.contains('_'));
         Ok((
             Module {
+                key: key.to_owned(),
                 vars: vars_scope,
                 var_spans: var_spans_scope,
                 functions,
@@ -1907,7 +2006,7 @@ impl<'a> Evaluator<'a> {
         // Diagnostic `@forward` frame — see the matching `@use` wrap in
         // `exec_use`.
         let saved_member = self.enter_call(pos, 0, Rc::from("@forward"));
-        let load_result = self.load_module(url, combined, combined_id, pos, parents, false, sink);
+        let load_result = self.load_module(url, combined, combined_id, pos, parents, LoadMode::Use, sink);
         self.leave_call(saved_member);
         self.config_is_implicit = saved_implicit;
         let (module, consumed) = load_result?;

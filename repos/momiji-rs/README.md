@@ -4,27 +4,24 @@
 [![docs.rs](https://img.shields.io/docsrs/sasso)](https://docs.rs/sasso)
 [![CI](https://github.com/momiji-rs/sasso/actions/workflows/ci.yml/badge.svg)](https://github.com/momiji-rs/sasso/actions/workflows/ci.yml)
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/momiji-rs/sasso?utm_source=badge)
-[![sass-spec](https://img.shields.io/badge/sass--spec-99.0%25_of_attempted-brightgreen)](#conformance)
-[![dart-sass](https://img.shields.io/badge/dart--sass-1.104.1_parity-blue)](#conformance)
+[![sass-spec](https://img.shields.io/badge/sass--spec-100%25_of_attempted-brightgreen)](#conformance)
+[![dart-sass](https://img.shields.io/badge/dart--sass-1.109.0_parity-blue)](#conformance)
 [![runtime deps](https://img.shields.io/badge/runtime_deps-0-brightgreen)](Cargo.toml)
 [![license](https://img.shields.io/crates/l/sasso.svg)](#license)
 
 A pure-Rust **SCSS → CSS compiler** — a from-scratch dart-sass alternative.
 Zero runtime dependencies, wasm-friendly, usable as a **library** and a
-**CLI**, and designed to match **dart-sass 1.104.1** byte-for-byte on the
+**CLI**, and designed to match **dart-sass 1.109.0** byte-for-byte on the
 subset it implements.
 
-> Status: v0.x, maturing fast. Compiles real-world SCSS and indented `.sass`
-> byte-identically to **dart-sass 1.104.1** — on a 148-entry-point production
-> corpus, 147/148 files match byte-for-byte in *both* output styles and
-> 148/148 source maps match exactly — and **passes 99.0% of the official
-> [sass-spec](https://github.com/sass/sass-spec) suite (14,114 / 14,258
-> attempted)**, tracked as a ratchet (see [Conformance](#conformance) for what
-> that denominator means). Every divergence we know about is listed in
+> Sasso passes **all 14,505 attempted expanded cases** on the pinned
+> [sass-spec](https://github.com/sass/sass-spec) suite and **14,503 compressed**.
+> Eight upstream cases are skipped. See [Conformance](#conformance) for how
+> cases are scored and the known differences in
 > [docs/dart-sass-divergences.md](docs/dart-sass-divergences.md).
 >
 > On the dependency-free Lichess checkout used for the 0.23.2 benchmarks,
-> both compilers built 138 of the 148 entries. Of those, 137 matched in each
+> sasso and Dart Sass 1.104.1 built 138 of the 148 entries. Of those, 137 matched in each
 > output style and all 138 external source maps matched. The differing entry
 > was `ui/learn/css/build/learn.scss`.
 > [Lichess inputs and output checks](bench/releases/0.23.2/bindings.md)
@@ -33,7 +30,7 @@ subset it implements.
 
 `grass` targets dart-sass 1.54.3. Later Sass releases changed color
 serialization and introduced functions such as `color.channel`, which the
-Bulma revision in our benchmark uses. `sasso` targets dart-sass **1.104.1**
+Bulma revision in our benchmark uses. `sasso` targets dart-sass **1.109.0**
 with a span-first parser, a modern color model and a zero-dependency,
 sandbox-friendly core.¹ [Framework comparison](bench/releases/0.23.2/frameworks.md)
 · [Grass compatibility analysis](docs/GRASS_LANDSCAPE.md)
@@ -59,7 +56,7 @@ second `unsafe` exemption here.
 - `@import` partial inlining through a pluggable [`Importer`] (CSS imports
   pass through)
 - `expanded` and `compressed` output styles
-- **Source maps (v3)** — byte-exact to dart-sass 1.104.1, on the library
+- **Source maps (v3)** — byte-exact to dart-sass 1.109.0, on the library
   (`compile_with_source_map`), the CLI (on by default when writing a file,
   like dart-sass; `--embed-source-map` inlines one), and wasm
   (`compile(scss, { sourceMap: true })`)
@@ -71,12 +68,9 @@ Since this slice was written the ratchet has added a great deal more —
 and `%placeholder`s, a `calc()` engine, the CSS unit system + math functions,
 full CSS Color 4 color spaces (`oklch`/`lab`/`color()`…), structured
 `@media`/`@supports`, maps, the `@use`/`@forward` module system (built-in
-`sass:*` modules + user files), and the indented `.sass` syntax. **The
-compiler passes 99.0% of the attempted sass-spec suite (14,114 / 14,258)**
-byte-for-byte against dart-sass 1.104.1 — 11,622 byte-exact CSS outputs plus
-2,492 error specs it correctly rejects (see [Conformance](#conformance)), and
-every known difference is written down in
-[docs/dart-sass-divergences.md](docs/dart-sass-divergences.md).
+`sass:*` modules + user files), and the indented `.sass` syntax. The
+[expanded suite](#conformance) includes 11,925 byte-exact CSS matches and
+2,580 inputs correctly rejected. Diagnostics are measured separately.
 
 ## Install
 
@@ -324,73 +318,47 @@ dependency. `src/watch.rs` and `wasm/npm/_poller.mjs` have the measurements.
 
 ## Conformance
 
-The official sass-spec suite is the parity oracle. The harness in
+Dart Sass 1.109.0 is the reference compiler. The harness in
 [`spec/`](spec/) runs the compiler against every spec case and reports a
 pass rate; we ratchet it upward over time.
 
 | Metric | Value |
 | --- | --- |
-| sass-spec commit | `b39c3276` (2026-09-08), reference dart-sass **1.104.1** |
-| Total cases | 14,266 |
-| Attempted (excl. 8 dart-sass `:todo`) | 14,258 |
-| **Passing** | **14,114 — 98.99% of attempted** (98.93% of all 14,266) |
-| ↳ byte-exact CSS output | 11,622 |
-| ↳ error specs correctly rejected | 2,492 |
+| sass-spec commit | `bcf90e2b` (2026-12-08), reference dart-sass **1.109.0** |
+| Total cases | 14,513 |
+| Attempted (excl. 8 dart-sass `:todo`) | 14,505 |
+| **Passing** | **14,505 — 100% of attempted** (99.94% of all 14,513) |
+| ↳ byte-exact CSS output | 11,925 |
+| ↳ error specs correctly rejected | 2,580 |
 
 *Passing* = byte-exact CSS output match **plus** error specs the compiler
 correctly rejects — the standard sass-spec conformance metric (the harness
 checks that an error spec errors; the error *message* is tracked separately as
-a non-gating metric). The 8 excluded cases are tagged `:todo` for **dart-sass
-itself** upstream — dart-sass doesn't pass them either; sasso matches
-dart-sass's actual behaviour on all 8 regardless.
+a non-gating metric). The 8 excluded cases are tagged `:todo` for Dart Sass upstream.
 
-The rate is a ratchet, not a high-water mark: CI fails if it drops. It reads
-lower than it once did because the pinned suite moved forward — an earlier
-snapshot (`1b03109a`, dart-sass 1.101.0, 13,896 attempted) was passed in full,
-and re-pinning to a 2026-09-08 suite added cases we do not pass yet. Re-pinning
-is deliberate: a conformance number against a stale oracle measures the wrong
-thing.
-
-What the remaining cases are, and every other known difference from dart-sass,
-is written down in
-[docs/dart-sass-divergences.md](docs/dart-sass-divergences.md) — including the
-handful that affect compiled output, so the claim above has a checkable
-denominator.
+CI checks both the passing count and the number of byte-exact CSS matches.
+The pinned suite is the last mainline snapshot before the
+[Dart Sass 2.0 changes](https://github.com/sass/sass-spec/pull/2211).
+See [the 2.x compatibility assessment](docs/dart-sass-2.md) for the impact
+on existing projects.
 
 **The numbers above are `expanded` output.** sass-spec ships one expectation per
 case and dart-sass generated every one of them in the default `expanded` style,
 so for most of this project's life no gate looked at compressed CSS at all. A
 second ratchet now does, against a committed manifest of per-case digests of
-dart-sass 1.104.1's **compressed** output for the same cases
+dart-sass 1.109.0's **compressed** output for the same cases
 (`spec/COMPRESSED_EXPECT.txt`, see [spec/REPORT.md](spec/REPORT.md)):
 
 | Metric | Value |
 | --- | --- |
-| **Passing, compressed** | **14,052 — 98.56% of attempted** |
-| ↳ byte-exact compressed CSS | 11,560 |
-| ↳ error specs correctly rejected (style-independent) | 2,492 |
+| **Passing, compressed** | **14,503 — 99.99% of attempted** |
+| ↳ byte-exact compressed CSS | 11,923 |
+| ↳ error specs correctly rejected (style-independent) | 2,580 |
 
-The gate found 1,528 cases that compile to byte-exact `expanded` CSS and to
-compressed CSS that is not byte-exact — every one of them byte-shortening
-rather than meaning. Four mechanisms have accounted for 1,422 of them: the
-`%`/`deg` a colour function's lightness and hue keep when compressed, which of
-dart's two number writers decides whether a fraction loses its leading zero,
-which nodes survive compression empty (`@media {}` goes, `@font-face {}` stays
-— dart keeps an at-rule it does not know the semantics of), and whether a
-preserved call is a calculation or a string (a string carries one spelling for
-both styles, so `round(1px, 2bar)` could not lose its space). A fifth, which of
-the legacy `rgb()`/`hsl()` forms a colour is written in, accounted for 28 more,
-and five smaller ones for the last 14: the order dart multiplies a channel by
-its maximum in, the spelling an `@import` keeps for its media modifiers, the
-space a plain-CSS `@function`'s SassScript declaration may drop, the escape a
-private-use character trades for its own bytes, and what `meta.inspect` escapes
-whatever the style. The last one took a sixth: which of dart's node classes an
-at-rule came from, which its NAME cannot answer, because the parser decides the
-class and `@#{"media"} (a: 1)` is a generic at-rule that merely spells itself
-`@media`. The 62 cases that remain are all ones where dart-sass 1.104.1's own
-expanded output no longer matches the expectation sass-spec ships, so they
-cannot pass both ratchets at once. This is a ratchet like the other one — it can
-only go up.
+The two compressed failures concern trailing spaces and tabs in
+indented custom properties. Dart Sass 1.109.0 preserves those characters,
+while the expanded expectations discard them. Sasso drops them in both
+styles. See the [known differences](docs/dart-sass-divergences.md).
 
 **Strict input validation, too.** Matching dart-sass means rejecting what
 dart-sass rejects, not just reproducing its output. sasso errors — rather than
@@ -428,7 +396,7 @@ Each run started a fresh process and wrote a CSS file.
 | USWDS | 147.73 ms | compile error | 1,975.02 ms | 2,008.43 ms |
 | Chirpy | 8.34 ms | 9.13 ms | 22.53 ms | 23.68 ms |
 
-Against the pinned Dart Sass 1.104.1, sasso matched 20/20 expanded and
+Against the then-pinned Dart Sass 1.104.1, sasso matched 20/20 expanded and
 18/20 compressed outputs byte-for-byte. Bootstrap and Nextcloud differed
 only in [license-comment indentation](docs/dart-sass-divergences.md#19-indentation-in-preserved-comments-in-compressed-css).
 Grass compiled ten projects and used less peak memory on all ten, with

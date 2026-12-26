@@ -28,3 +28,15 @@ Recommendation: invert(0.5)
   '
     deprecation-color-module-compat-star.scss 6:6  root stylesheet
 
+DEPRECATION WARNING [color-opacity]: color.alpha() is deprecated. Suggestion:
+
+color.channel($color, "alpha")
+
+More info: https://sass-lang.com/d/color-opacity
+
+  ,
+7 |   d: alpha(#abc);
+  |      ^^^^^^^^^^^
+  '
+    deprecation-color-module-compat-star.scss 7:6  root stylesheet
+

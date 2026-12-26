@@ -280,7 +280,10 @@ pub(crate) fn srgb_to_hsl(rgb: [f64; 3]) -> [f64; 3] {
         60.0 * (red - green) / delta + 240.0
     };
     let lightness = (min + max) / 2.0;
-    let mut saturation = if lightness == 0.0 || lightness == 1.0 {
+    // With an out-of-gamut gray the denominator is negative. Dividing
+    // a zero delta by it yields -0%, where Dart Sass 1.109.0 (2026-12-24)
+    // emits 0% for color.hwb(0, 150%, -20%).
+    let mut saturation = if max == min || lightness == 0.0 || lightness == 1.0 {
         0.0
     } else {
         100.0 * (max - lightness) / lightness.min(1.0 - lightness)

@@ -68,9 +68,15 @@ impl Parser {
         while matches!(self.sc.peek_at(i), Some(' ' | '\t' | '\n' | '\r' | '\x0c')) {
             i += 1;
         }
+        let start = i;
         for ch in "important".chars() {
             match self.sc.peek_at(i) {
                 Some(c) if c.eq_ignore_ascii_case(&ch) => i += 1,
+                Some('\\') => {
+                    return decode_ident(self.sc.rest(), start)
+                        .0
+                        .eq_ignore_ascii_case("important")
+                }
                 _ => return false,
             }
         }
@@ -1213,15 +1219,42 @@ impl Parser {
                 },
                 // A CSS escape is part of the unit, decoded like any
                 // identifier (`1\65 m` is the unit `em`).
-                Some('\\') => match self.read_escape_char() {
-                    Ok(c) => scratch_push_char(&mut self.str_scratch, c),
-                    Err(e) => {
-                        self.str_scratch.truncate(start);
-                        return Err(e);
+                Some('\\') => {
+                    let mark = self.sc.mark();
+                    match self.read_escape_char() {
+                        Ok(c) => {
+                            // With a literal digit after an escaped hyphen Dart
+                            // starts another token. An escaped digit stays in the unit.
+                            if c == '-'
+                                && self.str_scratch.len() > start
+                                && self.sc.peek().is_some_and(|c| c.is_ascii_digit() || c == '.')
+                            {
+                                self.sc.reset(mark);
+                                break;
+                            }
+                            let first = self.str_scratch.len() == start && c != '-';
+                            let _paused = crate::arena::pause();
+                            push_ident_escape(&mut self.str_scratch, c, first);
+                        }
+                        Err(e) => {
+                            self.str_scratch.truncate(start);
+                            return Err(e);
+                        }
                     }
-                },
+                }
                 _ => break,
             }
+        }
+        // Canonicalize leading hyphens. E1 and e1 remain distinct until serialization.
+        let unit = &self.str_scratch.as_bytes()[start..];
+        if unit == b"-" {
+            let _paused = crate::arena::pause();
+            self.str_scratch.replace_range(start.., "\\2d ");
+        } else if matches!(unit, [b'-', b'0'..=b'9', ..]) {
+            let digit = unit[1];
+            let _paused = crate::arena::pause();
+            self.str_scratch
+                .replace_range(start + 1..start + 2, &format!("\\{digit:x} "));
         }
         let unit = intern_unit(&mut self.unit_names, &self.str_scratch[start..]);
         self.str_scratch.truncate(start);
@@ -1264,9 +1297,7 @@ impl Parser {
                     self.sc.bump();
                     ident.push(c);
                 }
-                // Escapes store their canonical spelling (`#f00000\9\0` keeps
-                // `\9 \0 ` — a control character re-serializes as a hex
-                // escape, like dart's identifier canonicalization).
+                // A hash identifier never qualifies for the standalone \0 hack.
                 Some('\\') => {
                     let c = self.read_escape_char()?;
                     push_ident_escape(&mut ident, c, false);
@@ -1426,20 +1457,21 @@ impl Parser {
             // zero intermediate `String`s (and zero heap at all for `true`/`false`/`null`).
             let next = self.sc.peek();
             if next == Some('.') {
-                let name = self.str_scratch[str_start..].to_owned();
+                let spelling = self.str_scratch[str_start..].to_owned();
                 self.str_scratch.truncate(str_start);
                 // A `namespace.member` reference: a plain identifier followed by
                 // `.` and either `member(...)` (a namespaced function call) or
                 // `$var` (a namespaced variable). Only recognised when the `.`
                 // is directly followed by an identifier start or `$`; otherwise
                 // it is left for ordinary parsing.
+                let name = source_name_of_value(&spelling);
                 if let Some(expr) = self.try_parse_namespaced(&name, name_pos, name_mark)? {
                     return Ok(expr);
                 }
-                return Ok(self.plain_ident(&name));
+                return Ok(self.plain_ident(&spelling));
             }
             if next == Some('(') {
-                let name = self.str_scratch[str_start..].to_owned();
+                let name = source_name_of_value(&self.str_scratch[str_start..]).into_owned();
                 self.str_scratch.truncate(str_start);
                 return self.parse_call(name, name_pos, name_mark);
             }
@@ -1498,12 +1530,11 @@ impl Parser {
             // `ns.$var`
             Some('$') => {
                 self.sc.bump();
-                // Privacy is the LITERAL spelling (`ns.$\2d x` is an ordinary
-                // member for dart), and the caret covers the whole `ns.$name`
-                // reference as written.
-                let literally_private = matches!(self.sc.peek(), Some('-') | Some('_'));
+                // Privacy follows the DECODED name (`ns.$\2d x` is `ns.$-x`; Dart
+                // Sass 1.109.0, 2026-12-26), and the caret covers the whole
+                // `ns.$name` reference as written.
                 let name = self.read_variable_name()?;
-                if literally_private {
+                if is_private_name(&name) {
                     return Err(Error::at(
                         "Private members can't be accessed from outside their modules.",
                         name_pos,
@@ -1523,12 +1554,11 @@ impl Parser {
             Some(c) if c.is_ascii_alphabetic() || c == '-' || c == '_' || c == '\\' => {
                 let member_pos = self.sc.position();
                 let member_mark = self.sc.mark();
-                // Privacy is the LITERAL spelling, and the caret covers the
+                // Privacy follows the DECODED name, and the caret covers the
                 // member as written (an escape counts its source bytes).
-                let literally_private = matches!(self.sc.peek(), Some('-') | Some('_'));
                 let member = self.read_ident_name()?;
                 if self.sc.peek() == Some('(') {
-                    if literally_private {
+                    if is_private_name(&member) {
                         return Err(Error::at(
                             "Private members can't be accessed from outside their modules.",
                             member_pos,
@@ -1611,6 +1641,16 @@ impl Parser {
                 }
                 Some('\\') if ESCAPES => {
                     let c = self.consume_escape()?;
+                    // Only the standalone `\0` browser hack survives in 1.109.
+                    let c = if c == '\0'
+                        && (emitted != 0
+                            || self.sc.peek().is_some_and(|ch| is_ident_char(ch) || ch == '\\')
+                            || (self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{')))
+                    {
+                        '\u{fffd}'
+                    } else {
+                        c
+                    };
                     // The escape is at "identifier start" when it is the very
                     // first code point, or the code point right after a single
                     // leading literal/escaped `-`.

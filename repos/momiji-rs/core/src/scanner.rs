@@ -176,6 +176,13 @@ impl Scanner {
         c
     }
 
+    /// Whether the source since `m` is exactly `text`, without building it.
+    pub(crate) fn slice_from_is(&self, m: Mark, text: &str) -> bool {
+        let start = m.pos.min(self.chars.len());
+        let end = self.pos.min(self.chars.len());
+        self.chars[start..end].iter().copied().eq(text.chars())
+    }
+
     /// The source text consumed since `m` was taken (for verbatim capture,
     /// e.g. a plain CSS `@import` URL emitted unchanged).
     pub(crate) fn slice_from(&self, m: Mark) -> String {

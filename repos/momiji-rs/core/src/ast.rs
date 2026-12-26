@@ -80,13 +80,15 @@ pub(crate) enum Stmt {
         /// 1-based line where the declaration's value ends (0 when unavailable),
         /// for the serializer's trailing-comment rule.
         end_line: u32,
-        /// 1-based position where `value`'s text starts. Source-map only: dart
+        /// 1-based position where `value`'s text starts. For source maps dart
         /// wraps the serialized value in `forSpan(valueSpanForMap)`
         /// (serialize.dart:389), which defaults to the value expression's own
         /// span and becomes the *variable definition's* span when the value is
         /// a bare `$name` (evaluate.dart:1414 -> `_expressionNode`,
         /// evaluate.dart:4538).
         value_pos: Pos,
+        /// Byte length of the expression for deferred CSS diagnostics.
+        value_len: u16,
     },
     /// A nested property set: `property: [value] { children }`. The optional
     /// value is emitted as `property: value;` first, then each child
@@ -417,6 +419,21 @@ pub(crate) struct Callable {
 pub(crate) struct ParamList {
     pub params: Box<[Param]>,
     pub rest: Option<String>,
+    /// The parameters whose declaration does not write [`Param::name`] itself
+    /// (`$a_b`, `$\-a`), by index: dart quotes the written spelling in
+    /// `Missing argument`. Kept here because it is rare and [`Param`] is
+    /// size-guarded.
+    pub spellings: Vec<(usize, Box<str>)>,
+}
+
+impl ParamList {
+    /// The spelling of parameter `index` that an error message quotes.
+    pub fn display_name(&self, index: usize) -> &str {
+        match self.spellings.iter().find(|(i, _)| *i == index) {
+            Some((_, written)) => written,
+            None => &self.params[index].name,
+        }
+    }
 }
 
 /// One declared parameter, with an optional default expression.
@@ -522,6 +539,8 @@ pub(crate) struct PropertySet {
     /// The optional leading value (`b: c { … }` keeps `c`; `b: { … }` is
     /// `None`). When present it is emitted as `<property>: <value>;` first.
     pub value: Option<Expr>,
+    pub value_pos: Pos,
+    pub value_len: u16,
     pub important: bool,
     pub body: Box<[Stmt]>,
     pub pos: Pos,

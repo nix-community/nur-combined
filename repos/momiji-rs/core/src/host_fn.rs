@@ -54,7 +54,7 @@ pub(crate) struct HostFn {
 
 /// Sass treats `_` and `-` as equivalent in identifiers.
 pub(crate) fn normalize_name(s: &str) -> String {
-    s.replace('_', "-")
+    crate::parser::fold_underscores(s).into_owned()
 }
 
 /// Parse a `name($a, $b, $rest...)` signature into a normalized name plus its
@@ -124,6 +124,7 @@ pub(crate) fn parse_signature(sig: &str) -> (String, Result<ParamList, String>) 
         Ok(ParamList {
             params: params.into_boxed_slice(),
             rest,
+            spellings: Vec::new(),
         }),
     )
 }

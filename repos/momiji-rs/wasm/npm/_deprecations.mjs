@@ -8,7 +8,7 @@
 // printed. `src/main.rs` holds the Rust CLI's copy and a test in `wasm/test.mjs`
 // derives this one from it, so the remaining two cannot drift apart.
 //
-// The list is dart-sass 1.104.1's whole `Deprecation` enum, in its declaration
+// The list is dart-sass 1.109.0's whole `Deprecation` enum, in its declaration
 // order, taken from the enum rather than guessed. The package ships most of it
 // as `sass/types/deprecations.d.ts`, but that file omits the future-only ids
 // (`calc-interp`), and the CLI accepts those, so the enum in `sass.dart.js` is
@@ -21,7 +21,7 @@ export const DEPRECATION_IDS = new Set([
   "feature-exists", "color-4-api", "color-functions", "legacy-js-api",
   "import", "global-builtin", "type-function",
   "compile-string-relative-url", "misplaced-rest", "with-private",
-  "if-function", "function-name", "adjacent-compounds", "user-authored",
+  "if-function", "function-name", "adjacent-compounds", "deprecation-version", "color-opacity", "meta-escape", "user-authored",
   "calc-interp",
 ]);
 

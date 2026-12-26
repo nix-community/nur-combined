@@ -268,6 +268,7 @@ impl<'a> Evaluator<'a> {
                     pos,
                     end_line,
                     value_pos,
+                    ..
                 } => {
                     let prop = trim_shared(self.eval_template_shared(property)?);
                     let value = self.eval_expr(value)?.to_css(self.compressed());
@@ -625,6 +626,7 @@ impl<'a> Evaluator<'a> {
                 pos,
                 end_line,
                 value_pos,
+                ..
             } => {
                 let prop = trim_shared(self.eval_template_shared(property)?);
                 let value = self.eval_expr(value)?.to_css(self.compressed());

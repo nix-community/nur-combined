@@ -174,7 +174,8 @@ impl Parser {
     /// A top-level `{` after a `property:` is a *nested property set* (a
     /// declaration with a block) rather than a style rule when the value is
     /// empty (`b: { … }` / `b:{ … }`) or whitespace/comment immediately
-    /// follows the colon (`b: c { … }`). Otherwise (`a:hover { … }`) the `{`
+    /// follows the colon, or a parenthesized value starts in declaration
+    /// context. Otherwise (`a:hover { … }`) the `{`
     /// opens a style rule — matching dart-sass declaration disambiguation.
     fn classify(&self) -> NextKind {
         let cs = self.sc.rest();
@@ -269,7 +270,10 @@ impl Parser {
                         Some(start) => {
                             let empty_value = cs[start..i].iter().all(|&c| is_css_whitespace(c))
                                 || value_is_only_comments(&cs[start..i]);
-                            if empty_value || ws_after_colon {
+                            if empty_value
+                                || ws_after_colon
+                                || (self.decl_context && start > 1 && cs.get(start) == Some(&'('))
+                            {
                                 NextKind::Declaration
                             } else {
                                 NextKind::Rule
@@ -376,6 +380,8 @@ impl Parser {
             return Ok(Stmt::PropertySet(Box::new(PropertySet {
                 property,
                 value: None,
+                value_pos: pos,
+                value_len: 0,
                 important: false,
                 body,
                 pos,
@@ -385,7 +391,10 @@ impl Parser {
         // `CssValue.span.start` for a declaration value). Captured before
         // `parse_value` consumes it.
         let value_pos = self.sc.position();
+        let value_start = self.sc.mark();
+        let parenthesized = self.sc.peek() == Some('(');
         let value = self.parse_value()?;
+        let value_len = self.sc.trimmed_byte_len_from(value_start).min(u16::MAX as usize) as u16;
         // The line where the declaration's span ends, for the serializer's
         // trailing-comment rule — captured before whitespace is skipped (an
         // `!important` flag extends the span).
@@ -408,9 +417,9 @@ impl Parser {
             end_line = self.sc.position().line;
         }
         // Value-plus-block nested property set: `prop: value [!important] { … }`.
-        // Only a value separated from the colon by whitespace (or comment)
-        // qualifies — `prop:value { … }` is a style rule.
-        if ws_after_colon {
+        // A parenthesized value can't start a pseudo-class, even with no
+        // space after the colon (Dart Sass 1.109.0, 2026-12-25).
+        if ws_after_colon || parenthesized {
             let mark = self.sc.mark();
             self.skip_ws_inline();
             if self.sc.peek() == Some('{') {
@@ -418,6 +427,8 @@ impl Parser {
                 return Ok(Stmt::PropertySet(Box::new(PropertySet {
                     property,
                     value: Some(value),
+                    value_pos,
+                    value_len,
                     important,
                     body,
                     pos,
@@ -434,6 +445,7 @@ impl Parser {
             pos,
             end_line,
             value_pos,
+            value_len,
         })
     }
 

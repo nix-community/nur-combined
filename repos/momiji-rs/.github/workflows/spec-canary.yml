@@ -1,11 +1,7 @@
 name: spec drift canary
 
-# Non-blocking drift detector: weekly (and on demand) it fetches the LATEST
-# upstream sass-spec and scores against it, so we notice when upstream adds or
-# changes cases and can re-pin (`spec/fetch.sh --pin=<sha>`) + re-baseline.
-#
-# This does NOT gate anything — the real ratchet (ci.yml `conformance`) runs the
-# PINNED suite (spec/fetch.sh, default mode) and stays reproducible.
+# Informational only. CI gates the pinned 1.x suite separately.
+# A failed case changes the report. A broken build or harness fails this job.
 
 on:
   schedule:
@@ -17,19 +13,20 @@ permissions:
 
 jobs:
   drift:
-    name: score against upstream HEAD
+    name: Dart Sass 2.x and upstream HEAD
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: fetch latest sass-spec (reports pin vs upstream)
-        run: bash spec/fetch.sh --latest
       - name: build release
         run: cargo build --release
-      - name: score against latest (informational, never fails the run)
-        run: |
-          echo '## sass-spec drift vs pinned baseline' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          SASS_BIN=target/release/sasso python3 spec/check_baseline.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: score the fixed 2.x suite and upstream HEAD
+        run: python3 spec/canary.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sass-spec-canary
+          path: |
+            spec/results-v2.json
+            spec/results-upstream.json
+          if-no-files-found: error

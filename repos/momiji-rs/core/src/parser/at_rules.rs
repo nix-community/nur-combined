@@ -37,9 +37,11 @@ impl Parser {
             stamp_at_keyword(&mut stmt, pos);
             return Ok(stmt);
         }
+        let name_start = self.sc.mark();
         let name = self.read_ident_name()?;
         if self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{') {
-            let mut stmt = self.parse_interp_at_rule(vec![TplPiece::Lit(name.into())])?;
+            let prefix = self.sc.slice_from(name_start);
+            let mut stmt = self.parse_interp_at_rule(vec![TplPiece::Lit(prefix.into())])?;
             stamp_at_keyword(&mut stmt, pos);
             return Ok(stmt);
         }
@@ -163,7 +165,12 @@ impl Parser {
             _ if name.eq_ignore_ascii_case("function") || name.eq_ignore_ascii_case("mixin") => {
                 self.parse_css_custom_callable(name)
             }
-            _ => self.parse_generic_at_rule(name),
+            // Dispatch Sass keywords using the parsed spelling, but preserve
+            // escapes in unknown CSS rules (Dart Sass 1.109.0, 2026-12-24).
+            _ => {
+                let name = self.sc.slice_from(name_start);
+                self.parse_generic_at_rule(name)
+            }
         };
         let mut stmt = stmt?;
         stamp_at_keyword(&mut stmt, pos);
@@ -1602,9 +1609,12 @@ impl Parser {
                 continue;
             }
             match self.sc.peek() {
-                Some(c) if is_ident_char(c) => {
-                    let lit = self.read_ident_name()?;
-                    name.push(TplPiece::Lit(lit.into()));
+                // The source spelling, escapes included (Dart Sass 1.109.0,
+                // 2026-12-26): `@#{x}\-y` is `@x\-y`.
+                Some(c) if is_ident_char(c) || c == '\\' => {
+                    let start = self.sc.mark();
+                    self.read_ident_name()?;
+                    name.push(TplPiece::Lit(self.sc.slice_from(start).into()));
                 }
                 _ => break,
             }
@@ -2215,6 +2225,16 @@ impl Parser {
         if is_function && is_reserved_function_name(&name) {
             return Err(Error::at("Invalid function name.", name_pos));
         }
+        // The dispatcher already rejects a literal `@mixin --a`; dart decides
+        // on the decoded name, so an escaped hyphen is no way around it
+        // (1.109.0, 2026-12-26).
+        if !is_function && name.starts_with("--") {
+            return Err(Error::at(
+                "Sass @mixin names beginning with -- are forbidden for \
+                     forward-compatibility with plain CSS mixins.",
+                name_pos,
+            ));
+        }
         // The `declaration` span an argument error points back at is
         // `name(params)` — or just the name when no parameter list follows, so
         // the whitespace `parse_param_list` skips on its way to nothing is not
@@ -2680,6 +2700,7 @@ impl Parser {
             return Ok(ParamList {
                 params: Box::new([]),
                 rest: None,
+                spellings: Vec::new(),
             });
         }
         self.sc.bump(); // '('
@@ -2689,14 +2710,17 @@ impl Parser {
             return Ok(ParamList {
                 params: Box::new([]),
                 rest: None,
+                spellings: Vec::new(),
             });
         }
         let start = self.param_scratch.len();
-        let res = self.parse_param_list_into(start);
+        let mut spellings = Vec::new();
+        let res = self.parse_param_list_into(start, &mut spellings);
         match res {
             Ok(rest) => Ok(ParamList {
                 params: finish_scratch(&mut self.param_scratch, start),
                 rest,
+                spellings,
             }),
             Err(e) => {
                 self.param_scratch.truncate(start);
@@ -2705,7 +2729,11 @@ impl Parser {
         }
     }
 
-    fn parse_param_list_into(&mut self, start: usize) -> Result<Option<String>, Error> {
+    fn parse_param_list_into(
+        &mut self,
+        start: usize,
+        spellings: &mut Vec<(usize, Box<str>)>,
+    ) -> Result<Option<String>, Error> {
         let mut rest = None;
         loop {
             self.skip_ws_inline();
@@ -2716,7 +2744,14 @@ impl Parser {
             // `read_variable_name_boxed` already normalizes `_` to `-`, so
             // comparing against earlier params checks dart's duplicate rule
             // without allocating a separate `seen` list.
+            let spelling = self.sc.mark();
             let name = self.read_variable_name_boxed()?;
+            if !self.sc.slice_from_is(spelling, &name) {
+                spellings.push((
+                    self.param_scratch.len() - start,
+                    self.sc.slice_from(spelling).into_boxed_str(),
+                ));
+            }
             if self.param_scratch[start..].iter().any(|p| p.name == name) {
                 return Err(Error::at("Duplicate parameter.", name_pos));
             }
@@ -2786,10 +2821,12 @@ impl Parser {
     pub(super) fn parse_include(&mut self, pos: Pos, start_mark: Mark) -> Result<Stmt, Error> {
         self.skip_ws_inline();
         let include_name_pos = self.sc.position();
-        let mut name = self.read_ident_name()?;
         // `@include --a` is reserved for plain CSS mixins (dart-sass), even
-        // though `@mixin __a` normalizes to the same name.
-        if name.starts_with("--") {
+        // though `@mixin __a` normalizes to the same name. Only the LITERAL
+        // spelling is: `@include \--a` just looks the mixin up.
+        let literally_custom = self.sc.peek() == Some('-') && self.sc.peek_at(1) == Some('-');
+        let mut name = self.read_ident_name()?;
+        if literally_custom {
             return Err(Error::at(
                 "Sass @mixin names beginning with -- are forbidden for \
                      forward-compatibility with plain CSS mixins.",
@@ -2803,12 +2840,10 @@ impl Parser {
             module = Some(name);
             let member_pos = self.sc.position();
             let member_mark = self.sc.mark();
-            // Privacy is the LITERAL spelling: dart reads `ns.\2d priv` as an
-            // ordinary member (and then fails to find it); only a written
-            // `-`/`_` is private.
-            let literally_private = matches!(self.sc.peek(), Some('-') | Some('_'));
             name = self.read_ident_name()?;
-            if literally_private {
+            // Privacy follows the DECODED name: `ns.\2d priv` is `ns.-priv`
+            // (Dart Sass 1.109.0, 2026-12-26).
+            if is_private_name(&name) {
                 // The caret covers the member name AS WRITTEN, escapes and all.
                 return Err(Error::at(
                     "Private members can't be accessed from outside their modules.",

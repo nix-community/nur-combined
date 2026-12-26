@@ -461,6 +461,97 @@ fn is_name_codepoint(c: char) -> bool {
     is_name_start_codepoint(c) || c.is_ascii_digit() || c == '-'
 }
 
+// Dart Sass 1.109.0 (2026-12-25) keys source names by identifier
+// spelling. Plain values keep private-use code points until serialization.
+pub(crate) fn source_name(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.is_ascii() || !name.chars().any(|c| crate::value::is_private_use(c as u32)) {
+        return std::borrow::Cow::Borrowed(name);
+    }
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        if crate::value::is_private_use(c as u32) {
+            use std::fmt::Write;
+            let _ = write!(out, "\\{:x} ", c as u32);
+        } else {
+            out.push(c);
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+/// The [`source_name`] key of a name that was written with escapes, given its
+/// DECODED characters. This is dart-sass's `toCssIdentifier`: only a character
+/// that could not stand unescaped where it is gets an escape, so a hyphen never
+/// does (except as the whole name) and a digit does only at the start.
+fn escaped_source_name(decoded: &str) -> String {
+    if decoded == "-" {
+        return "\\2d ".to_owned();
+    }
+    let mut out = String::with_capacity(decoded.len() + 4);
+    for (i, c) in decoded.char_indices() {
+        // `-` itself is one byte, so index 1 is "right after a leading hyphen".
+        let at_start = i == 0 || (i == 1 && decoded.starts_with('-'));
+        if c == '-' {
+            out.push(c);
+        } else {
+            push_ident_escape(&mut out, c, at_start);
+        }
+    }
+    match source_name(&out) {
+        std::borrow::Cow::Owned(name) => name,
+        std::borrow::Cow::Borrowed(_) => out,
+    }
+}
+
+/// The key of a source name with `_` folded to `-`. A leading `_` can turn into
+/// a hyphen that no longer stands unescaped: `$_1` is `$-\31 ` and `$_` is
+/// `$\2d `, so those get the escape. Only a leading `_` does this; the string
+/// `"-1"` names nothing (Dart Sass 1.109.0, 2026-12-26).
+#[inline]
+pub(crate) fn fold_underscores(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.contains('_') {
+        std::borrow::Cow::Owned(folded_name(name))
+    } else {
+        std::borrow::Cow::Borrowed(name)
+    }
+}
+
+/// The allocating half of [`fold_underscores`], out of line so that the
+/// no-underscore case inlines into every lookup.
+fn folded_name(name: &str) -> String {
+    match name.as_bytes() {
+        [b'_'] => "\\2d ".to_owned(),
+        [b'_', digit @ b'0'..=b'9', ..] => format!("-\\{digit:x} {}", name[2..].replace('_', "-")),
+        _ => name.replace('_', "-"),
+    }
+}
+
+/// Whether a source name, as [`source_name`] spells it, is private to its
+/// module. `\2d ` is the name `-`, the one private name that starts escaped.
+///
+/// A module listing asks this of every member, so it decides on the first byte.
+#[inline]
+pub(crate) fn is_private_name(name: &str) -> bool {
+    match name.as_bytes().first() {
+        Some(b'-' | b'_') => true,
+        Some(b'\\') => name == "\\2d ",
+        _ => false,
+    }
+}
+
+/// [`source_name`] for an identifier scanned as a VALUE, whose escapes are
+/// already in the value spelling. That spelling keeps an escaped leading hyphen
+/// (`a: \-b` prints `\-b`), but a function or namespace named by it does not:
+/// `\-b()` calls `-b` (Dart Sass 1.109.0, 2026-12-26).
+pub(crate) fn source_name_of_value(spelling: &str) -> std::borrow::Cow<'_, str> {
+    if !spelling.contains('\\') {
+        return source_name(spelling);
+    }
+    let chars: Vec<char> = spelling.chars().collect();
+    let (decoded, _) = decode_ident(&chars, 0);
+    std::borrow::Cow::Owned(escaped_source_name(&decoded))
+}
+
 /// Append the canonical spelling of an *escaped* identifier code point to `out`,
 /// matching dart-sass's `escape()`. `identifier_start` is true when this escape
 /// is the first code point of the identifier (or the code point right after a
@@ -1252,7 +1343,6 @@ impl Parser {
     /// continuation before ever calling it). Errors on an out-of-range Unicode
     /// code point.
     fn consume_escape(&mut self) -> Result<char, Error> {
-        let pos = self.sc.position();
         self.sc.bump(); // the leading backslash
         match self.sc.peek() {
             // A line continuation is legal only inside a quoted string, and the
@@ -1278,9 +1368,6 @@ impl Parser {
                 if matches!(self.sc.peek(), Some(' ' | '\t' | '\n' | '\r' | '\u{c}')) {
                     self.sc.bump();
                 }
-                if value > 0x10_FFFF {
-                    return Err(Error::at("Invalid Unicode code point.", pos));
-                }
                 // Surrogate code points cannot be represented and become the
                 // replacement char; NUL is kept (it serializes as `\0 `).
                 Ok(char::from_u32(value).unwrap_or('\u{FFFD}'))
@@ -1294,23 +1381,26 @@ impl Parser {
         }
     }
 
-    /// Scan an identifier (decoding `\` escapes, optionally normalizing `_` to
+    /// Scan a Sass name (decoding `\` escapes, optionally normalizing `_` to
     /// `-`) into `self.str_scratch` starting at `str_start`. Truncates on `Err`.
+    ///
+    /// The result is the lookup key of a variable, callable or namespace, so
+    /// every spelling of one name has to produce the same text. An escape is
+    /// therefore decoded first and the WHOLE name re-serialized afterwards:
+    /// `$\-foo`, `$\2d foo` and `$-foo` are one variable (Dart Sass 1.109.0,
+    /// 2026-12-26).
     fn scan_ident_to_scratch(&mut self, str_start: usize, normalize_underscores: bool) -> Result<(), Error> {
+        let mut escaped = false;
         loop {
             match self.sc.peek() {
                 Some(c) if is_ident_char(c) => {
                     self.sc.bump();
-                    let out = if normalize_underscores && c == '_' { '-' } else { c };
-                    scratch_push_char(&mut self.str_scratch, out);
+                    scratch_push_char(&mut self.str_scratch, c);
                 }
-                // dart decodes identifier escapes at the lexer level —
-                // `@w\61rn` IS `@warn` and `f\6Fo-bar` defines `foo-bar` —
-                // so the stored name is the decoded spelling.
                 Some('\\') => match self.read_escape_char() {
                     Ok(c) => {
-                        let out = if normalize_underscores && c == '_' { '-' } else { c };
-                        scratch_push_char(&mut self.str_scratch, out);
+                        escaped = true;
+                        scratch_push_char(&mut self.str_scratch, c);
                     }
                     Err(e) => {
                         self.str_scratch.truncate(str_start);
@@ -1322,6 +1412,21 @@ impl Parser {
         }
         if self.str_scratch.len() == str_start {
             return Err(Error::at("expected an identifier", self.sc.position()));
+        }
+        if escaped {
+            let _paused = crate::arena::pause();
+            let name = escaped_source_name(&self.str_scratch[str_start..]);
+            self.str_scratch.replace_range(str_start.., &name);
+        } else if let std::borrow::Cow::Owned(name) = source_name(&self.str_scratch[str_start..]) {
+            let _paused = crate::arena::pause();
+            self.str_scratch.replace_range(str_start.., &name);
+        }
+        // An initial underscore is an ordinary name character, even when
+        // escaped. Only fold it to a hyphen after deciding escape positions.
+        if normalize_underscores && self.str_scratch[str_start..].contains('_') {
+            let _paused = crate::arena::pause();
+            let normalized = fold_underscores(&self.str_scratch[str_start..]).into_owned();
+            self.str_scratch.replace_range(str_start.., &normalized);
         }
         Ok(())
     }
@@ -1401,10 +1506,9 @@ impl Parser {
                     self.sc.eat('\n');
                 }
             }
-            // NUL is KEPT (it re-serializes as `\0 `, dart's consume_escape);
-            // surrogates and out-of-range code points become the replacement
-            // character.
-            if (0xD800..=0xDFFF).contains(&value) || value > 0x10FFFF {
+            // The standalone \0 exception is handled by the expression
+            // reader. Media types and units use the replacement character.
+            if value == 0 || (0xD800..=0xDFFF).contains(&value) || value > 0x10FFFF {
                 return Ok('\u{FFFD}');
             }
             Ok(char::from_u32(value).unwrap_or('\u{FFFD}'))

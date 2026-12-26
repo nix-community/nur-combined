@@ -9,50 +9,57 @@ suite. Goal: 100% of sass-spec, raised over time.
 | | |
 |---|---|
 | repo | `https://github.com/sass/sass-spec.git` |
-| commit | **`b39c3276821a6dc3dd4a0f7e1f63c48cb15e269b`** |
-| upstream date | 2026-09-08 |
-| fetched | 2026-09-16 |
+| commit | **`bcf90e2b5364d07ec9e1d92546b2d04df6031133`** |
+| upstream date | 2026-12-08 |
+| fetched | 2026-12-25 UTC |
 
 Recorded in [`SPEC_VERSION.txt`](./SPEC_VERSION.txt). The upstream tree is
 `.gitignore`'d; re-fetch with `bash spec/fetch.sh`.
 
 ## Total case count
 
-**14,266 runnable conformance cases** (cases with either an
+**14,513 runnable conformance cases** (cases with either an
 `output.css` or an `error` expectation), plus a handful of loose
 directory-style cases. `js-api-spec/` (the JavaScript API tests) is excluded --
 it tests the JS binding, not the SCSS->CSS language.
 
-Of those, 14,258 are attempted (8 are tagged
-`:todo` for dart-sass itself) and **14,114 pass**
-(11,622 byte-exact CSS + 2,492 error specs correctly
-rejected), leaving 144 failures. Regenerate this section with
+Of those, 14,505 are attempted (8 are tagged
+`:todo` for dart-sass itself) and **all 14,505 pass in expanded mode**
+(11,925 byte-exact CSS + 2,580 error specs correctly
+rejected). Compressed output passes 14,503 cases. Regenerate the expanded results with
 `SASS_BIN=target/release/sasso python3 spec/run_spec.py`, which writes
 `spec/results.json`.
+
+On 2026-12-24 the missing-channel conversion fix recovered 140
+`color.to-space()` and two `color.mix()` cases. Returning positive zero
+for achromatic saturation recovered two out-of-gamut `color.hwb()` cases.
+Both styles gained 144 cases with zero per-case regressions. The live
+parity test `missing_channel_groups_across_color_spaces` also exercises
+16 source spaces × 8 missing-component masks × 16 destinations per style.
 
 ## Breakdown by top-level spec directory
 
 | Directory | Cases | of which error-specs | failing | Notes |
 |-----------|------:|---------------------:|--------:|-------|
-| `core_functions`         |  8995 |  1202 |  150 | built-in functions |
-| `values`                 |  1236 |   482 |    0 | numbers, colors, strings, lists, maps |
-| `css`                    |   968 |   239 |    0 | plain-CSS passthrough, at-rules, comments |
-| `non_conformant`         |   941 |   107 |    0 | legacy pre-style-guide specs (still valid) |
-| `directives`             |   898 |   240 |    0 | `@if/@each/@for/@mixin/@extend/@at-root/@use/...` |
-| `libsass-closed-issues`  |   595 |    94 |    0 | regression tests from libsass issues |
-| `expressions`            |   250 |    67 |    0 | operator/expression parsing & evaluation |
-| `libsass`                |   170 |    18 |    1 | libsass-originated tests |
-| `callable`               |   101 |    10 |    0 | function/mixin argument handling |
-| `operators`              |    37 |     2 |    0 | arithmetic/comparison operators |
-| `libsass-todo-issues`    |    29 |    18 |    0 | known-unfixed libsass issues |
-| `parser`                 |    22 |     8 |    0 | parser edge cases |
-| `variables`              |    20 |     3 |    0 | variable scoping/defaults |
-| `libsass-todo-tests`     |     4 |     2 |    0 |  |
-| **TOTAL**                | **14266** | **2492** | **151** | |
+| `core_functions` | 9165 | 1264 | 0 | built-in functions |
+| `values` | 1250 | 490 | 0 | numbers, colors, strings, lists, maps |
+| `css` | 991 | 244 | 0 | plain-CSS passthrough, at-rules, comments |
+| `non_conformant` | 941 | 107 | 0 | legacy pre-style-guide specs (still valid) |
+| `directives` | 913 | 247 | 0 | `@if/@each/@for/@mixin/@extend/@at-root/@use/...` |
+| `libsass-closed-issues` | 595 | 94 | 0 | regression tests from libsass issues |
+| `expressions` | 250 | 67 | 0 | operator/expression parsing & evaluation |
+| `libsass` | 170 | 18 | 0 | libsass-originated tests |
+| `callable` | 122 | 16 | 0 | function/mixin argument handling |
+| `operators` | 37 | 2 | 0 | arithmetic/comparison operators |
+| `libsass-todo-issues` | 29 | 18 | 0 | known-unfixed libsass issues |
+| `variables` | 24 | 3 | 0 | variable scoping/defaults |
+| `parser` | 22 | 8 | 0 | parser edge cases |
+| `libsass-todo-tests` | 4 | 2 | 0 |  |
+| **TOTAL** | **14513** | **2580** | **0** | |
 
 ### What is skipped
 
-Only **8** of the 14,266 cases are skipped, all of them
+Only **8** of the 14,513 cases are skipped, all of them
 tagged `:todo` for dart-sass itself upstream. Everything else is attempted:
 the tags that once gated most of the suite (`use`, `extend`, `forward`,
 `indented-syntax`) no longer skip anything, because those features are
@@ -61,10 +68,14 @@ implemented. The breakdown is regenerated on every run (`skip_breakdown` in
 
 ## dart-sass validation of the harness
 
-To prove the harness + normalization are correct, we scored **real dart-sass**
-(via `spec/dartsass.sh` = `npx --yes sass --no-source-map`) on samples. A
-correct implementation must pass ~100% of the *attempted* (non-skipped) cases;
-any failure would mean our normalization is wrong, not the implementation.
+On 2026-12-24 the native Linux Dart Sass 1.109.0 CLI passed 14,503 of
+14,505 attempted cases with `SASS_BIN=/path/to/sass python3 spec/run_spec.py`.
+Only `css/custom_properties/trailing_whitespace:sass/space` and `sass/tab`
+differed. The bundled expanded expectations discard trailing whitespace
+that the reference compiler retains. The compressed manifest uses the
+actual reference output for all 11,925 non-error cases.
+
+The following earlier sample run is retained for historical context.
 
 * **dart-sass version:** `1.101.0` — this section validates the HARNESS,
   not the current pin, and has not been re-run since; the numbers below are
@@ -89,25 +100,19 @@ counted as failures.
 > Reproduce any slice:
 > `SASS_BIN=spec/dartsass.sh python3 spec/run_spec.py --filter 'values/' --limit 200`
 
-## How to score sasso (once the binary is built)
-
-The binary does **not** exist yet, so we have **not** scored sasso -- only
-validated the harness against dart-sass. When `target/release/sasso` exists:
+## How to score sasso
 
 ```sh
-cargo build --release                                              # owned by src/
-SASS_BIN=target/release/sasso python3 spec/run_spec.py         # whole suite
-SASS_BIN=target/release/sasso python3 spec/run_spec.py --filter 'operators/'
-SASS_BIN=target/release/sasso python3 spec/run_spec.py --no-skip use   # widen scope
-
-# compressed needs its own oracle -- see "Scoring compressed output" below.
-# `--style=compressed` WITHOUT `--expect-file` measures nothing.
-SASS_BIN=target/release/sasso python3 spec/run_spec.py \
-    --style=compressed --expect-file spec/COMPRESSED_EXPECT.txt
+bash spec/fetch.sh
+cargo build --release
+python3 spec/check_baseline.py
+python3 spec/check_baseline.py --style compressed
 ```
 
-The runner exits non-zero if any case is a real `FAIL`, so it drops straight
-into CI. It writes `spec/results.json` with per-case status.
+The two checks write `spec/results.json` and `spec/results-compressed.json`.
+For individual cases run `python3 spec/run_spec.py --filter 'operators/'`.
+The runner exits non-zero on any failure. CI uses the baseline checks to
+guard the passing counts.
 
 ### CLI contract sasso must satisfy
 
@@ -133,8 +138,8 @@ byte-exact comparison applies -- one case per line:
 
 ```
 # style: compressed
-# dart_sass: 1.104.1
-# spec_commit: b39c3276821a6dc3dd4a0f7e1f63c48cb15e269b
+# dart_sass: 1.109.0
+# spec_commit: bcf90e2b5364d07ec9e1d92546b2d04df6031133
 <digest> <case name>
 ```
 

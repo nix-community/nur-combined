@@ -120,10 +120,9 @@ const MATCHING: &[&str] = &[
     // `color-module-compat`, which sasso never emitted before #124: all five
     // of dart's shapes in one fixture — a number to `color.grayscale` (through
     // `@use "sass:color" as *`), `color.invert` and `color.opacity`, and a
-    // Microsoft filter argument to `color.alpha` in either overload. Two calls
-    // that must stay silent ride along, because emitting nothing would satisfy
-    // neither half. Byte parity includes dart's missing closing parenthesis in
-    // the `opacity` message, which sass-spec locks.
+    // Microsoft filter argument to `color.alpha` in either overload. Captured again with
+    // Dart Sass 1.109.0 on 2026-12-24 for color-opacity and the fixed
+    // closing parenthesis in the opacity filter warning.
     "deprecation-color-module-compat",
     // The same rule reached through a function reference, the path that stayed
     // silent when only the direct call was fixed for `global-builtin` above.
@@ -686,16 +685,16 @@ fn an_indented_include_carets_its_own_line() {
 }
 
 #[test]
-fn an_escaped_member_name_is_not_private() {
-    // dart reads privacy from the LITERAL spelling: `ns.-priv` is private,
-    // `ns.\2d priv` is an ordinary member it then fails to find. A private
-    // member is not in a module's public view, so the failure is "not found",
-    // not "private".
+fn an_escaped_member_name_is_private_by_its_decoded_name() {
+    // `ns.\2d priv` is `ns.-priv`, and the caret covers the member as written
+    // (Dart Sass 1.109.0, 2026-12-26).
+    const PRIVATE: &str = "Error: Private members can't be accessed from outside their modules.\n";
     let dir = std::env::temp_dir().join(format!("sasso_esc_priv_{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("mkdir");
     std::fs::write(
         dir.join("_lib.scss"),
-        "@mixin -priv { a: b; }\n@function -pf() { @return 1; }\n$-pv: 1;\n",
+        "@mixin -priv { a: b; }\n@function -pf() { @return 1; }\n$-pv: 1;\n\
+         @mixin _ { a: b; }\n@function _() { @return 1; }\n$_: 1;\n",
     )
     .expect("write");
     let entry = dir.join("in.scss");
@@ -708,13 +707,24 @@ fn an_escaped_member_name_is_not_private() {
             .to_string()
     };
     let block = run("@use \"lib\";\n.a { @include lib.\\2d priv; }\n");
-    assert!(block.starts_with("Error: Undefined mixin.\n"), "{block}");
-    assert_eq!(caret_line(&block), "^^^^^^^^^^^^^^^^^^^^^", "{block}");
+    assert!(block.starts_with(PRIVATE), "{block}");
+    assert_eq!(caret_line(&block), "^^^^^^^^", "{block}");
     let block = run("@use \"lib\";\n.a { b: lib.$\\2d pv; }\n");
-    assert!(block.starts_with("Error: Undefined variable.\n"), "{block}");
+    assert!(block.starts_with(PRIVATE), "{block}");
     assert_eq!(caret_line(&block), "^^^^^^^^^^^", "{block}");
     let block = run("@use \"lib\";\n.a { b: lib.\\2d pf(); }\n");
-    assert!(block.starts_with("Error: Undefined function.\n"), "{block}");
+    assert!(block.starts_with(PRIVATE), "{block}");
+    assert_eq!(caret_line(&block), "^^^^^^", "{block}");
+    // `-` is a whole name, and private.
+    for (src, carets) in [
+        ("@use \"lib\";\n.a { @include lib.\\-; }\n", "^^"),
+        ("@use \"lib\";\n.a { b: lib.$\\-; }\n", "^^^^^^^"),
+        ("@use \"lib\";\n.a { b: lib.\\-(); }\n", "^^"),
+    ] {
+        let block = run(src);
+        assert!(block.starts_with(PRIVATE), "{block}");
+        assert_eq!(caret_line(&block), carets, "{block}");
+    }
     // A LITERAL private member keeps dart's privacy error.
     let block = run("@use \"lib\";\n.a { @include lib.-priv; }\n");
     assert!(
@@ -3019,4 +3029,23 @@ fn raw_and_canonical_cwd_spellings_both_relativize_diagnostics() {
         !eval_err.contains("RUNNER~1") && !eval_err.contains("RunnerAdmin"),
         "expected CWD prefixes stripped, got:\n{eval_err}"
     );
+}
+
+// Measured with Dart Sass 1.109.0 on 2026-12-24.
+#[test]
+fn alpha_channel_deprecations_distinguish_the_css_filter() {
+    let messages = warnings(
+        r#"@use "sass:color"; a{a:color.alpha(red);b:color.opacity(red);c:alpha(red);d:opacity(red);e:color.opacity(0.4)}"#,
+        "input.scss",
+    );
+    let alpha: Vec<_> = messages
+        .iter()
+        .filter(|w| w.contains("[color-opacity]"))
+        .collect();
+    assert_eq!(alpha.len(), 3, "{messages:?}");
+    for (message, name) in alpha.iter().zip(["color.alpha", "color.opacity", "alpha"]) {
+        assert!(message.contains(&format!(
+            "{name}() is deprecated. Suggestion:\n\ncolor.channel($color, \"alpha\")"
+        )));
+    }
 }

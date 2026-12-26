@@ -4,9 +4,24 @@ sasso aims for byte-for-byte parity with dart-sass. This file lists every
 divergence we currently know about, so that "99.9% compatible" has a checkable
 meaning rather than being a number without a denominator.
 
-**Reference version: dart-sass 1.104.1.** Every row below was produced by
-running both compilers on the same input. Where a row says "dart", that is the
-observed output of 1.104.1 — not a reading of the specification.
+**Current target is Dart Sass 1.109.0.** Earlier measurements below use
+1.104.1 unless a row identifies another release. The Lichess figures are
+from the earlier pin.
+
+## Differences measured on 2026-12-24
+
+| Check | Result |
+|---|---|
+| Native Dart Sass 1.109.0 and sasso against sass-spec `bcf90e2b` | All attempted expanded cases pass. Both styles differ from the reference CLI on two indented custom properties. Sasso drops a trailing space or tab, matching the suite's expanded fixtures. See [the full counts](../spec/REPORT.md). |
+| `meta.function-exists("$")` with a function named `\$` | Both return false. Dart Sass 1.109.0 emits a `meta-escape` warning. Sasso accepts the deprecation ID but does not emit this warning. |
+| `--fatal-deprecation=1.107.0,-import` | Dart Sass accepts exclusions. Sasso does not implement this CLI flag. |
+| `meta.inspect(color.hwb(0, 150%, -20%))` | The native 1.109.0 CLI writes `115.38461538461537%` for whiteness inside the inspected string. Sasso rounds it to `115.3846153846%`. Direct CSS output agrees. |
+| An undefined function whose name needs an escape, `a { b: \31 b(4) }` or a private-use name before `(` (npm CLI, 2026-12-26) | Dart Sass 1.109.0 writes the decoded name (`1b(4)`) and `\e000(1)`. Sasso keeps `\31 b(4)` and writes `\e000 (1)`. |
+| `meta.variable-exists("_\\31 ")` with `$_1` defined (npm CLI, 2026-12-26) | Dart Sass 1.109.0 returns false for this non-canonical spelling. Sasso returns true. |
+| `a { b: r\65 d }` (npm CLI, 2026-12-26) | Dart Sass 1.109.0 keeps the escaped identifier. Sasso reads it as the color and writes `red`. |
+| Five pinned framework entry points | All five expanded outputs matched. Bootstrap's compressed comment indentation and both external maps still differ. See [the framework comparison](dart-sass-2.md). |
+
+## Earlier measurements
 
 Last verified in bulk: 2026-09-17; a row added or re-measured after that carries
 its own date, and the bulk date is not a claim about it. The ones that need
@@ -37,7 +52,7 @@ now owns it, rather than against the closed one.
 
 | measurement | result |
 |---|---|
-| [sass-spec](https://github.com/sass/sass-spec) suite | **14,114 / 14,258 attempted (98.99%)**, ratcheted in CI — 98.93% of all 14,266, the other 8 being cases tagged `:todo` for dart-sass itself |
+| [sass-spec](https://github.com/sass/sass-spec) suite | **14,505 / 14,505 attempted (100%)**, ratcheted in CI — 99.94% of all 14,513, the other 8 being cases tagged `:todo` for dart-sass itself |
 | Lichess (lila) corpus, 148 entry points, `--style=expanded` | **147 / 148 byte-identical** |
 | the same corpus, `--style=compressed` | **147 / 148 byte-identical** |
 | the same corpus, source maps (`--embed-sources`) | **148 / 148 byte-identical** |
@@ -50,8 +65,8 @@ The one differing file in both styles is `learn.css`; see
 ```sh
 # Pin the oracle: a bare `sass` on PATH is whatever is installed, and a future
 # release would silently change every comparison below.
-npm install sass@1.104.1 --prefix /tmp/dart1104
-DART=/tmp/dart1104/node_modules/.bin/sass
+npm install sass@1.109.0 --prefix /tmp/dart1109
+DART=/tmp/dart1109/node_modules/.bin/sass
 
 printf '@use "sass:color";\n.a { b: %s; }\n' '<expression>' > t.scss
 "$DART" --no-source-map t.scss
@@ -447,7 +462,7 @@ needs the same table and is
 
 ## Deliberately not followed
 
-- **A nested `!global` write to an ambiguous starred variable.** The pinned Dart Sass 1.104.1 CLI exits 255 with an internal exception before evaluating the right-hand side. Sasso evaluates it, then reports the ambiguity as a compile error with exit 65. Measured with a warning-emitting right-hand side on 2026-12-11.
+- **A nested `!global` write to an ambiguous starred variable.** The Dart Sass 1.104.1 CLI exits 255 with an internal exception before evaluating the right-hand side. Sasso evaluates it, then reports the ambiguity as a compile error with exit 65. Measured with a warning-emitting right-hand side on 2026-12-11.
 - **`learn.css` in the Lichess corpus.** An extender that reaches a placeholder
   through two chains is listed twice by dart (`.w, .w`), and which duplicate
   survives depends on `ExtensionStore` bookkeeping order. We emit it once.

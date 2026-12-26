@@ -339,7 +339,7 @@ impl<'a> Evaluator<'a> {
             return Err(self.error_at_call(msg));
         }
         let mut pos_iter = positional.drain(..).enumerate();
-        for param in params.params.iter() {
+        for (index, param) in params.params.iter().enumerate() {
             let (val, span) = if let Some((i, v)) = pos_iter.next() {
                 (v, spans.positional(i))
             } else if let Some(v) = keyword.remove(normalize_arg_name(&param.name).as_ref()) {
@@ -355,9 +355,10 @@ impl<'a> Evaluator<'a> {
                 // its primary span, with the declaration it was measured
                 // against beside it. Every call path pushes the call's frame
                 // before binding, so it is the innermost one.
-                return Err(
-                    self.error_at_call_with_declaration(format!("Missing argument ${}.", param.name), decl)
-                );
+                return Err(self.error_at_call_with_declaration(
+                    format!("Missing argument ${}.", params.display_name(index)),
+                    decl,
+                ));
             };
             if let Some(sc) = self.scopes.last() {
                 sc.borrow_mut().insert(param.name.as_ref().to_owned(), val);
@@ -648,6 +649,10 @@ impl<'a> Evaluator<'a> {
                     "apply" => {
                         return self.exec_apply(args, content, content_params, pos, length, parents, sink)
                     }
+                    "css" => {
+                        let (values, named, _) = self.eval_call_args(args)?;
+                        return self.css_evaled(values, named, content, pos, parents, sink);
+                    }
                     "load-css" => return self.exec_load_css(args, content, pos, parents, sink),
                     _ => {}
                 }
@@ -673,6 +678,10 @@ impl<'a> Evaluator<'a> {
                 if let Some((owner, bare)) = super::meta::resolve_forwarded_builtin_mixin(target, name) {
                     if owner == "meta" && bare == "apply" {
                         return self.exec_apply(args, content, content_params, pos, length, parents, sink);
+                    }
+                    if owner == "meta" && bare == "css" {
+                        let (values, named, _) = self.eval_call_args(args)?;
+                        return self.css_evaled(values, named, content, pos, parents, sink);
                     }
                     if owner == "meta" && bare == "load-css" {
                         return self.exec_load_css(args, content, pos, parents, sink);
@@ -714,6 +723,10 @@ impl<'a> Evaluator<'a> {
             if let Some((owner, bare)) = builtin_hits.into_iter().next() {
                 if owner == "meta" && bare == "apply" {
                     return self.exec_apply(args, content, content_params, pos, length, parents, sink);
+                }
+                if owner == "meta" && bare == "css" {
+                    let (values, named, _) = self.eval_call_args(args)?;
+                    return self.css_evaled(values, named, content, pos, parents, sink);
                 }
                 if owner == "meta" && bare == "load-css" {
                     return self.exec_load_css(args, content, pos, parents, sink);
@@ -892,6 +905,7 @@ impl<'a> Evaluator<'a> {
             // invokes it like any other, so dispatch by name.
             None => {
                 return match mixin.name.replace('_', "-").as_str() {
+                    "css" => self.css_evaled(pos_args, named, content, pos, parents, sink),
                     "load-css" => self.load_css_evaled(pos_args, named, content, pos, parents, sink),
                     "apply" => self.apply_evaled(
                         pos_args,
