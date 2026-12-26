@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "1.7.1097";
-  rev = "v1.7.1097";
+  version = "1.7.1516";
+  rev = "v1.7.1516";
   src = fetchzip {
-    url = "https://codeload.github.com/gdraheim/docker-systemctl-replacement/tar.gz/v1.7.1097";
-    hash = "sha256-cIbdbHNXGKi2tXsJ0AHaixSxlGLQBcdEo76CW7xyJj0=";
+    url = "https://codeload.github.com/gdraheim/docker-systemctl-replacement/tar.gz/v1.7.1516";
+    hash = "sha256-YzgoaOLbPNx5g9NMHtf0h3BACgLUebgOCMZfAlBlYKI=";
     extension = "tar.gz";
   };
 in
