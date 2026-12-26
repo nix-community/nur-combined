@@ -1,0 +1,20 @@
+diff --git a/drivers/usb/serial/qcserial.c b/drivers/usb/serial/qcserial.c
+--- a/drivers/usb/serial/qcserial.c
++++ b/drivers/usb/serial/qcserial.c
+@@ -62,6 +62,7 @@
+ 	{DEVICE_G1K(0x05c6, 0x9202)},	/* Generic Gobi Modem device */
+ 	{DEVICE_G1K(0x05c6, 0x9203)},	/* Generic Gobi Modem device */
+ 	{DEVICE_G1K(0x05c6, 0x9222)},	/* Generic Gobi Modem device */
++	{DEVICE_G1K(0x05c6, 0x92fe)},	/* Generic Gobi Modem device */
+ 	{DEVICE_G1K(0x05c6, 0x9008)},	/* Generic Gobi QDL device */
+ 	{DEVICE_G1K(0x05c6, 0x9009)},	/* Generic Gobi Modem device */
+ 	{DEVICE_G1K(0x05c6, 0x9201)},	/* Generic Gobi QDL device */
+@@ -285,7 +286,7 @@
+ 		 * 2: AT-capable modem port
+ 		 * 3: QMI/net
+ 		 */
+-		if (nintf < 3 || nintf > 4) {
++		if (nintf < 3) {
+ 			dev_err(dev, "unknown number of interfaces: %d\n", nintf);
+ 			altsetting = -1;
+ 			goto done;
