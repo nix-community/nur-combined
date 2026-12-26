@@ -708,8 +708,8 @@
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
         "claymorwan": {
-            "rev": "1d47e444a6824a37a52a7111a59796abf6de154b",
-            "sha256": "0y21rvsk3dw0yv2mz2flxfmfxz26nhaz2whdj3zn8zwbd8qynd6k",
+            "rev": "d2a9c8fb924efa552dc9a59f0b7d281bce782e70",
+            "sha256": "1grcphgwn3m8bagz7nvyyspr0h5kv49sf90v8if5d71kli7xdxi5",
             "url": "https://github.com/claymorwan/nurpkgs"
         },
         "clefru": {
@@ -723,8 +723,8 @@
             "url": "https://github.com/cmdorexe/nur-packages"
         },
         "codgician": {
-            "rev": "9f50fc8715a22ee6c4687c49627bb685d45ec439",
-            "sha256": "1c5ddkyrsl8g34dqkc5m4jyc3j3pkdaz0nzbxh9lgwywwi77rmns",
+            "rev": "45b9dfebaf4cbd7dfe53c363698c93f3596c685d",
+            "sha256": "1k6i828zgdpgq5g6wa0h6gfky1vhfqj876s42by7b0h2n4cm6k61",
             "url": "https://github.com/codgician/nur-packages"
         },
         "colinsane": {
@@ -1923,8 +1923,8 @@
             "url": "https://github.com/minion3665/nurpkgs"
         },
         "mio": {
-            "rev": "31169bd04ff5d894314a2b274e0791893fdbd604",
-            "sha256": "1v0p9dwhxya4rmpd8v5jkalpm8m1m5hnwn38lw8v09gslpyhcp9k",
+            "rev": "0d495a31cc3bcd2d0bbcd9c96d27fc8040ed3edc",
+            "sha256": "0p72lqq5jg1hgllqkqyjc0yh9cn7qjsznwrabhynhh2fvxx6krc9",
             "url": "https://github.com/mio-aotearoa/nurpkgs"
         },
         "mirdukkkkk": {
