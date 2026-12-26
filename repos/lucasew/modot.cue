@@ -251,6 +251,7 @@ modules: {
 	codex: {input: "self:modules/codex", enable: true}
 	opencode: {input: "self:modules/opencode", enable: true}
 	aichat: {input: "self:modules/aichat", enable: true}
+	user_services: {input: "self:modules/user-services", enable: true}
 }
 
 options: fontconfig: {
@@ -258,6 +259,22 @@ options: fontconfig: {
 	sans_serif: "Fira Code"
 	monospace:  "Fira Code"
 	emoji:      "Noto Color Emoji"
+}
+
+options: user_services: {
+	enable: true
+	services: {
+		herdr: {
+			name:        "herdr"
+			command:     ["\(runtime.home)/.local/bin/herdr", "server"]
+			description: "Herdr - terminal workspace manager for AI coding agents"
+		}
+		opencode: {
+			name:        "opencode"
+			command:     ["\(runtime.home)/.local/bin/opencode", "serve", "--service"]
+			description: "OpenCode Server - AI Coding Agent Harness Server"
+		}
+	}
 }
 
 // ========== Base 16
