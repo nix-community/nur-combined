@@ -121,8 +121,8 @@
             "url": "https://github.com/Freed-Wu/nur-packages"
         },
         "Greep": {
-            "rev": "5678f889498867f6afa1edaa28a2988146da4231",
-            "sha256": "02wcm7ns2hfpwizhh208chy1ni6ic98zs3x1xx2ba5qygn6vl3rm",
+            "rev": "1a83207d15ce432387e6d69ded50ef0e9a5af611",
+            "sha256": "007sdik6wj91kk1nzqx93gf375g688ibch3xvnx47bpdz2kf9ag9",
             "url": "https://github.com/GreepTheSheep/nix-nurpkgs"
         },
         "GriefNorth": {
