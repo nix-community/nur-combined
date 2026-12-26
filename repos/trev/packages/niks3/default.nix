@@ -12,17 +12,17 @@
 
 buildGoModule (finalAttrs: {
   pname = "niks3";
-  version = "1.19.0-unstable-2026-12-25";
+  version = "1.20.0-unstable-2026-12-25";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "Mic92";
     repo = "niks3";
-    rev = "975e9bda124df6927c24225e9c3fa4fac7b81b3d";
-    hash = "sha256-Mc45cgrCh6LmHchvucHy3m6+xtv9nsKu10c0584CUY8=";
+    rev = "fad8dfbf435a7f2519c101122e61c8731efb3066";
+    hash = "sha256-q7DzX4DZJ1eLeQtbwEEmY1Uj4vzB3DxHcdF08jG8GjY=";
   };
 
-  vendorHash = "sha256-GoYbrmRMpZCwc40PUG6rH9BD1Js0eDZTuh/1NPPAIdo=";
+  vendorHash = "sha256-OEn20MmKWqI/+RN4V37Dh3ksK1P+MTNMOJFay91Wwa0=";
 
   subPackages = [
     "cmd/niks3"
