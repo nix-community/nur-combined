@@ -5,13 +5,13 @@
 }:
 
 let
-  version = "6.1.8";
+  version = "6.1.9";
   pname = "teambridge";
   name = "${pname}-${version}";
 
   src = fetchurl {
     url = "https://teambridge.pro/teambridge-builds/release/desktop/${version}/teambridge-desktop-${version}-linux-x86_64.AppImage";
-    hash = "sha256-wTq7+oVIgf1TeEDWMqNDrUVlJeKPCgdAt3L+6K47C1E=";
+    hash = "sha256-3L1Umi4XBoPf0w3wTkZtWNDN3hoEqhrcfjDfqq49shQ=";
   };
 
   appimageContents = appimageTools.extractType2 { inherit pname version src; };
