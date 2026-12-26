@@ -61,11 +61,11 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "fingerprint-chromium-bin";
-  version = "150.0.7871.186";
+  version = "158.0.8127.107";
 
   src = fetchurl {
     url = "https://github.com/adryfish/fingerprint-chromium/releases/download/${finalAttrs.version}/ungoogled-chromium-${finalAttrs.version}-1-x86_64_linux.tar.xz";
-    hash = "sha256-SO/4YAU+/ZrUmNUTcPCh9Z+YPfOcAqcq0qhoLN6tQFU=";
+    hash = "sha256-wqHwqufgS2ap42AydTmaFcVvxwFlj9mlY+DgdcgFCWM=";
   };
   __structuredAttrs = true;
   strictDeps = true;

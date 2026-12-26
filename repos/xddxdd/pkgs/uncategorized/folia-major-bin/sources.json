@@ -1,12 +1,12 @@
 {
   "aarch64-linux": {
-    "version": "0.8.4",
-    "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.4/folia-major-0.8.4-linux-arm64.tar.gz",
-    "hash": "sha256-ijgnjhnWIe0cfXwCeEz+R6nqQ7EI6465+LOZwbW65Gk="
+    "version": "0.8.6",
+    "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.6/folia-major-0.8.6-linux-arm64.tar.gz",
+    "hash": "sha256-iFYGFo1sFj+6iH8Ce8hvMVGRvlKb1EgUQMPRkDZakec="
   },
   "x86_64-linux": {
-    "version": "0.8.4",
-    "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.4/folia-major-0.8.4-linux-x64.tar.gz",
-    "hash": "sha256-lhB4oG0lYAEoD2a+ZbnZ9O9fM5rX8wwRxrGfcdxtuoY="
+    "version": "0.8.6",
+    "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.6/folia-major-0.8.6-linux-x64.tar.gz",
+    "hash": "sha256-2PkvLS4kTNHVMeCdj+/T9wQoaihLt90fyiyVWeAVRDY="
   }
 }

@@ -7,16 +7,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "glauth";
-  version = "2.5.5";
+  version = "2.5.6";
   src = fetchFromGitHub {
     owner = "glauth";
     repo = "glauth";
     tag = "GLAuth-v${finalAttrs.version}";
-    hash = "sha256-GZhp0IQ89zm31ysZr9oA7wExmg/r2jCa5UDq61ubAH0=";
+    hash = "sha256-yRDWclFNDB2Bq8gjsjVhCZW4YxlPKPRaeI+lBbBIz/c=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-cVqXkTCnVCHfUuJBzH7/cvZ5AdhiBiIlalNmH2vaOVA=";
+  vendorHash = "sha256-YkmN7Z8OZsjaTh7XlupbIsqw73IHkL+2Hbpb7vHhmhk=";
 
   postPatch = ''
     rm -f v2/pkg/server/embed_sqlite.go
