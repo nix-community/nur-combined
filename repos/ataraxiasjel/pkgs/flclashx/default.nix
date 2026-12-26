@@ -26,7 +26,7 @@ let
 
   # Keep these in step with build_config.yaml and pubspec.yaml; postPatch
   # fails if they drift.
-  coreVersion = "v1.19.35";
+  coreVersion = "v1.19.36";
   coreName = "FlClashCore";
   helperName = "FlClashXHelperService";
   goTags = [ "with_gvisor" ];
@@ -81,7 +81,7 @@ flutter.buildFlutterApplication (
       version = finalAttrs.version;
       src = "${finalAttrs.src}/core";
 
-      vendorHash = "sha256-FL7q/bwUaJ9SkjAXRarRS98fP2zeV4wkcjSQFk+60ac=";
+      vendorHash = "sha256-aJ2ZieUiTXKRTBknFyxn6dqeXWRUuE4tiND6Lg36Wcw=";
 
       subPackages = [ "cmd/core" ];
 
@@ -157,13 +157,13 @@ flutter.buildFlutterApplication (
   in
   {
     inherit pname;
-    version = "0.5.12";
+    version = "0.5.13";
 
     src = fetchFromGitHub {
       owner = "flclashx";
       repo = "FlClashX";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-qMKuM0MUjq7N5dVi6ooyC7+V9POestWtI2HGhnywrgg=";
+      hash = "sha256-yKZNtHnLPRetICVk3L71xSxJRbRKP3+ap3z/7zvWDh0=";
     };
 
     # buildDartApplication reads the root package's Dart language version from
