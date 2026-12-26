@@ -13,11 +13,11 @@
 
 ## Try it without installing
 
-Flakes must be enabled in your Nix configuration. `jq` comes from Nix too, so there is nothing to install first.
+Flakes must be enabled in your Nix configuration.
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/qrcode-ai-com/qrcode-barcode-scanner-rust/main/docs/assets/scenes/market.jpg
-nix run github:qrcode-ai-com/nix-packages -- --budget-ms 0 market.jpg | nix run nixpkgs#jq -- -ac '.detections[] | [.symbology, .content.text]'
+nix run github:qrcode-ai-com/nix-packages -- market.jpg --plain --budget-ms 0
 ```
 
 <p align="center">
@@ -30,12 +30,14 @@ nix run github:qrcode-ai-com/nix-packages -- --budget-ms 0 market.jpg | nix run 
 </p>
 
 ```text
-["qr_code","https://qrcode-ai.com"]
-["data_matrix","CRATE-07"]
-["aztec","PAID 14.50"]
-["ean13","2400612002405"]
-["code128","48120612"]
+qr_code	https://qrcode-ai.com
+data_matrix	CRATE-07
+aztec	PAID 14.50
+ean13	2400612002405
+code128	48120612
 ```
+
+`--plain` prints one line for each code: its format, a tab and its text. It escapes any control character a code may hold.
 
 The first run compiles the program once, in about three minutes on 16 cores; the next runs start at once. The photo stays on your computer.
 
@@ -97,7 +99,7 @@ The [command line tutorial](https://qrcode-ai-com.gitbook.io/qrcode-barcode-scan
 | What you see | What to do |
 |---|---|
 | `experimental Nix feature 'nix-command' is disabled` | Add `experimental-features = nix-command flakes` to `nix.conf`, or use the command without flakes above. |
-| `jq: command not found` | Run it from Nix too: `nix shell nixpkgs#jq`. |
+| `unexpected argument '--plain'` | The program is older than 0.15.0. Run `nix profile upgrade --all`, or add `--refresh` to `nix run`. |
 | `"detections":[]` for a picture that shows a code | Crop closer, use a sharper photo, and read [why a code does not scan](https://qrcode-ai-com.gitbook.io/qrcode-barcode-scanner/fix-a-code/code-not-scanning). |
 
 Report a scanning problem in the [scanner repository](https://github.com/qrcode-ai-com/qrcode-barcode-scanner-rust/issues), and a Nix problem [in this one](https://github.com/qrcode-ai-com/nix-packages/issues).
@@ -156,6 +158,6 @@ How do I add qrscan to my NixOS flake and read an image with it? This is about Q
 
 ## License
 
-The Nix files of this repository are under the [MIT License](LICENSE). The scanner itself is `MIT AND Apache-2.0`: MIT for the project's own code, Apache-2.0 for the GS1 tables and the reader code it retains. The package installs the license texts and the GS1 `NOTICE` with the command.
+The Nix files of this repository are under the [MIT License](LICENSE). The scanner itself is `MIT AND Apache-2.0 AND ISC`: MIT for the project's own code, Apache-2.0 for the GS1 tables and the reader code derived from rxing, ISC for the parts of the QR code search that come from quirc. The package installs the license texts and the GS1 `NOTICE` with the command.
 
 Maintained by **Thibaut Mélen & Nicolas Cella** for **QR Code AI**, a product of **SuperNovae Studio**.

@@ -1629,7 +1629,7 @@ dependencies = [
 
 [[package]]
 name = "qrcode-ai-gs1"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "proptest",
  "serde",
@@ -1637,9 +1637,9 @@ dependencies = [
 
 [[package]]
 name = "qrcode-ai-rxing"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "351b42d14caa6a38b28a787f0ad2b039773c78524ea516b0694119c919256b41"
+checksum = "207e4e182b54f3544a3cae0df0e4ef211c3833efd08ecbdf4d8c9f28060f43a3"
 dependencies = [
  "chrono",
  "codepage-437",
@@ -1655,7 +1655,7 @@ dependencies = [
 
 [[package]]
 name = "qrcode-ai-scanner-node"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "napi",
  "napi-build",
@@ -1666,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "qrcode-ai-scanner-wasm"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "qrcode-ai-rxing",
  "qrcode-barcode-scanner",
@@ -1677,7 +1677,7 @@ dependencies = [
 
 [[package]]
 name = "qrcode-barcode-scanner"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "base64",
  "criterion",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "qrcode-barcode-scanner-cli"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "clap",
  "image",
@@ -2504,7 +2504,7 @@ checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
 
 [[package]]
 name = "xtask"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "image",
  "qrcode",
