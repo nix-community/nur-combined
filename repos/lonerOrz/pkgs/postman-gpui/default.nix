@@ -24,13 +24,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "postman-gpui";
-  version = "0.1.7-unstable-2026-12-25";
+  version = "0.1.7-unstable-2026-12-26";
 
   src = fetchFromGitHub {
     owner = "847850277";
     repo = "postman-gpui";
-    rev = "d8cefeb5b667caabdb744a63285799156a565208";
-    hash = "sha256-Qvj6E8j6OdIkUyFpMXJyArFDtjqaTe3mE9wVyceNik8=";
+    rev = "e1322d58d8d2fb7ab5871fdfafc974afa80c1189";
+    hash = "sha256-NBEemjX/jJTRePrdLL1KNK0vKpgkVlTPhCkYeECUj1Y=";
   };
 
   cargoHash = "sha256-29A7kEdG/1wyZjHxbSKg6t2ZKxLflirtS4Vr9eeXsZY=";

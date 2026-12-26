@@ -17,13 +17,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "cirrusmusic";
-  version = "0.6.0";
+  version = "0.7.0";
 
   src = fetchFromGitHub {
     owner = "Guang233";
     repo = "CirrusMusic";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-VLCEadNmO+pQ93vbloilXjvLrr7dHVo6NNs8jy9rc2g=";
+    hash = "sha256-jE+QXwxhgZ0E38TzeftAUQksIClT4ZGZXPMcGrAHHsY=";
   };
 
   nativeBuildInputs = [
