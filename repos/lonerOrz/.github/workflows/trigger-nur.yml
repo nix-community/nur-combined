@@ -35,9 +35,9 @@ jobs:
       - name: Check evaluation
         run: |
           nix-env -f . -qa \* --meta --xml \
-            --allowed-uris 'https://static.rust-lang.org https://raw.githubusercontent.com' \
+            --allowed-uris 'https://static.rust-lang.org https://raw.githubusercontent.com github:' \
             --option restrict-eval true \
-            --option allow-import-from-derivation true \
+            --option allow-import-from-derivation false \
             --drv-path --show-trace \
             -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
             -I $PWD
