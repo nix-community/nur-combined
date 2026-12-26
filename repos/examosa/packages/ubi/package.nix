@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
+  aws-lc,
   bzip2,
   cacert,
   openssl,
@@ -12,7 +13,7 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "ubi";
-  version = "0.13.0";
+  version = "0.14.0";
 
   __structuredAttrs = true;
 
@@ -20,16 +21,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "houseabsolute";
     repo = "ubi";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-bD6nTaGQAazMwgGB8iaV25O5wFoQus00nlkXgSBjZak=";
+    hash = "sha256-poq4YjJR+TL5VwuBC7KJ8AxrHvIgTRDrOWFKUi+YuXY=";
   };
 
-  cargoHash = "sha256-+fmJXB8Pl4PFiPG23tPX2f3eBiWvIYvICpIUn3K3DA0=";
+  cargoHash = "sha256-Ulk6F4iwmBVdq9MVTEtGAmTW8Vjp+sFX/1ZOliHknY4=";
 
   nativeBuildInputs = [
     pkg-config
   ];
 
   buildInputs = [
+    aws-lc
     bzip2
     openssl
     xz

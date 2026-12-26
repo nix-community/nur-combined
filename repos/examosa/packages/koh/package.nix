@@ -8,7 +8,7 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "koh";
-  version = "0.20.0";
+  version = "0.21.1";
 
   __structuredAttrs = true;
 
@@ -16,10 +16,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "gold-silver-copper";
     repo = "koh";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-VIh7FnMw5tr0Qf2x+PAwz80iS0kL6Hbuj4EiD+sFf7s=";
+    hash = "sha256-HPiUctFRh+0mzuHZVMNqGMJuLDIW0MngpToTjBm7RLM=";
   };
 
-  cargoHash = "sha256-PXhX8myNb9pVnUhU0AAtCOhtiMbEPaHUk+aOvbumkXg=";
+  cargoHash = "sha256-j6bOqt85HFAA00C4bHjvGKGcHU0mJ+xHVa0g/Os51bQ=";
 
   postPatch = ''
     substituteInPlace tests/e2e.rs \
