@@ -36,6 +36,7 @@
 
 - [deemix](https://github.com/bambanah/deemix): Deezer downloader - Web UI and CLI
 - [deemix-gui](https://github.com/bambanah/deemix): Deezer downloader - desktop app
+- [eara](https://github.com/oneydef/EarA-linux): Unofficial GTK4 companion for Nothing and CMF earbuds on Linux
 - [feishin](https://github.com/jeffvli/feishin): Full-featured Jellyfin, Navidrome, and OpenSubsonic Compatible Music Player
 - [feishin-dev](https://github.com/jeffvli/feishin): Full-featured Jellyfin, Navidrome, and OpenSubsonic Compatible Music Player
 - [nxapi](https://github.com/samuelthomas2774/nxapi): Nintendo Switch Online/Parental Controls app APIs - CLI
