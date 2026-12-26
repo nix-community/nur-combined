@@ -30,6 +30,7 @@
   libxdamage,
   libayatana-appindicator,
   nettle,
+  nettle_3 ? nettle,
   nss,
   systemdLibs,
   xdg-utils,
@@ -78,6 +79,7 @@ let
     inherit
       commandLineArgs
       disableAutoUpdate
+      nettle_3
       passthru
       meta
       ;

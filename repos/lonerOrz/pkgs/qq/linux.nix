@@ -26,7 +26,7 @@
   libuuid,
   libxdamage,
   libayatana-appindicator,
-  nettle,
+  nettle_3,
   nss,
   systemdLibs,
   xdg-utils,
@@ -76,7 +76,7 @@ stdenv.mkDerivation (finalAttrs: {
     libsecret
     nss
     libxdamage
-    nettle
+    nettle_3
     libssh2
   ];
 
