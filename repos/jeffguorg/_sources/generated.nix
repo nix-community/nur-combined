@@ -190,10 +190,10 @@
   };
   dsh = {
     pname = "dsh";
-    version = "0.3.0-rc.4";
+    version = "0.3.0-rc.5";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.4.tgz";
-      sha256 = "sha256-tPsdRBoiSa0Pv9rb5Dli3JNh7JAYaSG5yOk9YVrOg4I=";
+      url = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.5.tgz";
+      sha256 = "sha256-3a4JPLRBcUCS6MMmk3ceFtuq/fSnNtnGO+I4k3GyR9c=";
     };
   };
   dsh-tui = {
@@ -300,50 +300,50 @@
   };
   pi-agent = {
     pname = "pi-agent";
-    version = "1.11.0";
+    version = "1.12.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.11.0.tgz";
-      sha256 = "sha256-qNamhK9MZ0Ta/BKnKljoWqGIU09U3uTbA6J346niY44=";
+      url = "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.12.0.tgz";
+      sha256 = "sha256-pfwf44XAhgeA2siK5c2UKCsJnsXafuOXsRWC3lcTvxI=";
     };
   };
   pi-agent-bin-amd64-darwin = {
     pname = "pi-agent-bin-amd64-darwin";
-    version = "v1.11.0";
+    version = "v1.12.0";
     src = fetchurl {
-      url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-x64.tar.gz";
-      sha256 = "sha256-ej3Uosxv+SzKM1UwBLcTftCFwBTrbfDpAvnQ/gRvcu8=";
+      url = "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-x64.tar.gz";
+      sha256 = "sha256-n4C6ZBp2XbyXJ5OX9BtjXgooiAlPynADHBMoUnVua8s=";
     };
   };
   pi-agent-bin-amd64-linux = {
     pname = "pi-agent-bin-amd64-linux";
-    version = "v1.11.0";
+    version = "v1.12.0";
     src = fetchurl {
-      url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-x64.tar.gz";
-      sha256 = "sha256-NH4vnyoz7KCLYFh+In6pJidyvx80Rwipt/wx99K8tro=";
+      url = "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-x64.tar.gz";
+      sha256 = "sha256-mT5Tnvi0mguQ5uor80NSGvHzQJF+S77vZsMLcXEaCWY=";
     };
   };
   pi-agent-bin-arm64-darwin = {
     pname = "pi-agent-bin-arm64-darwin";
-    version = "v1.11.0";
+    version = "v1.12.0";
     src = fetchurl {
-      url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-arm64.tar.gz";
-      sha256 = "sha256-RGKFg7NU6m7TZSvvyPvt/96mNwhs2EXS4Q6DR/JDZiE=";
+      url = "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-arm64.tar.gz";
+      sha256 = "sha256-+/SouvVF0/Agx19pvEpCIsytXDClJsF9VHFtfHBp8gg=";
     };
   };
   pi-agent-bin-arm64-linux = {
     pname = "pi-agent-bin-arm64-linux";
-    version = "v1.11.0";
+    version = "v1.12.0";
     src = fetchurl {
-      url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-arm64.tar.gz";
-      sha256 = "sha256-0T37Dqh7usK3QLeikORK7e0xSu+DdqcJywElRSgYbKk=";
+      url = "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-arm64.tar.gz";
+      sha256 = "sha256-XDwC6/bfeRU7fbqWQrV/QoaOALxkOfQ8JYuAu2rCcLc=";
     };
   };
   pi-agent-git = {
     pname = "pi-agent-git";
-    version = "1.11.0";
+    version = "1.12.0";
     src = fetchurl {
-      url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-1.11.0-source.tar.gz";
-      sha256 = "sha256-dPKYepYcmuYx8i0dc57srY8wkdpm5q7kTrluPIzgk3Q=";
+      url = "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-1.12.0-source.tar.gz";
+      sha256 = "sha256-/RHHgoCtycLAbkwBPnY5xZjUzI6aJgwlFgwpTntkaJ0=";
     };
   };
   vagrant-vmware-utility = {

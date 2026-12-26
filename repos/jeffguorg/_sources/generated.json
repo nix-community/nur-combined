@@ -320,11 +320,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-tPsdRBoiSa0Pv9rb5Dli3JNh7JAYaSG5yOk9YVrOg4I=",
+            "sha256": "sha256-3a4JPLRBcUCS6MMmk3ceFtuq/fSnNtnGO+I4k3GyR9c=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.4.tgz"
+            "url": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.5.tgz"
         },
-        "version": "0.3.0-rc.4"
+        "version": "0.3.0-rc.5"
     },
     "dsh-tui": {
         "cargoLock": null,
@@ -527,11 +527,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-qNamhK9MZ0Ta/BKnKljoWqGIU09U3uTbA6J346niY44=",
+            "sha256": "sha256-pfwf44XAhgeA2siK5c2UKCsJnsXafuOXsRWC3lcTvxI=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.11.0.tgz"
+            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.12.0.tgz"
         },
-        "version": "1.11.0"
+        "version": "1.12.0"
     },
     "pi-agent-bin-amd64-darwin": {
         "cargoLock": null,
@@ -542,11 +542,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ej3Uosxv+SzKM1UwBLcTftCFwBTrbfDpAvnQ/gRvcu8=",
+            "sha256": "sha256-n4C6ZBp2XbyXJ5OX9BtjXgooiAlPynADHBMoUnVua8s=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-x64.tar.gz"
         },
-        "version": "v1.11.0"
+        "version": "v1.12.0"
     },
     "pi-agent-bin-amd64-linux": {
         "cargoLock": null,
@@ -557,11 +557,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-NH4vnyoz7KCLYFh+In6pJidyvx80Rwipt/wx99K8tro=",
+            "sha256": "sha256-mT5Tnvi0mguQ5uor80NSGvHzQJF+S77vZsMLcXEaCWY=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-x64.tar.gz"
         },
-        "version": "v1.11.0"
+        "version": "v1.12.0"
     },
     "pi-agent-bin-arm64-darwin": {
         "cargoLock": null,
@@ -572,11 +572,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-RGKFg7NU6m7TZSvvyPvt/96mNwhs2EXS4Q6DR/JDZiE=",
+            "sha256": "sha256-+/SouvVF0/Agx19pvEpCIsytXDClJsF9VHFtfHBp8gg=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-arm64.tar.gz"
         },
-        "version": "v1.11.0"
+        "version": "v1.12.0"
     },
     "pi-agent-bin-arm64-linux": {
         "cargoLock": null,
@@ -587,11 +587,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-0T37Dqh7usK3QLeikORK7e0xSu+DdqcJywElRSgYbKk=",
+            "sha256": "sha256-XDwC6/bfeRU7fbqWQrV/QoaOALxkOfQ8JYuAu2rCcLc=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-arm64.tar.gz"
         },
-        "version": "v1.11.0"
+        "version": "v1.12.0"
     },
     "pi-agent-git": {
         "cargoLock": null,
@@ -602,11 +602,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-dPKYepYcmuYx8i0dc57srY8wkdpm5q7kTrluPIzgk3Q=",
+            "sha256": "sha256-/RHHgoCtycLAbkwBPnY5xZjUzI6aJgwlFgwpTntkaJ0=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-1.11.0-source.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-1.12.0-source.tar.gz"
         },
-        "version": "1.11.0"
+        "version": "1.12.0"
     },
     "vagrant-vmware-utility": {
         "cargoLock": null,
