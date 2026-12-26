@@ -16,13 +16,7 @@
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      nixpak,
-      rust-overlay,
-      ...
-    }:
+    { self, nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
 
@@ -39,10 +33,6 @@
         import nixpkgs {
           inherit system;
           config.allowUnfree = true;
-          overlays = [
-            rust-overlay.overlays.default
-            (import ./overlays { inherit nixpak; })
-          ];
         };
 
       legacyPackages = eachSystem (
@@ -52,10 +42,7 @@
         }
       );
 
-      packages = lib.mapAttrs (
-        system: attrs:
-        lib.filterAttrs (_: v: lib.isDerivation v && lib.meta.availableOn { inherit system; } v) attrs
-      ) legacyPackages;
+      packages = legacyPackages;
     in
     {
       inherit legacyPackages packages;

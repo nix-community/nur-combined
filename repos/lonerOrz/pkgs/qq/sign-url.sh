@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Mint a short-lived signed URL for the qq CDN. Reads a URL ($1 or stdin),
-# prints the signed URL; if signing fails, prints the URL unchanged.
 set -euo pipefail
 
 URL="${1:-$(cat)}"
@@ -14,15 +12,11 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
-SIGNED="$(curl -sS --max-time 20 -X POST \
+SIGNED="$(curl -fsS --retry 3 --connect-timeout 15 --max-time 60 -X POST \
   'https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign' \
   -H 'Content-Type: application/json' \
   -H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
-  --data "{\"url\":\"$URL\"}" \
-  | jq -r '.data.url // empty')"
+  --data "$(jq -nc --arg url "$URL" '{ url: $url }')" \
+  | jq -er '.data.url // empty')"
 
-if [ -n "${SIGNED:-}" ]; then
-  printf '%s\n' "$SIGNED"
-else
-  printf '%s\n' "$URL"
-fi
+printf '%s\n' "${SIGNED:-$URL}"
