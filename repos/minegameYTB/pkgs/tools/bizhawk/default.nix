@@ -18,7 +18,13 @@
   libgdiplus,
   gtk2-x11,
   gnome-themes-extra,
-  lua,
+  ### Pin Lua 5.4 specifically: BizHawk's native loader (NLua's
+  ### LuaNativeMethodLoader) only tries liblua.so.5.4 / liblua-5.4.so /
+  ### liblua5.4.so* (then 5.3 variants). The generic `lua` attribute now
+  ### resolves to 5.5, whose liblua.so.5.5 the loader never tries, so the
+  ### Lua console fails with "Native Lua dynamic library was unable to
+  ### be loaded".
+  lua5_4,
   openal,
   zstd,
   SDL2,
@@ -47,7 +53,7 @@ let
   runtimeLibs = [
     gtk2-x11
     libgdiplus
-    lua
+    lua5_4
     mono
     openal
     zstd
