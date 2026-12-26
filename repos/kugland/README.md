@@ -11,6 +11,8 @@
   (unfree; needs your own copy).
 - [alpine-recovery](./pkgs/alpine-recovery/): Alpine recovery system in a unified kernel image. See
   the [module](./modules/alpine-recovery/) of the same name.
+- [apple-fonts](./pkgs/apple-fonts/): Apple's San Francisco and New York font families, downloaded
+  from Apple (unfree).
 - [auditok](./pkgs/auditok/): An audio/acoustic activity detection and audio segmentation tool.
 - [bip39](./pkgs/bip39/): Generate BIP-0039 mnemonic phrases. **(Written by me)**
 - [bop](./pkgs/bop/): Friendly modules for Pure Data vanilla, suited to embedded, distributed and

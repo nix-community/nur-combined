@@ -1,0 +1,51 @@
+name: "Update apple-fonts"
+on:
+  workflow_dispatch:
+  schedule:
+    # everyday at 7:10, before the daily build
+    - cron:  '10 7 * * *'
+permissions:
+  contents: write
+concurrency: update-apple-fonts
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        ref: master
+    # No Cachix here: Apple's license forbids redistributing the fonts.
+    - name: Install nix
+      uses: cachix/install-nix-action@v32
+      with:
+        extra_nix_config: |
+          experimental-features = nix-command flakes
+          access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+    - name: Check the images and update the package
+      run: ./pkgs/apple-fonts/update.sh
+    - name: Commit the update
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        file=pkgs/apple-fonts/sources.json
+        if git diff --quiet -- "$file"; then
+          echo "Nothing to commit"
+          exit 0
+        fi
+        old="$(git show "HEAD:$file" | jq -r .version)"
+        new="$(jq -r .version "$file")"
+        if [ "$old" != "$new" ]; then
+          message="apple-fonts: $old -> $new"
+        else
+          message="apple-fonts: refresh sources.json"
+        fi
+        # A commit made through the API is signed by GitHub. This fails if the file has changed on
+        # master since the checkout.
+        gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$file" \
+          -f message="$message" \
+          -f branch=master \
+          -f sha="$(git rev-parse "HEAD:$file")" \
+          -f content="$(base64 -w0 "$file")" \
+          --jq '"\(.commit.html_url) verified: \(.commit.verification.verified)"'

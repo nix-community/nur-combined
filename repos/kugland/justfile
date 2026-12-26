@@ -6,10 +6,13 @@ format:
 update:
     #! /usr/bin/env nix-shell
     #! nix-shell -i bash -p parallel
-    parallel just ::: update-flakes update-cursor update-musescore
+    parallel just ::: update-flakes update-apple-fonts update-cursor update-musescore
 
 update-flakes:
     nix flake update
+
+update-apple-fonts:
+    ./pkgs/apple-fonts/update.sh
 
 update-cursor:
     #! /usr/bin/env bash

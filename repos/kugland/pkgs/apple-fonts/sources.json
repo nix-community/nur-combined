@@ -1,0 +1,46 @@
+{
+  "version": "0-2026-12-15",
+  "outputHash": "sha256-SAl6McXkTqTDtJt/EaHE5ALMZuN5lsjw6pwumSTL4yM=",
+  "images": {
+    "NY": {
+      "hash": "sha256-HC7ttFJswPMm+Lfql49aQzdWR2osjFYHJTdgjtuI+PQ=",
+      "etag": "\"78c1a96a9c3402c5661e74f48b07e4d3\"",
+      "lastModified": "2025-07-10T17:45:19Z"
+    },
+    "SF-Arabic": {
+      "hash": "sha256-J2DGLVArdwEsSVF8LqOS7C1MZH/gYJhckn30jRBRl7k=",
+      "etag": "\"5ee8902e46a34f2acea971429230e0c5\"",
+      "lastModified": "2025-07-10T17:45:20Z"
+    },
+    "SF-Armenian": {
+      "hash": "sha256-/9cVrpPXwhW+P0NLhGJBhHebtQsrs9Zrj9QogMZfra0=",
+      "etag": "\"ca2a937a02f35061fc0703b3d9ec7373\"",
+      "lastModified": "2025-07-10T17:45:18Z"
+    },
+    "SF-Compact": {
+      "hash": "sha256-R2AE8EJpRIDKRlar5JNrJ1mOPVhCYViiCWGSeiIRutI=",
+      "etag": "\"a284348950ce7fddb49b9965ea6757e6-11\"",
+      "lastModified": "2026-12-15T17:56:59Z"
+    },
+    "SF-Georgian": {
+      "hash": "sha256-wWsXmEcrJiMkRTMepRrIKZJgZ0/o+386NU7t61OQotI=",
+      "etag": "\"c600f1d50594e8fcedb0eddbbe3e7f9d\"",
+      "lastModified": "2025-07-10T17:45:18Z"
+    },
+    "SF-Hebrew": {
+      "hash": "sha256-MljkBxW4vPRelEHbv3IYruqlcAZdzB97+lXJ7W0Lk4Q=",
+      "etag": "\"c0ada71e4677feffab273597e360789f\"",
+      "lastModified": "2025-07-10T17:45:17Z"
+    },
+    "SF-Mono": {
+      "hash": "sha256-bUoLeOOqzQb5E/ZCzq0cfbSvNO1IhW1xcaLgtV2aeUU=",
+      "etag": "\"48f4f88060af434c0e4aa685c0a033ee\"",
+      "lastModified": "2025-07-10T17:45:19Z"
+    },
+    "SF-Pro": {
+      "hash": "sha256-W5FliCV8KIw7PISpE96NUmipbppqCYofjZFgQodGBcY=",
+      "etag": "\"9e373b8e7b660f4cb233b07a1cbdd0ed-13\"",
+      "lastModified": "2026-12-15T17:56:59Z"
+    }
+  }
+}
