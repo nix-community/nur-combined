@@ -27,3 +27,10 @@ jobs:
         run: |
           export NIX_PATH="nixpkgs=$(nix eval --raw .#inputs.nixpkgs.outPath):$NIX_PATH"
           ./ci/review-pr.sh "${{ github.event.pull_request.number }}" --no-shell --review
+      - name: Remove Auto-review label
+        env:
+          API_KEY: ${{ secrets.AUTO_REVIEW_API_KEY }}
+        run: |
+          curl --silent --show-error --fail-with-body -X DELETE \
+            -H "Authorization: token $API_KEY" \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/issues/${{ github.event.pull_request.number }}/labels/${{ github.event.label.id }}"
