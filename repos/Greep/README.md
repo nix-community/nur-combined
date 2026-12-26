@@ -34,6 +34,8 @@
 
 ### Maintained by @GreepTheSheep
 
+- [deemix](https://github.com/bambanah/deemix): Deezer downloader - Web UI and CLI
+- [deemix-gui](https://github.com/bambanah/deemix): Deezer downloader - desktop app
 - [feishin](https://github.com/jeffvli/feishin): Full-featured Jellyfin, Navidrome, and OpenSubsonic Compatible Music Player
 - [feishin-dev](https://github.com/jeffvli/feishin): Full-featured Jellyfin, Navidrome, and OpenSubsonic Compatible Music Player
 - [nxapi](https://github.com/samuelthomas2774/nxapi): Nintendo Switch Online/Parental Controls app APIs - CLI

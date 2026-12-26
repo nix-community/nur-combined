@@ -1,0 +1,6 @@
+# The upstream repository publishes one release per package
+# (deemix-webui@x.y.z, deemix-gui@x.y.z, deezer-sdk@x.y.z, ...). Restrict
+# nix-update to the webui releases, and query the GitHub releases API because
+# the default Atom feed only contains the last 10 releases.
+--use-github-releases
+--version-regex=deemix-webui@(.*)

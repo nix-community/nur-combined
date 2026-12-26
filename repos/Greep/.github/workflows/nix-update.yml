@@ -106,6 +106,9 @@ jobs:
     - name: Run nix-update
       env:
         AUTO_COMMIT: "1"
+        # Used by nix-update for the GitHub releases API (rate limits); some
+        # packages track per-package monorepo releases and need --use-github-releases.
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # Filled by update.sh, rendered into the run summary below. Declared per
         # step because the `runner` context is not available in job-level env.
         REPORT_FILE: ${{ runner.temp }}/nix-update-report.tsv
