@@ -14,11 +14,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797126677,
-        "narHash": "sha256-63oPgzom2+itRMhflknvyWxJe1VjAh9VW2NXobPu7AQ=",
+        "lastModified": 1798285295,
+        "narHash": "sha256-HTv3qlC14KZzIP5OMMg2aeO2p/RlO6wMlR9X4DaCDRE=",
         "owner": "ilysenko",
         "repo": "codex-desktop-linux",
-        "rev": "27f764cc1c0191f2441e74b0bcbde81d507332ff",
+        "rev": "52c01e85ed062a1faa7a0a232a64f3baebf09263",
         "type": "github"
       },
       "original": {
@@ -54,17 +54,17 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1797132641,
-        "narHash": "sha256-0zBwHNIVn30Bzen5Z93DC5U7KFbWFG+Bp26kxk2wX0w=",
+        "lastModified": 1798307024,
+        "narHash": "sha256-O5vTKlYWmlvfx5Xf+BIQJ9WVJV/8KDoyBFMjcJ+kZ0c=",
         "owner": "lihaoze123",
         "repo": "niri-computer-use",
-        "rev": "8b62ad8de0487e88b991103e377a339903e298f4",
+        "rev": "bec781275322bf802d99080d136ce61db3f0ab03",
         "type": "github"
       },
       "original": {
         "owner": "lihaoze123",
         "repo": "niri-computer-use",
-        "rev": "8b62ad8de0487e88b991103e377a339903e298f4",
+        "rev": "bec781275322bf802d99080d136ce61db3f0ab03",
         "type": "github"
       }
     },
