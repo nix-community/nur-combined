@@ -1,8 +1,8 @@
 diff --git a/runtime/core/base/host.h b/runtime/core/base/host.h
-index 91e9aec..ae4dd9c 100644
+index 1335d03..fa628fa 100644
 --- a/runtime/core/base/host.h
 +++ b/runtime/core/base/host.h
-@@ -99,6 +99,8 @@ typedef struct { const char *name; GuestFn fn; } RtHostEntry;
+@@ -104,6 +104,8 @@ typedef struct { const char *name; GuestFn fn; } RtHostEntry;
  // __stop_mkw_ovr.
  #ifdef _WIN32
  #define RT_HOST_SECTION(kind) section("." #kind "$m")
@@ -12,7 +12,7 @@ index 91e9aec..ae4dd9c 100644
  #define RT_HOST_SECTION(kind) section("mkw_" #kind)
  #endif
 diff --git a/runtime/core/boot/main.c b/runtime/core/boot/main.c
-index e5ec69b..86e49e8 100644
+index 201aa69..addab35 100644
 --- a/runtime/core/boot/main.c
 +++ b/runtime/core/boot/main.c
 @@ -25,7 +25,7 @@
@@ -24,7 +24,7 @@ index e5ec69b..86e49e8 100644
  #include <asm/hwcap.h>
  #include <sys/auxv.h>
  #endif
-@@ -378,13 +378,16 @@ static volatile int host_probe_hits;
+@@ -412,13 +412,16 @@ static volatile int host_probe_hits;
  static void host_probe(Cpu *c) { host_probe_hits++; c->x[0] = 42; }
  
  static void check_cpu(void) {
@@ -43,10 +43,10 @@ index e5ec69b..86e49e8 100644
      __builtin_cpu_init();
      int ok = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2");
 diff --git a/runtime/core/kernel/kernel_preempt.c b/runtime/core/kernel/kernel_preempt.c
-index 29c3739..1e27e03 100644
+index 27e23a2..ce93bf5 100644
 --- a/runtime/core/kernel/kernel_preempt.c
 +++ b/runtime/core/kernel/kernel_preempt.c
-@@ -195,6 +195,84 @@ __asm__(".text\n"
+@@ -196,6 +196,84 @@ __asm__(".text\n"
          "    popfq\n"
          "    ret\n"   // the slot, reserved at entry, is at rsp
          ".seh_endproc\n");
@@ -132,7 +132,7 @@ index 29c3739..1e27e03 100644
  // The AArch64 version. AAPCS64 on Linux has no red zone: the frame goes right below the interrupted sp. It saves x0-x17,
  // x29, x30, q0-q31 (the callee keeps only the low halves of v8-v15), NZCV, FPCR and FPSR, runs host code with the
 diff --git a/runtime/cpu/hostfn.c b/runtime/cpu/hostfn.c
-index a74e485..da1d145 100644
+index c4ac653..403a3fe 100644
 --- a/runtime/cpu/hostfn.c
 +++ b/runtime/cpu/hostfn.c
 @@ -24,6 +24,26 @@ __attribute__((section(".obs$a"), used)) static const RtHostEntry obs_start[1];
@@ -162,7 +162,7 @@ index a74e485..da1d145 100644
  #else
  // ELF: the linker defines __start_<section> and __stop_<section> around a section named like a C identifier. Weak: a
  // build without observers has no such section, and both bounds are then NULL.
-@@ -54,6 +74,7 @@ static int nadded, cap_added;
+@@ -58,6 +78,7 @@ static int nadded, cap_added;
  static int sealed;
  
  static GuestFn table_find(const RtHostEntry *start, const RtHostEntry *stop, const char *name) {
@@ -171,10 +171,10 @@ index a74e485..da1d145 100644
      for (const RtHostEntry *p = start; p < stop; p++)
          if (p->name && !strcmp(p->name, name)) return p->fn;
 diff --git a/runtime/gfx/nvn/api/nvn_qorder.c b/runtime/gfx/nvn/api/nvn_qorder.c
-index c2bb6bf..698635f 100644
+index 7c8ee10..b8174fa 100644
 --- a/runtime/gfx/nvn/api/nvn_qorder.c
 +++ b/runtime/gfx/nvn/api/nvn_qorder.c
-@@ -101,7 +101,7 @@ static int wait_met(const p_wait_event *w) {   // (an event the table has no roo
+@@ -127,7 +127,7 @@ static int wait_met(const p_wait_event *w) {   // (an event the table has no roo
      return w->mode == NVN_EVENT_WAIT_MODE_EQUAL ? ev[k].v == w->value : (int32_t)(ev[k].v - w->value) >= 0;
  }
  
@@ -183,7 +183,7 @@ index c2bb6bf..698635f 100644
      int k = ev_slot(e->val);
      if (k >= 0) ev[k].v = e->mode == NVN_EVENT_SIGNAL_MODE_ADD ? ev[k].v + e->value : e->value;
  }
-@@ -113,7 +113,7 @@ static const op_hdr *op_at(const uint8_t *p) { return (const op_hdr *)(const voi
+@@ -139,7 +139,7 @@ static const op_hdr *op_at(const uint8_t *p) { return (const op_hdr *)(const voi
  static const uint8_t *follow(const uint8_t *p, const uint8_t *end, int stop) {
      for (; p < end; p += op_at(p)->size) {
          const op_hdr *h = op_at(p);
@@ -192,7 +192,7 @@ index c2bb6bf..698635f 100644
          else if (h->op == OP_WAIT_EVENT) {
              if (!wait_met(nvn_op_payload(h))) {
                  if (stop) return p;
-@@ -134,7 +134,7 @@ static const uint8_t *follow_ev(const uint8_t *p, const uint8_t *end, int stop,
+@@ -160,7 +160,7 @@ static const uint8_t *follow_ev(const uint8_t *p, const uint8_t *end, int stop,
          const uint8_t *e = ev[i];
          if (e < p || e >= end) continue;
          const op_hdr *h = op_at(e);
@@ -217,10 +217,10 @@ index 0000000..8881898
 +    fprintf(stderr, "switch2: the Bluetooth LE transport is not available on macOS\n");
 +}
 diff --git a/runtime/input/wheel_ffb.c b/runtime/input/wheel_ffb.c
-index 02699d3..9dfb5ea 100644
+index 4433859..a6fb919 100644
 --- a/runtime/input/wheel_ffb.c
 +++ b/runtime/input/wheel_ffb.c
-@@ -284,7 +284,7 @@ static void open_device(SDL_Gamepad *g, int player) {
+@@ -301,7 +301,7 @@ static void open_device(SDL_Gamepad *g, int player) {
  }
  
  // Sends effect k when its value moved by more than 1 % (or its period changed), and every REFRESH_NS regardless
@@ -229,7 +229,7 @@ index 02699d3..9dfb5ea 100644
      if (D.id[k] < 0) return;
      if (fabsf(v - D.sent[k]) < 0.01f && period == D.sent_period[k] && now - D.sent_at[k] < REFRESH_NS) return;
      SDL_HapticEffect *e = &D.fx[k];
-@@ -325,12 +325,12 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
+@@ -342,12 +342,12 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
      if (D.test_tries < 0 || (D.known && D.test_tries >= 3)) return 0;
      if (D.test_at) {   // running
          if (now - D.test_at < DIR_PUSH_NS) {
@@ -244,7 +244,7 @@ index 02699d3..9dfb5ea 100644
          if (fabsf(moved) >= 3) {
              int was = D.known;
              D.sign = moved > 0 ? 1 : -1, D.test_tries = -1;
-@@ -350,9 +350,9 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
+@@ -367,9 +367,9 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
      }
      if (racing || race_scene_on() || now < D.test_next || fabsf(w->angle) > 45) return 0;   // menus only, not a pause
      D.test_at = now, D.test_from = w->angle;
@@ -257,7 +257,7 @@ index 02699d3..9dfb5ea 100644
      return 1;
  }
  
-@@ -415,14 +415,14 @@ static void drive(int player) {
+@@ -432,14 +432,14 @@ static void drive(int player) {
      constant *= (float)(D.sign ? D.sign : S.invert ? 1 : 0);
      if (S.invert) constant = -constant;   // the menu's override, over the tested sign
  
@@ -772,10 +772,10 @@ index 0000000..06dda50
 +void plat_exec_fresh(void) {}
 diff --git a/runtime/platform/macos_fs.c b/runtime/platform/macos_fs.c
 new file mode 100644
-index 0000000..98573cf
+index 0000000..3628e25
 --- /dev/null
 +++ b/runtime/platform/macos_fs.c
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,454 @@
 +// macOS implementation of platform.h, files and the file system. POSIX with the Darwin names for stat times and
 +// renamex_np for a rename that never replaces.
 +#define _DARWIN_C_SOURCE
@@ -891,6 +891,8 @@ index 0000000..98573cf
 +}
 +
 +void plat_append_close(PlatAppend *f) { close((int)(intptr_t)f - 1); }
++
++int plat_append_sync(PlatAppend *f) { return fsync((int)(intptr_t)f - 1) == 0; }
 +
 +// Flushes the directory holding path, so a rename into it survives a crash.
 +static void sync_dir_of(const char *path) {
@@ -1997,10 +1999,10 @@ index 0000000..be93cc3
 +}
 diff --git a/runtime/platform/macos_sys.c b/runtime/platform/macos_sys.c
 new file mode 100644
-index 0000000..6d93aaa
+index 0000000..b0a6c6f
 --- /dev/null
 +++ b/runtime/platform/macos_sys.c
-@@ -0,0 +1,476 @@
+@@ -0,0 +1,512 @@
 +// macOS implementation of platform.h: process, desktop, libraries, machine load and the desktop shortcut (the parts:
 +// macos_int.h). Mach host and task statistics replace /proc and sysfs.
 +#define _DARWIN_C_SOURCE
@@ -2014,7 +2016,10 @@ index 0000000..6d93aaa
 +#include <mach/mach.h>
 +#include <mach/mach_host.h>
 +#include <mach/mach_types.h>
++#include <mach/task.h>
 +#include <mach/task_info.h>
++#include <mach/thread_info.h>
++#include <mach/vm_map.h>
 +#include <mach/vm_statistics.h>
 +#include <malloc/malloc.h>
 +#include <pthread.h>
@@ -2393,6 +2398,8 @@ index 0000000..6d93aaa
 +    return l;
 +}
 +
++PlatLoad *plat_load_open_cpu(void) { return calloc(1, sizeof(PlatLoad)); }
++
 +void plat_load_close(PlatLoad *l) { free(l); }
 +
 +void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c) {
@@ -2455,7 +2462,38 @@ index 0000000..6d93aaa
 +
 +size_t plat_private_census(char *out, size_t cap) { return (void)out, (void)cap, 0; }
 +
-+int64_t plat_threads_cpu_ns_named(const char *name) { (void)name; return -1; }
++int plat_threads_cpu(PlatThreadCpu *out, int cap) {
++    thread_act_array_t threads;
++    mach_msg_type_number_t count = 0;
++    if (task_threads(mach_task_self(), &threads, &count) != KERN_SUCCESS) return 0;
++    int n = 0;
++    for (mach_msg_type_number_t i = 0; i < count; i++) {
++        thread_basic_info_data_t info;
++        mach_msg_type_number_t ic = THREAD_BASIC_INFO_COUNT;
++        if (n < cap && thread_info(threads[i], THREAD_BASIC_INFO, (thread_info_t)&info, &ic) == KERN_SUCCESS) {
++            PlatThreadCpu *t = &out[n++];
++            t->id = (uint32_t)threads[i];
++            t->name[0] = 0;
++            pthread_t pt = pthread_from_mach_thread_np(threads[i]);
++            if (pt) pthread_getname_np(pt, t->name, sizeof t->name);
++            t->cpu_ns = ((int64_t)info.user_time.seconds + info.system_time.seconds) * 1000000000ll +
++                        ((int64_t)info.user_time.microseconds + info.system_time.microseconds) * 1000ll;
++        }
++        mach_port_deallocate(mach_task_self(), threads[i]);
++    }
++    vm_deallocate(mach_task_self(), (vm_address_t)threads, count * sizeof(thread_act_t));
++    return n;
++}
++
++// CPU time (user + system) of this process's threads with that name, summed; -1 when none.
++int64_t plat_threads_cpu_ns_named(const char *name) {
++    PlatThreadCpu *t = malloc(512 * sizeof *t);
++    int64_t total = -1;
++    for (int i = 0, n = t ? plat_threads_cpu(t, 512) : 0; i < n; i++)
++        if (!strcmp(t[i].name, name)) total = (total < 0 ? 0 : total) + t[i].cpu_ns;
++    free(t);
++    return total;
++}
 +
 +// ---- desktop shortcut: a .command script on the Desktop that starts the app.
 +int plat_desktop_shortcut(const char *name, const char *exe, const char *dir, char *out, size_t cap) {
@@ -2521,10 +2559,10 @@ index 6457747..6febca9 100644
      if (ok) {
          r = write(sl.s, &v, 8) == 8 ? 0 : -1;
 diff --git a/sm86/spec/spec.py b/sm86/spec/spec.py
-index efb9b5f..659c25d 100644
+index c080f52..651b60a 100644
 --- a/sm86/spec/spec.py
 +++ b/sm86/spec/spec.py
-@@ -152,6 +152,12 @@ def tool(name: str, cache: Path) -> Path:
+@@ -169,6 +169,12 @@ def tool(name: str, cache: Path) -> Path:
          with t.extractfile(member) as src, open(exe, "wb") as dst:
              shutil.copyfileobj(src, dst)
      exe.chmod(0o755)
@@ -2538,7 +2576,7 @@ index efb9b5f..659c25d 100644
  
  
 diff --git a/tools/build/build.py b/tools/build/build.py
-index 3b88a9f..a049d0c 100644
+index 807b71a..28891d0 100644
 --- a/tools/build/build.py
 +++ b/tools/build/build.py
 @@ -22,7 +22,7 @@ file compiles it at -O2 with that profile (objects in build/obj-pgo, build/obj-w
@@ -2576,32 +2614,32 @@ index 3b88a9f..a049d0c 100644
          return sorted(p for p in srcs if not p.stem.endswith("_win") and not p.stem.startswith("win32"))
      return sorted(p for p in srcs if not p.stem.startswith("linux"))
  
-@@ -386,11 +396,11 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
-     inc += "".join(f" -I{ffx / d}" for d in ("sdk/include", "sdk/src/shared", "sdk/src/backends/shared", "spirv"))
-     gen_inc = f"-I{gen}" if gen else ""  # --runtime-only has no generated C (it wrote -INone)
+@@ -398,11 +408,11 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
      gid = f'-DRT_GAME_ID=\\"{game_id()}\\"'
--    pic = ["-fPIC"] if dist and target is LINUX else []
-+    pic = ["-fPIC"] if dist and target is not WINDOWS else []
+     # the game code of the player's build: position-independent in mkwgame.so; in mkwgame.dll it calls the runtime
+     # through rt_imports (runtime/cpu/cpu.h), not an import of mkw.exe by name (#1283)
+-    gen_extra = (["-fPIC"] if target is LINUX else ["-DRT_GAME_IMPORTS"]) if dist else []
++    gen_extra = (["-fPIC"] if target is not WINDOWS else ["-DRT_GAME_IMPORTS"]) if dist else []
      link_flags = list(target.link_flags) + (ld_extra or [])
      if dist and target is LINUX:
          link_flags += [f"-Wl,--export-dynamic-symbol={s}" for s in RT_EXPORTS]
--    elif dist:  # the exports (a .def file lld reads as an input) and the import library the game code links against
-+    elif dist and target is WINDOWS:  # the exports (a .def file lld reads as an input) and the import library the game code links against
-         out.mkdir(parents=True, exist_ok=True)
-         (out / "mkw.def").write_text("EXPORTS\n" + "".join(f"    {s}\n" for s in RT_EXPORTS))
+-    elif dist:  # nothing exported: mkwgame.dll gets the runtime's services through rt_imports (runtime/cpu/cpu.h)
++    elif dist and target is WINDOWS:  # nothing exported: mkwgame.dll gets the runtime's services through rt_imports (runtime/cpu/cpu.h)
          # GUI subsystem: started from Explorer or a shortcut, no console window opens (main() stays the entry)
-@@ -428,7 +438,8 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
+         link_flags += ["-Wl,--subsystem,windows"]
+     # ccache before the C compilers (MKW_CCACHE=0 leaves it out): a folder move changes every runtime command's -I list
+@@ -438,7 +448,8 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
              else [
                  f"rule ar\n  command = rm -f $out && {target.ar} rcs $out $in\n  description = ar $out",
                  (
 -                    f"rule solink\n  command = {' '.join([target.cc, *(sys_flags or [])])} -shared -fuse-ld=lld -o $out $in $solibs"
-+                f"rule solink\n  command = {' '.join([target.cc, *(sys_flags or [])])} "
-+                f"{'-dynamiclib -Wl,-undefined,dynamic_lookup' if target is MACOS else '-shared -fuse-ld=lld'} -o $out $in $solibs"
++                    f"rule solink\n  command = {' '.join([target.cc, *(sys_flags or [])])} "
++                    f"{'-dynamiclib -Wl,-undefined,dynamic_lookup' if target is MACOS else '-shared -fuse-ld=lld'} -o $out $in $solibs"
                      "\n  description = link $out"
                  ),
                  (
-@@ -478,10 +489,12 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
-         lines.append(f"build {exe}{f' | {out}/libmkw.dll.a' if target is WINDOWS else ''}: link {' '.join(rt_objs)}")
+@@ -488,10 +499,12 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
+         lines.append(f"build {exe}: link {' '.join(rt_objs)}")
          return "\n".join(lines) + "\n"
      lines.append(f"build {tab}: tabcc {out / 'rt/modules.c'}")
 -    if target is LINUX:
@@ -2614,9 +2652,9 @@ index 3b88a9f..a049d0c 100644
 +        if target is LINUX:
 +            lines.append("  solibs = -Wl,-z,noexecstack")
      else:
-         implib = out / "libmkw.dll.a"
-         lines.append(f"build {exe} | {implib}: link {' '.join(rt_objs)}")
-@@ -520,7 +533,8 @@ def main() -> None:
+         lines.append(f"build {exe}: link {' '.join(rt_objs)}")
+         lines.append(f"build {dist / 'mkwgame.dll'}: solink {tab} {' '.join(libs)}")
+@@ -529,7 +542,8 @@ def main() -> None:
      ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
      ap.add_argument("--gen", type=Path, default=None,
                      help="generated C dir (default: the dump's version: build/generated, build/generated-180)")
@@ -2626,7 +2664,7 @@ index 3b88a9f..a049d0c 100644
      ap.add_argument("--arch", choices=tuple(ARCH_FLAGS), default=ARCH, help="Linux: the CPU (default: this machine's)")
      ap.add_argument("--cpu", choices=("v3", "noavx2"), default="v3",
                      help="x86-64: v3 (AVX2, the default) or noavx2 (x86-64-v2: the package for CPUs without AVX2, #82)")  # fmt: skip
-@@ -573,7 +587,9 @@ def main() -> None:
+@@ -582,7 +596,9 @@ def main() -> None:
          ap.error("--runtime-only needs --dist")
      if HOST_WINDOWS and args.target != "windows":
          ap.error("on Windows only --target windows builds (mkw.exe)")
@@ -2638,7 +2676,7 @@ index 3b88a9f..a049d0c 100644
          ap.error("--target windows is x86_64 only")
      if args.cpu == "noavx2" and args.arch != "x86_64":
 diff --git a/tools/prepare/gamecode.py b/tools/prepare/gamecode.py
-index c2f4cf6..174f4ab 100644
+index 287d811..e317221 100644
 --- a/tools/prepare/gamecode.py
 +++ b/tools/prepare/gamecode.py
 @@ -86,6 +86,7 @@ def compile_game(
@@ -2647,18 +2685,18 @@ index c2f4cf6..174f4ab 100644
      windows = target == "windows"
 +    macos = target == "macos"
      # -O1 without its module passes (build.LIGHT_PASSES: 27 % less compile CPU); in each object's key with the flags
-     flags = [*build.GEN_FLAGS, *build.light_flags(cc), *([] if windows else ["-fPIC"])]
-     v2 = cpu_level() == "v2"
-@@ -118,7 +119,7 @@ def compile_game(
+     # mkwgame.dll calls the runtime through rt_imports (runtime/cpu/cpu.h), not an import of mkw.exe by name (#1283)
+     flags = [*build.GEN_FLAGS, *build.light_flags(cc), *(["-DRT_GAME_IMPORTS"] if windows else ["-fPIC"])]
+@@ -119,7 +120,7 @@ def compile_game(
      cc1 = fastcc.setup(cc, package_dir(game), obj, [jobs_c[0][2], jobs_c[-1][2]])
      jobs_c.sort(key=lambda j: -j[0].stat().st_size)  # the largest first: no 10 MB main_table.c alone at the end
      total, done = len(jobs_c) + 1, 0  # the link is the last unit: a progress bar full before it hid it (issue #2)
--    extra = [str(package_dir(game) / "lib/libmkw.dll.a")] if windows else ["-Wl,-z,noexecstack"]
-+    extra = [str(package_dir(game) / "lib/libmkw.dll.a")] if windows else [] if macos else ["-Wl,-z,noexecstack"]
+-    extra = [] if windows else ["-Wl,-z,noexecstack"]
++    extra = ["-Wl,-z,noexecstack"] if target == "linux" else []
      # The chunks see runtime/cpu and only the generated headers they name: a new patch set changes the generated
      # patches.h, which no chunk includes, and recompiled all 359 of them (PR 450 on 16/11/2026, 9 min on the 6-thread
      # Windows PC). modules.c sees every folder and keeps the whole list.
-@@ -150,7 +151,7 @@ def compile_game(
+@@ -151,7 +152,7 @@ def compile_game(
          stamp.unlink(missing_ok=True)
          return compile_one(cc, f, src, out, stamp, key, cc1.cmd(f, src, out) if cc1 else None)
  
@@ -2667,7 +2705,7 @@ index c2f4cf6..174f4ab 100644
      part = lib.with_name(lib.name + ".part")
      rsp = obj / "link.rsp"  # ~360 objects: past the Windows command line limit
      link = crt_link(game, cc, lib, part, obj, [f"@{rsp}", *extra]) if windows else None
-@@ -173,7 +174,8 @@ def compile_game(
+@@ -174,7 +175,8 @@ def compile_game(
      write_link_response(rsp, objs, windows or Path(cc[0]).stem == "zig")
      t0 = time.monotonic()
      try:
@@ -2677,7 +2715,7 @@ index c2f4cf6..174f4ab 100644
                             **UTF8, check=False, timeout=LINK_TIMEOUT)  # fmt: skip
      except subprocess.TimeoutExpired as e:
          raise Failed(f"linking the game code took over {LINK_TIMEOUT // 60} min: {tail_of(e.stderr)}") from None
-@@ -281,7 +283,7 @@ def probe_link(cc: list[str], obj: Path, windows: bool) -> None:
+@@ -282,7 +284,7 @@ def probe_link(cc: list[str], obj: Path, windows: bool) -> None:
      src, lib = obj / "probe.c", obj / ("probe.dll" if windows else "probe.so")
      src.write_text("int probe(void) { return 0; }\n")
      t0 = time.monotonic()
@@ -2687,10 +2725,10 @@ index c2f4cf6..174f4ab 100644
  
  
 diff --git a/tools/prepare/libs.py b/tools/prepare/libs.py
-index ca787e6..f9179d2 100644
+index 77e463a..6dac0f0 100644
 --- a/tools/prepare/libs.py
 +++ b/tools/prepare/libs.py
-@@ -112,7 +112,7 @@ def fetch(args: argparse.Namespace) -> None:
+@@ -131,7 +131,7 @@ def fetch(args: argparse.Namespace) -> None:
  
  
  def this_os() -> str:
@@ -2699,7 +2737,7 @@ index ca787e6..f9179d2 100644
  
  
  def main() -> int:
-@@ -122,7 +122,7 @@ def main() -> int:
+@@ -141,7 +141,7 @@ def main() -> int:
          p = sub.add_parser(name)
          p.add_argument("--features", required=True)
          p.add_argument("--dir", type=Path, required=True)
@@ -2709,10 +2747,10 @@ index ca787e6..f9179d2 100644
      try:
          {"missing": missing, "fetch": fetch}[args.cmd](args)
 diff --git a/tools/prepare/machine.py b/tools/prepare/machine.py
-index 8819012..39136d4 100644
+index 43b0eac..d389680 100644
 --- a/tools/prepare/machine.py
 +++ b/tools/prepare/machine.py
-@@ -72,7 +72,8 @@ def default_cc(game: Path, target: str) -> list[str]:
+@@ -82,7 +82,8 @@ def default_cc(game: Path, target: str) -> list[str]:
              raise Failed(f"{lib} is incomplete: extract the release again")
          os.environ["ZIG_LIB_DIR"] = str(lib)
          use_own_zig_cache(game)
@@ -2723,7 +2761,7 @@ index 8819012..39136d4 100644
  
  
 diff --git a/tools/prepare/prepare.py b/tools/prepare/prepare.py
-index b904714..7525fb8 100644
+index d49ac09..1a1447e 100644
 --- a/tools/prepare/prepare.py
 +++ b/tools/prepare/prepare.py
 @@ -31,7 +31,7 @@ gone: moved or renamed, #188; a copy's game folder stands in for it, #501), noga
@@ -2735,7 +2773,7 @@ index b904714..7525fb8 100644
  --recomplauncher with --romfs copy reports fractional progress and marks a completed Easy Setup.
  Without --source (the launcher after an update, tools/prepare/update.py): the copy and the RomFS mode of the last
  setup in --game, from its setup-state.json; only the steps whose key changed run again.
-@@ -289,7 +289,8 @@ def main() -> None:
+@@ -325,7 +325,8 @@ def main() -> None:
      ap.add_argument("--jobs", type=int, default=0, help="parallel jobs (default: from cores and memory)")
      ap.add_argument("--cc", help="the C compiler command (default: the package's zig cc, else clang)")
      ap.add_argument("--glslc", help="(default: the package's, else glslc on PATH)")
@@ -2745,7 +2783,7 @@ index b904714..7525fb8 100644
      ap.add_argument(
          "--next",
          action="store_true",
-@@ -442,7 +443,7 @@ def main() -> None:
+@@ -478,7 +479,7 @@ def main() -> None:
              state["done"]["warm"] = keys["warm"]
              save_state(dest, state)  # the step is skipped below, and the start screen reads the GPU from the record
          if args.recomplauncher:
