@@ -516,6 +516,28 @@
         platforms = platforms.all;
       };
     };
+    "aria2-extension" = buildMozillaXpiAddon {
+      pname = "aria2-extension";
+      version = "5.1.0";
+      addonId = "baptistecdr@users.noreply.github.com";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5457508/aria2_extension-5.1.0.xpi";
+      sha256 = "d8abf29ec39c1805c4400ab58d997b3f87e517a63f119bb6fc9456dc81c2339b";
+      meta = with lib;
+      {
+        description = "Send links, selected text, torrents and browser downloads to your Aria2 server or Motrix. Follow and control every download from the toolbar, across as many servers as you need.";
+        license = licenses.mit;
+        mozPermissions = [
+          "contextMenus"
+          "cookies"
+          "downloads"
+          "notifications"
+          "storage"
+          "activeTab"
+          "alarms"
+        ];
+        platforms = platforms.all;
+      };
+    };
     "aria2-integration" = buildMozillaXpiAddon {
       pname = "aria2-integration";
       version = "1.0.0";
@@ -5018,6 +5040,34 @@
           "scripting"
           "storage"
           "http://localhost:4001/*"
+        ];
+        platforms = platforms.all;
+      };
+    };
+    "gifs-for-github" = buildMozillaXpiAddon {
+      pname = "gifs-for-github";
+      version = "26.12.23";
+      addonId = "{443bc2e2-8fa9-44ec-828a-fd84c0664f8d}";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5459430/gifs_for_github-26.12.23.xpi";
+      sha256 = "c666e98e40deda5296a1e12d2480f0a4fd9ce2ff6af46dbef48486e09f573c04";
+      meta = with lib;
+      {
+        description = "Easily search GIPHY to add a GIF into any Github comment box.";
+        license = {
+          shortName = "allrightsreserved";
+          fullName = "All Rights Reserved";
+          url = "https://en.wikipedia.org/w/index.php?title=All_rights_reserved&oldid=1101263186";
+          free = false;
+        };
+        mozPermissions = [
+          "contextMenus"
+          "activeTab"
+          "storage"
+          "scripting"
+          "https://api.klipy.com/*"
+          "https://api.giphy.com/*"
+          "https://github.com/*"
+          "https://gist.github.com/*"
         ];
         platforms = platforms.all;
       };
@@ -15756,6 +15806,20 @@
           "https://*.amazon.it/*"
           "https://*.amazon.com.au/*"
         ];
+        platforms = platforms.all;
+      };
+    };
+    "the-media-player" = buildMozillaXpiAddon {
+      pname = "the-media-player";
+      version = "0.2.0";
+      addonId = "{9051e1b5-f28b-48d2-af1c-b1cbd8a3d0e0}";
+      url = "https://addons.mozilla.org/firefox/downloads/file/3780387/the_media_player-0.2.0.xpi";
+      sha256 = "a08a7bead8346e67a966bae3c513668772b65ce8c362dd40d8ed49a4ec8931d8";
+      meta = with lib;
+      {
+        description = "A powerful media player built on top of the video.js project with HTTP Live Streaming (HSL), speed control, and playlist support";
+        license = licenses.mpl20;
+        mozPermissions = [ "storage" "contextMenus" "notifications" ];
         platforms = platforms.all;
       };
     };

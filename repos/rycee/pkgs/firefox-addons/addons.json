@@ -93,6 +93,9 @@
     "slug": "are-na"
   },
   {
+    "slug": "aria2-extension"
+  },
+  {
     "slug": "aria2-integration"
   },
   {
@@ -834,6 +837,16 @@
   },
   {
     "slug": "ghosttext"
+  },
+  {
+    "slug": "gifs-for-github",
+    "license": {
+      "tag": "custom",
+      "shortName": "allrightsreserved",
+      "fullName": "All Rights Reserved",
+      "url": "https://en.wikipedia.org/w/index.php?title=All_rights_reserved&oldid=1101263186",
+      "free": false
+    }
   },
   {
     "slug": "gitako-github-file-tree"
@@ -2184,6 +2197,9 @@
       "url": "https://en.wikipedia.org/w/index.php?title=All_rights_reserved&oldid=1101263186",
       "free": false
     }
+  },
+  {
+    "slug": "the-media-player"
   },
   {
     "slug": "theater-mode-for-youtube"
