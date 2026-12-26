@@ -195,7 +195,9 @@ let
       gimp
       libreoffice
       netbird-ui
-      proton-vpn
+      # 4.22.0 wheel has no matching dist-info for the metadata check
+      # (upstream packaging drift); skip it until nixpkgs fixes pname.
+      (proton-vpn.overrideAttrs (_: { dontCheckPythonMetadata = true; }))
       yubioath-flutter
     ]
     ++ lib.optionals (stdenv.hostPlatform.system != "aarch64-linux") [
