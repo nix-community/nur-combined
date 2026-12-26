@@ -23,28 +23,27 @@ let
   toolchain = coreboot-toolchain.i386;
   # EDK2's LVGL renderer needs the hosted compiler's standard C headers.
   payloadCC = pkgsCross.gnu64.gcc14Stdenv.cc;
-  # Forkit composes my-mrchromebox from the MrChromebox branch selected by
-  # EDK2_TAG_OR_REV in coreboot's payloads/external/edk2/Kconfig.
+  # The commit coreboot 2612.0 selects plus its next one, without which Linux's
+  # TPM commands time out ("Release locality after Tcg2 measurements"). The one
+  # after that lets setup and the OS turn measured boot off.
   edk2 = fetchFromGitHub {
-    owner = "codgician";
+    owner = "MrChromebox";
     repo = "edk2";
-    rev = "cd78f4628572e251e91ed68e5084d7b82bb65a8b";
+    rev = "d9815c51830e362a7c0003bc11454db908d8906f";
     fetchSubmodules = true;
-    hash = "sha256-+b04Ra8hqxdTA+OSCtDOwtmQhPQ8ygD9CxazCynXOSo=";
+    hash = "sha256-smuF0+VjMsFT/e1Gw/HDRFtbwdqknkbfe4MzD9bTU2k=";
   };
-  edk2Selector = "origin/uefipayload_2608";
-  edk2Pin = edk2.rev;
 in
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-coreboot";
-  version = "26.09-unstable.376-gc1e24163cbad";
+  version = "26.12-unstable.62-g53987e624aeb";
 
   src = fetchFromGitHub {
-    owner = "codgician";
+    owner = "MrChromebox";
     repo = "coreboot";
-    rev = "c1e24163cbadafe94f503809af60c2c5d1ed1e35";
+    rev = "53987e624aeb5273092da57b0b8956b7ecf5ed70";
     fetchSubmodules = true;
-    hash = "sha256-AGUMjtLLuqbUok2ea2vuwtniyt0HxPWZOhvkN3e/DrE=";
+    hash = "sha256-zY2BUrJydlRiP0ehLa5lm0lGJaws7fR97R6FqRte9tQ=";
   };
 
   nativeBuildInputs = [
@@ -102,17 +101,20 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     runHook preConfigure
     cp configs/adl/config.redrix.uefi .config
     cp ${redrix-ec}/share/firmware/redrix-ec/ec.RW.flat redrix-ec.RW.flat
-    util/scripts/config --set-str EC_GOOGLE_CHROMEEC_FIRMWARE_FILE redrix-ec.RW.flat
+    # Keep the ACPI reclaim and NVS bins large enough for stable hibernation
+    # memory maps with EDK2's TCG2 event log.
+    util/scripts/config \
+      --set-str EC_GOOGLE_CHROMEEC_FIRMWARE_FILE redrix-ec.RW.flat \
+      --set-str EDK2_TAG_OR_REV '${edk2.rev}' \
+      --set-str EDK2_CUSTOM_BUILD_PARAMS \
+        "--pcd gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIReclaimMemory=0x40 --pcd gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIMemoryNVS=0x20"
     make "''${makeFlagsArray[@]}" olddefconfig
-    # A source update selecting a new payload release requires updating its pin.
-    grep -qx 'CONFIG_EDK2_TAG_OR_REV="${edk2Selector}"' .config
-    # The board configuration sizes the ACPI reclaim and NVS bins for stable
-    # hibernation memory maps and builds EDK2's Cr50 I2C TPM support. Sealing
-    # policies depend on these PCRs, bank and event log format.
+    grep -qx 'CONFIG_EDK2_TAG_OR_REV="${edk2.rev}"' .config
+    # Sealing policies depend on these PCRs, bank and event log format.
     grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIReclaimMemory=0x40.*"' .config
     grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIMemoryNVS=0x20.*"' .config
     if grep -qx 'CONFIG_EDK2_DISABLE_TPM=y' .config; then exit 1; fi
-    for option in TPM_MEASURED_BOOT=y TPM_LOG_TPM2=y TPM_HASH_SHA256=y PCR_SRTM=2 EDK2_CR50_I2C_TPM=y; do
+    for option in TPM_MEASURED_BOOT=y TPM_LOG_TPM2=y TPM_HASH_SHA256=y PCR_SRTM=2 EDK2_GSC_TPM=y; do
       grep -qx "CONFIG_$option" .config
     done
     runHook postConfigure
@@ -145,8 +147,7 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     printf '%s\n' '${finalAttrs.src.rev}' > "$firmwareDir/source-revision"
     printf '%s\n' "$version" > "$firmwareDir/package-version"
     printf '%s\n' "$firmwareIdentity" > "$firmwareDir/firmware-version"
-    printf '%s\n' '${edk2Selector}' > "$firmwareDir/edk2-version"
-    printf '%s\n' '${edk2Pin}' > "$firmwareDir/edk2-source-revision"
+    printf '%s\n' '${edk2.rev}' > "$firmwareDir/edk2-source-revision"
     cp ${redrix-ec}/share/firmware/redrix-ec/source-revision "$firmwareDir/ec-source-revision"
     cp ${redrix-ec}/share/firmware/redrix-ec/firmware-version "$firmwareDir/ec-firmware-version"
     (cd "$firmwareDir"; sha256sum coreboot.rom UEFIPAYLOAD.fd > SHA256SUMS)
@@ -160,7 +161,7 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Redrix coreboot UEFI firmware with codgician's EC firmware";
-    homepage = "https://github.com/codgician/coreboot";
+    homepage = "https://github.com/MrChromebox/coreboot";
     license = with lib.licenses; [
       gpl2Only
       bsd2Patent

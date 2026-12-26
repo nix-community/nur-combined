@@ -11,10 +11,9 @@ case "$package" in
     pattern='v[0-9]*'
     ;;
   redrix-coreboot)
-    fork=https://github.com/codgician/coreboot
-    upstream=https://github.com/MrChromebox/coreboot
-    # MrChromebox's release tags are not ancestors of its next branch.
-    # The ordinary coreboot release tags describe the actual upstream base.
+    fork=https://github.com/MrChromebox/coreboot
+    upstream=$fork
+    # Count from the coreboot release, not from MrChromebox's own release tags.
     pattern='[0-9]*'
     ;;
   *) echo "Unknown firmware package: $package" >&2; exit 1 ;;
