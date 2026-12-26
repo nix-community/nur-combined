@@ -6,7 +6,7 @@
 
 with python3.pkgs;
 
-buildPythonPackage rec {
+buildPythonPackage {
   inherit (mySources.tree-sitter-requirements) pname version src;
   format = "pyproject";
   disabled = pythonOlder "3.10";

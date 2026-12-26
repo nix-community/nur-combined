@@ -6,6 +6,14 @@
   dockerTools,
 }:
 {
+  autotools-language-server = {
+    pname = "autotools-language-server";
+    version = "0.1.4";
+    src = fetchurl {
+      url = "https://pypi.org/packages/source/a/autotools_language_server/autotools_language_server-0.1.4.tar.gz";
+      sha256 = "sha256-BIt5PC8vOqvuQXWmazuv9wEiOLa7/t+p6IeKVKEaKzc=";
+    };
+  };
   bash-prompt = {
     pname = "bash-prompt";
     version = "0.0.1";
@@ -98,6 +106,14 @@
     src = fetchurl {
       url = "https://pypi.org/packages/source/t/translate_shell/translate_shell-0.0.59.tar.gz";
       sha256 = "sha256-3hRSLKA5aI7bgtCAafxwj7WeQO8GmIwTEeJoSp3CvHs=";
+    };
+  };
+  tree-sitter-autoconf = {
+    pname = "tree-sitter-autoconf";
+    version = "0.0.4";
+    src = fetchurl {
+      url = "https://pypi.org/packages/source/t/tree_sitter_autoconf/tree_sitter_autoconf-0.0.4.tar.gz";
+      sha256 = "sha256-PL+UG3ZzmBrOSuHVtoAKM6+mmzQZiEoVeWioshHIhBY=";
     };
   };
   tree-sitter-muttrc = {

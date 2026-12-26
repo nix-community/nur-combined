@@ -25,7 +25,7 @@ buildPythonPackage {
   ];
 
   meta = with lib; {
-    homepage = "https://termux-language-server.readthedocs.io";
+    homepage = "https://lsp-tree-sitter.readthedocs.io/en/latest/examples/termux-language-server/README.html";
     description = "termux build.sh language server";
     license = licenses.gpl3;
     maintainers = with maintainers; [ Freed-Wu ];

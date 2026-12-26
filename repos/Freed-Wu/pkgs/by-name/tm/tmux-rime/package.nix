@@ -10,14 +10,14 @@
 }:
 stdenv.mkDerivation rec {
   pname = "tmux-rime";
-  version = "0.0.5";
+  version = "0.0.6";
   srcs = [
     (fetchFromGitHub {
-      owner = "Freed-Wu";
+      owner = "rimeinn";
       repo = pname;
       rev = version;
       name = pname;
-      sha256 = "sha256-t+l/37WJ0yVhhPiPuJn/EXBil0r/EPEhoopmVq/Kq9k=";
+      sha256 = "sha256-+J6PWCaIkYRm8UgpO904AlUT2VxY3ddlQfHb5lt4TfM=";
     })
     (fetchFromGitHub {
       owner = "xmake-io";
@@ -62,7 +62,7 @@ stdenv.mkDerivation rec {
   '';
 
   meta = with lib; {
-    homepage = "https://github.com/Freed-Wu/tmux-rime";
+    homepage = "https://github.com/rimeinn/tmux-rime";
     description = "rime for tmux";
     license = licenses.gpl3;
     maintainers = with maintainers; [ Freed-Wu ];

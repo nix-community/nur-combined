@@ -22,6 +22,10 @@ fetch.pypi = "lsp_tree_sitter"
 src.pypi = "sublime-syntax-language-server"
 fetch.pypi = "sublime-syntax-language-server"
 
+[autotools-language-server]
+src.pypi = "autotools-language-server"
+fetch.pypi = "autotools_language_server"
+
 [mutt-language-server]
 src.pypi = "mutt-language-server"
 fetch.pypi = "mutt_language_server"
@@ -41,6 +45,10 @@ fetch.pypi = "tmux_language_server"
 [zathura-language-server]
 src.pypi = "zathura-language-server"
 fetch.pypi = "zathura_language_server"
+
+[tree-sitter-autoconf]
+src.pypi = "tree-sitter-autoconf"
+fetch.pypi = "tree_sitter_autoconf"
 
 [tree-sitter-muttrc]
 src.pypi = "tree-sitter-muttrc"

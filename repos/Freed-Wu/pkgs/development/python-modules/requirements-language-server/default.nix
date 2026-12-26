@@ -29,7 +29,7 @@ buildPythonPackage {
   ];
 
   meta = with lib; {
-    homepage = "https://requirements-language-server.readthedocs.io";
+    homepage = "https://lsp-tree-sitter.readthedocs.io/en/latest/examples/requirements-language-server/README.html";
     description = "requirements.txt language server";
     license = licenses.gpl3;
     maintainers = with maintainers; [ Freed-Wu ];

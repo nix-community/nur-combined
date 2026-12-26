@@ -8,10 +8,10 @@ stdenvNoCC.mkDerivation (finalAttrs: rec {
   name = "rime-kaomoji";
 
   src = fetchFromGitHub {
-    owner = "Freed-Wu";
+    owner = "rimeinn";
     repo = "rime-kaomoji";
-    rev = "e2b64996bf26e409466a1de8a904364b634e6307";
-    hash = "sha256-Zf52XdjKWSzlGfS1c9fZ7/xjPK8gJKZ5JB0Oj0B031k=";
+    rev = "94426b5476ae066a9efa8853823797eb2666e00f";
+    hash = "sha256-GUozGhjCBtWNdrdnoVCoqvqM04d/YAYoGJcXYKcZIrs=";
   };
 
   dontConfigure = true;
@@ -25,7 +25,7 @@ stdenvNoCC.mkDerivation (finalAttrs: rec {
   '';
 
   meta = with lib; {
-    homepage = "https://github.com/Freed-Wu/rime-kaomoji";
+    homepage = "https://github.com/rimeinn/rime-kaomoji";
     description = "Kaomoji support for rime";
     license = licenses.lgpl3;
     maintainers = with maintainers; [ Freed-Wu ];

@@ -24,7 +24,7 @@ buildPythonPackage {
   ];
 
   meta = with lib; {
-    homepage = "https://mutt-language-server.readthedocs.io";
+    homepage = "https://lsp-tree-sitter.readthedocs.io/en/latest/examples/mutt-language-server/README.html";
     description = "mutt/neomutt's language server";
     license = licenses.gpl3;
     maintainers = with maintainers; [ Freed-Wu ];

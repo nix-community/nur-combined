@@ -25,7 +25,7 @@ buildPythonPackage {
   ];
 
   meta = with lib; {
-    homepage = "https://zathura-language-server.readthedocs.io";
+    homepage = "https://lsp-tree-sitter.readthedocs.io/en/latest/examples/zathura-language-server/README.html";
     description = "zathura's language server";
     license = licenses.gpl3;
     maintainers = with maintainers; [ Freed-Wu ];
