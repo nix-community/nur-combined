@@ -10,6 +10,8 @@
   wayland,
   wayland-scanner,
   zlib,
+  nettle,
+  nettle_3 ? nettle,
   qq,
   sources,
 }:
@@ -95,6 +97,9 @@ let
   qqBase = qq.overrideAttrs (old: {
     version = qqVersion;
     src = qqSource.src;
+    # avsdk/librtmp.so needs libnettle.so.8 and libhogweed.so.6 even on
+    # channels where the default Nettle has moved to 4.x.
+    buildInputs = old.buildInputs ++ [ nettle_3 ];
   });
 in
 # `qq-wayland-fix` provides the same `qq` command and menu entry as the `qq`
