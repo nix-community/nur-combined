@@ -1737,8 +1737,8 @@
             "url": "https://github.com/lmdevv/nur-packages"
         },
         "lonerOrz": {
-            "rev": "e29f315cfd1d5c09d83c7d985656e38c8f0c077c",
-            "sha256": "1nccw5yznsbm30ca7cp2cj1qwvil4qaxbmv013grqxyvxg8hqcvl",
+            "rev": "93ea9e2e73438655784adffef4657193bbeb6bc0",
+            "sha256": "1b1qhcx9452vzyzb5xrv7ndx0h3hyaxv29j0g4bkhasj7l97xlrp",
             "url": "https://github.com/lonerOrz/loneros-nur"
         },
         "lorlike": {
