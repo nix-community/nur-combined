@@ -3,7 +3,16 @@
   stdenv,
   sources,
   makeWrapper,
-  patchelf,
+  autoPatchelfHook,
+  wrapGAppsHook3,
+  cairo,
+  dbus,
+  gdk-pixbuf,
+  glib,
+  gtk3,
+  libayatana-appindicator,
+  libsoup_3,
+  webkitgtk_4_1,
   unzip,
   zip,
   wl-clipboard,
@@ -11,7 +20,11 @@
   espeak-ng,
 }:
 
+stdenv.mkDerivation (finalAttrs:
 let
+  # Preview v7 split the Bun server from the new native Linux desktop shell.
+  hasGui = lib.versionAtLeast (lib.replaceStrings [ "-preview-v" ] [ "-pre" ] finalAttrs.version) "2.0.0-pre7";
+  server = if hasGui then "rikkahub-server" else "rikkahub-pc";
   runtimeDeps = [
     unzip
     zip
@@ -20,15 +33,32 @@ let
     espeak-ng
   ];
 in
-stdenv.mkDerivation (finalAttrs: {
+{
   pname = "rikkahub-desktop-bin";
   inherit (sources.rikkahub-desktop-bin) version src;
 
   nativeBuildInputs = [
     makeWrapper
-    patchelf
+    autoPatchelfHook
+  ] ++ lib.optionals hasGui [
+    glib
+    wrapGAppsHook3
   ];
 
+  buildInputs = lib.optionals hasGui [
+    cairo
+    dbus
+    gdk-pixbuf
+    glib
+    gtk3
+    libsoup_3
+    stdenv.cc.cc.lib
+    webkitgtk_4_1
+  ];
+
+  # Tauri loads the tray library with dlopen.
+  runtimeDependencies = lib.optional hasGui (lib.getLib libayatana-appindicator);
+  dontWrapGApps = true;
   dontConfigure = true;
   dontBuild = true;
   dontStrip = true;
@@ -36,21 +66,23 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/lib/rikkahub
+    mkdir -p $out/lib/rikkahub $out/bin
     cp -r . $out/lib/rikkahub
 
-    patchelf \
-      --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
-      --set-rpath ${lib.makeLibraryPath [ stdenv.cc.cc.lib ]} \
-      $out/lib/rikkahub/rikkahub-pc
-
-    mkdir -p $out/bin
-    makeWrapper $out/lib/rikkahub/rikkahub-pc $out/bin/rikkahub-pc \
-      --prefix PATH : ${lib.makeBinPath runtimeDeps} \
-      --run 'export RIKKAHUB_PC_DATA_DIR="$HOME/.rikkahub"'
-    ln -s $out/bin/rikkahub-pc $out/bin/rikkahub-desktop
-
     runHook postInstall
+  '';
+
+  preFixup = ''
+    wrapperArgs=(
+      --prefix PATH : ${lib.makeBinPath runtimeDeps}
+      --run 'export RIKKAHUB_PC_DATA_DIR="$HOME/.rikkahub"'
+    )
+    makeShellWrapper $out/lib/rikkahub/${server} $out/bin/rikkahub-pc "''${wrapperArgs[@]}"
+    ln -s rikkahub-pc $out/bin/rikkahub-desktop
+  '' + lib.optionalString hasGui ''
+    ln -s rikkahub-pc $out/bin/rikkahub-server
+    makeShellWrapper $out/lib/rikkahub/rikkahub $out/bin/rikkahub \
+      "''${wrapperArgs[@]}" "''${gappsWrapperArgs[@]}"
   '';
 
   meta = {
