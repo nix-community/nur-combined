@@ -1,0 +1,71 @@
+--- a/src/libslic3r/Line.hpp
++++ b/src/libslic3r/Line.hpp
+@@ -49,6 +49,8 @@ template<class L, class En = void> struct Traits {
+ 
+ template<class L> const constexpr int Dim = Traits<remove_cvref_t<L>>::Dim;
+ template<class L> using Scalar = typename Traits<remove_cvref_t<L>>::Scalar;
++template<class T> struct NonDeduced { using type = T; };
++template<class L> using PointType = typename NonDeduced<Vec<Dim<L>, Scalar<L>>>::type;
+ 
+ template<class L> auto get_a(L &&l) { return Traits<remove_cvref_t<L>>::get_a(l); }
+ template<class L> auto get_b(L &&l) { return Traits<remove_cvref_t<L>>::get_b(l); }
+@@ -81,7 +83,7 @@ auto angle_to_x(const L &l)
+ 
+ // Distance to the closest point of line.
+ template<class L>
+-inline double distance_to_squared(const L &line, const Vec<Dim<L>, Scalar<L>> &point, Vec<Dim<L>, Scalar<L>> *nearest_point)
++inline double distance_to_squared(const L &line, const PointType<L> &point, PointType<L> *nearest_point)
+ {
+     using VecType = Vec<Dim<L>, double>;
+     const VecType  v  = (get_b(line) - get_a(line)).template cast<double>();
+@@ -113,22 +115,22 @@ inline double distance_to_squared(const L &line, const Vec<Dim<L>, Scalar<L>> &p
+ 
+ // Distance to the closest point of line.
+ template<class L>
+-double distance_to_squared(const L &line, const Vec<Dim<L>, Scalar<L>> &point)
++double distance_to_squared(const L &line, const PointType<L> &point)
+ {
+     Vec<Dim<L>, Scalar<L>> nearest_point;
+     return distance_to_squared<L>(line, point, &nearest_point);
+ }
+ 
+ template<class L>
+-double distance_to(const L &line, const Vec<Dim<L>, Scalar<L>> &point)
++double distance_to(const L &line, const PointType<L> &point)
+ {
+     return std::sqrt(distance_to_squared(line, point));
+ }
+ 
+ // Returns a squared distance to the closest point on the infinite.
+ // Returned nearest_point (and returned squared distance to this point) could be beyond the 'a' and 'b' ends of the segment.
+ template<class L>
+-double distance_to_infinite_squared(const L &line, const Vec<Dim<L>, Scalar<L>> &point, Vec<Dim<L>, Scalar<L>> *closest_point)
++double distance_to_infinite_squared(const L &line, const PointType<L> &point, PointType<L> *closest_point)
+ {
+     const Vec<Dim<L>, double> v  = (get_b(line) - get_a(line)).template cast<double>();
+     const Vec<Dim<L>, double> va = (point - get_a(line)).template cast<double>();
+@@ -149,21 +151,21 @@ double distance_to_infinite_squared(const L &line, const Vec<Dim<L>, Scalar<L>>
+ // Returns a squared distance to the closest point on the infinite.
+ // Closest point (and returned squared distance to this point) could be beyond the 'a' and 'b' ends of the segment.
+ template<class L>
+-double distance_to_infinite_squared(const L &line, const Vec<Dim<L>, Scalar<L>> &point)
++double distance_to_infinite_squared(const L &line, const PointType<L> &point)
+ {
+     Vec<Dim<L>, Scalar<L>> nearest_point;
+     return distance_to_infinite_squared<L>(line, point, &nearest_point);
+ }
+ 
+ // Returns a distance to the closest point on the infinite.
+ // Closest point (and returned squared distance to this point) could be beyond the 'a' and 'b' ends of the segment.
+ template<class L>
+-double distance_to_infinite(const L &line, const Vec<Dim<L>, Scalar<L>> &point)
++double distance_to_infinite(const L &line, const PointType<L> &point)
+ {
+     return std::sqrt(distance_to_infinite_squared(line, point));
+ }
+ 
+-template<class L> bool intersection(const L &l1, const L &l2, Vec<Dim<L>, Scalar<L>> *intersection_pt)
++template<class L> bool intersection(const L &l1, const L &l2, PointType<L> *intersection_pt)
+ {
+     using Floating      = typename std::conditional<std::is_floating_point<Scalar<L>>::value, Scalar<L>, double>::type;
+     using VecType       = const Vec<Dim<L>, Floating>;
