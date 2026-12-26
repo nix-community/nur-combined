@@ -3,6 +3,7 @@
   python3Packages,
   fetchFromGitHub,
   fetchPypi,
+  fetchurl,
   makeDesktopItem,
   copyDesktopItems,
   makeWrapper,
@@ -36,17 +37,12 @@ let
   };
   obsws-python = python3Packages.buildPythonPackage rec {
     pname = "obsws-python";
-    version = "1.8.0";
-    src = fetchPypi {
-      pname = "obsws_python";
-      inherit version;
-      hash = "sha256-4IKJT4DesINoYf3DwiLklzCMj2YyjaYHW6ultFaiCXE=";
+    version = "1.8.1";
+    src = fetchurl {
+      url = "https://files.pythonhosted.org/packages/aa/ba/0bafc1bdb5502e0ea5004d1d1eb0a1c3b4700edd1edb156075c9223a3088/obsws_python-1.8.1-py3-none-any.whl";
+      hash = "sha256-29ugK4ZBrD8wv/FhB8G7oRxuW2iEroVpgDjw1ZO6r2w=";
     };
-    format = "pyproject";
-
-    nativeBuildInputs = with python3Packages; [
-      hatchling
-    ];
+    format = "wheel";
 
     propagatedBuildInputs = with python3Packages; [
       websocket-client

@@ -5,16 +5,16 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "wakaru";
-  version = "1.18.0";
+  version = "1.20.0";
 
   src = fetchFromGitHub {
     owner = "pionxzh";
     repo = "wakaru";
     rev = "v${version}";
-    hash = "sha256-9cH/mpvLuZjbn+aN/mwKJYPhKQIjMrhVg57PvvuuiGI=";
+    hash = "sha256-FT8N1+RKq5mdV2cnBkEQnd5U7+AkbbbLO2o5tnsjXL8=";
   };
 
-  cargoHash = "sha256-28BDqwGAOaZzbQxBmY19fjeB1U+JnFH4bbo4l6XBdjI=";
+  cargoHash = "sha256-zVh3A1Vc/7capr6sGb9dIkn2a/i2wZENrjVRHwFW/wY=";
   # Only the CLI; crates/wasm is a wasm32 cdylib we have no use for.
   cargoBuildFlags = [
     "-p"

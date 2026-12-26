@@ -15,11 +15,11 @@
 let
   jmcomic = python313Packages.buildPythonPackage rec {
     pname = "jmcomic";
-    version = "2.7.12";
+    version = "2.7.17";
     pyproject = true;
     src = fetchPypi {
       inherit pname version;
-      hash = "sha256-0absXwk17NSS5HwTiwq/qIFfYkVMQrbSREreXQDYW7E=";
+      hash = "sha256-bLd3YlMXm7Pt1AH0bIfoab/E7xkZDj/PD+DKm0g3z6k=";
     };
     build-system = with python313Packages; [ setuptools ];
     dependencies = with python313Packages; [

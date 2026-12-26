@@ -6,6 +6,7 @@
   fetchurl,
   makeWrapper,
   calibre,
+  autoPatchelfHook,
 }:
 let
   # calibre 只用来提供 ebook-convert。默认 speechSupport 会拖进 speechd 和
@@ -15,27 +16,59 @@ let
   calibre' = calibre.override {
     speechSupport = false;
   };
-  # exejs — JS execution engine, replaces PyExecJS
-  exejs = python3Packages.buildPythonPackage rec {
-    pname = "exejs";
-    version = "1.0.1";
+  # curl-cffi 0.17.1 — nixpkgs 停在 0.16.3，而 lncrawl-scraper/lightnovel-crawler
+  # 要求 >=0.17.1。上游 wheel 自带来 impersonate 的 libcurl（只依赖 libc/libpthread），
+  # 直接装 wheel。
+  curl-cffi = python3Packages.buildPythonPackage rec {
+    pname = "curl-cffi";
+    version = "0.17.1";
     format = "wheel";
     src = fetchurl {
-      url = "https://files.pythonhosted.org/packages/cd/d4/8a02500810353b8c4c6428ee11483eeecfc715beea719ccdc213acc1edf1/exejs-1.0.1-py3-none-any.whl";
-      hash = "sha256-1VNkR7YTI7+UFJexa+oPW0cF4OthUJ816FQ3Am6pEOM=";
+      url = "https://files.pythonhosted.org/packages/cc/08/e381c2b9883fa1416ef440a44b39f38363b7d2888311f95591394b2c61b5/curl_cffi-0.17.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl";
+      hash = "sha256-F3KUM4P+7z6dMjTA95VaegPejM9LnXZaYdA/o5GL0jI=";
     };
+    nativeBuildInputs = [ autoPatchelfHook ];
+    dependencies = with python3Packages; [
+      cffi
+      certifi
+    ];
+    doCheck = false;
+  };
+
+  # lncrawl-sourcelib — declarative light-novel source definition interpreter
+  lncrawl-sourcelib = python3Packages.buildPythonPackage rec {
+    pname = "lncrawl-sourcelib";
+    version = "0.5.9";
+    pyproject = true;
+    src = fetchPypi {
+      pname = "lncrawl_sourcelib";
+      inherit version;
+      hash = "sha256-fUmyj+tsFIU3/v3XxSMygy4SKbJkaBXTsLdSqluzBdg=";
+    };
+    build-system = with python3Packages; [ hatchling ];
+    # base deps + [fetch] extra
+    propagatedBuildInputs = with python3Packages; [
+      beautifulsoup4
+      click
+      idna
+      lxml
+      pydantic
+      pyyaml
+      soupsieve
+      lncrawl-scraper
+    ];
     doCheck = false;
   };
 
   # lncrawl-scraper — layered bot-detection bypass scraper (extracted from lightnovel-crawler)
   lncrawl-scraper = python3Packages.buildPythonPackage rec {
     pname = "lncrawl-scraper";
-    version = "1.7.0";
+    version = "1.10.3";
     pyproject = true;
     src = fetchPypi {
       pname = "lncrawl_scraper";
       inherit version;
-      hash = "sha256-aYZ8A1vvSeXthI+uGxQ4mVTwRGid+vre7+a0Bo+SyrE=";
+      hash = "sha256-b0nJbQ3/EpY8oi7KgyxFvIu393VDXWIRgXb7mWgIwns=";
     };
     build-system = with python3Packages; [ hatchling ];
     # base deps + [all] extra (cdp/botauth/image)
@@ -55,26 +88,25 @@ let
   # lncrawl-translator — Translation module for lightnovel-crawler
   lncrawl-translator = python3Packages.buildPythonPackage rec {
     pname = "lncrawl-translator";
-    version = "0.2.2";
+    version = "0.3.0";
     pyproject = true;
     src = fetchPypi {
       pname = "lncrawl_translator";
       inherit version;
-      hash = "sha256-9SmKazEbqgC9SQKaXrgDcxRF809AqnC31VF0qRuJaEs=";
+      hash = "sha256-eQjx4oX2M9DJZHPG6vIyetg26BmIATu+tBnTyOtU7UY=";
     };
     build-system = with python3Packages; [ hatchling ];
     propagatedBuildInputs = with python3Packages; [
       beautifulsoup4
       fastapi
       httpx
-      langdetect
       pydantic
       pyyaml
     ];
     doCheck = false;
   };
 
-  # Helper for missing packages not in nixpkgs
+  # Helper for missing packages not in nixpkgs (or pinned below nixpkgs' version)
   python-box = python3Packages.buildPythonPackage rec {
     pname = "python-box";
     version = "7.4.1";
@@ -87,74 +119,10 @@ let
     build-system = with python3Packages; [ setuptools ];
     doCheck = false;
   };
-
-  readability-lxml = python3Packages.buildPythonPackage rec {
-    pname = "readability-lxml";
-    version = "0.9";
-    pyproject = true;
-    src = fetchPypi {
-      pname = "readability_lxml";
-      inherit version;
-      hash = "sha256-96X4juGU7Wxao20UWT+/sgxde7jz9bxXc0KI1FpaviY=";
-    };
-    build-system = with python3Packages; [ poetry-core ];
-    # 上游锁 chardet ^5.2，nixpkgs 只有 6.x；chardet 6 仍导出同签名的
-    # detect(bytes)，readability 用的就是这一处 API。
-    # 上游又锁 cssselect <1.4，nixpkgs 已到 1.5；nixpkgs 自己的
-    # readability-lxml 也 relax 了同一项，且其测试套件在 1.5 下通过，
-    # 说明 1.4 的 API 边界只是保守声明
-    pythonRelaxDeps = [
-      "chardet"
-      "cssselect"
-    ];
-    propagatedBuildInputs = with python3Packages; [
-      beautifulsoup4
-      lxml
-      # 上游声明的是 lxml[html_clean] 这个 extra：0.9 起 cleaners.py 无条件
-      # `from lxml_html_clean import Cleaner`，缺这个包连 import 都会失败
-      lxml-html-clean
-      cssselect
-      chardet
-    ];
-    doCheck = false;
-  };
-
-  questionary = python3Packages.buildPythonPackage rec {
-    pname = "questionary";
-    version = "2.1.1";
-    pyproject = true;
-    src = fetchPypi {
-      pname = "questionary";
-      inherit version;
-      hash = "sha256-PX6YApK7AQerqnnGjdPu48VhuDoPia5IKGCxgci9QS0=";
-    };
-    build-system = with python3Packages; [ poetry-core ];
-    propagatedBuildInputs = with python3Packages; [
-      prompt-toolkit
-    ];
-    doCheck = false;
-  };
-
-  pyease-grpc = python3Packages.buildPythonPackage rec {
-    pname = "pyease-grpc";
-    version = "1.8.0";
-    format = "wheel";
-    src = fetchurl {
-      url = "https://files.pythonhosted.org/packages/5c/61/c6115917527812eca3fd147cd389ef33a0bc342de7545c34f8125682e1aa/pyease_grpc-1.8.0-py3-none-any.whl";
-      hash = "sha256-aaBRF8+I8xCze/RVtRo/o1LqClN9eJSGepHrdExrJ6E=";
-    };
-    propagatedBuildInputs = with python3Packages; [
-      grpcio
-      protobuf
-      requests
-    ];
-    pythonRemoveDeps = [ "grpcio" ];
-    doCheck = false;
-  };
 in
 python3Packages.buildPythonApplication rec {
   pname = "lightnovel-crawler";
-  version = "4.14.0";
+  version = "4.15.2";
 
   pyproject = true;
 
@@ -162,7 +130,7 @@ python3Packages.buildPythonApplication rec {
     owner = "lncrawl";
     repo = "lightnovel-crawler";
     rev = "v${version}";
-    hash = "sha256-KAPBkTYEYs53U5f2Xe6gB1d/hnVKu4oDrHKK43zFZH4=";
+    hash = "sha256-i/lmgRebLwahq3q56Ylt9ejRR5syK481lGJPoW3LwyM=";
   };
 
   build-system = with python3Packages; [
@@ -178,31 +146,26 @@ python3Packages.buildPythonApplication rec {
   propagatedBuildInputs = with python3Packages; [
     alembic
     argon2-cffi
-    base58
     beautifulsoup4
     brotli
-    colorama
+    cryptography
     ebooklib
     email-validator
     fastapi
-    html5lib
     imap-tools
     httpx
-    humanize
+    jinja2
     lxml
-    openai
     passlib
     pillow
     psycopg
     pycryptodome
-    pyparsing
-    python-dateutil
+    pyjwt
     python-dotenv
-    python-jose
+    python-multipart
     python-slugify
-    regex
+    questionary
     requests
-    requests-toolbelt
     sqlmodel
     tqdm
     typer
@@ -210,13 +173,11 @@ python3Packages.buildPythonApplication rec {
     zstd
     pyyaml
     # Local helper packages for missing deps
-    exejs
+    curl-cffi
     lncrawl-scraper
+    lncrawl-sourcelib
     lncrawl-translator
     python-box
-    readability-lxml
-    questionary
-    pyease-grpc
   ];
 
   pythonImportsCheck = [ "lncrawl" ];
@@ -233,19 +194,11 @@ python3Packages.buildPythonApplication rec {
   '';
 
   meta = with lib; {
-    description = "Turn a web novel into an e-book with one command — or run a private server that keeps your whole library downloaded, translated, and readable in the browser.";
+    description = "Download web novels as e-books, or run your own server to read, translate and update them in the browser.";
     homepage = "https://github.com/lncrawl/lightnovel-crawler";
     license = with licenses; [ gpl3Only ];
     platforms = platforms.linux;
     sourceProvenance = with sourceTypes; [ fromSource ];
     mainProgram = "lncrawl";
-
-    # Upstream depends on python-jose (lncrawl/services/users.py: `from jose
-    # import jwt`) and python-jose >= 3.5.0 carries CVE-2026-120459 (HMAC
-    # authentication bypass with an empty key) with no fixed release and no
-    # commits upstream since 3.5.0. nixpkgs therefore marks the dependency
-    # insecure, which makes this package unavailable to evaluate; drop this
-    # marker once nixpkgs ships a fixed python-jose or lncrawl stops using it.
-    knownVulnerabilities = [ "CVE-2026-120459 (python-jose)" ];
   };
 }

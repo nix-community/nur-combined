@@ -5,7 +5,7 @@
 ![Build and populate cache](https://github.com/lz37/nur/workflows/Build%20and%20populate%20cache/badge.svg)
 [![Cachix Cache](https://img.shields.io/badge/cachix-zerozawa-blue.svg)](https://zerozawa.cachix.org)
 
-This repository currently exports **27 packages**, **1 library helper**, and placeholder `modules` / `overlays` namespaces.
+This repository currently exports **30 packages**, **1 library helper**, and placeholder `modules` / `overlays` namespaces.
 
 ## Current Exports
 
@@ -18,7 +18,7 @@ This repository currently exports **27 packages**, **1 library helper**, and pla
 | `JMComic-qt` | Qt-based 禁漫天堂 / 18comic desktop client with Vulkan upscaling support |
 | `picacg-qt` | Qt-based PicACG desktop client with Vulkan upscaling support |
 | `LoveIwara` | Source-built Flutter desktop client for Iwara with libmpv playback |
-| `lightnovel-crawler` | Download light novels and generate e-books (currently unavailable: its `python-jose` dependency carries CVE-2026-120459, so it is marked insecure and skipped by CI) |
+| `lightnovel-crawler` | Download light novels and generate e-books |
 | `banguminet` | Third-party Bangumi (番組计划) desktop client built with .NET 10 |
 #### Streaming, networking, and developer tools
 
@@ -32,6 +32,7 @@ This repository currently exports **27 packages**, **1 library helper**, and pla
 | `mcp-cli` | Lightweight CLI for interacting with MCP servers |
 | `pkl-vscode` | Pkl language support for Visual Studio Code |
 | `context-mode` | Free, local plugin that keeps tool output out of your coding agent's context window |
+| `hindsight-coding-agents` | Long-term project memory for coding agents, backed by Hindsight |
 | `pctx` | Source-built Code Mode execution CLI; its Python SDK is available as `pctx.passthru.py` |
 | `truenas-mcp` | Monitor and Manage your TrueNAS via LLM using an MCP plugin |
 | `jadx-headless-mcp` | Headless MCP server for Android APK static analysis, built directly on jadx-core; its fat jar is available as `jadx-headless-mcp.passthru.jar` |

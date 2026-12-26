@@ -3,8 +3,8 @@
 # commit the rolling `continuous` release points at (upstream retires the
 # continuous branch between Electron milestones; the release tag is the stable
 # reference).
-# Upstream moved from NW.js to Electron (conf/config.json: electron 36.6.0,
-# node 22.16.0, devtools 2.02.2608080); this derivation mirrors the Electron
+# Upstream moved from NW.js to Electron (conf/config.json: electron 37.10.3,
+# node 22.21.1, devtools 2.02.2612020); this derivation mirrors the Electron
 # pipeline: 7z-extract resources from the Windows installer, asar unpack,
 # rebuild native modules with node-gyp (electron headers for electron-side
 # modules, node headers for node-side ones), asar pack with upstream's unpack
@@ -71,24 +71,24 @@
 }:
 let
   # conf/config.json on the continuous branch
-  nodeVersion = "22.16.0";
-  electronVersion = "36.6.0";
+  nodeVersion = "22.21.1";
+  electronVersion = "37.10.3";
   compilerVersion = "0.2.0";
-  devtoolsVersion = "2.02.2612010";
+  devtoolsVersion = "2.02.2612020";
 
   # node 运行时不再打进 electron/：上游 bin/node 现在以 ELECTRON_RUN_AS_NODE
   # 复用 electron 二进制（CHANGELOG 2.02.2608070-2 "refactor: 移除node依赖"）。
   nodeHeaders = fetchurl {
     url = "https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-headers.tar.gz";
-    hash = "sha256-pg5aVD+rXlEFUllIxZbUl0xhfzlgbO9265TDvx35oGw=";
+    hash = "sha256-F/6AGLBR6c4lWGjDAeSzBRlBhUecCxgx+GJfqWBXyeU=";
   };
   electronTarball = fetchurl {
     url = "https://github.com/electron/electron/releases/download/v${electronVersion}/electron-v${electronVersion}-linux-x64.zip";
-    hash = "sha256-ag3ss+OC8y1Ks9uQqr0ILvnuEVT+IFgI+IfiKP2y01U=";
+    hash = "sha256-wLTt1r2YWM2kz3qymeaaLT7NLl/Mp4UHvAhRujVhRmA=";
   };
   electronHeaders = fetchurl {
     url = "https://artifacts.electronjs.org/headers/dist/v${electronVersion}/node-v${electronVersion}-headers.tar.gz";
-    hash = "sha256-EXE7YX7yd1DJJxarSgzvMLS/Ld1rc57pXeX5GKh/StU=";
+    hash = "sha256-PzQ4eno8XUCvqplo4Imd1a0KDKnvHXzhmOqZC+qF8tQ=";
   };
   # 上游 conf/config.json 用的就是 wxqcloud 这个 host；dldir1 对 GitHub runner
   # 时通时不通（2026-09-23 CI: curl (28) Failed to connect after 135s），
@@ -98,7 +98,7 @@ let
       "https://devtools.wxqcloud.qq.com.cn/WechatWebDev/release/be1ec64cf6184b0fa64091919793f068/wechat_devtools_${devtoolsVersion}_win32_x64.exe"
       "https://dldir1.qq.com/WechatWebDev/release/be1ec64cf6184b0fa64091919793f068/wechat_devtools_${devtoolsVersion}_win32_x64.exe"
     ];
-    hash = "sha256-9NCVcZXyE7Dhw/w552FPp+2pyrIGmzMAtp9wLohmRGU=";
+    hash = "sha256-An+P2y8f+/DFs1YFdEEFnd8gsuvRX0OVhE3Pw7ys1BA=";
   };
   ripgrepTarball = fetchurl {
     url = "https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.0/ripgrep-v15.0.0-x86_64-unknown-linux-musl.tar.gz";
@@ -146,13 +146,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "wechat-web-devtools-linux";
-  version = "0-unstable-4dd2088";
+  version = "0-unstable-a60c0ea1";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "wechat-web-devtools-linux";
-    rev = "4dd2088681ce0c3bb61a60fe531a15537a3bc09f";
-    hash = "sha256-08PF/GRZU6v3tDoDNN+gj+ez/eNPW9neQpEnEuPNu9Q=";
+    rev = "a60c0ea1e93e72d64a2e84145639bb8f65188260";
+    hash = "sha256-JPAOI1gj8B7dGTIpiyFNhVxeLeeNTAHztJkmcCapvRM=";
   };
 
   nativeBuildInputs = [
@@ -208,8 +208,8 @@ stdenv.mkDerivation (finalAttrs: {
     "libc.musl-x86_64.so.1"
   ];
 
-  # gyp builds: electron 36 headers require C++20, node 22 headers C++17 —
-  # each headers' common.gypi sets the right -std, so do not pin CXXFLAGS.
+  # gyp builds: each headers' common.gypi sets the right -std, so do not pin
+  # CXXFLAGS.
   # 捆绑的 C 代码（libgit2/libssh2）在 GCC15 下 incompatible-pointer-types 变为错误，降级回警告
   env.CFLAGS = "-Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types";
   env.CXXFLAGS = "-Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types";
@@ -296,7 +296,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     pushd resources/app/node_modules_tmp/node_modules
 
-    # electron 侧模块（ABI 135）
+    # electron 侧模块（Electron 37）
     build_module nodegit "$ROOT/deps/electron-headers" "v${electronVersion}"
     chmod -R u+w nodegit/vendor
     pushd nodegit
@@ -367,6 +367,15 @@ stdenv.mkDerivation (finalAttrs: {
     }
     cat "$src/res/scripts/electron_main.js" resources/app/js/electron/main.js > "$TMPDIR/main.js"
     cat "$TMPDIR/main.js" > resources/app/js/electron/main.js
+
+    # fix-lazy-import.sh 内联（prepend res/scripts/lazyImport.js）：Electron 37 的 V8
+    # 不允许 Proxy 对不存在的 arguments/caller 报告不可配置描述符
+    test -f resources/app/node_modules/licia/lazyImport.js || {
+      echo "resources/app/node_modules/licia/lazyImport.js missing in devtools ${devtoolsVersion}" >&2
+      exit 1
+    }
+    cat "$src/res/scripts/lazyImport.js" resources/app/node_modules/licia/lazyImport.js > "$TMPDIR/lazyImport.js"
+    cat "$TMPDIR/lazyImport.js" > resources/app/node_modules/licia/lazyImport.js
 
     # fix-webview-touch-focus.js（模拟器需点击两次；版本相关模块校验后追加补丁）
     node "$src/tools/fix-webview-touch-focus.js" resources/app

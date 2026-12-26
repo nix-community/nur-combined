@@ -3,29 +3,44 @@
   python313Packages,
   fetchPypi,
   vulkan-loader,
+  llvmPackages,
+  patchelf,
+  runCommand,
   autoPatchelfHook,
   sr-vulkan-models ? [ ],
   ...
 }:
-
+let
+  # 3.2.0 的预编译 wheel 链接 libomp.so.5（LLVM OpenMP 旧 SONAME），nixpkgs 的
+  # llvmPackages.openmp 只提供 SONAME 为 libomp.so 的库；复制一份并改写 SONAME
+  # 供 autoPatchelf 匹配与运行时加载。
+  libomp5 = runCommand "libomp.so.5" { nativeBuildInputs = [ patchelf ]; } ''
+    mkdir -p $out/lib
+    install -m755 ${llvmPackages.openmp}/lib/libomp.so $out/lib/libomp.so.5
+    patchelf --set-soname libomp.so.5 $out/lib/libomp.so.5
+  '';
+in
 python313Packages.buildPythonPackage rec {
   pname = "sr-vulkan";
-  version = "2.2.1";
+  version = "3.2.0";
   format = "wheel";
 
   src = fetchPypi {
     pname = "sr_vulkan";
     inherit version;
-    hash = "sha256-YgyrRk2PyacKP7hnXP6/QhnocsBqxQni38RCXqC+WFQ=";
+    hash = "sha256-BaouyglcPLAZ6H3yemlVs3BSIEw9gSaE71gxVrSQztM=";
     format = "wheel";
-    dist = "cp37";
-    python = "cp37";
+    dist = "cp38";
+    python = "cp38";
     abi = "abi3";
     platform = "manylinux_2_28_x86_64";
   };
 
   nativeBuildInputs = [ autoPatchelfHook ];
-  propagatedBuildInputs = [ vulkan-loader ];
+  propagatedBuildInputs = [
+    vulkan-loader
+    libomp5
+  ];
 
   postInstall = lib.optionalString (sr-vulkan-models != [ ]) ''
     # Create symlinks to model packages in sr_vulkan's site-packages
@@ -44,7 +59,7 @@ python313Packages.buildPythonPackage rec {
   '';
 
   meta = with lib; {
-    description = "This is modified waifu2x-ncnn-vulkan, realsr-ncnn-vulkan realcugan-ncnn-vulkan, Export pyd and so files to Python";
+    description = "A cross-platform Python C extension for image/video super-resolution and multi-format image conversion powered by ncnn (Vulkan GPU & CPU), integrating four engines";
     homepage = "https://github.com/tonquer/waifu2x-vulkan";
     license = licenses.mit;
     platforms = [ "x86_64-linux" ];
