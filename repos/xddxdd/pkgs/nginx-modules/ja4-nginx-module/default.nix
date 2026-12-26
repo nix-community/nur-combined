@@ -7,15 +7,15 @@
 
 mkNginxPlugin (finalAttrs: {
   pname = "ja4-nginx-module";
-  version = "0-unstable-2026-11-06";
+  version = "0-unstable-2026-12-25";
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "FoxIO-LLC";
     repo = "ja4-nginx-module";
-    rev = "116d2b27a63c8b3251b1f03a0b81758ad6b754fe";
-    hash = "sha256-FEvq9emmPJ+BesQlVG9u4FnS92Rq5J9GgxN0JNzkj/I=";
+    rev = "973a526227a3003a7875ccada54519f797cc48f8";
+    hash = "sha256-WNLahAlJ7p2sLPOXvJF6PZqiqzdBTUiM6T7I6JvmFsQ=";
   };
 
   passthru.updateScript = unstableGitUpdater {
