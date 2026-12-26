@@ -1,16 +1,18 @@
 {
   lib,
-  stdenv,
+  mkPiExtension,
 }:
-stdenv.mkDerivation {
+mkPiExtension {
   pname = "pi-sane";
   version = "0.1.0";
-  src = ./src;
+  src = ./.;
 
-  installPhase = ''
-    mkdir -p $out
-    cp index.ts $out/
-  '';
+  forceEmptyCache = true;
+  npmDepsFetcherVersion = 2;
+  npmDepsHash = "sha256-va0g9Bm+2fP/n9mPaABQpAkfJQFOrYeEpslQN9sJtZc=";
+
+  # `npmInstallHook` expects node_modules/, even though the package has no deps
+  preInstall = "mkdir node_modules/";
 
   meta = {
     description = "Pi extension for quality-of-life preferences";

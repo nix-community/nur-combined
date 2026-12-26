@@ -1,0 +1,17 @@
+{
+  "name": "pi-sane",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "true"
+  },
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  }
+}

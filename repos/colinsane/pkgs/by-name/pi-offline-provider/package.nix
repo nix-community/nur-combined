@@ -22,8 +22,10 @@ mkPiExtension {
   postPatch = ''
     substituteInPlace ./src/index.ts \
       --replace-fail '@llama_server@' ${lib.getExe' package "llama-server"}
-    mkdir -p node_modules
   '';
+
+  # `npmInstallHook` expects node_modules/, even though the package has no deps
+  preInstall = "mkdir node_modules/";
 
   meta = {
     description = "Pi provider that starts a local llama.cpp server for offline LLM inference";

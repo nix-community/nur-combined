@@ -163,7 +163,7 @@ in
       "strace"
       "subversion"
       "tcpdump"
-      "unixtools.ifconfig"
+      "ifconfig"
       "unshare"
       "usbutils" # lsusb
       # "util-linux"
