@@ -7,7 +7,7 @@
   makeWrapper,
   imagemagick,
   makeDesktopItem,
-  copyDesktopItems,
+  # copyDesktopItems,
   libx11,
   libxcursor,
   libxfixes,
@@ -63,8 +63,8 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   nativeBuildInputs = [
+    # copyDesktopItems
     autoPatchelfHook
-    copyDesktopItems
     makeWrapper
     imagemagick
   ];
@@ -87,6 +87,8 @@ stdenv.mkDerivation (finalAttrs: {
       mkdir -p $out/share/icons/hicolor/"$size"x"$size"/apps
       magick ${finalAttrs.icon} -resize "$size"x"$size" $out/share/icons/hicolor/"$size"x"$size"/apps/${finalAttrs.pname}.png
     done
+
+    cp -r ${finalAttrs.desktopItems}/share $out 
 
     wrapProgram $out/bin/umoupen \
       --prefix PATH : ${lib.makeBinPath runtimeDeps} \
