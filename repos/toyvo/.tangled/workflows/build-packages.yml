@@ -11,6 +11,10 @@ when:
     branch: "**"
 engine: microvm
 image: nixos
+# Cap parallel substitutions: the read-cache proxy truncates large
+# NAR downloads when many fetch at once (partial transfers >64MiB).
+environment:
+  NIX_CONFIG: "max-substitution-jobs = 4"
 dependencies: [ git, jq, curl ]
 steps:
   - name: "Check evaluation (NUR x86_64 nixpkgs-unstable)"

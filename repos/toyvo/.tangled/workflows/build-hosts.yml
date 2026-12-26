@@ -7,6 +7,9 @@ when:
     branch: "**"
 engine: microvm
 image: nixos
+# Cap parallel substitutions (see build-packages.yml note).
+environment:
+  NIX_CONFIG: "max-substitution-jobs = 4"
 dependencies: [ git, jq, curl ]
 steps:
   - name: "Build Framework"
