@@ -76,6 +76,12 @@ in
   ];
 
   vacu.acmeCertDependencies."liam.dis8.net" = [ "postfix.service" ];
+  security.acme.certs."liam-rsa" = {
+    inherit (config.security.acme.certs."liam.dis8.net") domain extraDomainNames;
+    keyType = "rsa3072";
+  };
+  vacu.acmeCertDependencies."liam-rsa" = [ "postfix.service" ];
+
   services.postfix = {
     enable = true;
 
@@ -143,7 +149,10 @@ in
 
     settings.main = {
       myhostname = fqdn;
-      smtpd_tls_chain_files = [ (config.security.acme.certs."liam.dis8.net".directory + "/full.pem") ];
+      smtpd_tls_chain_files = [
+        (config.security.acme.certs."liam.dis8.net".directory + "/full.pem")
+        (config.security.acme.certs."liam-rsa".directory + "/full.pem")
+      ];
       inet_protocols = "ipv4";
       virtual_alias_domains = lib.remove fqdn domains;
 
@@ -206,8 +215,6 @@ in
       smtpd = lib.mkIf debug { args = [ "-v" ]; };
     };
     submissionsOptions = {
-      smtpd_tls_key_file = config.security.acme.certs."liam.dis8.net".directory + "/key.pem";
-      smtpd_tls_cert_file = config.security.acme.certs."liam.dis8.net".directory + "/full.pem";
       smtpd_tls_security_level = "encrypt";
       smtpd_sasl_auth_enable = "yes";
       smtpd_tls_auth_only = "yes";

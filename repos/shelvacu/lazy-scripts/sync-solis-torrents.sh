@@ -18,6 +18,7 @@ declare -a cmd=(
   --sparse
   --filter='protect *' #no deletion should happen on dest
   --filter='hide /unfinished'
+  --filter='hide *.part'
 
   #defaults that im making explicit
   --no-links
