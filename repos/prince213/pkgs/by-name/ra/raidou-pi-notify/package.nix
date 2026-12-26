@@ -13,7 +13,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "raidou-pi-notify";
-  version = "0.12.0";
+  version = "0.13.0";
 
   __structuredAttrs = true;
 
@@ -21,7 +21,7 @@ buildNpmPackage (finalAttrs: {
     owner = "weirongxu";
     repo = "pi-notify";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YwQpusATYF6RqP3qRXm8VCoUZqeuaG9tPYosXPf2bwQ=";
+    hash = "sha256-/8kgDniCiq+1yYPaJaNWXqoV6xagGZgw7GLHNLoHByI=";
   };
 
   pnpmInstallFlags = [ "--prod" ];

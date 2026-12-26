@@ -10,15 +10,15 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "chimera";
-  version = "0-unstable-2026-12-21";
+  version = "0-unstable-2026-12-26";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "jamesondh";
     repo = "chimera-vocal-synth";
-    rev = "b2e681c3b48f18f7c9ed67e2bd08e8f8539f8160";
-    hash = "sha256-i9UceLdLzKRp013yx/qw/VDT+HYnffZr0zu5rbS2oeQ=";
+    rev = "0d05d17ee0920e7fe4401c909c800cca3d81af5a";
+    hash = "sha256-UaV0IpjWHC4/LT7Ujoq6xiE+DFtLlUXzTFi/rWcZKb8=";
   };
 
   postPatch = ''
@@ -53,7 +53,7 @@ buildNpmPackage (finalAttrs: {
 
       __structuredAttrs = true;
 
-      cargoHash = "sha256-d9yPvDt21e7l4S8B79isV92uuG4F//2/vmARYqqyDvQ=";
+      cargoHash = "sha256-ERCsSU+p4VnizUI5GzZ+OsdxldkUUOm3jcaijDOGEeI=";
 
       nativeBuildInputs = [ rustc.llvmPackages.lld ];
 

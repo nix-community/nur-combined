@@ -17,7 +17,7 @@ let
 in
 buildGo127Module (finalAttrs: {
   pname = "tokenrouter";
-  version = "0.10.0";
+  version = "0.10.3";
 
   __structuredAttrs = true;
 
@@ -25,20 +25,12 @@ buildGo127Module (finalAttrs: {
     owner = "TokenFlux";
     repo = "TokenRouter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-VH5AIWTw4MewmTf69pWk2npc2z5cMk9O9EJR3u+MfQA=";
+    hash = "sha256-hwvztZFvrXlg9BDaO3+Nx6F61XO4V4+qqRx9sVCz9uc=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/backend";
 
   patches = [ ./redis-unix-socket.patch ];
-
-  postPatch = ''
-    chmod u+w ../plugin-sdk/go ../plugin-sdk/go/go.mod
-    substituteInPlace go.mod ../plugin-sdk/go/go.mod \
-      --replace-fail \
-        "go 1.27.5" \
-        "go 1.27.4"
-  '';
 
   preBuild = ''
     cp -r ${finalAttrs.passthru.ui} internal/web/dist
@@ -48,7 +40,7 @@ buildGo127Module (finalAttrs: {
     preBuild = null;
   };
 
-  vendorHash = "sha256-uSxaAq+qLYNbU9d2gLD35xKMVWVCwR+5R8sJSavIrMY=";
+  vendorHash = "sha256-w4CXsg4yfi9UTs7OCBnSBm5JXf27YBgxUXMPQUN/emQ=";
 
   env.CGO_ENABLED = 0;
 
@@ -90,7 +82,7 @@ buildGo127Module (finalAttrs: {
           ;
         inherit pnpm;
         fetcherVersion = 5;
-        hash = "sha256-XlQ6yzWsA2W/jjR/9z8JJ/stSD7j7bN87dbs07EjI8g=";
+        hash = "sha256-1a2RnFhfe/q60gHvZ8RSj+TVNMUUWh419gfPoEUnMG4=";
       };
 
       patches = [ ./redis-unix-socket-ui.patch ];

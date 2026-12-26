@@ -21,7 +21,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "jubler";
-  version = "11.0.0-alpha3";
+  version = "11.0.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -30,7 +30,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "teras";
     repo = "Jubler";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lEM/eqsMPfMWbhLuVQIKhDTjd0IFfsJWxL8JuWf5+dc=";
+    hash = "sha256-KEXmanudP0uSdH98KhUe7YuHEYF3MaHcdX2kXpq+fPk=";
   };
 
   nativeBuildInputs = [

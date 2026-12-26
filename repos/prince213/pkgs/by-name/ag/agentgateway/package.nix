@@ -27,7 +27,7 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "agentgateway";
-  version = "1.7.0";
+  version = "1.8.1";
 
   __structuredAttrs = true;
 
@@ -35,10 +35,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "agentgateway";
     repo = "agentgateway";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-otrX0zLcDb/QPrErHmvW4eihsV1WEcnsE1jFlnp1pwI=";
+    hash = "sha256-zymMG30yZ0tnLQ7oH75UCPd9O3li4bwwtVvxZb8ubXM=";
   };
 
-  cargoHash = "sha256-tcF+rj+WPUwil+kQA1dbkLK/ybLt0CJTGi7qmeMyo94=";
+  cargoHash = "sha256-ySOH/TtxyijA8MoOCyLoGQOmwzT0V1uamsKHWrc3xhw=";
 
   postPatch = ''
     patchShebangs tools/report_build_info.sh
@@ -90,7 +90,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
           ;
         inherit pnpm;
         fetcherVersion = 5;
-        hash = "sha256-cT4u/PhsURhtOjirDXR9MhUJTcT9O5BUPsmUPHm49yI=";
+        hash = "sha256-r5SXI0E+/E/KMnrqX60SKcCyctkEV7TvXp+nVOuJVTQ=";
       };
 
       nativeBuildInputs = [ pnpm ];
