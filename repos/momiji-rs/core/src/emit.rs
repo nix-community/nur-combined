@@ -251,6 +251,8 @@ fn emit_node_expanded(
             }
             return joined;
         }
+        // Never leaves the module cache.
+        OutNode::ModuleDep(_) => {}
         OutNode::Rule {
             selectors,
             linebreaks,
@@ -689,7 +691,7 @@ fn ends_with_own_semicolon(node: &OutNode) -> bool {
 /// nothing — so none of them can be the node that wrote the last byte.
 fn writes_compressed_output(node: &OutNode) -> bool {
     match node {
-        OutNode::Blank => false,
+        OutNode::Blank | OutNode::ModuleDep(_) => false,
         OutNode::Comment(text, _) => is_loud_comment(text),
         OutNode::Rule { items, .. } => items.iter().any(item_writes_compressed),
         // A module splices in transparently, so it is only as visible as its
@@ -959,6 +961,8 @@ fn emit_node_compressed(out: &mut String, node: &OutNode, collector: &mut Option
                 emit_node_compressed(out, n, collector);
             }
         }
+        // Never leaves the module cache.
+        OutNode::ModuleDep(_) => {}
         OutNode::Rule {
             selectors,
             linebreaks: _,

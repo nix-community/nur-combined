@@ -35,6 +35,21 @@ Conformance is tracked separately as a ratchet against the official
 - Color conversions and interpolation preserve missing channel groups.
   Out-of-gamut HWB grays now serialize with `0%` saturation.
 
+### Fixed
+
+- CSS no longer goes missing when one module is reached through several of
+  `@use`, `@import` and `meta.load-css`. An `@import` copy was dropped when the
+  module was already emitted, and an imported file that loads modules emitted
+  only the first `meta.load-css` of each module. A module's CSS is now stored
+  once and placed by walking the module graph, as dart-sass does, which also
+  removes an extra blank line (#306).
+- Memory no longer doubles with each level of modules that share dependencies
+  under `meta.load-css` or `@import`. The 18-level example of #306 peaked at
+  941 MB and now takes 13 MB (x86-64 Linux, 2026-12-26).
+- A comment before a `@use` or `@forward` of an already loaded module stays
+  with the loading file's own CSS, after every module it loads, as in
+  dart-sass.
+
 ## [0.23.4] - 2026-12-24
 
 ### Changed

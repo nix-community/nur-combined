@@ -55,6 +55,8 @@ impl<'a> Evaluator<'a> {
         for stmt in stmts {
             match stmt {
                 Stmt::Rule(r) => {
+                    self.has_css = true;
+                    self.has_rule = true;
                     // When the plain-CSS sheet is imported inside a style rule,
                     // its outermost rules nest under the Sass parent (descendant
                     // join); inner nesting stays native (dart-sass `nestWithin`
@@ -129,6 +131,7 @@ impl<'a> Evaluator<'a> {
                     }
                 }
                 Stmt::Media(m) => {
+                    self.has_css = true;
                     let queries = self.resolve_media_queries(&m.query)?;
                     let prelude = serialize_media_queries(&queries, self.compressed());
                     let out_body = self.css_at_body(&m.body, false)?;
@@ -144,6 +147,7 @@ impl<'a> Evaluator<'a> {
                     }
                 }
                 Stmt::Supports(s) => {
+                    self.has_css = true;
                     let prelude = self.serialize_supports_condition(&s.condition)?;
                     let out_body = self.css_at_body(&s.body, false)?;
                     if !out_body.is_empty() {

@@ -284,6 +284,16 @@ on master (`0a3e8d2`) before the USWDS fix.
 | Expanded `.x {\n  --v:\n    1px\n \n    2px;\n}` | Leaves an empty line between the values | Joins the space to the indentation before `2px` |
 | Compressed `/*!a\n \n*/` | Removes the space and emits mappings `AAAA;;AAAA` | Keeps the space and emits mappings `AAAA;AAAA;AAAA` |
 
+### 1.11 Comments around nested or imported module loads
+
+Measured 2026-12-26 against dart-sass 1.109.0.
+
+- `.l {@include meta.load-css("x")}` puts a top-level comment of `x` at the
+  top level. dart-sass nests it: `.l { /* c */ }`.
+- `@import "lib"`, where `lib` starts with `/* c */` and then loads a module
+  with CSS for the first time, keeps the comment. dart-sass drops it. The
+  same can happen to a stylesheet reached through `meta.load()`.
+
 ## 2. Values and built-in semantics
 
 A wrong value, or a missing error, rather than a wrong message.

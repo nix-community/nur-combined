@@ -865,6 +865,47 @@ fn imports_sharing_a_basename_are_distinct_sources() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// Modules first emitted in an `@import` copy and then loaded by the entry
+/// stylesheet, in another order: every copy maps to its own file. The CSS,
+/// mappings and sources are dart-sass 1.104.1's, captured 2026-12-26.
+#[test]
+fn a_module_copied_by_import_and_then_used_maps_to_its_file_like_dart() {
+    let dir = std::env::temp_dir().join(format!("sasso_sm_claimed_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, text) in [
+        ("dep", ".dep {a: b}\n"),
+        ("other", "/* lib */\n.pad {p: q}\n"),
+        ("lib", "@use \"other\";\n@use \"dep\";\n\n.lib {c: d}\n"),
+        ("imp", ".first {e: f}\n@import \"lib\";\n"),
+    ] {
+        std::fs::write(dir.join(format!("_{name}.scss")), text).unwrap();
+    }
+    let url = dir.join("input.scss").to_string_lossy().into_owned();
+    let importer = sasso::FsImporter::new(Vec::new());
+    let entry = "@use \"imp\";\n@use \"dep\";\n@use \"lib\";\n.root {g: h}\n";
+    for (style, css, mappings, sources) in [
+        (OutputStyle::Expanded, ".first {\n  e: f;\n}\n\n/* lib */\n.pad {\n  p: q;\n}\n\n.dep {\n  a: b;\n}\n\n.lib {\n  c: d;\n}\n\n.dep {\n  a: b;\n}\n\n/* lib */\n.pad {\n  p: q;\n}\n\n.lib {\n  c: d;\n}\n\n.root {\n  g: h;\n}", "AAAA;EAAQ;;;ACAR;AACA;EAAM;;;ACDN;EAAM;;;ACGN;EAAM;;;ADHN;EAAM;;;ADAN;AACA;EAAM;;;AEEN;EAAM;;;ACAN;EAAO", &["_imp.scss", "_other.scss", "_dep.scss", "_lib.scss", "input.scss"][..]),
+        (OutputStyle::Compressed, ".first{e:f}.pad{p:q}.dep{a:b}.lib{c:d}.dep{a:b}.pad{p:q}.lib{c:d}.root{g:h}", "AAAA,WCCA,SCDA,SCGA,SDHA,SDCA,SEEA", &["_imp.scss", "_other.scss", "_dep.scss", "_lib.scss"][..]),
+    ] {
+        let opts = Options::default()
+            .with_importer(&importer)
+            .with_url(&url)
+            .with_style(style)
+            .with_warn_handler(std::rc::Rc::new(|_: &sasso::WarnEvent<'_>| {}));
+        let r = compile_with_source_map(entry, &opts).expect("compile");
+        assert_eq!(r.css, css);
+        assert_eq!(r.source_map.mappings, mappings);
+        let names: Vec<_> = r
+            .source_map
+            .sources
+            .iter()
+            .map(|s| s.rsplit(['/', '\\']).next().unwrap())
+            .collect();
+        assert_eq!(names, sources);
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// A stylesheet with no output has no sources at all (dart-sass writes
 /// `"sources":[]`), rather than a forced entry.
 #[test]
