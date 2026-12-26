@@ -1013,10 +1013,10 @@
     };
     "batchcamp" = buildMozillaXpiAddon {
       pname = "batchcamp";
-      version = "2.2.1";
+      version = "2.2.2";
       addonId = "{d44fa1f9-1400-401d-a79e-650d466ec6d6}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5423152/batchcamp-2.2.1.xpi";
-      sha256 = "fe7c5e9a8d7de399acdbc6d3e3ed65b756bddee73aed084263ee8da6ae8f4ace";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5470000/batchcamp-2.2.2.xpi";
+      sha256 = "bebedd5ce79e3d29103c81c8252f618b047a00ebcdccdc6bfebb5fdbd79cf752";
       meta = with lib;
       {
         homepage = "https://deejay.tools";
@@ -1550,10 +1550,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.48.1";
+      version = "1.49.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5448083/bramble-1.48.1.xpi";
-      sha256 = "73d39982dd749aff5edc72298e9c63712f453543e5e379ea27ed0b7e7d106427";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5466495/bramble-1.49.0.xpi";
+      sha256 = "e05601d2238dff128b7ce2badb62667cd4f0653ec61bbe80054008f0708b09e2";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -2576,10 +2576,10 @@
     };
     "control-panel-for-twitter" = buildMozillaXpiAddon {
       pname = "control-panel-for-twitter";
-      version = "4.99.9";
+      version = "4.99.10";
       addonId = "{5cce4ab5-3d47-41b9-af5e-8203eea05245}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5413028/control_panel_for_twitter-4.99.9.xpi";
-      sha256 = "ea8771a5cc7f7940cb1f8bbdbf4b7079de7895ffbd842c013dbd9932583df93d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5470978/control_panel_for_twitter-4.99.10.xpi";
+      sha256 = "bfeaaf67e22d35f08d66873f652066a93c24a3d48fa186a288bcc3208fcadce1";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-twitter";
@@ -10965,10 +10965,10 @@
     };
     "open-in-freedium" = buildMozillaXpiAddon {
       pname = "open-in-freedium";
-      version = "1.2.0";
+      version = "1.3.0";
       addonId = "freedium-browser-extension@wywywywy.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4714715/open_in_freedium-1.2.0.xpi";
-      sha256 = "8b527e3f4e092b4887ad91a8b39a06a4b1859e50cace1bb0883703614d602969";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5467926/open_in_freedium-1.3.0.xpi";
+      sha256 = "072bd471b99b9bb3f2ac145465946d5a2ed1ea03c4a14c312cce90e7addb7203";
       meta = with lib;
       {
         homepage = "https://github.com/wywywywy/freedium-browser-extension";
@@ -11563,10 +11563,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.15.0";
+      version = "7.16.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5441118/print_friendly_pdf-7.15.0.xpi";
-      sha256 = "cfb3ba25c9385b9d32c9247caba84c700a7a2e8d24bf5870527557267889b6e4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5470698/print_friendly_pdf-7.16.0.xpi";
+      sha256 = "53e21ea3f67db3b9be3928885fb01b8eb5f551f3022315222b1928564181f61b";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -16006,10 +16006,10 @@
     };
     "torrent-control" = buildMozillaXpiAddon {
       pname = "torrent-control";
-      version = "0.2.53";
+      version = "0.2.54";
       addonId = "{e6e36c9a-8323-446c-b720-a176017e38ff}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5321682/torrent_control-0.2.53.xpi";
-      sha256 = "8794b8d37c6e9964f58e5a104feb587ce447f19601d36b2f807fa2c5a096e8b6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5469077/torrent_control-0.2.54.xpi";
+      sha256 = "e757491a94bd4fd2f479b2b8d96f27c41e8780cd322f517d1bcd4acbb39d2356";
       meta = with lib;
       {
         homepage = "https://github.com/mika-si/torrent-control";
@@ -16140,10 +16140,10 @@
     };
     "tree-style-tab" = buildMozillaXpiAddon {
       pname = "tree-style-tab";
-      version = "4.5.2";
+      version = "4.5.3";
       addonId = "treestyletab@piro.sakura.ne.jp";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5443892/tree_style_tab-4.5.2.xpi";
-      sha256 = "7c3b474779d6a9ccf5abf1ecd987fe96a911efd652f8c5ad9a3d6a0ea4845969";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5469702/tree_style_tab-4.5.3.xpi";
+      sha256 = "4cda37c964d1df15f2483406efb03877992166737380001f8eaf9efaa9e5dbf8";
       meta = with lib;
       {
         homepage = "https://github.com/piroor/treestyletab";
@@ -17888,10 +17888,10 @@
     };
     "web-scrobbler" = buildMozillaXpiAddon {
       pname = "web-scrobbler";
-      version = "3.24.0";
+      version = "3.25.0";
       addonId = "{799c0914-748b-41df-a25c-22d008f9e83f}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5245180/web_scrobbler-3.24.0.xpi";
-      sha256 = "0444ce326eaacbaa163a8608bb4ff5877a9d36c5301b8e5bb55b13cb2bcd2492";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5470597/web_scrobbler-3.25.0.xpi";
+      sha256 = "a3a8896fe9380d283bdccd402811add871d28f25971091df16e2230d2af0f016";
       meta = with lib;
       {
         homepage = "https://webscrobbler.com";
@@ -18762,10 +18762,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.29";
+      version = "18.12.31";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5465532/youtube_subscription_groups-18.12.29.xpi";
-      sha256 = "1021e1c242f853278996616b39a8bdd4d2995e3fefb0ea22cf44f1e95ea14a59";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5467802/youtube_subscription_groups-18.12.31.xpi";
+      sha256 = "716631cc6bd3d689a218400b49ba29ab50b9ffe55801a01aa66e92df032cdded";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
@@ -18863,10 +18863,10 @@
     };
     "zeroomega" = buildMozillaXpiAddon {
       pname = "zeroomega";
-      version = "3.5.2";
+      version = "3.6.0";
       addonId = "suziwen1@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5017630/zeroomega-3.5.2.xpi";
-      sha256 = "a65098b76bcaeb532ba6aaf103c39b3de0a0d9a4f7d8855e3ba87fb4052e01ef";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5471406/zeroomega-3.6.0.xpi";
+      sha256 = "52bce73323ba6c47b51ca491c3853cac887ac06dd0f04abb36e8a5e2b197f240";
       meta = with lib;
       {
         description = "Manage and switch between multiple proxies quickly &amp; easily.";
