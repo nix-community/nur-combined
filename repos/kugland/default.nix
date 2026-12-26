@@ -3,6 +3,7 @@
   ...
 }:
 rec {
+  adobe-font-folio = pkgs.callPackage ./pkgs/adobe-font-folio { };
   alpine-recovery = pkgs.callPackage ./pkgs/alpine-recovery { };
   auditok = pkgs.callPackage ./pkgs/auditok { };
   bip39 = pkgs.callPackage ./pkgs/bip39 { };

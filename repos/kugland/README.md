@@ -7,6 +7,8 @@
 
 # Packages
 
+- [adobe-font-folio](./pkgs/adobe-font-folio/): Adobe Font Folio 11, a collection of OpenType fonts
+  (unfree; needs your own copy).
 - [alpine-recovery](./pkgs/alpine-recovery/): Alpine recovery system in a unified kernel image. See
   the [module](./modules/alpine-recovery/) of the same name.
 - [auditok](./pkgs/auditok/): An audio/acoustic activity detection and audio segmentation tool.
