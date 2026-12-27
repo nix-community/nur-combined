@@ -1,5 +1,5 @@
 diff --git a/package.json b/package.json
-index f3c6ac7..37075de 100644
+index 35ad691..dcdf070 100644
 --- a/package.json
 +++ b/package.json
 @@ -4,13 +4,6 @@
@@ -16,7 +16,7 @@ index f3c6ac7..37075de 100644
    "scripts": {
      "dev": "bun run sync-data && bun run --cwd web dev",
      "dev:docs": "bun run --cwd docs dev",
-@@ -41,13 +34,12 @@
+@@ -41,15 +34,14 @@
      "holdout:collect": "bun holdout/collect.ts",
      "holdout:evaluate": "bun holdout/evaluate.ts"
    },
@@ -27,12 +27,14 @@ index f3c6ac7..37075de 100644
 -    "wrangler": "^4.136.2"
 -  },
    "dependencies": {
--    "ml-matrix": "6.15.0"
+     "@fumari/image-size": "0.1.1",
+-    "ml-matrix": "6.15.0",
 +    "ink": "^7.1.1",
 +    "ml-matrix": "^6.15.0",
 +    "opentype.js": "^1.3.4",
 +    "proper-lockfile": "^4.1.2",
 +    "react": "^19.3.0",
-+    "terminal-link": "^5.0.0"
++    "terminal-link": "^5.0.0",
+     "tldts": "7.6.10"
    }
  }
