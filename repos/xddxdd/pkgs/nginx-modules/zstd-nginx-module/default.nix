@@ -8,15 +8,15 @@
 
 mkNginxPlugin (finalAttrs: {
   pname = "zstd-nginx-module";
-  version = "0-unstable-2026-11-17";
+  version = "0-unstable-2026-12-27";
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "HanadaLee";
     repo = "ngx_http_zstd_module";
-    rev = "33324b7e365b65a0b157973c07d48a12b69749de";
-    hash = "sha256-+KeGd8P86tRGmoG8EttYQXnyG7WOfiBXIAci1gWHAyI=";
+    rev = "0d628a42e9af717afc81d75f600ff5b4836a5cb6";
+    hash = "sha256-WkSBSGa52OFICGggZ9TwJ+EWnjIeSra+kxs8bwgiIiU=";
   };
 
   buildInputs = [ zstd ];

@@ -6,13 +6,13 @@
 }:
 llvmPackages.stdenv.mkDerivation (finalAttrs: {
   pname = "dtbloader";
-  version = "1.5.5";
+  version = "1.5.6";
   src = fetchFromGitHub {
     owner = "TravMurav";
     repo = "dtbloader";
     tag = finalAttrs.version;
     fetchSubmodules = true;
-    hash = "sha256-KxeFtzi9iWlnvAdHyM7NF/RX0n+dGyHM7ZrJkqer3F0=";
+    hash = "sha256-kueInunYSKDUI+oYHHMBg17ZJac7gndP3pQUJdfWlxI=";
   };
   __structuredAttrs = true;
   strictDeps = true;

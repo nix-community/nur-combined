@@ -9,17 +9,17 @@
 
 buildGo127Module (finalAttrs: {
   pname = "picoclaw";
-  version = "0.5.10";
+  version = "0.5.11";
   src = fetchFromGitHub {
     owner = "afjcjsbx";
     repo = "picoclaw";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zt2gthaC4tIBS5by0jQPCDF++d0hs/nV3f+9CDGd84c=";
+    hash = "sha256-1onMBm3pPOyP1p4XwLtId7fcjxSA4GmK/71370alY4o=";
   };
   __structuredAttrs = true;
   strictDeps = true;
 
-  vendorHash = "sha256-KXLbKfCZRJPPDvzKOQtVb/jJ80LUhivSucvf3vBk05w=";
+  vendorHash = "sha256-H0zRZ6mgN/rPHYLC/FjzoTTxpkClxzCDBVVQ5jPGMb0=";
 
   postPatch = ''
     find . \( -name go.mod -or -name "go.work" \) -type f -exec sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/g' {} \;
