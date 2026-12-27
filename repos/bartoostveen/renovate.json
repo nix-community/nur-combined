@@ -3,5 +3,8 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests"
+  ],
+  "labels": [
+    "Auto-review"
   ]
 }
