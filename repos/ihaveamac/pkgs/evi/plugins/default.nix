@@ -3,15 +3,15 @@
   callPackage,
   config,
   lib,
-  vimUtils,
-  vim,
+  eviUtils,
+  evi,
   llvmPackages,
   neovimUtils,
 }:
 
 let
 
-  inherit (vimUtils.override { inherit vim; })
+  inherit (eviUtils.override { inherit evi; })
     buildVimPlugin
     ;
 

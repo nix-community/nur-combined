@@ -12,22 +12,22 @@ let
     macvim:
     macvim
     // {
-      # configure expects the same args as vimUtils.vimrcFile.
+      # configure expects the same args as vimUtils.evircFile.
       # This is the same as the value given to neovim.override { configure = … }
-      # or the value of vim-full.customize { vimrcConfig = … }
+      # or the value of vim-full.customize { evircConfig = … }
       #
       # Note: Like neovim and vim-full, configuring macvim disables the
-      # sourcing of the user's vimrc. Use `customRC = "source $HOME/.vim/vimrc"`
+      # sourcing of the user's evirc. Use `customRC = "source $HOME/.vim/evirc"`
       # if you want to preserve that behavior.
       configure =
         let
           doConfig =
             config:
             let
-              vimrcConfig = config // {
-                # always source the bundled system vimrc
+              evircConfig = config // {
+                # always source the bundled system evirc
                 beforePlugins = ''
-                  source $VIM/vimrc
+                  source $VIM/evirc
                   ${config.beforePlugins or ""}
                 '';
               };
@@ -51,9 +51,9 @@ let
                 rm $out/Applications/MacVim.app/Contents/MacOS/MacVim
                 cp -a -t $out/Applications/MacVim.app/Contents/MacOS "$target"
 
-                # Wrap the Vim binary for our vimrc
+                # Wrap the Vim binary for our evirc
                 wrapProgram $out/Applications/MacVim.app/Contents/MacOS/Vim \
-                  --add-flags "-u ${vimUtils.vimrcFile vimrcConfig}"
+                  --add-flags "-u ${vimUtils.evircFile evircConfig}"
 
                 # Replace each symlink in bin/ with the original. Most of them point at other symlinks
                 # and we need those original symlinks to point into our new app bundle.
@@ -70,7 +70,7 @@ let
               meta = macvim.meta;
             };
         in
-        lib.makeOverridable (lib.setFunctionArgs doConfig (lib.functionArgs vimUtils.vimrcFile));
+        lib.makeOverridable (lib.setFunctionArgs doConfig (lib.functionArgs vimUtils.evircFile));
 
       override = f: makeCustomizable (macvim.override f);
       overrideAttrs = f: makeCustomizable (macvim.overrideAttrs f);

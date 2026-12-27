@@ -91,9 +91,10 @@ rec {
   notepad-plus-plus = callPackage ./pkgs/notepad-plus-plus/package.nix { };
   opentmux = callPackage ./pkgs/opentmux/package.nix { };
 
-  eviUtils = callPackage ./pkgs/evi/plugins/utils/vim-utils.nix { };
+  eviUtils = callPackage ./pkgs/evi/plugins/utils/vim-utils.nix { inherit evi eviPlugins; };
+  eviPlugins = pkgs.lib.recurseIntoAttrs (callPackage ./pkgs/evi/plugins { inherit evi eviUtils; });
   evi = eviUtils.makeCustomizable ( callPackage ./pkgs/evi {} );
-  evi-full = eviUtils.makeCustomizable ( callPackage ./pkgs/evi/full.nix {} );
+  evi-full = eviUtils.makeCustomizable ( callPackage ./pkgs/evi/full.nix { inherit eviPlugins; } );
 
   kwin-move-window = callPackage ./pkgs/kwin-move-window/package.nix { };
 

@@ -27,7 +27,7 @@
   libsodium,
   libice,
   wayland-scanner,
-  vimPlugins,
+  eviPlugins,
   makeWrapper,
   wrapGAppsHook3,
 
@@ -199,8 +199,8 @@ stdenv.mkDerivation {
   env.NIX_CFLAGS_COMPILE = lib.optionalString stdenv.hostPlatform.isDarwin "-fdeclspec";
 
   preConfigure = lib.optionalString ftNixSupport ''
-    cp ${vimPlugins.vim-nix.src}/ftplugin/nix.vim runtime/ftplugin/nix.vim
-    cp ${vimPlugins.vim-nix.src}/indent/nix.vim runtime/indent/nix.vim
+    cp ${eviPlugins.vim-nix.src}/ftplugin/nix.vim runtime/ftplugin/nix.vim
+    cp ${eviPlugins.vim-nix.src}/indent/nix.vim runtime/indent/nix.vim
   '';
 
   preInstall = ''
