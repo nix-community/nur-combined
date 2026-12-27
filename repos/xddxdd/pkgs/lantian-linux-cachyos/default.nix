@@ -18,9 +18,9 @@ let
 
   filteredKernels =
     if inCI then
-      lib.filterAttrs (n: _: n == "${prefix}lts-lto") kernels
+      lib.filterAttrs (n: _: n == "${prefix}latest-lto") kernels
     else
-      lib.filterAttrs (n: v: lib.hasPrefix "${prefix}lts" n) kernels;
+      lib.filterAttrs (n: v: lib.hasPrefix "${prefix}latest" n) kernels;
 in
 lib.mapAttrs' (
   n: v:
