@@ -1,0 +1,46 @@
+diff --git a/apps/bogdy/build.rs b/apps/bogdy/build.rs
+index f051a95..d17aab3 100644
+--- a/apps/bogdy/build.rs
++++ b/apps/bogdy/build.rs
+@@ -123,6 +123,20 @@ fn main() {
+             println!("cargo:rustc-link-arg-bins=/EXPORT:{name}");
+         }
+     }
++    // MinGW's ld takes exports from a .def file instead of /EXPORT:. The
++    // D3D12 loader needs D3D12SDKVersion and D3D12SDKPath to pick the Agility
++    // runtime in D3D12\; the named functions are the optional Bogdy Menu and
++    // settings exports.
++    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
++        let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo OUT_DIR"));
++        let def = out.join("bogdy-exports.def");
++        std::fs::write(
++            &def,
++            "EXPORTS\n D3D12SDKVersion DATA\n D3D12SDKPath DATA\n bogdy_engine_menu_open\n bogdy_menu_hold\n bogdy_setting_schema\n bogdy_setting_list\n bogdy_setting_get\n bogdy_setting_set\n",
++        )
++        .expect("write export definition");
++        println!("cargo:rustc-link-arg-bins={}", def.display());
++    }
+     replacements();
+     build_id();
+ }
+diff --git a/crates/bogdy-gpu/build.rs b/crates/bogdy-gpu/build.rs
+index 51e0554..5c5fd94 100644
+--- a/crates/bogdy-gpu/build.rs
++++ b/crates/bogdy-gpu/build.rs
+@@ -16,11 +16,15 @@ fn main() {
+         // V2.8: the Agility SDK 1.620.2 headers the package ships the runtime of (D3D12Core.dll),
+         // ahead of the Windows SDK's (616 here, under 618), so D3D12MA compiles in tight alignment
+         // (`D3D12MemAlloc.cpp`, `D3D12MA_TIGHT_ALIGNMENT_SUPPORTED`). MIT, `agility-1.620.2/LICENSE.txt`.
+-        .include("d3d12ma/agility-1.620.2")
++        // MinGW builds use the system D3D12 headers instead: the Agility
++        // headers do not carry MinGW's __uuidof specializations.
+         .include("d3d12ma")
+         .file("d3d12ma/D3D12MemAlloc.cpp")
+         .file("d3d12ma/shim.cpp")
+         .warnings(false);
++    if build.get_compiler().is_like_msvc() {
++        build.include("d3d12ma/agility-1.620.2");
++    }
+     // The shim catches what its counts throw (`d3d12ma/shim.cpp`); without
+     // `/EHsc` MSVC catches it but runs no destructor on the way, so a lock
+     // taken by a guard stays taken. GCC and Clang unwind by default.

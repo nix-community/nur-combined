@@ -1,0 +1,53 @@
+diff --git a/engine/crates/coroq-gpu/native/amd/ffx_antilag2_dx12.h b/engine/crates/coroq-gpu/native/amd/ffx_antilag2_dx12.h
+index 91794ef..e7afc43 100644
+--- a/engine/crates/coroq-gpu/native/amd/ffx_antilag2_dx12.h
++++ b/engine/crates/coroq-gpu/native/amd/ffx_antilag2_dx12.h
+@@ -43,6 +43,10 @@ namespace AntiLag2DX12 {
+         virtual HRESULT UpdateAntiLagState(VOID* pData) = 0;
+     };
+
++    // MinGW has no compiler-generated __uuidof specialization for this interface.
++    static const GUID IID_IAmdExtAntiLagApi = { 0x44085fbe, 0xe839, 0x40c5, { 0xbf, 0x38, 0x0e, 0xbc, 0x5a, 0xb4, 0xd0, 0xa6 } };
++
++
+     struct Context
+     {
+         IAmdExtAntiLagApi*  m_pAntiLagAPI = nullptr;
+@@ -92,10 +96,10 @@ namespace AntiLag2DX12 {
+             if ( hModule )
+             {
+                 typedef HRESULT(__cdecl* PFNAmdExtD3DCreateInterface)( IUnknown* pOuter, REFIID riid, void** ppvObject );
+-                PFNAmdExtD3DCreateInterface AmdExtD3DCreateInterface = static_cast<PFNAmdExtD3DCreateInterface>( (VOID*)GetProcAddress(hModule, "AmdExtD3DCreateInterface") );
++                PFNAmdExtD3DCreateInterface AmdExtD3DCreateInterface = reinterpret_cast<PFNAmdExtD3DCreateInterface>( GetProcAddress(hModule, "AmdExtD3DCreateInterface") );
+                 if ( AmdExtD3DCreateInterface )
+                 {
+-                    hr = AmdExtD3DCreateInterface( device, __uuidof(IAmdExtAntiLagApi), (void**)&context->m_pAntiLagAPI );
++                    hr = AmdExtD3DCreateInterface( device, IID_IAmdExtAntiLagApi, (void**)&context->m_pAntiLagAPI );
+                     if ( hr == S_OK && context->m_pAntiLagAPI )
+                     {
+                         APIData_v1 data = {};
+diff --git a/engine/crates/coroq-gpu/native/guard.c b/engine/crates/coroq-gpu/native/guard.c
+index 77d7b0b..11a673d 100644
+--- a/engine/crates/coroq-gpu/native/guard.c
++++ b/engine/crates/coroq-gpu/native/guard.c
+@@ -111,12 +111,21 @@ HRESULT coroq_guarded_create(void *create, void *self, const void *desc, const G
+         compiler = NULL;
+     }
+     *out = NULL;
++#if defined(_MSC_VER)
+     __try {
+         result = ((coroq_create)create)(self, desc, riid, out);
+     } __except (coroq_guard_filter(GetExceptionInformation(), fault, strict, compiler)) {
+         *out = NULL;
+         result = E_FAIL;
+     }
++#else
++    /* MinGW has no SEH __try/__except; make the call without the fault guard. */
++    (void)fault;
++    (void)strict;
++    (void)compiler;
++    (void)coroq_guard_filter;
++    result = ((coroq_create)create)(self, desc, riid, out);
++#endif
+     return result;
+ }
