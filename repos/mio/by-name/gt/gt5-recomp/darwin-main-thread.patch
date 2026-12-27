@@ -1,10 +1,18 @@
 --- a/runtime/ppu/tests/boot_main.cpp
 +++ b/runtime/ppu/tests/boot_main.cpp
-@@ -1607,7 +1607,54 @@
-     return EXCEPTION_CONTINUE_SEARCH;
- }
+@@ -71,7 +71,7 @@ extern "C" void cellPad_rumble_stop_all(void);
+ /* A build made with -fprofile-generate (GT5/scripts/pgo_linux.sh, the first half of a profile-guided build) writes
+  * its counts in an atexit handler, which the _exit on the way out below skips: write them first. A weak reference,
+  * so every other build links without the profile runtime and this does nothing. (AlexWooz, PR #44.) */
+-#if defined(__clang__)
++#if defined(__clang__) && !defined(__APPLE__)
+ extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
+ static void pgo_counts_flush(void) { if (__llvm_profile_write_file) __llvm_profile_write_file(); }
+ #else
+@@ -1761,6 +1761,53 @@ extern "C" void ppu_dump_guest_stack(ppu_context* ctx, const char* tag);
  #endif
-+
+ #include "text_guard.inc"
+ 
 +#if defined(__APPLE__)
 +/* AppKit only runs on the process's main thread. The Metal backend creates
 + * its window and pumps its events with dispatch_sync onto the main queue
@@ -18,7 +26,7 @@
 +#include <CoreFoundation/CoreFoundation.h>
 +#include <pthread.h>
 +struct guest_run { uint32_t entry, stack_top; int rc; volatile int done; };
- 
++
 +static void* guest_thread(void* arg)
 +{
 +    guest_run* g = (guest_run*)arg;
@@ -55,12 +63,31 @@
  int main(int argc, char** argv)
  {
      /* [prep] gt5.exe --prepare-shaders [--force] [--threads=N]: the installer's / update's / launcher's
-@@ -1893,7 +1940,7 @@
- #ifdef _WIN32
+@@ -2109,7 +2156,7 @@ int main(int argc, char** argv)
      fprintf(stderr, "[boot] MAIN guest thread tid=%lu\n", (unsigned long)GetCurrentThreadId());
  #endif
+     rsx_slow_frame_main_thread();   /* [hitch] */
 -    int rc = ppu_run(entry, stack_top);
 +    int rc = run_guest(entry, stack_top);
      printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
      /* A guest that called sys_process_exit never reaches this line: that path
       * ends in the host exit(). Getting here means the entry function returned
+--- a/libs/video/rsx_slow_frame.c
++++ b/libs/video/rsx_slow_frame.c
+@@ -239,10 +239,16 @@ void rsx_slow_frame_main_thread(void)
+     HANDLE h = NULL;                         /* the one before stays open: the drawing thread may be asking about it */
+     if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &h, THREAD_QUERY_LIMITED_INFORMATION, FALSE, 0))
+         s_main = h;
++#else
++#if defined(__APPLE__)
++    /* macOS has no pthread_getcpuclockid, so [hitch] reports no main-thread
++     * CPU time (mainthr stays 0). */
++    (void)s_main_clock;
+ #else
+     clockid_t c;
+     if (!pthread_getcpuclockid(pthread_self(), &c)) { s_main_clock = c; __atomic_store_n(&s_main, 1, __ATOMIC_RELEASE); }
+ #endif
++#endif
+ }
+ 
+ void rsx_slow_frame_idle(unsigned us, unsigned ea, unsigned word, int list_end)

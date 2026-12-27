@@ -1,6 +1,6 @@
 --- a/libs/input/cellPad.c
 +++ b/libs/input/cellPad.c
-@@ -2872,10 +2872,103 @@
+@@ -3261,9 +3261,102 @@ static const unsigned char* kbs_test_keys(void)
      return held;
  }
  
@@ -91,7 +91,7 @@
      if (test) return k < KBS_IDS && test[k];
 +#if defined(__APPLE__)
 +    (void)keys; (void)nkeys; (void)mouse;
-     switch (k) {
++    switch (k) {
 +    case KBS_SHIFT:  return kbs_mac_down_key(0x38) || kbs_mac_down_key(0x3C);
 +    case KBS_CTRL:   return kbs_mac_down_key(0x3B) || kbs_mac_down_key(0x3E);
 +    case KBS_ALT:    return kbs_mac_down_key(0x3A) || kbs_mac_down_key(0x3D);
@@ -100,11 +100,10 @@
 +    default:         return kbs_mac_down_key(kbs_mac_keycode(k));
 +    }
 +#else
-+    switch (k) {
+     switch (k) {
      case KBS_SHIFT:  return keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT];
      case KBS_CTRL:   return keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL];
-     case KBS_ALT:    return keys[SDL_SCANCODE_LALT] || keys[SDL_SCANCODE_RALT];
-@@ -2883,6 +2976,7 @@
+@@ -3272,6 +3365,7 @@ static int kbs_down(int k, const unsigned char* test, const Uint8* keys, int nke
      case KBS_MOUSE5: return (mouse & SDL_BUTTON_X2MASK) != 0;
      default:         return k < nkeys && keys[k];
      }
@@ -112,8 +111,8 @@
  }
  
  static void pad_poll_keyboard_sdl(PadHostState* hs)
-@@ -2891,16 +2985,27 @@
-     if (off < 0) { off = getenv("PAD_NO_KEYBOARD") ? 1 : 0; if (!off) kbs_init(); }
+@@ -3288,10 +3382,23 @@ static void pad_poll_keyboard_sdl(PadHostState* hs)
+       } }
      if (off) return;
      const unsigned char* test = kbs_test_keys();
 +#if defined(__APPLE__)
@@ -125,24 +124,28 @@
      pad_host_release(hs);   /* nothing held over from a pad that just went away, or a lost focus */
      hs->connected = 1;
 +#if defined(__APPLE__)
-+    if (g_pad_intercept) return;
++    if (g_pad_intercept || gt5_menu_input_captured()) {   /* the menu's keys aren't a pad's too */
++        InterlockedExchange(&s_kbs_wheel, 0);
++        return;
++    }
 +    int nkeys = 0;
 +    const Uint8* keys = NULL;
 +    const Uint32 mouse = 0;
 +#else
-     if (g_pad_intercept || (!test && !SDL_GetKeyboardFocus())) return;
- 
-     int nkeys = 0;
+     if (g_pad_intercept || gt5_menu_input_captured() || (!test && !SDL_GetKeyboardFocus())) {   /* the menu's keys aren't a pad's too */
+         InterlockedExchange(&s_kbs_wheel, 0);
+         return;
+@@ -3301,6 +3408,7 @@ static void pad_poll_keyboard_sdl(PadHostState* hs)
      const Uint8* keys = test ? NULL : SDL_GetKeyboardState(&nkeys);
      if (!test && (!keys || nkeys <= SDL_SCANCODE_RALT)) return;
      const Uint32 mouse = test ? 0 : SDL_GetMouseState(NULL, NULL);
 +#endif
      u16 btns = 0;
      unsigned dirs = 0;      /* stick directions, 1 << (b - KBS_LS_UP) */
-     for (int b = 0; b < KBS_COUNT; b++)
+     unsigned wheel = 0;     /* [rtakeys] 1 << WHEEL_BTN_* */
 --- a/libs/video/rsx_metal_backend.m
 +++ b/libs/video/rsx_metal_backend.m
-@@ -4682,6 +4682,11 @@
+@@ -5040,6 +5040,11 @@ static int pump_messages_impl(void)
                  }
                  continue;
              }

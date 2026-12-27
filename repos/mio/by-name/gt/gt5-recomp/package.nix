@@ -75,6 +75,7 @@ stdenv.mkDerivation {
   patches = [
     ./macos-support.patch
     ./aarch64-darwin.patch
+    ./macos-gt5-sources.patch
   ];
   patchFlags = [
     "-p1"
@@ -129,6 +130,7 @@ stdenv.mkDerivation {
       patch --directory=ps3recomp --strip=1 < ${./darwin-stack-guard.patch}
       patch --directory=ps3recomp --strip=1 < ${./darwin-main-thread.patch}
       patch --directory=ps3recomp --strip=1 < ${./macos-keyboard.patch}
+      patch --directory=ps3recomp --strip=1 < ${./darwin-settings.patch}
     ''}
 
     # macOS's /usr/lib/libcrypto.dylib aborts on load ("loading libcrypto in

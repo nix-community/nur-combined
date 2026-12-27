@@ -1,0 +1,34 @@
+--- a/runtime/settings/gt5_settings.c
++++ b/runtime/settings/gt5_settings.c
+@@ -15,6 +15,9 @@
+ #else
+ #  include <sys/stat.h>
+ #  include <unistd.h>
++#  ifdef __APPLE__
++#    include <mach-o/dyld.h>
++#  endif
+ #endif
+ #include <ctype.h>
+ #include <stdio.h>
+@@ -472,7 +475,11 @@ static stamp_t file_stamp(const char* path)
+ #else
+     struct stat st;
+     if (stat(path, &st) == 0) {
++#if defined(__APPLE__)
++        s.time = (unsigned long long)st.st_mtimespec.tv_sec * 1000000000ull + (unsigned long long)st.st_mtimespec.tv_nsec;
++#else
+         s.time = (unsigned long long)st.st_mtim.tv_sec * 1000000000ull + (unsigned long long)st.st_mtim.tv_nsec;
++#endif
+         s.size = (unsigned long long)st.st_size;
+     }
+ #endif
+@@ -511,6 +518,9 @@ static void find_path(const char* given)
+       const DWORD n = GetModuleFileNameW(NULL, w, 900);
+       if (n && n < 900) WideCharToMultiByte(CP_UTF8, 0, w, -1, exe, (int)sizeof exe, NULL, NULL); }
+     const char sep = '\\';
++#elif defined(__APPLE__)
++    { uint32_t n = (uint32_t)sizeof exe; if (_NSGetExecutablePath(exe, &n) != 0) exe[0] = 0; }
++    const char sep = '/';
+ #else
+     { const ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1); exe[n > 0 ? n : 0] = 0; }
+     const char sep = '/';

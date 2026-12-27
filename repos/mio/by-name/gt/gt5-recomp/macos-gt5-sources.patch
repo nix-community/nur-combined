@@ -1,0 +1,124 @@
+--- a/GT5/linux/CMakeLists.txt
++++ b/GT5/linux/CMakeLists.txt
+@@ -267,8 +267,6 @@ add_executable(gt5
+     "${GT5_DIR}/src/gt5_glyph_art.c"
+     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
+     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
+-    # the program's code on 2 MB pages (GT5_HUGE_CODE)
+-    "${CMAKE_CURRENT_SOURCE_DIR}/huge_code.c"
+     ${PS3RECOMP_SCAFFOLD}
+     ${HLE_NID_TABLE}
+     ${RECOMP_SOURCES}
+@@ -276,6 +274,8 @@ add_executable(gt5
+ )
+ if(NOT APPLE)
+     target_sources(gt5 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c")
++    # the program's code on 2 MB pages (GT5_HUGE_CODE)
++    target_sources(gt5 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/huge_code.c")
+ endif()
+ file(GLOB GT5_MOD_SOURCES CONFIGURE_DEPENDS "${GT5_DIR}/src/gen/mods.cpp")
+ if(GT5_MOD_SOURCES AND NOT GT5_CHECK_ONLY)
+@@ -336,7 +336,7 @@ endif()
+ # (gt5_menu_stub.c, gt5_menu_vk_stub.c) answer that there is no menu. Photo Mode's photos, the camera path
+ # and the video recorder are Direct3D 12's and stay out.
+ set(GT5_IMGUI_DIR "${GT5_DIR}/third_party/imgui")
+-if(GT5_LINUX_DETAIL AND EXISTS "${GT5_IMGUI_DIR}/imgui.cpp" AND EXISTS "${GT5_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
++if(GT5_LINUX_DETAIL AND NOT APPLE AND EXISTS "${GT5_IMGUI_DIR}/imgui.cpp" AND EXISTS "${GT5_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+     set(GT5_MENU_SOURCES
+         "${GT5_DIR}/src/menu/gt5_menu.cpp"
+         "${GT5_DIR}/src/menu/gt5_menu_ui.cpp"
+@@ -365,7 +365,7 @@ endif()
+ 
+ # SMAA (LD_AA=smaa), the game's own anti-aliasing: src/aa/gt5_smaa_vk.cpp with the lookup textures of third_party/smaa.
+ # Without them the runtime's stand-in (libs/video/rsx_smaa_vk_none.c) answers that there is none.
+-if(EXISTS "${GT5_DIR}/third_party/smaa/AreaTex.h" AND EXISTS "${GT5_DIR}/third_party/smaa/SearchTex.h")
++if(NOT APPLE AND EXISTS "${GT5_DIR}/third_party/smaa/AreaTex.h" AND EXISTS "${GT5_DIR}/third_party/smaa/SearchTex.h")
+     target_sources(gt5 PRIVATE "${GT5_DIR}/src/aa/gt5_smaa_vk.cpp")
+     set_property(SOURCE "${GT5_DIR}/src/aa/gt5_smaa_vk.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${GT5_DIR}/third_party/smaa")
+     message(STATUS "Anti-aliasing:   SMAA built in")
+--- a/GT5/src/gt5_carworkers.cpp
++++ b/GT5/src/gt5_carworkers.cpp
+@@ -22,6 +22,8 @@
+ #include <stdlib.h>
+ #ifdef _WIN32
+ #  include <windows.h>
++#elif defined(__APPLE__)
++#  include <unistd.h>
+ #else
+ #  include <sched.h>
+ #endif
+@@ -56,6 +58,8 @@ int logical_processors()
+     DWORD_PTR own = 0, all = 0;
+     if (GetProcessAffinityMask(GetCurrentProcess(), &own, &all) && own) { int n = 0; for (; own; own &= own - 1) n++; return n; }
+     return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
++#elif defined(__APPLE__)
++    return (int)sysconf(_SC_NPROCESSORS_ONLN);
+ #else
+     cpu_set_t s;
+     CPU_ZERO(&s);
+--- a/GT5/src/gt5_modelfirst.cpp
++++ b/GT5/src/gt5_modelfirst.cpp
+@@ -20,6 +20,8 @@
+ #include <stdlib.h>
+ #ifdef _WIN32
+ #  include <windows.h>
++#elif defined(__APPLE__)
++#  include <unistd.h>
+ #else
+ #  include <sched.h>
+ #endif
+@@ -35,6 +37,8 @@ int logical_processors()
+     DWORD_PTR own = 0, all = 0;
+     if (GetProcessAffinityMask(GetCurrentProcess(), &own, &all) && own) { int n = 0; for (; own; own &= own - 1) n++; return n; }
+     return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
++#elif defined(__APPLE__)
++    return (int)sysconf(_SC_NPROCESSORS_ONLN);
+ #else
+     cpu_set_t s;
+     CPU_ZERO(&s);
+--- a/GT5/src/gt5_governor.cpp
++++ b/GT5/src/gt5_governor.cpp
+@@ -58,6 +58,9 @@
+ #include <pthread.h>
+ #include <sched.h>
+ #include <time.h>
++#if defined(__APPLE__)
++#include <unistd.h>
++#endif
+ #endif
+ 
+ #include "gt5_telemetry.h"   // gt5_telemetry_found, gt5_car_state_fresh, gt5_car_state_read
+@@ -325,6 +328,8 @@ int processors()
+         return n;
+     }
+     return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
++#elif defined(__APPLE__)
++    return (int)sysconf(_SC_NPROCESSORS_ONLN);
+ #else
+     cpu_set_t s;
+     CPU_ZERO(&s);
+--- a/GT5/src/gt5_onegame.c
++++ b/GT5/src/gt5_onegame.c
+@@ -268,6 +268,12 @@ static int one_run(void)
+     if (r || alone) { fflush(stderr); ExitProcess((UINT)r); }
+     return 0;
+ }
++#elif defined(__APPLE__)
++static int one_run(int argc, char** argv)
++{
++    (void)argc; (void)argv;
++    return 0;   /* the one-game lock is Linux/Windows only */
++}
+ #else
+ static unsigned long long one_started(long pid)      /* when a process was made, in ticks since the start of the PC; 0: not known */
+ {
+--- a/GT5/src/gt5_threadstats.cpp
++++ b/GT5/src/gt5_threadstats.cpp
+@@ -578,3 +578,7 @@ const int s_registered = (ps3_on_loaded(gt5_threadstats_start), 0);
+ 
+ }  // namespace
+ #endif
++
++#if defined(__APPLE__)
++extern "C" void (*g_gt5_busiest)(double) = nullptr;   // gt5_extradetail.cpp: no thread stats on macOS
++#endif
