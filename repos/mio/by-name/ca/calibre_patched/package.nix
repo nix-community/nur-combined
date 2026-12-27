@@ -8,7 +8,11 @@
   hunspell,
   libuchardet,
   makeDesktopItem,
+  microsoft-gsl,
+  onnxruntime,
+  piper-tts,
   podofo,
+  jxrlib,
   python314Packages,
 }:
 
@@ -32,8 +36,50 @@ let
       broken = false;
     };
   });
+
+  # Clang 22 promotes these diagnostics to errors. Downgrade only the new
+  # warnings so the upstream tests still run.
+  jxrlibFixed = jxrlib.overrideAttrs (old: {
+    env = (old.env or { }) // {
+      NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
+    };
+  });
+
+  microsoft-gslFixed = microsoft-gsl.overrideAttrs (old: {
+    env = (old.env or { }) // {
+      NIX_CFLAGS_COMPILE =
+        (old.env.NIX_CFLAGS_COMPILE or "")
+        + " -Wno-error=lifetime-safety-intra-tu-suggestions -Wno-error=lifetime-safety-intra-tu-constructor-suggestions";
+    };
+  });
+
+  onnxruntimeFixed = onnxruntime.override {
+    microsoft-gsl = microsoft-gslFixed;
+  };
+
+  piperTtsFixed = piper-tts.override {
+    # Calibre only uses Piper for speech synthesis, not voice training.
+    withTrain = false;
+    python3Packages = python314Packages.overrideScope (
+      _final: prev: {
+        onnxruntime = prev.onnxruntime.override {
+          onnxruntime = onnxruntimeFixed;
+        };
+      }
+    );
+  };
+
+  calibreFixed =
+    if isDarwin then
+      calibre.override {
+        jxrlib = jxrlibFixed;
+        onnxruntime = onnxruntimeFixed;
+        piper-tts = piperTtsFixed;
+      }
+    else
+      calibre;
 in
-calibre.overrideAttrs (
+calibreFixed.overrideAttrs (
   old:
   {
     pname = "calibre_patched";
