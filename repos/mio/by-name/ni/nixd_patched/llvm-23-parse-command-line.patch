@@ -1,0 +1,26 @@
+LLVM 23 inserted a `vfs::FileSystem *VFS` parameter before the
+`const char *EnvVar` parameter of llvm::cl::ParseCommandLineOptions.
+Pass nullptr for VFS so the flag env-var name still binds.
+
+--- a/tools/nixd.cpp
++++ b/tools/nixd.cpp
+@@ -58,7 +58,7 @@
+   });
+ 
+   HideUnrelatedOptions(NixdCatogories);
+-  ParseCommandLineOptions(argc, argv, "nixd language server", nullptr,
++  ParseCommandLineOptions(argc, argv, "nixd language server", nullptr, nullptr,
+                           "NIXD_FLAGS");
+ 
+   if (LitTest) {
+--- a/tools/nixd-attrset-eval.cpp
++++ b/tools/nixd-attrset-eval.cpp
+@@ -59,7 +59,7 @@
+   });
+ 
+   HideUnrelatedOptions(Catogories);
+-  ParseCommandLineOptions(Argc, Argv, "nixd nixpkgs evaluator", nullptr,
++  ParseCommandLineOptions(Argc, Argv, "nixd nixpkgs evaluator", nullptr, nullptr,
+                           "NIXD_NIXPKGS_EVAL_FLAGS");
+ 
+   if (LitTest) {
