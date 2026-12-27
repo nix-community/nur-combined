@@ -1,0 +1,327 @@
+v4l2: encode for a client that restarts its stream
+
+A client could ask for an intra picture, but got a P picture. Make it an IDR
+picture, and repeat the parameter sets before it, which the VPU writes at the
+start of the stream alone.
+
+Let vaSyncBuffer keep to its timeout, and fail if the picture does not come. It
+waited for up to 15 s, and then reported success.
+
+List the HEVC tools and block sizes that the VPU uses, which some clients need
+before they encode. Refuse a surface over the client's own memory: the driver
+made one with other memory, which the client's picture never reached.
+
+Turn off temporal motion vectors. With them, a picture decodes right only as far
+from its reference as it was coded, and a client that merges the streams of
+several encoders moves it. Test streams came out no larger without them.
+
+---
+diff --git a/ddi/cix_va_ddi.cpp b/ddi/cix_va_ddi.cpp
+index 764d1a5..722a165 100644
+--- a/ddi/cix_va_ddi.cpp
++++ b/ddi/cix_va_ddi.cpp
+@@ -300,7 +300,7 @@ VAStatus CixVaInterface::SyncBuffer(
+ 
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
+     const std::lock_guard<std::mutex> lock(device->GetMutex());
+-    return device->SyncBuffer(buf_id);
++    return device->SyncBuffer(buf_id, timeout_ns);
+ }
+ #endif
+ 
+diff --git a/devices/device_common.cpp b/devices/device_common.cpp
+index 0539998..7fa0235 100644
+--- a/devices/device_common.cpp
++++ b/devices/device_common.cpp
+@@ -94,8 +94,8 @@ int32_t MediaDevice::QuerySurfaceLengthsAndStrides(
+     return v4l2_->QuerySurfaceLengthsAndStrides(width, height, format, lengths, pitches);
+ }
+ 
+-VAStatus MediaDevice::SyncBuffer(VABufferID id) {
+-    return v4l2_->SyncBuffer(id);
++VAStatus MediaDevice::SyncBuffer(VABufferID id, uint64_t timeout_ns) {
++    return v4l2_->SyncBuffer(id, timeout_ns);
+ }
+ 
+ VAStatus MediaDevice::MapCodedBuffer(VABufferID buf_id, void **pbuf) {
+@@ -371,14 +371,12 @@ VAStatus MediaDevice::CreateSurfaces2(
+     int32_t format_fourcc = format == VA_RT_FORMAT_YUV420_10 ?
+                             VA_FOURCC_P010 : VA_FOURCC_NV12;
+ 
+-    // Get format fourcc from attrib_list
+-    if (attrib_list != nullptr && num_attribs > 0) {
+-        for (int i = 0; i < num_attribs; i++) {
+-            if (attrib_list[i].type == VASurfaceAttribPixelFormat) {
+-                format_fourcc = attrib_list[i].value.value.i;
+-                break;
+-            }
+-        }
++    for (int i = 0; attrib_list != nullptr && i < num_attribs; i++) {
++        if (attrib_list[i].type == VASurfaceAttribPixelFormat)
++            format_fourcc = attrib_list[i].value.value.i;
++        else if (attrib_list[i].type == VASurfaceAttribExternalBufferDescriptor &&
++                 attrib_list[i].value.value.p != nullptr)
++            return VA_STATUS_ERROR_UNSUPPORTED_MEMORY_TYPE;
+     }
+ 
+     SurfacePool *pool = GetSurfacePool(width, height, format_fourcc);
+diff --git a/devices/device_common.h b/devices/device_common.h
+index 882cb53..02f5f40 100644
+--- a/devices/device_common.h
++++ b/devices/device_common.h
+@@ -117,7 +117,7 @@ public:
+         uint32_t width, uint32_t height, uint32_t format,
+         uint32_t lengths[CIX_VAAPI_MAX_PLANES],
+         uint32_t pitches[CIX_VAAPI_MAX_PLANES]);
+-    VAStatus SyncBuffer(VABufferID id);
++    VAStatus SyncBuffer(VABufferID id, uint64_t timeout_ns);
+     VAStatus MapCodedBuffer(VABufferID buf_id, void **pbuf);
+ 
+     VAStatus QueryConfigProfiles(
+diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
+index 781288a..52b9b8e 100644
+--- a/devices/v4l2/v4l2_stateful.h
++++ b/devices/v4l2/v4l2_stateful.h
+@@ -61,6 +61,8 @@ public:
+     void SetUserData(uint32_t userdata) { buf.timestamp.tv_sec = userdata; buf.timestamp.tv_usec = 0; }
+     uint32_t GetUserData() { return (uint32_t)buf.timestamp.tv_sec; }
+     void SetField(enum v4l2_field field) { buf.field = field; }
++    // Of a frame to encode: whether it starts the stream again, as an IDR picture
++    void SetKeyFrame(bool key) { buf.flags = key ? V4L2_BUF_FLAG_KEYFRAME : 0; }
+     void ClearData();
+     int32_t GetId() { return buf.index; }
+     uint32_t GetPlaneSize(int32_t plane) { return planes[plane].length; };
+@@ -72,10 +74,12 @@ public:
+     void Unmap();
+     // What the client reads of a coded buffer, for as long as it has it mapped
+     VACodedBufferSegment &GetCodedSegment() { return coded_segment; }
++    VACodedBufferSegment &GetHeaderSegment() { return header_segment; }
+ 
+ private:
+     int32_t fd_;
+     VACodedBufferSegment coded_segment{};
++    VACodedBufferSegment header_segment{};
+     struct v4l2_buffer buf;
+     struct v4l2_plane planes[VIDEO_MAX_PLANES];
+     bool in_use;
+@@ -168,7 +172,7 @@ public:
+     virtual int32_t InitializeBuffers(VABufferID render_target) = 0;
+     virtual int32_t ProcessBuffers(VABufferID *buffers, int num_buffers) = 0;
+     virtual int32_t SyncSurface(VASurfaceID render_target, uint64_t timeout_ns = VA_TIMEOUT_INFINITE);
+-    virtual int32_t SyncBuffer(VABufferID id) { return 0; };
++    virtual int32_t SyncBuffer(VABufferID id, uint64_t timeout_ns = VA_TIMEOUT_INFINITE) { return 0; };
+     virtual VASurfaceID GetOutputSurface(const struct timeval &timestamp) { return timestamp.tv_sec; }
+     virtual uint32_t FindV4l2BufferIdBySurfaceId(VASurfaceID surface) = 0;
+     virtual Surface *GetSurfaceFromV4l2BufferId(uint32_t id) = 0;
+@@ -178,6 +182,7 @@ public:
+     virtual void ForgetPending() { lost = true; }
+     virtual bool IsEncoder() { return false; }
+     virtual VABufferID GetCodedBufferID() { return VA_INVALID_ID; }
++    virtual VACodedBufferSegment *AddHeaders(V4l2Buffer *vbuf) { return &vbuf->GetCodedSegment(); }
+     virtual int32_t SetRateControlMode(uint32_t mode);
+     virtual int32_t SetProfile(VAProfile profile) { return 0; }
+     Port &GetOutPort() { return out_port; }
+diff --git a/devices/v4l2/v4l2_stateful_device.cpp b/devices/v4l2/v4l2_stateful_device.cpp
+index 6b21516..1e17460 100644
+--- a/devices/v4l2/v4l2_stateful_device.cpp
++++ b/devices/v4l2/v4l2_stateful_device.cpp
+@@ -233,12 +233,25 @@ VAStatus MediaDeviceV4l2Stateful::GetConfigAttributes(
+         } else if (attrib_list[i].type == VAConfigAttribEncMaxRefFrames) {
+             // attrib_list[i].value = (1 << 16) | 1; // 1 reference frame, 1 reference frame for B frames
+             attrib_list[i].value = 1; // 1 reference frame, doesn't support B frame for now
+-        } else if (attrib_list[i].type == VAConfigAttribEncHEVCFeatures) {
+-            // VAConfigAttribValEncHEVCFeatures features;
+-            // features.sao = 3;
+-            // features.deblocking_filter_disable = 3;
+-            // attrib_list[i].value = features.value;
+-        // } else if (attrib_list[i].type == VAConfigAttribEncHEVCBlockSizes) {
++        } else if (attrib_list[i].type == VAConfigAttribEncHEVCFeatures &&
++                   entrypoint == VAEntrypointEncSliceLP && profile == VAProfileHEVCMain) {
++            // The VPU writes the parameter sets itself. These are the tools it turns on.
++            VAConfigAttribValEncHEVCFeatures features = {};
++            features.bits.sao = VA_FEATURE_SUPPORTED;
++            features.bits.strong_intra_smoothing = VA_FEATURE_SUPPORTED;
++            features.bits.cu_qp_delta = VA_FEATURE_SUPPORTED;
++            attrib_list[i].value = features.value;
++        } else if (attrib_list[i].type == VAConfigAttribEncHEVCBlockSizes &&
++                   entrypoint == VAEntrypointEncSliceLP && profile == VAProfileHEVCMain) {
++            VAConfigAttribValEncHEVCBlockSizes sizes = {};
++            sizes.bits.log2_max_coding_tree_block_size_minus3 = 3;
++            sizes.bits.log2_min_coding_tree_block_size_minus3 = 3;
++            sizes.bits.log2_min_luma_coding_block_size_minus3 = 0;
++            sizes.bits.log2_max_luma_transform_block_size_minus2 = 3;
++            sizes.bits.log2_min_luma_transform_block_size_minus2 = 0;
++            sizes.bits.max_max_transform_hierarchy_depth_inter = 1;
++            sizes.bits.min_max_transform_hierarchy_depth_inter = 1;
++            attrib_list[i].value = sizes.value;
+         } else {
+             attrib_list[i].value = VA_ATTRIB_NOT_SUPPORTED;
+         }
+@@ -867,7 +880,7 @@ int32_t MediaDeviceV4l2Stateful::QuerySurfaceLengthsAndStrides(
+     return 0;
+ }
+ 
+-VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id) {
++VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id, uint64_t timeout_ns) {
+     // Sync the buffer with the device
+     auto buf = GetBufferPool()->GetBufferInfo(id);
+     CIX_VAAPI_CHECK_RETURN_CODE(buf != nullptr,
+@@ -876,10 +889,12 @@ VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id) {
+ 
+     auto it = codecs.find(buf->ctx);
+     auto codec = (it != codecs.end()) ? it->second : nullptr;
+-    if (codec)
+-        codec->SyncBuffer(id);
++    const int32_t ret = codec ? codec->SyncBuffer(id, timeout_ns) : 0;
++    CIX_VAAPI_CHECK_RETURN_CODE(ret >= 0,
++        VA_STATUS_ERROR_OPERATION_FAILED,
++        "Failed to sync buffer %d\n", id);
+ 
+-    return VA_STATUS_SUCCESS;
++    return ret > 0 ? VA_STATUS_ERROR_TIMEDOUT : VA_STATUS_SUCCESS;
+ }
+ 
+ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
+@@ -908,7 +923,7 @@ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
+     coded_buffer_segment.size = vbuf->GetBytesUsed(0) - vbuf->GetDataOffset(0);
+     coded_buffer_segment.bit_offset = 0;
+     coded_buffer_segment.next = nullptr;
+-    *pbuf = &coded_buffer_segment;
++    *pbuf = codec->AddHeaders(vbuf);
+     CIX_VAAPI_INFO("Mapped coded buffer %d: buf = %p, size = %d, bit offset = %d\n", buf_id,
+         coded_buffer_segment.buf, coded_buffer_segment.size, coded_buffer_segment.bit_offset);
+ 
+diff --git a/devices/v4l2/v4l2_stateful_device.h b/devices/v4l2/v4l2_stateful_device.h
+index e672584..884c73a 100644
+--- a/devices/v4l2/v4l2_stateful_device.h
++++ b/devices/v4l2/v4l2_stateful_device.h
+@@ -46,7 +46,7 @@ public:
+         uint32_t width, uint32_t height, uint32_t format,
+         uint32_t lengths[CIX_VAAPI_MAX_PLANES],
+         uint32_t strides[CIX_VAAPI_MAX_PLANES]);
+-    VAStatus SyncBuffer(VABufferID id);
++    VAStatus SyncBuffer(VABufferID id, uint64_t timeout_ns = VA_TIMEOUT_INFINITE);
+     VAStatus MapCodedBuffer(VABufferID buf_id, void **pbuf);
+ 
+     VAStatus QueryConfigProfiles(
+diff --git a/devices/v4l2/v4l2_stateful_enc.cpp b/devices/v4l2/v4l2_stateful_enc.cpp
+index bf87420..825421e 100644
+--- a/devices/v4l2/v4l2_stateful_enc.cpp
++++ b/devices/v4l2/v4l2_stateful_enc.cpp
+@@ -28,9 +28,6 @@
+ #include "extractor_hevc.h"
+ #include "dump.h"
+ 
+-#define SYNC_ENC_SURFACE_POLL_TIMEOUT_MS 1000
+-#define SYNC_ENC_SURFACE_MAX_RETRIES 15
+-
+ V4l2StatefulEncoder::V4l2StatefulEncoder(
+     const char *device_name,
+     VAContextID context,
+@@ -55,6 +52,11 @@ V4l2StatefulEncoder::V4l2StatefulEncoder(
+     else if (cap_format == V4L2_PIX_FMT_HEVC)
+         extractor = new ExtractorHEVC();
+ 
++    // With them, a picture decodes right only as far from its reference as it was coded, and
++    // a client that merges the streams of several encoders moves it.
++    if (cap_format == V4L2_PIX_FMT_HEVC)
++        SetV4l2Control(V4L2_CID_MVE_VIDEO_TEMPORAL_MVP, 0);
++
+     frame_dump = DUMP_OpenFrameFile();
+ }
+ 
+@@ -221,6 +223,7 @@ int32_t V4l2StatefulEncoder::InitializeBuffers(VABufferID render_target)
+     }
+     v4l2buf->SetUserData(extractor->GetCodedBufferID()); // This buffer ID will be assigned to the final coded buffer
+     v4l2buf->SetField(V4L2_FIELD_NONE);
++    v4l2buf->SetKeyFrame(extractor->GetCodingType() == CODING_TYPE_I);
+     OwnSurface(render_target);
+     QueueBuffer(v4l2buf);
+     // dump the frame data for debugging
+@@ -302,28 +305,43 @@ VABufferID V4l2StatefulEncoder::GetCodedBufferID()
+     return VA_INVALID_ID;
+ }
+ 
+-int32_t V4l2StatefulEncoder::SyncBuffer(VABufferID id) {
+-    V4l2Buffer *vbuf = nullptr;
+-    bool eos = false;
+-    uint32_t retries = 0;
+-    CIX_VAAPI_INFO("Sync buffer: %d\n", id);
+-    while (!vbuf) {
+-        vbuf = GetCapPort().GetBufferByUserData(id);
+-        if (vbuf) {
+-            CIX_VAAPI_DEBUG("buffer is ready: %d\n", vbuf->IsReady());
+-            if (vbuf->IsReady())
+-                break;
+-        } else if (Poll(POLLPRI | POLLOUT | POLLIN, SYNC_ENC_SURFACE_POLL_TIMEOUT_MS) == -1) {
+-            if (++retries < SYNC_ENC_SURFACE_MAX_RETRIES) {
+-                CIX_VAAPI_WARNING("Encoder poll timeout, retry %u/%u\n",
+-                    retries, SYNC_ENC_SURFACE_MAX_RETRIES);
+-                continue;
+-            }
+-            CIX_VAAPI_ERROR("Failed to sync buffer %d\n", id);
+-            return -1;
++// The VPU writes the parameter sets before the stream's first picture alone. A client that has
++// the stream start again at another picture is to find them before that one too.
++VACodedBufferSegment *V4l2StatefulEncoder::AddHeaders(V4l2Buffer *vbuf) {
++    auto &coded = vbuf->GetCodedSegment();
++    const auto data = (const uint8_t *)coded.buf;
++    const bool hevc = extractor->GetFormat() == EXTRACTOR_HEVC;
++    for (uint32_t i = 0; i + 3 < coded.size; i++) {
++        if (data[i] != 0 || data[i + 1] != 0 || data[i + 2] != 1)
++            continue;
++        const uint8_t type = hevc ? (data[i + 3] >> 1) & 0x3f : data[i + 3] & 0x1f;
++        if (hevc ? type >= 32 : type > 5)
++            continue;
++        // The first slice, IDR_W_RADL or IDR_N_LP, or H.264's IDR picture
++        const bool idr = hevc ? type == 19 || type == 20 : type == 5;
++        const uint32_t before = i > 0 && data[i - 1] == 0 ? i - 1 : i;
++        if (before > 0) {
++            headers.assign(data, data + before);
++        } else if (idr && !headers.empty()) {
++            auto &segment = vbuf->GetHeaderSegment();
++            segment.buf = headers.data();
++            segment.size = headers.size();
++            segment.next = &coded;
++            return &segment;
+         }
++        break;
+     }
+-    return 0;
++    return &coded;
++}
++
++// Waits until the VPU is done with a coded buffer: 0 once it is, 1 if it is not by the timeout,
++// -1 if its picture does not come.
++int32_t V4l2StatefulEncoder::SyncBuffer(VABufferID id, uint64_t timeout_ns) {
++    CIX_VAAPI_INFO("Sync buffer: %d\n", id);
++    return WaitFor([&] {
++        const auto vbuf = GetCapPort().GetBufferByUserData(id);
++        return vbuf != nullptr && vbuf->IsReady();
++    }, timeout_ns);
+ }
+ 
+ int32_t V4l2StatefulEncoder::SetRateControlMode(uint32_t mode) {
+diff --git a/devices/v4l2/v4l2_stateful_enc.h b/devices/v4l2/v4l2_stateful_enc.h
+index 8f22740..86ffc40 100644
+--- a/devices/v4l2/v4l2_stateful_enc.h
++++ b/devices/v4l2/v4l2_stateful_enc.h
+@@ -52,7 +52,8 @@ public:
+     virtual Surface *GetSurfaceFromV4l2BufferId(uint32_t id) override;
+     virtual bool IsEncoder() { return true; }
+     virtual VABufferID GetCodedBufferID() override;
+-    virtual int32_t SyncBuffer(VABufferID id) override;
++    virtual VACodedBufferSegment *AddHeaders(V4l2Buffer *vbuf) override;
++    virtual int32_t SyncBuffer(VABufferID id, uint64_t timeout_ns) override;
+     virtual int32_t SetRateControlMode(uint32_t mode) override;
+     virtual int32_t SetProfile(VAProfile profile) override;
+     virtual Port &GetSurfacePort() override { return GetOutPort(); }
+@@ -81,6 +82,7 @@ private:
+     int32_t sps_id;
+     Extractor *extractor;
+     int32_t v4l2_rc_mode;
++    std::vector<uint8_t> headers; // the stream's, from its first picture
+ };
+ 
+ #endif  // V4L2_STATEFUL_ENC_H_
+\ No newline at end of file

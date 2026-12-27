@@ -58,6 +58,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     patches = [ ./metal2vulkan-optional-features.patch ];
   };
 
+  patches = [ ./realtime-encoder.patch ];
+
   cargoHash = "sha256-I4pUG5GuDcQCqjL1Ovcc1MoPMymBrHJSPlDcp+YoQsg=";
 
   # Upstream's Cargo.lock records metal2vulkan as a local path already. It is

@@ -39,6 +39,9 @@ stdenv.mkDerivation {
     # Upstream takes 1 GiB for each 4K 10-bit decoder, and refuses the 33rd
     # picture that a client holds.
     ./frame-memory.patch
+    # Upstream ignores requests for an intra picture, and reports a coded buffer
+    # as done that never was.
+    ./encode-restart.patch
   ];
 
   nativeBuildInputs = [
