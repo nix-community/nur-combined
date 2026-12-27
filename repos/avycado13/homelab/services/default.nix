@@ -102,5 +102,6 @@
     ./romm
     ./t3code
     ./slackbots/riddlebot.nix
+    ./slackbots/avys-helper.nix
   ];
 }
