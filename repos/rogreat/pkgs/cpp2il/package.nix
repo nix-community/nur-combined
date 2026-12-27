@@ -1,8 +1,8 @@
 {
+  lib,
+  fetchFromGitHub,
   buildDotnetModule,
   dotnetCorePackages,
-  fetchFromGitHub,
-  lib,
 }:
 
 buildDotnetModule (finalAttrs: {
@@ -30,17 +30,19 @@ buildDotnetModule (finalAttrs: {
         ;
     };
 
-  projectFile = "Cpp2IL/Cpp2IL.csproj";
-  nugetDeps = ./deps.json;
-
   dotnetInstallFlags = [ "--framework=net10.0" ];
+
   executables = [ "Cpp2IL" ];
 
+  nugetDeps = ./deps.json;
+
+  projectFile = "Cpp2IL/Cpp2IL.csproj";
+
   meta = {
-    homepage = "https://github.com/SamboyCoding/Cpp2IL";
     description = "Work-in-progress tool to reverse unity's IL2CPP toolchain";
-    mainProgram = "Cpp2IL";
+    homepage = "https://github.com/SamboyCoding/Cpp2IL";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ RoGreat ];
+    mainProgram = "Cpp2IL";
   };
 })

@@ -1,8 +1,8 @@
 {
+  lib,
+  fetchFromGitHub,
   copyDesktopItems,
   dbus,
-  fetchFromGitHub,
-  lib,
   libglvnd,
   libx11,
   libxcursor,
@@ -36,7 +36,20 @@ rustPlatform.buildRustPackage (finalAttrs: {
     '';
   };
 
+  postPatch = ''
+    export COMMIT="$(cat COMMIT)"
+    export GITHUB_SHA="$COMMIT"
+    rm build.rs
+  '';
+
+  nativeBuildInputs = [
+    copyDesktopItems
+  ];
+
   cargoHash = "sha256-7Kew11N/rakHLhKBu+BUM3f4AP9xDZl1xARpbyqHCFY=";
+
+  # https://nixos.org/manual/nixpkgs/stable/#using-community-maintained-rust-toolchains
+  env.RUSTC_BOOTSTRAP = 1;
 
   checkFlags = [
     # Test requires filesystem write outside of sandbox.
@@ -46,16 +59,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "--skip=helper::tests::test::public_api_deserialize"
     "--skip=helper::xvb::algorithm::test::test_manual_p2pool_mode"
     "--skip=helper::xvb::algorithm::test::test_manual_xvb_mode"
-  ];
-
-  postPatch = ''
-    export COMMIT="$(cat COMMIT)"
-    export GITHUB_SHA="$COMMIT"
-    rm build.rs
-  '';
-
-  nativeBuildInputs = [
-    copyDesktopItems
   ];
 
   postInstall = ''
@@ -88,29 +91,24 @@ rustPlatform.buildRustPackage (finalAttrs: {
   desktopItems = [
     (makeDesktopItem {
       name = "gupax";
-      desktopName = "Gupax";
-      genericName = "Miner";
-      comment = "GUI Uniting P2Pool And XMRig";
-      icon = "gupax";
-      exec = "gupax";
       categories = [
         "Network"
         "Utility"
       ];
+      comment = "GUI Uniting P2Pool And XMRig";
+      desktopName = "Gupax";
+      exec = "gupax";
+      genericName = "Miner";
+      icon = "gupax";
     })
   ];
-
-  env = {
-    # https://doc.rust-lang.org/beta/unstable-book/compiler-environment-variables/RUSTC_BOOTSTRAP.html
-    RUSTC_BOOTSTRAP = 1;
-  };
 
   meta = {
     description = "GUI Uniting P2Pool And XMRig";
     homepage = "https://gupax.io";
     license = lib.licenses.gpl3Plus;
     maintainers = with lib.maintainers; [ RoGreat ];
-    mainProgram = "gupax";
     platforms = lib.platforms.linux;
+    mainProgram = "gupax";
   };
 })

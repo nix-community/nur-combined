@@ -1,7 +1,7 @@
 {
-  copyDesktopItems,
-  fetchFromGitHub,
   lib,
+  fetchFromGitHub,
+  copyDesktopItems,
   libglvnd,
   libx11,
   libxcb,
@@ -29,8 +29,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-IxEsP617Lk1lwhUaXC7gPoWktBZKQP4f3S0o/rbFJxk=";
   };
 
-  cargoHash = "sha256-32IWKQC0bVyah1yvUFZ0Yf8rhfXyIzuXy7za4/SC1gY=";
-
   nativeBuildInputs = [
     copyDesktopItems
   ];
@@ -38,6 +36,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = [
     openssl
   ];
+
+  cargoHash = "sha256-32IWKQC0bVyah1yvUFZ0Yf8rhfXyIzuXy7za4/SC1gY=";
 
   postInstall = ''
     install -Dm444 assets/icon.svg $out/share/icons/hicolor/scalable/apps/steam_optionx.svg
@@ -64,11 +64,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
   desktopItems = [
     (makeDesktopItem {
       name = "steam-optionx";
-      desktopName = "Steam OptionX";
-      icon = "steam_optionx";
-      exec = "steam-optionx";
-      comment = "Modify Steam launch options";
       categories = [ "Utility" ];
+      comment = "Modify Steam launch options";
+      desktopName = "Steam OptionX";
+      exec = "steam-optionx";
+      icon = "steam_optionx";
     })
   ];
 
@@ -77,7 +77,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     homepage = "https://github.com/RoGreat/steam-optionx";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ RoGreat ];
-    mainProgram = "steam-optionx";
     platforms = lib.platforms.linux;
+    mainProgram = "steam-optionx";
   };
 })
