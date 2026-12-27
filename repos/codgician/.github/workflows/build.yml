@@ -101,7 +101,7 @@ jobs:
       checks: write
       # Atelier's nested workflow declares OIDC for optional cache pushes.
       id-token: write
-    uses: stepbrobd/atelier/.github/workflows/discover.yaml@8a1db3a5ce3687ca7352a6a28bffd163436cf902 # 2026.1020.0
+    uses: stepbrobd/atelier/.github/workflows/discover.yaml@6b7ece8957540e8ecca66332142e81f214d40100 # 2026.1211.0
     with:
       attr: ${{ needs.harness.outputs.attr }}
       push: ${{ github.ref == 'refs/heads/main' }}
