@@ -228,6 +228,12 @@ stdenv.mkDerivation (finalAttrs: {
 
             unzip -p ${icuData} icudt78l.dat \
               | xz -9e -T0 -c > src/external/icu/darling/data/icudt78l.dat.xz
+
+            substituteInPlace src/external/darling-dmg/src/main-mount.cpp \
+              --replace-fail 'static void* mountReady(struct fuse_conn_info* conn)' \
+                             'static void* mountReady(struct fuse_conn_info* conn, struct fuse_config* config)' \
+              --replace-fail 'return startCacheExpiry(conn);' \
+                             'return startCacheExpiry(conn, config);'
   '';
 
   nativeBuildInputs = [

@@ -30,16 +30,16 @@ index 517c2a9..fb1266f 100644
  
  	include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
  
-@@ -30,3 +30,3 @@
- // FUSE calls this when the file system runs, in the process that stays.
--static void* startCacheExpiry(struct fuse_conn_info*)
-+static void* startCacheExpiry(struct fuse_conn_info*, struct fuse_config*)
- {
 
 diff --git a/src/external/darling-dmg/src/main-fuse.cpp b/src/external/darling-dmg/src/main-fuse.cpp
 index 59a1693..2fbeae2 100644
 --- a/src/external/darling-dmg/src/main-fuse.cpp
 +++ b/src/external/darling-dmg/src/main-fuse.cpp
+@@ -31,3 +31,3 @@
+ // FUSE calls this when the file system runs, in the process that stays.
+-static void* startCacheExpiry(struct fuse_conn_info*)
++static void* startCacheExpiry(struct fuse_conn_info*, struct fuse_config*)
+ {
 @@ -195,7 +195,7 @@ static int handle_exceptions_bsd(std::function<int()> func)
  	}
  }
@@ -105,12 +105,3 @@ diff --git a/src/external/darling-dmg/src/main-mount.cpp b/src/external/darling-
  #include "main-fuse.cpp"
  #undef main
  
-@@ -47,7 +47,7 @@
- 	g_readyFd = -1;
- }
- 
--static void* mountReady(struct fuse_conn_info* conn)
-+static void* mountReady(struct fuse_conn_info* conn, struct fuse_config* config)
- {
- 	reportMount(0);
- 	return startCacheExpiry(conn, config);
