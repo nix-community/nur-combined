@@ -6,7 +6,7 @@
 }:
 
 buildGoModule (finalAttrs: {
-  pname = "osmctl";
+  pname = "osm";
   version = "0.1.0";
 
   __structuredAttrs = true;
@@ -31,7 +31,7 @@ buildGoModule (finalAttrs: {
   meta = {
     description = "OpenStreetMap CLI and TUI";
     homepage = "https://github.com/raspbeguy/osm";
-    license = lib.licenses.fre;
+    license = lib.licenses.free;
     mainProgram = "osmctl";
     maintainers = [ lib.maintainers.sikmir ];
   };

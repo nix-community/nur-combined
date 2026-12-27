@@ -9,7 +9,7 @@
   mkgmap-splitter,
 }:
 let
-  version = "261001";
+  version = "261226";
   bounds = fetchwebarchive {
     url = "https://www.thkukuk.de/osm/data/bounds-20250110.zip";
     timestamp = "20250116113456";
@@ -22,7 +22,7 @@ let
   };
   armenia = fetchurl {
     url = "https://download.geofabrik.de/asia/armenia-${version}.osm.pbf";
-    hash = "sha256-qeqF+n62Vg2FwzhhxXnqWy1YEFnlsFmaVCYm0JuGF/Q=";
+    hash = "sha256-w5oh6+slacfFdENuA9upPHx2fa7IkoyAgfqAxl3CW3A=";
   };
 in
 stdenv.mkDerivation (finalAttrs: {

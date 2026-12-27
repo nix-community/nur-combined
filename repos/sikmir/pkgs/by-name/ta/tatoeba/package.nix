@@ -45,7 +45,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tatoeba";
-  version = "2026-12-19";
+  version = "2026-12-26";
 
   __structuredAttrs = true;
 
