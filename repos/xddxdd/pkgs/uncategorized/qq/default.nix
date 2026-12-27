@@ -22,6 +22,8 @@
   pciutils,
   systemd,
   libXdamage,
+  # The bundled librtmp links against nettle 3's sonames, which nettle 4 dropped.
+  nettle_3,
 }:
 let
   libraries = [
@@ -38,6 +40,7 @@ let
     pciutils
     systemd
     libXdamage
+    nettle_3
   ];
 
   sources = builtins.fromJSON (builtins.readFile ./sources.json);
