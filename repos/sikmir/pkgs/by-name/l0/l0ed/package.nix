@@ -6,7 +6,7 @@
 
 buildGoModule (finalAttrs: {
   pname = "l0ed";
-  version = "0.1.0";
+  version = "0.1.1";
 
   __structuredAttrs = true;
 
@@ -14,7 +14,7 @@ buildGoModule (finalAttrs: {
     owner = "sikmir";
     repo = "l0ed";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-KLfnPuqpsmNPv6SZldvsp/LXmLok0ZorAWOpAdtMTyQ=";
+    hash = "sha256-Va1vIIC8o/+3IdUjDovW65aD+CjyJrt5SISK15MZPeM=";
   };
 
   vendorHash = null;
