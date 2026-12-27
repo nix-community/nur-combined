@@ -13,6 +13,8 @@ name: "Build and populate cache"
 jobs:
   tests:
     strategy:
+      # Let every channel finish, so one failure does not hide the others.
+      fail-fast: false
       matrix:
         # Set this to notify the global nur package registry that changes are
         # available.

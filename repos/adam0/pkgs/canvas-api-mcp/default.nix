@@ -5,14 +5,7 @@
   python3Packages,
   # keep-sorted end
 }: let
-  # FastMCP 3.x requires the MCP 1.x SDK.
-  pythonPackages = python3Packages.overrideScope (_final: prev: {
-    mcp = prev.mcp_1 or prev.mcp;
-    fastmcp = prev.fastmcp.overridePythonAttrs (old: {
-      # Match nixpkgs: server startup is flaky under pytest-xdist.
-      disabledTests = lib.unique ((old.disabledTests or []) ++ ["test_unauthorized_access"]);
-    });
-  });
+  pythonPackages = import ../../lib/mcp1-python-packages.nix {inherit lib;} python3Packages;
 in
   pythonPackages.buildPythonPackage {
     pname = "canvas-api-mcp";

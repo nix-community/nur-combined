@@ -21,10 +21,7 @@
     # keep-sorted end
     ;
 
-  # FastMCP 3.x requires the MCP 1.x SDK.
-  pythonPackages = python314Packages.overrideScope (_final: prev: {
-    mcp = prev.mcp_1 or prev.mcp;
-  });
+  pythonPackages = import ../../lib/mcp1-python-packages.nix {inherit lib;} python314Packages;
 in
   buildGoModule (finalAttrs: {
     pname = "tg";
