@@ -32,7 +32,7 @@ redistribution.
 | `lantern-engine` | `0.9.43` | Lantern Engine by Awaken, built from source (needs your own game dump) | Yes |
 | `wordcraft` | `0.22.0` | Word processor (official binary release) | No: redistribution review pending |
 | `gridcraft` | `0.20.0` | Spreadsheet editor (official binary release) | No: redistribution review pending |
-| `deckcraft` | `0.20.0` | Presentation editor (official binary release) | No: redistribution review pending |
+| `deckcraft` | `0.21.0` | Presentation editor (official binary release) | No: redistribution review pending |
 | `pdfcraft` | `0.23.2` | PDF viewer and editor (official binary release) | No: redistribution review pending |
 | `photocraft` | `0.24.6` | Image editor (official binary release) | No: redistribution review pending |
 | `filmcraft` | `0.21.1` | Video editor (official binary release) | No: redistribution review pending |
