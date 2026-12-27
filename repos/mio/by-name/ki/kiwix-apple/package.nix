@@ -56,13 +56,13 @@ stdenvNoCC.mkDerivation (
   finalAttrs:
   {
     pname = "kiwix-apple";
-    version = "3.19.0";
+    version = "3.20.0";
 
     src = fetchFromGitHub {
       owner = "kiwix";
       repo = "kiwix-apple";
       tag = finalAttrs.version;
-      hash = "sha256-tMK2W4yn3rH1e/G/K3zOhQoe9KGqrktWvfFJAelxvnI=";
+      hash = "sha256-e7UzP3VLR7jFBNQ0BCF9odXKKcDLSiVAJohriUrPG7E=";
     };
 
     strictDeps = true;

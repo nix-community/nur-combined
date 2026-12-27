@@ -9,13 +9,13 @@
 stdenv.mkDerivation (
   {
     pname = "downright";
-    version = "1.0.29-unstable-2026-12-14";
+    version = "1.0.29-unstable-2026-12-24";
 
     src = fetchFromGitHub {
       owner = "ezzy1630";
       repo = "Downright";
-      rev = "fa8a5ba519c8be491971e8957fe406b4f7097661";
-      hash = "sha256-1MuXGGOCNAjQiKbhj/SeLkS5cLjkwCC1sb8qPPXOvh4=";
+      rev = "dafc10167d11d2d77e045aa7b0213bbc168e82b9";
+      hash = "sha256-LUwUQhrgQIBPavG3s3aVxB5EbETNQQ4JLFuYuj//ZwA=";
     };
 
     patches = [

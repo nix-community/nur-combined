@@ -18,18 +18,18 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "zapfast";
-  version = "0.22.1";
+  version = "0.22.2";
 
   src = fetchFromGitHub {
     owner = "crmne";
     repo = "zapfast";
     tag = "v${version}";
-    hash = "sha256-GA9QSy29+A/u3WLThqxdho9PXUhh98iuIBEv6TYP+KE=";
+    hash = "sha256-/5wR0aHxeU09FtJ7YcidOmh80+xyp81/CNXoECAJWk8=";
   };
 
   # The tree carries several git dependencies (wacore, a patched egui/winit),
   # which cargoLock cannot vendor in pure evaluation; cargoHash covers them.
-  cargoHash = "sha256-EzY1wE6pRH1Q18vw0F4s/UGsnZ7m6qHSEsWxtMhZZKg=";
+  cargoHash = "sha256-MslDfVKmYLKPjxm81FWj6lAE+8incWkzzTyu3/gPKoo=";
 
   buildInputs = [
     openssl
@@ -49,17 +49,31 @@ rustPlatform.buildRustPackage rec {
   ZAPFAST_TEST_RTL_FONT = "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
 
   # The integration targets drive AppKit menus and the macOS packaging
-  # scripts, which need a GUI session; run the library suite instead. Six of
+  # scripts, which need a GUI session; run the library suite instead. Some of
   # its tests bind loopback sockets, which the build sandbox forbids (EPERM).
   cargoTestFlags = [ "--lib" ];
 
   checkFlags = [
+    "--skip"
+    "backend::worker::link_preview::tests::a_head_as_long_as_youtubes_is_read_whole"
+    "--skip"
+    "backend::worker::link_preview::tests::a_head_cut_short_by_a_failed_read_is_still_read"
+    "--skip"
+    "backend::worker::link_preview::tests::a_head_cut_short_by_the_deadline_is_still_read"
+    "--skip"
+    "backend::worker::link_preview::tests::a_page_that_ends_keeps_all_but_an_unfinished_tag"
+    "--skip"
+    "backend::worker::link_preview::tests::a_stalled_page_still_gives_a_preview"
+    "--skip"
+    "backend::worker::link_preview::tests::the_cap_keeps_only_whole_tags"
     "--skip"
     "proxy::tests::http_tunnel_keeps_data_after_the_reply"
     "--skip"
     "proxy::tests::http_tunnel_reports_rejected_credentials"
     "--skip"
     "proxy::tests::socks5_tunnel_sends_the_host_name_and_credentials"
+    "--skip"
+    "single_instance::tests::another_users_copy_on_the_fixed_port_is_not_ours"
     "--skip"
     "single_instance::tests::older_copies_may_only_ask_for_the_window"
     "--skip"

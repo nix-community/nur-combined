@@ -15,18 +15,19 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "misterdownloadmanager";
-  version = "0.6.0";
+  version = "0.6.1";
 
   src = fetchFromGitHub {
     owner = "anefzaoui";
     repo = "misterdownloadmanager";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-1IlejZLbuZl7woP4ATbPGfSyoLk2Ql4go/+SsKwZtUw=";
+    hash = "sha256-Gkg4uNnQ7q0V7jtV/kG6fTowvBcS9koZmLYXpM/1bWM=";
   };
 
   cargoLock = {
     lockFile = "${finalAttrs.src}/Cargo.lock";
     outputHashes = {
+      "accesskit-0.25.2" = "sha256-4uyNCsloL3UJuRDDWg/JX3JaA7xkOmEEemowGxvLx7U=";
       "craft-atomic-0.1.0" = "sha256-5+3SXAbiqbl0iS0QR+Fv/Cmpz8/pcGfwZqXTTlHNgTE=";
       "ecolor-0.37.0" = "sha256-D+4k4DHOKB+JAhlHnloXskBpVxVVKVI7dEuBOKdJw/k=";
       "librqbit-9.1.0" = "sha256-KNMHNNUu/pnulEDVYXEE0WZtH22BLcEK3sw+JZo4Mxg=";

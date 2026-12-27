@@ -23,13 +23,13 @@ assert lib.assertMsg (
 ) "Set both telegramApiId and telegramApiHash, or neither.";
 
 let
-  version = "0.9.3-unstable-2026-12-05";
-  rev = "c2eeb3d413eca82e016737cdd2048bf3dc569277";
+  version = "0.9.5-unstable-2026-12-25";
+  rev = "cfb4ba94927d71cdbd1f53967d85d014f36d14a1";
   src = fetchFromGitHub {
     owner = "FinchGram";
     repo = "FinchGram";
     inherit rev;
-    hash = "sha256-KjUDqRJfB4ZWiK/ukzjELBWIbojV7xcB9W5DuIERfEo=";
+    hash = "sha256-EfT45RSqlfFkFmND2PVulqneNy6ru0Jz9loSL9qaTMo=";
   };
 
   # FinchGram's release assets are the outputs of its own source builds in
@@ -148,7 +148,7 @@ rustPlatform.buildRustPackage {
   cargoDeps = rustPlatform.fetchCargoVendor {
     name = "finchgram-${version}-cargo-deps";
     inherit src version;
-    hash = "sha256-Lbm8bHgjDp5TOizBwLeu9Q+SG+s7xArKyW+86Sz7DNk=";
+    hash = "sha256-AUtU9EGmW0TK5RWI50+FzlA7aX87R6kj1SLAwMfIEm0=";
   };
 
   # scripts/bundle.sh invokes the host's iconutil and codesign. Those are

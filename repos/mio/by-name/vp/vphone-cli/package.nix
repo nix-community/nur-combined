@@ -12,14 +12,14 @@
 }:
 
 let
-  version = "0-unstable-2026-12-15";
-  rev = "d5ce64a151cb99dcd1a88bd2e85050099b9b7254";
+  version = "0-unstable-2026-12-26";
+  rev = "70d0e62c9460b4fe806f7ba4cfc0594cb5292257";
 
   src = fetchFromGitHub {
     owner = "Lakr233";
     repo = "vphone-cli";
     inherit rev;
-    hash = "sha256-jZ4NpwtrnlGKdXrWIkSMctrzdNXmPMU31RwqWdwlCXo=";
+    hash = "sha256-ZtuBmUBs6EkQJPIj4iJnok4AeNHchnHtVF9owa/4Q9s=";
   };
 
   # Upstream's workspace and the projects it invokes from build phases resolve
@@ -166,7 +166,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-L6DlW2q9JU5Lu6BJnLYh8JO3nYLx1FkXo9Zb+/Uwtkg=";
+    outputHash = "sha256-43O5DoXWz7KXmOuLiT8d8hHMMHnXY5yX2/LuqjotSL8=";
 
     meta = {
       description = "SwiftPM dependency cache for vphone-cli";
@@ -260,10 +260,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     makeWrapper "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-cli" \
       "$out/bin/vphone-cli"
-    makeWrapper "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-vm" \
-      "$out/bin/vphone-vm"
-    makeWrapper "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-escalator" \
-      "$out/bin/vphone-escalator"
 
     runHook postInstall
   '';
@@ -273,8 +269,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstallCheck
 
     test -x "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-cli"
-    test -x "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-vm"
-    test -x "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-escalator"
+    test -x "$out/Applications/VPhone.bundle/Contents/MacOS/vphone-hv"
     "$out/bin/vphone-cli" --help >/dev/null
     /usr/bin/codesign --verify --strict "$out/Applications/VPhone.bundle"
 
