@@ -5,7 +5,7 @@
 }:
 
 python3Packages.buildPythonApplication {
-  pname = "py-osm-static-maps";
+  pname = "osm-static-maps";
   version = "0-unstable-2024-10-16";
   pyproject = true;
 

@@ -11,12 +11,12 @@
   gd,
   libmysqlclient,
   libpq,
-  libz,
   net-snmp,
   pcre2,
   portaudio,
   qt6,
   sqlite,
+  zlib,
 
   withFireBird ? false,
   withMySQL ? false,
@@ -62,10 +62,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     gd
-    libz
     pcre2
     qt6.qtbase
     sqlite
+    zlib
   ]
   ++ lib.optional withFireBird firebird
   ++ lib.optional withMySQL libmysqlclient
