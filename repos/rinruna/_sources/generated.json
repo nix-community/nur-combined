@@ -14,21 +14,6 @@
         },
         "version": "1.3.8"
     },
-    "nexacl": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "nexacl",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "name": null,
-            "sha256": "sha256-CCN2EdV3mPpN1ga780JbDV4bpcQA03d48f+4tn4wUsc=",
-            "type": "url",
-            "url": "https://github.com/Nexa-MC/NexaCL/releases/download/v2.0.0.alpha.34/Nexa-2.0.0.alpha.34-linux-x64.portable.tar.gz"
-        },
-        "version": "2.0.0.alpha.34"
-    },
     "open-orpheus": {
         "cargoLock": {
             "Cargo.lock": [

@@ -14,14 +14,6 @@
       sha256 = "sha256-yroRVz8uUZjH9XtHal82Rg78hD3agXEWT1kQ2MNhW5U=";
     };
   };
-  nexacl = {
-    pname = "nexacl";
-    version = "2.0.0.alpha.34";
-    src = fetchurl {
-      url = "https://github.com/Nexa-MC/NexaCL/releases/download/v2.0.0.alpha.34/Nexa-2.0.0.alpha.34-linux-x64.portable.tar.gz";
-      sha256 = "sha256-CCN2EdV3mPpN1ga780JbDV4bpcQA03d48f+4tn4wUsc=";
-    };
-  };
   open-orpheus = {
     pname = "open-orpheus";
     version = "v0.22.2";

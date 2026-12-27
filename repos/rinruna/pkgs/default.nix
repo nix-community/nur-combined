@@ -12,6 +12,5 @@ in
   inherit doona-web;
   honk-core = pkgs.callPackage ./honk-core { inherit doona-web; };
   jmcomic-qt = pkgs.callPackage ./jmcomic-qt { sources = fetchedSrc.jmcomic-qt; };
-  nexacl = pkgs.callPackage ./nexacl { sources = fetchedSrc.nexacl; };
   open-orpheus = pkgs.callPackage ./open-orpheus { sources = fetchedSrc.open-orpheus; };
 }

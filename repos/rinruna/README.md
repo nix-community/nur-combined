@@ -16,7 +16,6 @@ See https://nur.nix-community.org/repos/rinruna/
 | [`doona-web`](https://github.com/Zakkaus/doona) | ✅ | ✅ | — |
 | [`honk-core`](https://github.com/daeuniverse/honk) | ✅ | ✅ | — |
 | [`jmcomic-qt`](https://github.com/tonquer/JMComic-qt) | ✅ | — | — |
-| [`nexacl`](https://github.com/Nexa-MC/NexaCL) | ✅ | — | — |
 | [`open-orpheus`](https://github.com/YUCLing/open-orpheus) | ✅ | ✅ | — |
 
 ## NixOS module
