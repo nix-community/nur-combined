@@ -24,6 +24,16 @@ let
       gnome-desktop;
 in
 (evince.override { gnome-desktop = gnome-desktop-darwin; }).overrideAttrs (old: {
+  patches =
+    (old.patches or [ ])
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      ./evince-darwin-skip-spawn-test.patch
+      ./evince-darwin-test-backends-glibc.patch
+    ];
+  # The test suite relies on Linux desktop integration (the GDesktopAppInfo
+  # API, shared-mime-info and the FDO MIME database), which glib does not
+  # provide on Darwin.
+  doCheck = (old.doCheck or true) && !stdenv.hostPlatform.isDarwin;
   nativeBuildInputs =
     (old.nativeBuildInputs or [ ]) ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
 })

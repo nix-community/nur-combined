@@ -1,0 +1,11 @@
+--- a/shell/meson.build
++++ b/shell/meson.build
+@@ -87,7 +87,7 @@
+   install: true,
+ )
+ 
+-if gio_unix_dep.found()
++if gio_unix_dep.found() and host_machine.system() != 'darwin'
+   test_ev_spawn = executable(
+     'test-ev-spawn',
+     sources: files('test-ev-spawn.c', 'ev-utils.c'),
