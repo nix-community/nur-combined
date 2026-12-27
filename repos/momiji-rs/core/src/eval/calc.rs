@@ -1,5 +1,76 @@
 use super::*;
 
+/// What evaluating a call's arguments as a calculation came to.
+pub(super) enum CalcCall {
+    /// The call stays in the output as a calculation.
+    Preserved(Value),
+    /// Every argument is a number, for the builtin to compute with. They are
+    /// handed over rather than evaluated again: an argument can have side
+    /// effects (`min(next-id(), 99)`).
+    Args(Vec<Value>),
+}
+
+/// An evaluated argument as the value the builtin takes.
+pub(super) fn calc_node_arg(node: &CalcNode) -> Value {
+    match node {
+        CalcNode::Number(n) => Value::Number(n.clone()),
+        // A keyword, such as the strategy in `round(up, 7px, 1px)`.
+        CalcNode::Str(s) => Value::Str(SassStr {
+            text: s.as_str().into(),
+            quoted: false,
+        }),
+        other => Value::calc(other.clone()),
+    }
+}
+
+/// Reject numbers no calculation could combine: complex units, or two units
+/// known to differ in kind (dart-sass `_verifyCompatibleNumbers`).
+pub(super) fn verify_calc_numbers(nodes: &[CalcNode]) -> Result<(), Error> {
+    let numbers: Vec<&Number> = nodes
+        .iter()
+        .filter_map(|n| match n {
+            CalcNode::Number(n) => Some(n),
+            _ => None,
+        })
+        .collect();
+    if let Some(n) = numbers.iter().find(|n| n.has_complex_units()) {
+        return Err(Error::unpositioned(format!(
+            "Number {} isn't compatible with CSS calculations.",
+            n.to_css(false)
+        )));
+    }
+    // Only the kind of unit matters, and there are few kinds, so one number
+    // stands for all of its kind: a long `hypot()` stays linear, and the first
+    // clashing pair is the same.
+    let kind = |n: &Number| (n.is_unitless(), crate::value::known_calc_class(n.unit()));
+    let mut distinct: Vec<&Number> = Vec::new();
+    for n in numbers {
+        if !distinct.iter().any(|d| kind(d) == kind(n)) {
+            distinct.push(n);
+        }
+    }
+    for (i, a) in distinct.iter().enumerate() {
+        for b in &distinct[i + 1..] {
+            if a.is_unitless() != b.is_unitless() || crate::value::calc_units_incompatible(a.unit(), b.unit())
+            {
+                return Err(calc_incompatible(a, b, Pos::NONE));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The arguments as values, if every one folded to a number.
+pub(super) fn calc_number_args(nodes: &[CalcNode]) -> Option<Vec<Value>> {
+    nodes
+        .iter()
+        .map(|n| match n {
+            CalcNode::Number(n) => Some(Value::Number(n.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
 impl<'a> Evaluator<'a> {
     /// Serialize a CSS math function (`min`/`max`/`clamp`/…) verbatim inside a
     /// `@supports` declaration: each argument is resolved through the
@@ -16,7 +87,7 @@ impl<'a> Evaluator<'a> {
         }
         let mut parts = Vec::with_capacity(args.len());
         for a in args {
-            let inner = self.eval_calc(&a.value)?.to_calc_css(self.compressed());
+            let inner = self.eval_calc_as(&a.value, false)?.to_calc_css(self.compressed());
             // A named argument (`min($a: 1)`) is not valid in a calculation, but
             // we preserve any name verbatim to mirror the surface syntax.
             match &a.name {
@@ -35,42 +106,59 @@ impl<'a> Evaluator<'a> {
     /// evaluated through the calc machinery, which rejects disallowed operators
     /// (`%`, comparisons) the way dart-sass does.
     ///
-    /// - When *every* argument folds to a single number, returns `Ok(None)`:
-    ///   the caller falls through to the ordinary builtin, which computes the
-    ///   result and applies its unit checks (so `sqrt(2)`, `sin(1deg)`,
-    ///   `sin(1px)`-the-error all behave exactly as before).
-    /// - When an argument still carries an opaque operand — a `var()`,
-    ///   interpolation, or unknown identifier — the whole call is preserved as a
-    ///   calculation string (`sin(2px + var(--c))`).
-    /// - When an argument reduces to a numeric operation we cannot collapse to a
-    ///   single number (compound/inverse units), returns `Ok(None)` so the
-    ///   builtin re-evaluates and reports its own error, rather than silently
-    ///   preserving a value dart-sass would reject.
+    /// - When *every* argument folds to a single number, returns
+    ///   [`CalcCall::Args`]: the caller hands them to the ordinary builtin,
+    ///   which computes the result and applies its unit checks (so `sqrt(2)`,
+    ///   `sin(1deg)`, `sin(1px)`-the-error all behave exactly as before).
+    /// - Otherwise the call is preserved as a calculation string, whether an
+    ///   argument carries an opaque operand (`sin(2px + var(--c))`) or a sum
+    ///   that does not fold (`sqrt(1px + 1vw)`; dart-sass 1.109.0 and 2.3.0,
+    ///   2026-12-26).
     pub(super) fn try_eval_calc_math_call(
         &mut self,
         name: &str,
         args: &[CallArg],
-        _pos: Pos,
-    ) -> Result<Option<Value>, Error> {
+    ) -> Result<CalcCall, Error> {
+        let lname = name.to_ascii_lowercase();
+        let (required, allowed) = match lname.as_str() {
+            "atan2" | "mod" | "pow" | "rem" => (2, 2),
+            "log" => (1, 2),
+            "hypot" => (1, usize::MAX),
+            _ => (1, 1),
+        };
+        // The syntax alone decides these, before any argument is evaluated.
+        if args.is_empty() {
+            return Err(Error::unpositioned("Missing argument."));
+        }
+        if args.len() > allowed {
+            return Err(Error::unpositioned(format!(
+                "Only {allowed} argument{} allowed, but {} were passed.",
+                if allowed == 1 { "" } else { "s" },
+                args.len()
+            )));
+        }
         let mut nodes = Vec::with_capacity(args.len());
         for a in args {
-            nodes.push(self.eval_calc(&a.value)?);
+            nodes.push(self.eval_calc_as(&a.value, false)?);
+        }
+        // One `var()` may stand for several arguments (`pow(var(--both))`).
+        if nodes.len() < required && !nodes.iter().any(|n| matches!(n, CalcNode::Str(_))) {
+            return Err(Error::unpositioned(format!(
+                "{required} arguments required, but only {} was passed.",
+                nodes.len()
+            )));
         }
         // Every argument is a plain number: let the builtin compute.
-        if nodes.iter().all(|n| matches!(n, CalcNode::Number(_))) {
-            return Ok(None);
+        if let Some(values) = calc_number_args(&nodes) {
+            return Ok(CalcCall::Args(values));
         }
-        // No opaque operand anywhere: the calculation is purely numeric but did
-        // not collapse (compound/inverse units). Defer to the builtin so it can
-        // raise the dart-sass error instead of us preserving an invalid value.
-        if !nodes.iter().any(calc_node_has_opaque) {
-            return Ok(None);
+        // These combine their arguments, so the numbers among them must agree.
+        if matches!(lname.as_str(), "atan2" | "hypot" | "mod" | "rem") {
+            verify_calc_numbers(&nodes)?;
         }
-        let lname = name.to_ascii_lowercase();
-        let parts: Vec<String> = nodes.iter().map(|n| n.to_calc_css(self.compressed())).collect();
-        Ok(Some(Value::Str(SassStr {
-            text: format!("{lname}({})", parts.join(self.calc_arg_sep())).into(),
-            quoted: false,
+        Ok(CalcCall::Preserved(Value::calc(CalcNode::Func {
+            name: lname,
+            args: nodes.into(),
         })))
     }
 
@@ -95,7 +183,7 @@ impl<'a> Evaluator<'a> {
     pub(super) fn try_eval_clamp(&mut self, args: &[CallArg], pos: Pos) -> Result<Value, Error> {
         let mut nodes = Vec::with_capacity(args.len());
         for a in args {
-            let node = self.eval_calc(&a.value)?;
+            let node = self.eval_calc_as(&a.value, false)?;
             if let Some(complex) = calc_complex_unit_operand(&node) {
                 return Err(Error::at(
                     format!(
@@ -109,15 +197,7 @@ impl<'a> Evaluator<'a> {
         }
         // Every argument is a plain number: let the builtin clamp them (and run
         // its incompatible-unit and complex-unit checks).
-        if nodes.iter().all(|n| matches!(n, CalcNode::Number(_))) {
-            let values: Vec<Value> = nodes
-                .into_iter()
-                .map(|n| match n {
-                    CalcNode::Number(ref num) => Value::Number(num.clone()),
-                    // Unreachable: guarded by the `all` check above.
-                    other => Value::calc(other),
-                })
-                .collect();
+        if let Some(values) = calc_number_args(&nodes) {
             return crate::builtins::call("clamp", &values, &[], pos);
         }
         let parts: Vec<String> = nodes.iter().map(|n| n.to_calc_css(self.compressed())).collect();
@@ -144,12 +224,140 @@ impl<'a> Evaluator<'a> {
         }
         let mut parts = Vec::with_capacity(args.len());
         for a in args {
-            parts.push(self.eval_calc(&a.value)?.to_calc_css(self.compressed()));
+            parts.push(self.eval_calc_as(&a.value, false)?.to_calc_css(self.compressed()));
         }
         Ok(Value::Str(SassStr {
             text: format!("calc-size({})", parts.join(self.calc_arg_sep())).into(),
             quoted: false,
         }))
+    }
+
+    /// Evaluate `expr` as an operand of a calculation of its own. `legacy` is
+    /// for the functions named at `Evaluator::calc_legacy`.
+    pub(super) fn eval_calc_as(&mut self, expr: &Expr, legacy: bool) -> Result<CalcNode, Error> {
+        let saved = std::mem::replace(&mut self.calc_legacy, legacy);
+        let node = self.eval_calc(expr);
+        self.calc_legacy = saved;
+        node
+    }
+
+    /// Whether a function replaces the calculation written `name(…)`, some
+    /// casing of `calc`: a `@function`, a member of a `@use … as *` module, or a
+    /// host function. Function names are case-sensitive, so `calc` does not
+    /// replace `CALC(…)`, and plain CSS calls no function (dart-sass 1.109.0 and
+    /// 2.3.0, 2026-12-26).
+    pub(super) fn calc_is_shadowed(&self, name: &str) -> bool {
+        !self.in_plain_css
+            && (self.lookup_function(name).is_some()
+                || self.star_user_modules.iter().any(|m| m.function(name).is_some())
+                || self.options.functions.iter().any(|f| f.name == name))
+    }
+
+    /// Combine two operands, folding unless inside a `@supports` declaration.
+    fn calc_operation(&self, op: CalcOp, l: CalcNode, r: CalcNode, pos: Pos) -> Result<CalcNode, Error> {
+        if self.in_supports_declaration {
+            return Ok(CalcNode::Op {
+                op,
+                left: std::rc::Rc::new(l),
+                right: std::rc::Rc::new(r),
+            });
+        }
+        if self.calc_legacy {
+            if let (CalcNode::Number(a), CalcNode::Number(b)) = (&l, &r) {
+                let sign = match op {
+                    CalcOp::Add => 1.0,
+                    CalcOp::Sub => -1.0,
+                    CalcOp::Mul | CalcOp::Div => 0.0,
+                };
+                if sign != 0.0 && a.is_unitless() != b.is_unitless() {
+                    let units = if a.is_unitless() { b } else { a };
+                    return Ok(CalcNode::Number(units.copy_units(a.value + sign * b.value)));
+                }
+            }
+        }
+        fold_calc(op, l, r, pos)
+    }
+
+    /// Evaluate a Dart Sass 2.x slash list as a calculation's arithmetic.
+    /// `min(1 + 6 / 2, 9)` parses as an ordinary call, so its first argument is
+    /// the list `(1 + 6) / 2`; as a calculation it means `1 + (6 / 2)`. The
+    /// elements are flattened back into the operators and operands as written
+    /// and combined with the usual precedence (dart's
+    /// `_adjustSlashPrecedence`).
+    fn eval_slash_list_calc(&mut self, items: &[Expr]) -> Result<CalcNode, Error> {
+        fn flatten<'e>(expr: &'e Expr, lead: (CalcOp, Pos), out: &mut Vec<((CalcOp, Pos), &'e Expr)>) {
+            let (op, lhs, rhs) = match expr {
+                Expr::Binary { op, lhs, rhs, pos } => match op {
+                    BinOp::Add => ((CalcOp::Add, *pos), lhs, rhs),
+                    BinOp::Sub => ((CalcOp::Sub, *pos), lhs, rhs),
+                    BinOp::Mul => ((CalcOp::Mul, *pos), lhs, rhs),
+                    _ => return out.push((lead, expr)),
+                },
+                _ => return out.push((lead, expr)),
+            };
+            flatten(lhs, lead, out);
+            flatten(rhs, op, out);
+        }
+        let mut terms = Vec::new();
+        for item in items {
+            // The " " the parser puts between two adjacent slashes.
+            if matches!(item, Expr::Ident(t) if t.as_plain() == Some(" ")) {
+                return Err(Error::unpositioned(
+                    "This expression can't be used in a calculation.",
+                ));
+            }
+            flatten(item, (CalcOp::Div, Pos::NONE), &mut terms);
+        }
+        let mut sum: Option<(CalcNode, (CalcOp, Pos))> = None;
+        let mut product: Option<CalcNode> = None;
+        // A list node carries no position for its slashes, but a division never
+        // fails.
+        for ((op, pos), operand) in terms {
+            // What is left of a `+` or `-` is combined before its right side is
+            // evaluated, so the first error is the one reported.
+            if matches!(op, CalcOp::Add | CalcOp::Sub) {
+                if let Some(r) = product.take() {
+                    let total = match sum.take() {
+                        Some((l, (prev, at))) => self.calc_operation(prev, l, r, at)?,
+                        None => r,
+                    };
+                    sum = Some((total, (op, pos)));
+                }
+            }
+            let node = self.eval_calc(operand)?;
+            product = Some(match product.take() {
+                Some(l) => self.calc_operation(op, l, node, pos)?,
+                None => node,
+            });
+        }
+        match (sum, product) {
+            (Some((l, (op, pos))), Some(r)) => self.calc_operation(op, l, r, pos),
+            (None, Some(node)) => Ok(node),
+            // Unreachable: a slash list has at least two elements.
+            (_, None) => Err(Error::unpositioned("Expected expression.")),
+        }
+    }
+
+    /// The arguments of a calculation function such as `round(7/2)` as values,
+    /// when Dart Sass 2.x parsed a `/` in one of them as a slash list. `None`
+    /// leaves them to the ordinary evaluation, which is right for every call
+    /// without such a list (so for all of 1.x) and for one using an operator
+    /// calculations lack.
+    pub(super) fn eval_slash_list_calc_args(
+        &mut self,
+        args: &[CallArg],
+        legacy: bool,
+    ) -> Result<Option<Vec<Value>>, Error> {
+        if args.iter().any(|a| a.splat || a.name.is_some())
+            || !args.iter().any(|a| expr_has_slash_list(&a.value))
+            || args.iter().any(|a| expr_is_calc_unsafe(&a.value))
+        {
+            return Ok(None);
+        }
+        args.iter()
+            .map(|a| self.eval_calc_as(&a.value, legacy).map(|n| calc_node_arg(&n)))
+            .collect::<Result<Vec<_>, Error>>()
+            .map(Some)
     }
 
     /// Evaluate the interior of a `calc()` into a simplified node tree.
@@ -171,27 +379,18 @@ impl<'a> Evaluator<'a> {
                 };
                 let l = self.eval_calc(lhs)?;
                 let r = self.eval_calc(rhs)?;
-                if self.in_supports_declaration {
-                    return Ok(CalcNode::Op {
-                        op: calc_op,
-                        left: std::rc::Rc::new(l),
-                        right: std::rc::Rc::new(r),
-                    });
-                }
-                fold_calc(calc_op, l, r, *pos)
+                self.calc_operation(calc_op, l, r, *pos)
             }
             Expr::Div { lhs, rhs, pos, .. } => {
                 let l = self.eval_calc(lhs)?;
                 let r = self.eval_calc(rhs)?;
-                if self.in_supports_declaration {
-                    return Ok(CalcNode::Op {
-                        op: CalcOp::Div,
-                        left: std::rc::Rc::new(l),
-                        right: std::rc::Rc::new(r),
-                    });
-                }
-                fold_calc(CalcOp::Div, l, r, *pos)
+                self.calc_operation(CalcOp::Div, l, r, *pos)
             }
+            Expr::List {
+                items,
+                sep: ListSep::Slash,
+                bracketed: false,
+            } => self.eval_slash_list_calc(items),
             Expr::Unary {
                 op: UnOp::Neg,
                 operand,
@@ -226,12 +425,15 @@ impl<'a> Evaluator<'a> {
             // `calc((c*))` and `calc(1 + calc(var(--c)))` as `calc(1 +
             // (var(--c)))`. A clean identifier, number, operation, or complete
             // sub-calculation flattens without extra parens.
-            Expr::Calc { inner, .. } => {
+            // A function named `calc` shadows it here too: the call is then a
+            // leaf, whose value `eval_expr` gets from that function.
+            Expr::Calc(call) if !self.calc_is_shadowed(&call.name) => {
+                let inner = &call.args[0].value;
                 if self.in_supports_declaration {
-                    let s = self.eval_calc(inner)?.to_calc_css(self.compressed());
+                    let s = self.eval_calc_as(inner, false)?.to_calc_css(self.compressed());
                     return Ok(CalcNode::Str(format!("calc({s})")));
                 }
-                let node = self.eval_calc(inner)?;
+                let node = self.eval_calc_as(inner, false)?;
                 match node {
                     CalcNode::Str(ref s) if nested_calc_needs_parens(s) => {
                         Ok(CalcNode::Str(format!("({s})")))
@@ -301,11 +503,14 @@ impl<'a> Evaluator<'a> {
                 match &v {
                     Value::Number(_) | Value::Calc(_) | Value::Slash(_, _) => {}
                     Value::Str(s) if !s.quoted => {}
-                    other => {
-                        return Err(Error::unpositioned(format!(
-                            "Value {} can't be used in a calculation.",
-                            calc_value_repr(other)
-                        )));
+                    value => {
+                        let message =
+                            format!("Value {} can't be used in a calculation.", calc_value_repr(value));
+                        return Err(match other {
+                            Expr::Var { name, pos } => Error::at(message, *pos).with_length(1 + name.len()),
+                            Expr::Func(f) => Error::at(message, f.pos).with_length(f.length),
+                            _ => Error::unpositioned(message),
+                        });
                     }
                 }
                 Ok(value_to_calc_node(v))

@@ -345,12 +345,17 @@ pub(crate) fn inspect_value(v: &Value) -> String {
                     // mirroring the comma list's trailing `,`.
                     format!("{}/", inspect_element(&l.items[0], l.sep))
                 }
-                _ => l
-                    .items
-                    .iter()
-                    .map(|e| inspect_element(e, l.sep))
-                    .collect::<Vec<_>>()
-                    .join(sep_str),
+                _ => {
+                    let mut body = String::new();
+                    let mut prev = None;
+                    for e in l.items.iter() {
+                        if let Some(prev) = prev.replace(e) {
+                            body.push_str(crate::value::list_joiner(sep_str, l.sep, prev, e));
+                        }
+                        body.push_str(&inspect_element(e, l.sep));
+                    }
+                    body
+                }
             };
             if l.bracketed {
                 format!("[{body}]")

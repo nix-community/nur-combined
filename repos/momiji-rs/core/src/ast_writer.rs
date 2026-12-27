@@ -51,9 +51,10 @@ fn write_into(out: &mut String, e: &Expr) {
             out.push_str(" / ");
             write_into(out, rhs);
         }
-        Expr::Calc { inner } => {
-            out.push_str("calc(");
-            write_into(out, inner);
+        Expr::Calc(call) => {
+            out.push_str(&call.name);
+            out.push('(');
+            write_into(out, &call.args[0].value);
             out.push(')');
         }
         Expr::Unary { op, operand } => write_unary(out, *op, operand),
@@ -133,7 +134,9 @@ fn write_list(out: &mut String, items: &[Expr], sep: ListSep, bracketed: bool) {
     }
     let joiner = match sep {
         ListSep::Comma => ", ",
-        ListSep::Slash => " / ",
+        // Not " / ": only Dart Sass 2.x has slash list literals, and 2.3.0
+        // suggests `if(sass(true): 1 2; else: 3)` for `if(true, 1/2, 3)`
+        // (measured 2026-12-26).
         _ => " ",
     };
     for (i, item) in items.iter().enumerate() {
@@ -576,7 +579,8 @@ fn walk_expr(e: &Expr, out: &mut Found) {
             walk_expr(lhs, out);
             walk_expr(rhs, out);
         }
-        Expr::Calc { inner } | Expr::Paren(inner) | Expr::Interp(inner) => walk_expr(inner, out),
+        Expr::Calc(call) => walk_expr(&call.args[0].value, out),
+        Expr::Paren(inner) | Expr::Interp(inner) => walk_expr(inner, out),
         Expr::Unary { operand, .. } => walk_expr(operand, out),
         Expr::Func(f) => {
             // The arguments first: dart builds the expression bottom up, so a

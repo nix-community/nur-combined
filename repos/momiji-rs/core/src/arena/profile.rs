@@ -61,7 +61,7 @@ unsafe impl GlobalAlloc for CountingSystem {
 fn measure(name: &str, scss: &str) {
     let _stack = crate::stack::enter(crate::stack::DEFAULT_LIMIT);
     ACTIVE.set(Some(Counts::default()));
-    let sheet = crate::parser::parse(std::hint::black_box(scss)).unwrap();
+    let sheet = crate::parser::parse(std::hint::black_box(scss), false).unwrap();
     let c = ACTIVE.get().unwrap();
     let statements = sheet.stmts.len();
     drop(sheet);

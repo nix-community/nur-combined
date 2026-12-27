@@ -1439,7 +1439,7 @@ impl<'a> Evaluator<'a> {
         // A loaded sheet is validated like the entry (a misplaced `@import`
         // in a mixin body is dart's "This at-rule is not allowed here.");
         // plain CSS has nothing to validate.
-        let parsed = parse_with_syntax(&src, syntax).and_then(|sheet| {
+        let parsed = parse_with_syntax(&src, syntax, self.options.dart_sass_2).and_then(|sheet| {
             if !matches!(syntax, Syntax::Css) {
                 super::validate_declarations(&sheet)?;
             }

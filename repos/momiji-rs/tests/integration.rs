@@ -5939,6 +5939,315 @@ fn attribute_name_escapes_preserve_namespace_boundaries() {
     );
 }
 
+/// Measured with dart-sass 1.109.0 on 2026-12-26.
+#[test]
+fn slash_separated_channels_need_two_elements() {
+    for call in [
+        "rgb(list.slash(1, 2, 3))",
+        "hsl(list.slash(1 2% 3%, 3, 4))",
+        "hwb(list.slash(1 2% 3%, 3, 4))",
+    ] {
+        let source = format!("@use \"sass:list\"; a {{b: {call}}}");
+        let error = compile(&source, &Options::default()).expect_err(call).to_string();
+        assert!(
+            error.contains("$channels: Only 2 slash-separated elements allowed, but 3 were passed."),
+            "{call}: {error}"
+        );
+    }
+}
+
+/// An argument of a calculation function is evaluated once, and a `sass:math`
+/// member loaded with `as *` is the module's function rather than the CSS
+/// calculation. Measured with dart-sass 1.109.0 on 2026-12-26.
+#[test]
+fn calculation_functions_evaluate_arguments_once_and_yield_to_modules() {
+    #[rustfmt::skip]
+    let cases = [
+        (
+            r##"$n: 0; @function tick() {$n: $n + 1 !global; @return $n} a {b: min(tick(), 99); c: max(tick() + 1px, 1); d: round(tick()); e: round(up, tick(), 1); f: pow(tick(), 2); g: hypot(tick(), 2); h: $n}"##,
+            r##"a {
+  b: 1;
+  c: 3px;
+  d: 3;
+  e: 4;
+  f: 25;
+  g: 6.3245553203;
+  h: 6;
+}"##,
+        ),
+        (
+            r##"@use "sass:math" as *; a {b: pow(7 % 4, 2); c: clamp(1, 2, 9); d: max(1px + 2, 1)}"##,
+            r##"a {
+  b: 9;
+  c: 2;
+  d: 3px;
+}"##,
+        ),
+    ];
+    for (source, css) in cases {
+        assert_eq!(compile(source, &Options::default()).unwrap(), css, "{source}");
+    }
+    for (call, message) in [
+        ("clamp(1, 1 + var(--x), 9)", "$number: 1var(--x) is not a number."),
+        ("sqrt(var(--x))", "$number: var(--x) is not a number."),
+        ("min(1, 1 + var(--x))", "1var(--x) is not a number."),
+    ] {
+        let source = format!("@use \"sass:math\" as *; a {{b: {call}}}");
+        let error = compile(&source, &Options::default()).expect_err(call).to_string();
+        assert!(error.contains(message), "{call}: {error}");
+    }
+}
+
+/// An argument no calculation accepts is reported, not evaluated again: the
+/// second `t()` returns a number, so a retry would compile. A literal that can
+/// never be in one makes the call the legacy function instead. Measured with
+/// dart-sass 1.109.0 on 2026-12-26.
+#[test]
+fn a_failed_calculation_argument_is_not_evaluated_again() {
+    let prelude =
+        "$n: 0; @function t() {$n: $n + 1 !global; @if $n == 1 {@return \"a\"} @return $n} $two: 2;";
+    for (call, message) in [
+        ("min(t(), 9)", "Value \"a\" can't be used in a calculation."),
+        ("round(t())", "Value \"a\" can't be used in a calculation."),
+        ("min((1 2), 1)", "Missing math operator."),
+        ("max(1px + 1s, 1)", "1px and 1s are incompatible."),
+        ("min(\"a\", 1)", "\"a\" is not a number."),
+        ("max([1 2], 1)", "[1 2] is not a number."),
+        (
+            "round(up, -$two, 1)",
+            "Only 1 argument allowed, but 3 were passed.",
+        ),
+    ] {
+        let source = format!("{prelude} a {{b: {call}}}");
+        let error = compile(&source, &Options::default()).expect_err(call).to_string();
+        assert!(error.contains(message), "{call}: {error}");
+    }
+    let css = compile("$x: 2; a {b: min(-$x, 1); c: round(-$x)}", &Options::default());
+    assert_eq!(css.unwrap(), "a {\n  b: -2;\n  c: -2;\n}");
+}
+
+/// A calculation keeps a sum it cannot fold, and yields to whatever shadows it
+/// wherever it is nested. Measured with dart-sass 1.109.0 on 2026-12-26.
+#[test]
+fn calculations_keep_unfolded_sums_and_yield_to_shadowing_functions() {
+    #[rustfmt::skip]
+    let cases = [
+        (
+            r##"$n: 0; @function t() {$n: $n + 1 !global; @if $n == 1 {@return 1px} @return 1vw} a {b: pow((t() + 1vw)/1vw, 2); c: $n; d: sqrt(1px + 1vw); e: hypot(1px + 1vw, 2px)}"##,
+            r##"a {
+  b: pow((1px + 1vw) / 1vw, 2);
+  c: 1;
+  d: sqrt(1px + 1vw);
+  e: hypot(1px + 1vw, 2px);
+}"##,
+        ),
+        (
+            r##"@function calc($x) {@return 10} a {b: min(calc(1 + 2), 99); c: round(calc(1 + 2)); d: pow(calc(1 + 2), 2); e: clamp(1, calc(1 + 2), 99); f: max(calc(1 + 2) + 1, 1)}"##,
+            r##"a {
+  b: 10;
+  c: 10;
+  d: 100;
+  e: 10;
+  f: 11;
+}"##,
+        ),
+        (
+            r##"@function calc($x) {@return 10} @supports (a: min(calc(1 + 2), 3)) {a {b: c}}"##,
+            r##"@supports (a: min(10, 3)) {
+  a {
+    b: c;
+  }
+}"##,
+        ),
+        (
+            r##"@use "sass:math" as *; @supports (width: clamp(1, 2, 9)) {a {b: c}}"##,
+            r##"@supports (width: 2) {
+  a {
+    b: c;
+  }
+}"##,
+        ),
+    ];
+    for (source, css) in cases {
+        assert_eq!(compile(source, &Options::default()).unwrap(), css, "{source}");
+    }
+    for (source, message) in [
+        (
+            "@use \"sass:math\" as *; @supports (width: clamp(1, 1 + var(--x), 9)) {a {b: c}}",
+            "$number: 1var(--x) is not a number.",
+        ),
+        ("a {b: round(-$missing, 1)}", "Undefined variable."),
+    ] {
+        let error = compile(source, &Options::default())
+            .expect_err(source)
+            .to_string();
+        assert!(error.contains(message), "{source}: {error}");
+    }
+}
+
+/// A preserved math call is a calculation, and is still checked for its
+/// argument count and for numbers that cannot meet. Measured with dart-sass
+/// 1.109.0 on 2026-12-26.
+#[test]
+fn preserved_math_calls_are_checked_calculations() {
+    for (call, message) in [
+        (
+            "sqrt(1px + 1vw, 2)",
+            "Only 1 argument allowed, but 2 were passed.",
+        ),
+        ("sqrt(var(--x), 2)", "Only 1 argument allowed, but 2 were passed."),
+        (
+            "pow($missing, 1, 2)",
+            "Only 2 arguments allowed, but 3 were passed.",
+        ),
+        ("pow(1px + 1vw)", "2 arguments required, but only 1 was passed."),
+        ("pow(3)", "2 arguments required, but only 1 was passed."),
+        (
+            "min(1px * 1px + 1, var(--x))",
+            "Number calc(2px * 1px) isn't compatible with CSS calculations.",
+        ),
+        ("min(1px, var(--x), 1s)", "1px and 1s are incompatible."),
+        ("calc()", "Missing argument."),
+        ("calc(1, 2)", "Only 1 argument allowed, but 2 were passed."),
+        (
+            "calc($x: 1)",
+            "Keyword arguments can't be used with calculations.",
+        ),
+        (
+            "calc((1 2)...)",
+            "Rest arguments can't be used with calculations.",
+        ),
+        ("hypot(1px + 1vw, 2px, 1s)", "2px and 1s are incompatible."),
+        ("hypot(var(--x), 2px, 1)", "2px and 1 are incompatible."),
+        (
+            "mod(var(--x), 1px*1px)",
+            "Number calc(1px * 1px) isn't compatible with CSS calculations.",
+        ),
+        (
+            "sqrt(var(--x)) + 1",
+            "Undefined operation \"sqrt(var(--x)) + 1\".",
+        ),
+        ("sqrt()", "Missing argument."),
+    ] {
+        let source = format!("a {{b: {call}}}");
+        let error = compile(&source, &Options::default()).expect_err(call).to_string();
+        assert!(error.contains(message), "{call}: {error}");
+    }
+    let source = "@use \"sass:meta\"; a {b: meta.type-of(sqrt(1px + 1vw)); \
+                  c: meta.calc-name(sin(var(--x))); d: pow(var(--both)); e: mod(1px + 1vw, 1s)}";
+    assert_eq!(
+        compile(source, &Options::default()).unwrap(),
+        "a {\n  b: calculation;\n  c: \"sin\";\n  d: pow(var(--both));\n  e: mod(1px + 1vw, 1s);\n}"
+    );
+}
+
+/// A host function takes precedence over a calculation of its name, as
+/// `Options::with_function` documents. sasso's own rule: dart-sass's
+/// `functions` never replace one.
+#[test]
+fn a_host_function_replaces_a_calculation() {
+    let host: sasso::HostFunction = std::rc::Rc::new(|_| Err("the host ran".to_string()));
+    let options = Options::default().with_function("pow($x, $y)", host);
+    let calc: sasso::HostFunction = std::rc::Rc::new(|_| Err("the host ran".to_string()));
+    let options = options.with_function("calc($x)", calc);
+    for call in [
+        "pow(3, 2)",
+        "pow(var(--x), 2)",
+        "calc(1 + 2)",
+        "min(calc(1 + 2), 9)",
+    ] {
+        let error = compile(&format!("a {{b: {call}}}"), &options).expect_err(call);
+        assert!(error.to_string().contains("the host ran"), "{call}: {error}");
+    }
+    // Its parameters are its own, not a calculation's.
+    for (signature, call) in [("calc()", "calc()"), ("calc($x, $y)", "calc(1, $y: 2)")] {
+        let host: sasso::HostFunction = std::rc::Rc::new(|_| Err("the host ran".to_string()));
+        let options = Options::default().with_function(signature, host);
+        let error = compile(&format!("a {{b: {call}}}"), &options).expect_err(call);
+        assert!(error.to_string().contains("the host ran"), "{call}: {error}");
+    }
+    // Plain CSS calls no function, a host's included.
+    let options = options.with_syntax(sasso::Syntax::Css);
+    let css = compile("a {b: pow(var(--x), 2); c: pow(3, 2)}", &options).unwrap();
+    assert_eq!(css, "a {\n  b: pow(var(--x), 2);\n  c: 9;\n}");
+}
+
+/// What a calculation's name means depends on its exact spelling and on every
+/// place a function can come from, but plain CSS calls no function. Captured
+/// from dart-sass 1.109.0 on 2026-12-26. Reviewed on #353.
+#[test]
+fn functions_replace_calculations_by_exact_name() {
+    struct Files;
+    impl Importer for Files {
+        fn canonicalize(
+            &self,
+            url: &str,
+            _ctx: &CanonicalizeContext<'_>,
+        ) -> Result<Option<CanonicalUrl>, ImporterError> {
+            Ok(Some(CanonicalUrl::new(url)))
+        }
+
+        fn load(&self, canonical: &CanonicalUrl) -> Result<Option<ImporterResult>, ImporterError> {
+            let (contents, syntax) = match canonical.as_str() {
+                "shadow" => ("@function calc($x) {@return 10}", Syntax::Scss),
+                "plain" => (
+                    "b {c: clamp(1px, var(--x), 9px); d: min(1px, 2px); e: calc(1 + 2)}",
+                    Syntax::Css,
+                ),
+                _ => return Ok(None),
+            };
+            Ok(Some(ImporterResult {
+                contents: contents.to_string(),
+                syntax,
+                source_map_url: None,
+            }))
+        }
+    }
+    let cases = [
+        (
+            r#"@use "shadow" as *; a {b: min(calc(1 + 2), 99); c: calc(1 + 2); d: pow(calc(1 + 2), 2); e: calc(calc(1 + 2) + 1); f: CALC(1 + 2)}"#,
+            "a {\n  b: 10;\n  c: 10;\n  d: 100;\n  e: 10;\n  f: 3;\n}",
+        ),
+        (
+            r#"@use "sass:math" as *; @function calc($x) {@return 7} @function min($x...) {@return 8} @import "plain";"#,
+            "b {\n  c: clamp(1px, var(--x), 9px);\n  d: 1px;\n  e: 3;\n}",
+        ),
+        (
+            r#"@function calc($x) {@return 10} a {b: pow(CALC(1 + 2), 2); c: Calc(1 + 2); d: calc(1 + 2)}"#,
+            "a {\n  b: 9;\n  c: 3;\n  d: 10;\n}",
+        ),
+        (
+            r#"@function CALC($x) {@return 10} a {b: pow(CALC(1 + 2), 2); c: CALC(1 + 2); d: calc(1 + 2)}"#,
+            "a {\n  b: 100;\n  c: 10;\n  d: 3;\n}",
+        ),
+        (
+            r#"@use "sass:meta"; a {b: abs(1px + 1vw); c: abs(calc(1px + 1vw)); d: abs(foo); e: abs(-3px + 1px); f: abs(1px + 2px - var(--x)); g: meta.type-of(abs(1px + 1vw))}"#,
+            "a {\n  b: abs(1px + 1vw);\n  c: abs(1px + 1vw);\n  d: abs(foo);\n  e: 2px;\n  f: abs(3px - var(--x));\n  g: calculation;\n}",
+        ),
+        (
+            r#"@function calc($x, $y: 3) {@return $x + $y} a {b: calc(1, 2); c: calc($x: 1); d: min(calc(1, 2), 9)}"#,
+            "a {\n  b: 3;\n  c: 4;\n  d: 3;\n}",
+        ),
+        (
+            r#"@use "sass:list"; @function calc($x...) {@return list.length($x)} $l: 1 2 3; a {b: calc($l...); c: calc(1, 2,); d: calc()}"#,
+            "a {\n  b: 3;\n  c: 2;\n  d: 0;\n}",
+        ),
+    ];
+    for (source, expected) in cases {
+        let css = compile(source, &Options::default().with_importer(&Files)).expect(source);
+        assert_eq!(css, expected, "{source}");
+    }
+    let error = compile(
+        "a {b: hypot(var(--x), 1foo, 1bar, 1em, 1px, 1s)}",
+        &Options::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("1em and 1s are incompatible."),
+        "{error}"
+    );
+}
+
 // Dart Sass 1.109.0, 2026-12-26: every spelling of a name is one name.
 #[test]
 fn an_escaped_hyphen_names_the_same_member() {

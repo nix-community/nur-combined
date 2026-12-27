@@ -86,7 +86,7 @@ impl Parser {
 
     fn comma_list(&mut self) -> Result<Expr, Error> {
         crate::stack::check_at(self.sc.position(), 0)?;
-        let first = self.space_list()?;
+        let first = self.slash_list()?;
         let mark = self.sc.mark();
         self.skip_ws_inline();
         if self.sc.peek() != Some(',') {
@@ -115,7 +115,7 @@ impl Parser {
     }
 
     fn comma_list_rest(&mut self) -> Result<(), Error> {
-        let second = self.space_list()?;
+        let second = self.slash_list()?;
         scratch_push(&mut self.expr_scratch, second);
         loop {
             let mark = self.sc.mark();
@@ -126,7 +126,7 @@ impl Parser {
                 if self.at_value_terminator() {
                     break;
                 }
-                let e = self.space_list()?;
+                let e = self.slash_list()?;
                 scratch_push(&mut self.expr_scratch, e);
             } else {
                 self.sc.reset(mark);
@@ -186,6 +186,7 @@ impl Parser {
         // from its `...` by whitespace (`a($d ...)`, `a($d\n  ...)`).
         if (!had_ws && !adjacent_string && !adjacent_interp && !adjacent_atom)
             || self.at_value_terminator()
+            || self.at_list_slash()
             || (self.sc.peek() == Some('=') && self.sc.peek_at(1) != Some('='))
             || (self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':'))
             || (self.sc.peek() == Some('.')
@@ -199,7 +200,76 @@ impl Parser {
         }
     }
 
-    pub(super) fn space_list(&mut self) -> Result<Expr, Error> {
+    /// Whether the cursor is on a `/` that ends the current list element.
+    pub(super) fn at_list_slash(&self) -> bool {
+        self.slash_lists && self.sc.peek() == Some('/')
+    }
+
+    /// The level between commas and spaces. Dart Sass 2.x reads `a b / c` as
+    /// the slash-separated list `(a b) / c`; in 1.x `/` is an operator that
+    /// [`Self::finish_multiplicative`] consumes, and this is just the space
+    /// list. That holds inside `calc()` too: whether a call is a calculation,
+    /// whose `/` divides, is known only once its name is resolved, so
+    /// `Evaluator::eval_calc` turns the list back into arithmetic.
+    pub(super) fn slash_list(&mut self) -> Result<Expr, Error> {
+        self.slash_list_of(Self::space_list)
+    }
+
+    /// [`Self::slash_list`] over elements parsed by `element`, for the
+    /// positions that take no space list (`@for` bounds, media features).
+    pub(super) fn slash_list_of(
+        &mut self,
+        element: fn(&mut Self) -> Result<Expr, Error>,
+    ) -> Result<Expr, Error> {
+        let first = element(self)?;
+        if !self.slash_lists || !self.eat_list_slash() {
+            return Ok(first);
+        }
+        let start = self.expr_scratch.len();
+        scratch_push(&mut self.expr_scratch, first);
+        match self.slash_list_rest(element) {
+            Ok(()) => Ok(Expr::List {
+                items: finish_scratch(&mut self.expr_scratch, start),
+                sep: ListSep::Slash,
+                bracketed: false,
+            }),
+            Err(e) => {
+                self.expr_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn slash_list_rest(&mut self, element: fn(&mut Self) -> Result<Expr, Error>) -> Result<(), Error> {
+        loop {
+            self.skip_ws_inline();
+            // `1 / / 2`: dart 2.3.0 puts an unquoted " " between two adjacent
+            // slashes, so the list has three elements.
+            while self.eat_list_slash() {
+                scratch_push(&mut self.expr_scratch, Expr::Ident(Template::lit(" ")));
+                self.skip_ws_inline();
+            }
+            let e = element(self)?;
+            scratch_push(&mut self.expr_scratch, e);
+            if !self.eat_list_slash() {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Consume a `/` separator and the whitespace before it, or nothing.
+    /// Skipping whitespace takes any comment, so a `/` left over is a slash.
+    fn eat_list_slash(&mut self) -> bool {
+        let mark = self.sc.mark();
+        self.skip_ws_inline();
+        if self.sc.eat('/') {
+            return true;
+        }
+        self.sc.reset(mark);
+        false
+    }
+
+    fn space_list(&mut self) -> Result<Expr, Error> {
         let first = self.or_expr()?;
         let prev_was_string = expr_is_quoted_string(&first);
         if !self.has_next_space_item(prev_was_string) {
@@ -549,8 +619,10 @@ impl Parser {
             // never treat `*/` or a `/` opening a comment as an operator —
             // except in plain CSS, where `//` is two slash separators
             // (`1///bar` keeps all three).
+            // Dart Sass 2.x has no such operator: `slash_list` takes the `/`.
             if op.is_none()
                 && self.sc.peek() == Some('/')
+                && !self.slash_lists
                 && (self.sc.peek_at(1) != Some('/') || self.plain_css)
                 && self.sc.peek_at(1) != Some('*')
             {
@@ -780,7 +852,11 @@ impl Parser {
                 let pos = self.sc.position();
                 self.sc.bump();
                 self.skip_ws_inline();
-                let rhs = self.binary_expr(Self::finish_multiplicative)?;
+                let rhs = if self.slash_lists {
+                    self.unary()?
+                } else {
+                    self.binary_expr(Self::finish_multiplicative)?
+                };
                 Ok(Expr::Div {
                     lhs: Box::new(Expr::Ident(Template::empty())),
                     rhs: Box::new(rhs),
@@ -814,7 +890,7 @@ impl Parser {
                 // Parse the first sub-expression at the space-list level. A
                 // following `:` makes this a map literal `(k: v, …)`; anything
                 // else is an ordinary parenthesised expression / list.
-                let first = self.space_list()?;
+                let first = self.slash_list()?;
                 self.skip_ws_inline();
                 if self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':') {
                     return self.parse_map_after_first_key(first);
@@ -1000,7 +1076,7 @@ impl Parser {
     }
 
     fn delimited_list_rest(&mut self, close: char) -> Result<(), Error> {
-        let second = self.space_list()?;
+        let second = self.slash_list()?;
         scratch_push(&mut self.expr_scratch, second);
         loop {
             let mark = self.sc.mark();
@@ -1011,7 +1087,7 @@ impl Parser {
                 if self.sc.peek() == Some(close) {
                     break;
                 }
-                let e = self.space_list()?;
+                let e = self.slash_list()?;
                 scratch_push(&mut self.expr_scratch, e);
             } else {
                 self.sc.reset(mark);
@@ -1049,7 +1125,7 @@ impl Parser {
         // Consume the `:` for the first entry and read its value.
         self.sc.bump();
         self.skip_ws_inline();
-        let first_val = self.space_list()?;
+        let first_val = self.slash_list()?;
         scratch_push(&mut self.map_scratch, (first_key, first_val));
         loop {
             self.skip_ws_inline();
@@ -1060,14 +1136,14 @@ impl Parser {
             if self.sc.peek() == Some(')') {
                 break; // trailing comma
             }
-            let key = self.space_list()?;
+            let key = self.slash_list()?;
             self.skip_ws_inline();
             if !(self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':')) {
                 return Err(Error::at("expected \":\".", self.sc.position()));
             }
             self.sc.bump();
             self.skip_ws_inline();
-            let val = self.space_list()?;
+            let val = self.slash_list()?;
             scratch_push(&mut self.map_scratch, (key, val));
         }
         self.skip_ws_inline();
@@ -1093,7 +1169,7 @@ impl Parser {
         }
         // Parse like a paren group so a trailing comma marks a one-element
         // COMMA list (`[1,]` keeps its separator, like `(1,)`).
-        let first = self.space_list()?;
+        let first = self.slash_list()?;
         let inner = self.finish_bracket_list(first)?;
         self.skip_ws_inline();
         if !self.sc.eat(']') {
@@ -1686,32 +1762,27 @@ impl Parser {
                         // `1px`); a vendor-prefixed `-webkit-calc(…)` does not
                         // match and stays a verbatim special function.
         if name.eq_ignore_ascii_case("calc") {
-            self.skip_ws_inline();
-            if self.sc.peek() == Some(')') {
-                // An empty `calc()` is NOT a calculation (calc needs one
-                // argument) nor a verbatim special function; it's a regular
-                // function call, so a user `@function calc()` can be invoked
-                // (dart-sass).
-                let args = self.parse_args_after_paren()?;
-                return Ok(Expr::Func(Box::new(FuncCall {
-                    facts: std::cell::OnceCell::new(),
-                    name,
-                    args,
-                    pos: name_pos,
-                    length: self.sc.byte_len_from(name_mark),
-                    module: None,
-                })));
-            }
             self.calc_depth += 1;
-            let inner = self.parse_value();
+            let args = self.parse_args_in_place(false);
             self.calc_depth -= 1;
-            let inner = inner?;
-            self.skip_ws_inline();
-            if !self.sc.eat(')') {
-                return Err(Error::at("expected \")\"", self.sc.position()));
-            }
-            return Ok(Expr::Calc {
-                inner: Box::new(inner),
+            let args = args?;
+            // A calculation takes one plain argument. Any other call may still
+            // be a function named `calc`, so it is an ordinary call, which
+            // evaluation rejects if nothing replaces the calculation
+            // (dart-sass).
+            let calculation = matches!(&*args, [arg] if !arg.splat && arg.name.is_none());
+            let call = Box::new(FuncCall {
+                facts: std::cell::OnceCell::new(),
+                name,
+                args,
+                pos: name_pos,
+                length: self.sc.byte_len_from(name_mark),
+                module: None,
+            });
+            return Ok(if calculation {
+                Expr::Calc(call)
+            } else {
+                Expr::Func(call)
             });
         }
         // CSS functions whose contents must be preserved verbatim (they may
@@ -1794,11 +1865,17 @@ impl Parser {
                 Err(_) => self.sc.reset(mark),
             }
         }
-        let args = self.parse_args_after_paren()?;
+        // The two differ only under Dart Sass 2.x rules, and asking which one
+        // applies allocates, so 1.x does not ask.
+        let args = if self.slash_lists && crate::eval::is_supports_calc_function(&name) {
+            self.parse_args_in_place(false)
+        } else {
+            self.parse_args_after_paren()
+        };
         Ok(Expr::Func(Box::new(FuncCall {
             facts: std::cell::OnceCell::new(),
             name,
-            args,
+            args: args?,
             pos: name_pos,
             length: self.sc.byte_len_from(name_mark),
             module: None,
@@ -2133,7 +2210,7 @@ impl Parser {
             if self.sc.peek() == Some(':') {
                 self.sc.bump();
                 self.skip_ws_inline();
-                let value = self.space_list()?;
+                let value = self.slash_list()?;
                 return Ok(Some(IfClause {
                     condition: None,
                     value,
@@ -2154,7 +2231,7 @@ impl Parser {
             return Err(Error::at("expected \":\".", self.sc.position()));
         }
         self.skip_ws_inline();
-        let value = self.space_list()?;
+        let value = self.slash_list()?;
         Ok(Some(IfClause {
             condition: Some(condition),
             value,
@@ -2260,7 +2337,7 @@ impl Parser {
                 }
                 self.sc.bump(); // '('
                 self.skip_ws_inline();
-                let expr = self.space_list()?;
+                let expr = self.slash_list()?;
                 self.skip_ws_inline();
                 if !self.sc.eat(')') {
                     return Err(Error::at("expected \")\".", self.sc.position()));
@@ -2540,7 +2617,14 @@ impl Parser {
     /// inside an argument list (a lone `=` is a syntax error elsewhere). A
     /// `==` is the equality operator and is handled at its own precedence, so
     /// only a `=` not followed by `=` is consumed.
+    ///
+    /// Dart Sass 2.x separates on `/` outside that operator:
+    /// `alpha(opacity=1/2)` passes the list `(opacity=1) / 2`.
     fn arg_value(&mut self) -> Result<Expr, Error> {
+        self.slash_list_of(Self::single_equals)
+    }
+
+    fn single_equals(&mut self) -> Result<Expr, Error> {
         let mut chain = crate::stack::Chain::new();
         let mut lhs = self.space_list()?;
         loop {
@@ -2576,10 +2660,27 @@ impl Parser {
     /// a `,` immediately followed by `)` right after the *first* argument adds
     /// an empty unquoted-string second argument (`var(--c,)` -> `var(--c, )`)
     /// instead of being treated as a normal ignorable trailing comma.
+    ///
+    /// Under Dart Sass 2.x rules the arguments are ordinary expressions even
+    /// inside a calculation (`calc(foo(1+2))`), so its operator spacing rule is
+    /// off for them. The nested calculation functions use
+    /// [`Self::parse_args_in_place`] to keep it.
     fn parse_args_after_paren_opt_empty_second(
         &mut self,
         allow_empty_second_arg: bool,
     ) -> Result<Box<[CallArg]>, Error> {
+        let saved = self.calc_depth;
+        if self.slash_lists {
+            self.calc_depth = 0;
+        }
+        let args = self.parse_args_in_place(allow_empty_second_arg);
+        self.calc_depth = saved;
+        args
+    }
+
+    /// The body of [`Self::parse_args_after_paren_opt_empty_second`], in the
+    /// calculation context of the call itself.
+    fn parse_args_in_place(&mut self, allow_empty_second_arg: bool) -> Result<Box<[CallArg]>, Error> {
         self.skip_ws_inline();
         if self.sc.peek() == Some(')') {
             self.sc.bump();

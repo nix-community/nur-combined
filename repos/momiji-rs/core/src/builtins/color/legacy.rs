@@ -256,6 +256,7 @@ impl Channels {
                 return Err(Error::at(format!("$channels: Expected {kind}, was {shown}"), pos));
             }
         }
+        check_slash_count(&channels, "$channels: ", pos)?;
         let extra_alpha = arg(params, pos_args, named, 1).cloned();
         let SplitChannels {
             comps,
@@ -498,6 +499,22 @@ struct SplitChannels {
     /// passthrough, which prefers to re-serialize the *original* channels list
     /// when the channel count is wrong.
     alpha_split: bool,
+}
+
+/// A slash-separated channels list is the `<channels> / <alpha>` form, so
+/// dart-sass allows exactly two elements in it. `prefix` names the parameter.
+fn check_slash_count(channels: &Value, prefix: &str, pos: Pos) -> Result<(), Error> {
+    match channels {
+        Value::List(l) if l.sep == ListSep::Slash && l.items.len() != 2 => {
+            let count = l.items.len();
+            let verb = if count == 1 { "was" } else { "were" };
+            Err(Error::at(
+                format!("{prefix}Only 2 slash-separated elements allowed, but {count} {verb} passed."),
+                pos,
+            ))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Split a one-argument channels value into its components and optional alpha.
@@ -972,6 +989,7 @@ fn hwb_channels(
             return Err(Error::at(format!("{p}Expected {kind}, was {shown}"), pos));
         }
     }
+    check_slash_count(&channels, &p, pos)?;
     let SplitChannels { comps, alpha, .. } = split_channels(&channels);
     // A relative-color call (`hwb(from … )`) or a special function
     // (`var()`/`calc()`/…) anywhere preserves the *original* spelling verbatim
@@ -1221,18 +1239,8 @@ pub(super) fn fn_lab_family(
                 pos,
             ));
         }
-        // A slash-separated channels list is the `<channels> / <alpha>` form, so
-        // dart-sass allows exactly two slash elements (e.g. via `list.slash`).
-        if l.sep == ListSep::Slash && l.items.len() != 2 {
-            return Err(Error::at(
-                format!(
-                    "$channels: Only 2 slash-separated elements allowed, but {} were passed.",
-                    l.items.len()
-                ),
-                pos,
-            ));
-        }
     }
+    check_slash_count(&channels, "$channels: ", pos)?;
     let SplitChannels { comps, alpha, .. } = split_channels(&channels);
     // A relative-color call (`lab(from … )`) or a special function
     // (`var()`/non-degenerate `calc()`) is preserved verbatim. A `none`

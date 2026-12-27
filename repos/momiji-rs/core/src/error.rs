@@ -73,6 +73,16 @@ impl Error {
         self
     }
 
+    /// Place an error that names no position at `pos`, `length` bytes long.
+    pub(crate) fn or_at(mut self, pos: Pos, length: usize) -> Self {
+        if !self.has_position() {
+            self.line = pos.line as usize;
+            self.col = pos.col as usize;
+            self.length = length;
+        }
+        self
+    }
+
     /// Whether a primary `line`/`col` position has been recorded.
     pub(crate) fn has_position(&self) -> bool {
         self.line > 0

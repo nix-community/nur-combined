@@ -342,7 +342,7 @@ impl Parser {
             self.skip_ws_trivia();
             // A configuration value is a single (space-list) expression: a
             // comma is the entry separator, so a comma-list value needs parens.
-            let value = self.space_list()?;
+            let value = self.slash_list()?;
             let mut is_default = false;
             self.skip_ws_inline();
             if self.sc.peek() == Some('!') {
@@ -1001,28 +1001,7 @@ impl Parser {
     fn parse_supports_decl_name(&mut self) -> Result<Expr, Error> {
         let mut commas: Vec<Expr> = Vec::new();
         loop {
-            let mut spaces: Vec<Expr> = vec![self.or_expr()?];
-            loop {
-                let mark = self.sc.mark();
-                let had_ws = self.skip_ws_inline();
-                // Stop the space-list before a top-level `:`, a `,`, or any
-                // value terminator; require whitespace to continue otherwise.
-                if !had_ws || self.sc.peek() == Some(':') || self.at_value_terminator() {
-                    self.sc.reset(mark);
-                    break;
-                }
-                spaces.push(self.or_expr()?);
-            }
-            let element = if spaces.len() == 1 {
-                spaces.pop().unwrap_or(Expr::Null)
-            } else {
-                Expr::List {
-                    items: spaces.into_boxed_slice(),
-                    sep: ListSep::Space,
-                    bracketed: false,
-                }
-            };
-            commas.push(element);
+            commas.push(self.slash_list_of(Self::supports_decl_name_element)?);
             let mark = self.sc.mark();
             self.skip_ws_inline();
             if self.sc.peek() == Some(',') {
@@ -1043,6 +1022,31 @@ impl Parser {
             Expr::List {
                 items: commas.into_boxed_slice(),
                 sep: ListSep::Comma,
+                bracketed: false,
+            }
+        })
+    }
+
+    /// The space-separated level of [`Self::parse_supports_decl_name`].
+    fn supports_decl_name_element(&mut self) -> Result<Expr, Error> {
+        let mut spaces: Vec<Expr> = vec![self.or_expr()?];
+        loop {
+            let mark = self.sc.mark();
+            let had_ws = self.skip_ws_inline();
+            // Stop the space-list before a top-level `:`, a `,`, or any
+            // value terminator; require whitespace to continue otherwise.
+            if !had_ws || self.sc.peek() == Some(':') || self.at_value_terminator() || self.at_list_slash() {
+                self.sc.reset(mark);
+                break;
+            }
+            spaces.push(self.or_expr()?);
+        }
+        Ok(if spaces.len() == 1 {
+            spaces.pop().unwrap_or(Expr::Null)
+        } else {
+            Expr::List {
+                items: spaces.into_boxed_slice(),
+                sep: ListSep::Space,
                 bracketed: false,
             }
         })
@@ -2064,7 +2068,6 @@ impl Parser {
     /// Parse a media-feature expression (a SassScript expression that stops
     /// before a top-level comparison operator: the additive level).
     fn media_expression(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
         self.skip_media_ws();
         // `=` directly here (e.g. after `<` with a space) is invalid.
         if matches!(self.sc.peek(), Some('=')) {
@@ -2076,6 +2079,12 @@ impl Parser {
         // second operand, so the feature renders `(color)`), while range
         // syntax `(width > 0)` still leaves the comparison to the media
         // grammar (the additive operand never consumes those).
+        self.slash_list_of(Self::media_or_chain)
+    }
+
+    /// The `or` level of [`Self::media_expression`].
+    fn media_or_chain(&mut self) -> Result<Expr, Error> {
+        let mut chain = crate::stack::Chain::new();
         let mut lhs = self.media_and_chain()?;
         loop {
             let mark = self.sc.mark();
@@ -2778,7 +2787,7 @@ impl Parser {
                 self.sc.bump();
                 self.skip_ws_inline();
                 default_pos = self.sc.position();
-                Some(self.space_list()?)
+                Some(self.slash_list()?)
             } else {
                 None
             };

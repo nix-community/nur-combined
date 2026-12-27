@@ -819,6 +819,15 @@ console.log("ok: cli — version/help/stdin/style/file @use/load-path/errors + e
   const src = join(dir, "in.scss");
   writeFileSync(src, ".a{b:1}\n");
 
+  // Flags only the binary has, on purpose. Each is still probed below, and
+  // must still be rejected: once this CLI takes one, its entry has to go.
+  const nativeOnly = new Map([
+    [
+      "--experimental-dart-sass-2",
+      "incomplete and left out of --help; the wasm ABI has no switch for the 2.x rules (docs/dart-sass-2.md)",
+    ],
+  ]);
+
   const rejected = [];
   for (const f of flags) {
     if (terminal.has(f)) continue;
@@ -831,10 +840,17 @@ console.log("ok: cli — version/help/stdin/style/file @use/load-path/errors + e
     });
     if (/unknown option/.test(r.stderr || "")) rejected.push(f);
   }
+  const unexpected = rejected.filter((f) => !nativeOnly.has(f));
   assert.deepEqual(
-    rejected,
+    unexpected,
     [],
-    `cli: these flags are accepted by the native CLI and rejected here: ${rejected.join(" ")}`,
+    `cli: these flags are accepted by the native CLI and rejected here: ${unexpected.join(" ")}`,
+  );
+  const stale = [...nativeOnly.keys()].filter((f) => !rejected.includes(f));
+  assert.deepEqual(
+    stale,
+    [],
+    `cli: nativeOnly names flags the binary lacks or this CLI now accepts: ${stale.join(" ")}`,
   );
 
   // The shape that actually broke: the flag set a dart-sass build passes.

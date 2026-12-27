@@ -59,7 +59,41 @@ Compare stdout for `--no-source-map <entry>`. Separately compare
 See the [Dart Sass changelog](https://github.com/sass/dart-sass/blob/2.3.0/CHANGELOG.md)
 for the full 2.0–2.3 changes, including selector errors and CSS `random()`.
 
+## The 2.x rules in sasso
+
+The CLI flag `--experimental-dart-sass-2` compiles under the 2.x rules
+implemented so far. It is left out of `--help`, has no stability promise and
+does not change the 1.x default. The Rust switch behind it is hidden, and the
+Wasm, Node and C bindings do not expose it.
+
+It covers one area, **slash-separated lists**. Outside a calculation, `/`
+separates list elements, binding tighter than a comma and looser than a space.
+So `$x: 6/2` is a list, `1 + 2/3 + 4` is `3 / 7`, and `rgb(1 2 3 / $a)` takes
+an alpha. `calc()`, `min()`, `round()` and the other calculation functions
+still divide.
+
+Known gaps in that area, measured against 2.3.0 on 2026-12-26:
+
+- `list.slash()` does not raise the new `list-slash` deprecation warning.
+- In the indented syntax, a line ending in `/` still continues onto the next
+  one. Dart Sass 2.3.0 reports `Expected expression.` outside brackets.
+- Some errors have different text or point elsewhere. For example,
+  `$x: 6/2; a {b: $x * 2}` says `Undefined operation "6 / 2 * 2".` where
+  2.3.0 says `Undefined operation "(6 / 2) * 2".`
+- Compressed `@media (1/2 < width)` and `@supports (a: 1/2)` print `1/2`
+  where 2.3.0 prints `1 / 2`. The cause predates the flag: 1.x also drops the
+  space in `@supports (a: (1, 2))`.
+
 ## Measuring progress
+
+With `--experimental-dart-sass-2`, sasso passes **13,928/14,235** cases of the
+2.x suite at `281a59e7` (2026-12-26). Without it the count is 13,347. The flag
+gained 581 cases and lost none. Color failures fell from 562 to 50, and no
+failing case has "slash" in its name any more. The 307 that remain are mostly
+selector combinator errors, `@extend` into `:is()`, removed color functions
+and `!global` declarations.
+
+The rest of this section records the state before the flag existed.
 
 The same sasso binary passed **14,505/14,505** expanded cases at
 [`bcf90e2b`](https://github.com/sass/sass-spec/commit/bcf90e2b5364d07ec9e1d92546b2d04df6031133)
@@ -70,15 +104,12 @@ The suites have different case sets. Of the 888 failures on the latter,
 in the 1.x suite. The color family accounts for 562 failures. Fixing
 missing channels in 1.x also recovered 142 cases here without regressions.
 
-**Prioritize slash lists in an isolated 2.x implementation.** On 2026-12-24,
-we copied the 2.x suite to a temporary directory and replaced only
+**Why slash lists came first.** On 2026-12-24, we copied the 2.x suite to a temporary directory and replaced only
 `spec/core_functions/color/_utils.scss` with its 1.x version. The helper
 uses `list.slash()` in six places where the 2.x version uses literal `/`.
 Of 6,258 color cases, 428 changed from failing to passing and none regressed.
 This diagnostic explains 76% of the color failures and leaves 134 to
-investigate. The official counts above use the unmodified suite. Recheck
-those cases with the original helper after implementing slash lists, then
-address remaining color and selector differences.
+investigate. The official counts above use the unmodified suite.
 
 ### Reproduce the weekly comparison
 
@@ -86,8 +117,8 @@ Run `cargo build --release` and `python3 spec/canary.py` from the repository
 root. The [weekly job](../.github/workflows/spec-canary.yml) measures the
 fixed 2.3.0 snapshot and, when different, upstream HEAD. The script fetches
 into a temporary checkout and leaves the 1.x suite and both ratchets intact.
-Only expanded output is scored. The reference count of 13,347 is the
-2026-12-24 sasso run on the fixed snapshot.
+It passes `--experimental-dart-sass-2` and scores only expanded output. The
+reference count of 13,928 is the 2026-12-26 sasso run on the fixed snapshot.
 
 Download the `sass-spec-canary` artifact to compare the same case set across
 runs with `python3 spec/regress.py before/results-v2.json after/results-v2.json`.

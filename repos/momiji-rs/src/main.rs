@@ -160,6 +160,9 @@ struct Cli {
     loop_n: Option<u32>,
     /// Render diagnostics with the ASCII glyph set (dart-sass `--no-unicode`).
     no_unicode: bool,
+    /// Follow Dart Sass 2.x where it is implemented. Not in `--help`: it exists
+    /// to measure that work (`docs/dart-sass-2.md`), and may go at any time.
+    dart_sass_2: bool,
     /// Write the compiled CSS to this file instead of stdout (`-o`). Requires a
     /// single input.
     output: Option<PathBuf>,
@@ -623,6 +626,7 @@ fn parse_args(args: &[String]) -> Result<Action, String> {
         no_css: false,
         loop_n: None,
         no_unicode: false,
+        dart_sass_2: false,
         output: None,
         source_map: None,
         embed_sources: false,
@@ -654,6 +658,7 @@ fn parse_args(args: &[String]) -> Result<Action, String> {
             "--no-indented" => cli.indented = false,
             "--unicode" => cli.no_unicode = false,
             "--no-unicode" => cli.no_unicode = true,
+            "--experimental-dart-sass-2" => cli.dart_sass_2 = true,
             "--source-map" => cli.source_map = Some(true),
             "--no-source-map" => cli.source_map = Some(false),
             "--embed-sources" => cli.embed_sources = true,
@@ -1157,6 +1162,7 @@ struct Shared {
     load_paths: Vec<PathBuf>,
     style: OutputStyle,
     unicode: bool,
+    dart_sass_2: bool,
     charset: bool,
     quiet: bool,
     quiet_deps: bool,
@@ -1512,6 +1518,7 @@ fn run(cli: Cli) -> ExitCode {
         load_paths: cli.load_paths.clone(),
         style: cli.style,
         unicode: !cli.no_unicode,
+        dart_sass_2: cli.dart_sass_2,
         charset: cli.charset,
         quiet: cli.quiet,
         quiet_deps: cli.quiet_deps,
@@ -2284,6 +2291,7 @@ fn options_for<'a>(
         .with_importer(importer)
         .with_url(&unit.url)
         .with_unicode(unicode)
+        .__with_dart_sass_2(shared.dart_sass_2)
         .with_charset(shared.charset)
         .with_source_map_include_sources(shared.embed_sources)
         .with_warn_handler(warn);
@@ -2472,6 +2480,7 @@ mod disturbed_tests {
             watch_known: Arc::new(BTreeSet::new()),
             style: OutputStyle::Expanded,
             unicode: true,
+            dart_sass_2: false,
             charset: true,
             quiet: false,
             quiet_deps: false,

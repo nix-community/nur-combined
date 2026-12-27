@@ -749,6 +749,7 @@ def compile_case(case: Case, sass_bin: str, style: str,
         cmd = [sass_bin]
         # style flag (dart-sass accepts --style=...; sasso should too)
         cmd.append(f"--style={style}")
+        cmd += COMPILER_ARGS
         for a in (extra_args or []):
             cmd.append(a)
         for lp in load_paths:
@@ -850,10 +851,11 @@ def evaluate(case: Case, sass_bin: str, style: str,
 # --------------------------------------------------------------------------- #
 
 IMPL = "dart-sass"  # set from args in main(); used during case extraction
+COMPILER_ARGS: list[str] = []  # --compiler-arg, passed to every compile
 
 
 def main():
-    global IMPL
+    global IMPL, COMPILER_ARGS
     ap = argparse.ArgumentParser(description="sass-spec conformance harness")
     ap.add_argument("--suite", default=str(DEFAULT_SUITE),
                     help="path to the spec/ dir of a sass-spec checkout "
@@ -874,6 +876,10 @@ def main():
     ap.add_argument("--impl", default="dart-sass",
                     help="implementation name for impl-specific expectations "
                          "and :todo/:ignore_for filtering")
+    ap.add_argument("--compiler-arg", action="append", default=[],
+                    metavar="FLAG",
+                    help="extra CLI flag passed to every compile (repeatable), "
+                         "as --compiler-arg=--flag")
     ap.add_argument("--no-skip", action="append", default=[],
                     metavar="TAG",
                     help="disable a scope skip tag (repeatable): "
@@ -905,6 +911,7 @@ def main():
     args = ap.parse_args()
 
     IMPL = args.impl
+    COMPILER_ARGS = args.compiler_arg
     sass_bin = os.environ.get("SASS_BIN", DEFAULT_BIN)
     # resolve relative SASS_BIN against repo root (parent of spec/)
     if not os.path.isabs(sass_bin):
@@ -1064,6 +1071,7 @@ def main():
         "suite": str(suite_scan),
         "sass_bin": sass_bin,
         "impl": IMPL,
+        "compiler_args": COMPILER_ARGS,
         "style": args.style,
         "expect_file": str(args.expect_file) if args.expect_file else None,
         "expect_dart_sass": expect_header.get("dart_sass"),

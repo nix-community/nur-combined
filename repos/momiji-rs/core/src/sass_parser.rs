@@ -39,9 +39,9 @@ use crate::error::Error;
 use crate::scanner::Pos;
 
 /// Parse indented (`.sass`) source into the shared [`Stylesheet`] AST.
-pub(crate) fn parse(src: &str) -> Result<Stylesheet, Error> {
+pub(crate) fn parse(src: &str, slash_lists: bool) -> Result<Stylesheet, Error> {
     let scss = Transpiler::new(src).run()?;
-    crate::parser::parse_indented(&scss)
+    crate::parser::parse_indented(&scss, slash_lists)
 }
 
 /// One physical source line, split into its indentation and content.

@@ -193,6 +193,8 @@ pub struct Options<'a> {
     /// `Stack Overflow`; `None` picks a default. Set with
     /// [`Options::with_stack_limit`].
     pub(crate) stack_limit: Option<usize>,
+    /// Compile under Dart Sass 2.x rules; see [`Options::__with_dart_sass_2`].
+    pub(crate) dart_sass_2: bool,
 }
 
 /// The kind of a diagnostic delivered to a [`WarnHandler`].
@@ -301,6 +303,7 @@ impl Default for Options<'_> {
             silenced_deprecations: Vec::new(),
             charset: true,
             stack_limit: None,
+            dart_sass_2: false,
         }
     }
 }
@@ -363,6 +366,15 @@ impl<'a> Options<'a> {
     #[doc(hidden)]
     pub fn __with_canonical_cwd(mut self, cwd: &'a str) -> Self {
         self.canonical_cwd = Some(cwd);
+        self
+    }
+
+    /// Follow Dart Sass 2.x where it is implemented, instead of 1.x. Incomplete
+    /// and unstable: `docs/dart-sass-2.md` says what it covers.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __with_dart_sass_2(mut self, on: bool) -> Self {
+        self.dart_sass_2 = on;
         self
     }
 
@@ -610,6 +622,7 @@ fn compile_inner_sm(source: &str, options: &Options<'_>) -> Result<CompileResult
     // record in its per-compilation state.
     let _dep_scope = options.quiet_deps.as_ref().map(|d| d.enter_compile());
     let _canon_scope = importer::enter_compile_cache_scope();
+    let _rules = value::enter_rules(options.dart_sass_2);
     let glyphs = if options.unicode {
         diag::GlyphSet::Unicode
     } else {
@@ -618,12 +631,7 @@ fn compile_inner_sm(source: &str, options: &Options<'_>) -> Result<CompileResult
     // Reject `@function`/`@mixin` declarations in control directives or
     // function/mixin bodies, and a misplaced `@import` (a compile-time
     // restriction, checked before eval and rendered like a parse error).
-    let sheet = match options.syntax {
-        Syntax::Scss => parser::parse(source),
-        Syntax::Css => parser::parse_plain_css(source),
-        Syntax::Sass => sass_parser::parse(source),
-    }
-    .and_then(|sheet| {
+    let sheet = eval::parse_with_syntax(source, options.syntax, options.dart_sass_2).and_then(|sheet| {
         if !matches!(options.syntax, Syntax::Css) {
             eval::validate_declarations(&sheet)?;
         }
@@ -671,6 +679,7 @@ fn compile_inner_sm(source: &str, options: &Options<'_>) -> Result<CompileResult
         quiet_deps: options.quiet_deps.as_ref(),
         silenced_deprecations: &options.silenced_deprecations,
         plain_css: matches!(options.syntax, Syntax::Css),
+        dart_sass_2: options.dart_sass_2,
         source_map: true,
     });
     let mut out = Vec::new();
@@ -701,6 +710,7 @@ fn compile_inner(source: &str, options: &Options<'_>) -> Result<String, Error> {
     // record in its per-compilation state.
     let _dep_scope = options.quiet_deps.as_ref().map(|d| d.enter_compile());
     let _canon_scope = importer::enter_compile_cache_scope();
+    let _rules = value::enter_rules(options.dart_sass_2);
     let glyphs_for = || {
         if options.unicode {
             diag::GlyphSet::Unicode
@@ -711,12 +721,7 @@ fn compile_inner(source: &str, options: &Options<'_>) -> Result<String, Error> {
     // Reject `@function`/`@mixin` declarations in control directives or
     // function/mixin bodies, and a misplaced `@import` (a compile-time
     // restriction, checked before eval and rendered like a parse error).
-    let sheet = match options.syntax {
-        Syntax::Scss => parser::parse(source),
-        Syntax::Css => parser::parse_plain_css(source),
-        Syntax::Sass => sass_parser::parse(source),
-    }
-    .and_then(|sheet| {
+    let sheet = eval::parse_with_syntax(source, options.syntax, options.dart_sass_2).and_then(|sheet| {
         if !matches!(options.syntax, Syntax::Css) {
             eval::validate_declarations(&sheet)?;
         }
@@ -772,6 +777,7 @@ fn compile_inner(source: &str, options: &Options<'_>) -> Result<String, Error> {
         quiet_deps: options.quiet_deps.as_ref(),
         silenced_deprecations: &options.silenced_deprecations,
         plain_css: matches!(options.syntax, Syntax::Css),
+        dart_sass_2: options.dart_sass_2,
         source_map: false,
     });
     let mut out = Vec::new();

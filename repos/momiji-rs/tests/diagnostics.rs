@@ -2064,6 +2064,10 @@ fn the_legacy_if_suggests_the_modern_syntax() {
     // The AST is written back out, so the text is normalized, not copied.
     for (src, want) in [
         ("a { b: if(true,1+2,3); }\n", "if(sass(true): 1 + 2; else: 3)"),
+        (
+            "a { b: if(true, CALC(1 + 2), 0); }\n",
+            "if(sass(true): CALC(1 + 2); else: 0)",
+        ),
         ("a { b: if( true , 1 , 2 ); }\n", "if(sass(true): 1; else: 2)"),
         ("a { b: if(true, 1e3, 2); }\n", "if(sass(true): 1000; else: 2)"),
         (

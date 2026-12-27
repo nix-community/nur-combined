@@ -1,3 +1,4 @@
+use super::calc::{calc_node_arg, calc_number_args, verify_calc_numbers, CalcCall};
 use super::*;
 
 /// Where each `#{…}` in a template landed in its output: `(char start, char
@@ -401,27 +402,10 @@ impl<'a> Evaluator<'a> {
                 let r = self.eval_expr(rhs)?;
                 eval_div(l, r, *slash, *pos)
             }
-            Expr::Calc { inner, .. } => {
-                // dart resolves user functions BEFORE calculation semantics: a
-                // user-defined `@function calc(...)` shadows the CSS
-                // calculation (issue_1706), receiving the argument evaluated
-                // as an ordinary expression. Vendor-prefixed `-x-calc(` stays
-                // a parse-time special function and can't be overridden.
-                if !self.in_plain_css {
-                    if let Some(callable) = self.lookup_function("calc") {
-                        let arg = self.eval_expr(inner)?.without_slash();
-                        let f = crate::value::SassFunction {
-                            name: "calc".to_string(),
-                            css: false,
-                            module: None,
-                            user: Some(callable as Rc<dyn std::any::Any>),
-                        };
-                        return self
-                            .invoke_function_ref(&f, vec![arg], Vec::new(), Pos { line: 0, col: 0 }, 0)
-                            .map(Value::without_slash);
-                    }
-                }
-                let node = self.eval_calc(inner)?;
+            // One that a function shadows is an ordinary call, below.
+            Expr::Calc(call) if !self.calc_is_shadowed(&call.name) => {
+                let inner = &call.args[0].value;
+                let node = self.eval_calc_as(inner, false)?;
                 // Inside a `@supports` declaration the calculation is kept
                 // unsimplified: the `calc()` wrapper is always preserved (even
                 // around a single number), matching dart-sass `simplify: false`.
@@ -484,7 +468,7 @@ impl<'a> Evaluator<'a> {
                     quoted: false,
                 }))
             }
-            Expr::Func(f) => {
+            Expr::Func(f) | Expr::Calc(f) => {
                 let crate::ast::FuncCall {
                     name,
                     args,
@@ -536,23 +520,13 @@ impl<'a> Evaluator<'a> {
                 // 6+ times along this arm). A `--`-prefixed call is always plain
                 // CSS (dart reserves it for custom functions), so it never binds
                 // to a user function even though `@function __a` would normalize
-                // to the same `--a` key. Every later "no user override" guard
-                // reuses `has_user_fn`.
-                let user_fn = if facts.dashed {
+                // to the same `--a` key. It is called right below, so everything
+                // after that call has no user override.
+                let user_fn = if facts.dashed || self.in_plain_css {
                     None
                 } else {
                     self.lookup_function(name)
                 };
-                let has_user_fn = user_fn.is_some();
-                // Inside a `@supports` declaration, a CSS math function
-                // (`min`/`max`/`clamp`/…) is kept unsimplified: its arguments
-                // are resolved through the (non-folding) calc machinery and the
-                // call is serialized verbatim, matching dart-sass
-                // `simplify: false`. A user-defined function of the same name
-                // still wins, so this only applies to builtins.
-                if self.in_supports_declaration && is_supports_calc_function(name) && !has_user_fn {
-                    return self.eval_supports_calc_func(name, args, *pos);
-                }
                 // if() is lazy: only the selected branch is evaluated. (Its
                 // `[if-function]` deprecation is raised when the FILE is
                 // parsed, not here — see `warn_import_rules`.)
@@ -578,8 +552,16 @@ impl<'a> Evaluator<'a> {
                     .star_user_modules
                     .iter()
                     .filter_map(|module| module.function(name));
-                let function = if facts.private { None } else { functions.next() };
-                let star_builtin = self.star_builtin_hits(canonical, MemberKind::Function);
+                let function = if facts.private || self.in_plain_css {
+                    None
+                } else {
+                    functions.next()
+                };
+                let star_builtin = if self.in_plain_css {
+                    Vec::new()
+                } else {
+                    self.star_builtin_hits(canonical, MemberKind::Function)
+                };
                 if (function.is_some() && functions.next().is_some())
                     || usize::from(function.is_some()) + star_builtin.len() > 1
                 {
@@ -592,16 +574,52 @@ impl<'a> Evaluator<'a> {
                     return self.call_function(&f, args, Some((*pos, *length)));
                 }
                 let via_star = star_builtin.into_iter().next();
-                // A bare `calc()` reaches here as a plain call (the parser only
-                // treats `calc(<arg>)` as a calculation), so a user
-                // `@function calc()` could have handled it above. With no user
-                // override it is the CSS `calc()`, which requires an argument.
-                if facts.calc && args.is_empty() {
-                    return Err(Error::at("Missing argument.", *pos));
+                // A `calc()` without exactly one plain argument reaches here as
+                // an ordinary call, for a function of that name to take. With
+                // none it is the CSS calculation, which rejects it (dart-sass
+                // 1.109.0 and 2.3.0, 2026-12-26).
+                if facts.calc && !self.calc_is_shadowed(name) {
+                    let message = if args.iter().any(|a| a.name.is_some()) {
+                        "Keyword arguments can't be used with calculations.".to_string()
+                    } else if args.iter().any(|a| a.splat) {
+                        "Rest arguments can't be used with calculations.".to_string()
+                    } else if args.is_empty() {
+                        "Missing argument.".to_string()
+                    } else {
+                        format!("Only 1 argument allowed, but {} were passed.", args.len())
+                    };
+                    return Err(Error::at(message, *pos).with_length(*length));
                 }
+                // Which callable the name means is settled here, before any
+                // argument is read as a calculation's: a module member or a host
+                // function takes ordinary SassScript (`@use "sass:math" as *`
+                // makes `clamp(1, 1 + var(--x), 9)` an error). Plain CSS calls no
+                // function, so there it is always the calculation.
+                let is_calculation = via_star.is_none()
+                    && (facts.min_max
+                        || facts.round
+                        || facts.abs
+                        || facts.clamp
+                        || facts.pure_calc_math
+                        || facts.calc_size
+                        || facts.calc_function)
+                    && (self.in_plain_css || self.options.functions.is_empty() || {
+                        let norm = crate::host_fn::normalize_name(canonical);
+                        !self.options.functions.iter().any(|f| f.name == norm)
+                    });
+                // Inside a `@supports` declaration, a CSS math function
+                // (`min`/`max`/`clamp`/…) is kept unsimplified: its arguments
+                // are resolved through the (non-folding) calc machinery and the
+                // call is serialized verbatim, matching dart-sass
+                // `simplify: false`. Only for the calculation itself, not for
+                // whatever shadows it.
+                if is_calculation && self.in_supports_declaration {
+                    return self.eval_supports_calc_func(name, args, *pos);
+                }
+                let mut calc_args: Option<Vec<Value>> = None;
                 // The pure CSS-calculation functions are parsed as
                 // calculations, which cannot take a `...` rest argument.
-                if facts.calc_function && args.iter().any(|a| a.splat) {
+                if is_calculation && facts.calc_function && args.iter().any(|a| a.splat) {
                     return Err(Error::at("Rest arguments can't be used with calculations.", *pos));
                 }
                 // The single-/double-argument math calculations (`sin`, `cos`,
@@ -616,14 +634,19 @@ impl<'a> Evaluator<'a> {
                 // argument reduces to a plain number the normal builtin path
                 // computes the result (and applies its unit checks), so this only
                 // changes the two calc-specific behaviours above.
-                if facts.pure_calc_math && !has_user_fn && !args.iter().any(|a| a.splat || a.name.is_some()) {
-                    if let Some(v) = self.try_eval_calc_math_call(name, args, *pos)? {
-                        return Ok(v);
+                if facts.pure_calc_math && is_calculation && !args.iter().any(|a| a.splat || a.name.is_some())
+                {
+                    let call = self
+                        .try_eval_calc_math_call(name, args)
+                        .map_err(|e| e.or_at(*pos, *length))?;
+                    match call {
+                        CalcCall::Preserved(v) => return Ok(v),
+                        CalcCall::Args(values) => calc_args = Some(values),
                     }
                 }
                 // `calc-size()` is a two-argument calculation: a sizing keyword
                 // (or `var()`/calculation) plus a calculation, always preserved.
-                if facts.calc_size && !has_user_fn && !args.iter().any(|a| a.splat || a.name.is_some()) {
+                if facts.calc_size && is_calculation && !args.iter().any(|a| a.splat || a.name.is_some()) {
                     return self.eval_calc_size(args, *pos);
                 }
                 // A three-argument `clamp()` evaluates its bounds and value as
@@ -632,32 +655,36 @@ impl<'a> Evaluator<'a> {
                 // arithmetic. Other arities (a preserved single argument, or an
                 // arity error) fall through to the builtin.
                 if facts.clamp
-                    && !has_user_fn
+                    && is_calculation
                     && args.len() == 3
                     && !args.iter().any(|a| a.splat || a.name.is_some())
                 {
                     return self.try_eval_clamp(args, *pos);
                 }
                 // `abs()` is a legacy global function that also exists as the CSS
-                // `abs()` calculation. When its single positional argument
-                // references a `var()`/interpolation it is parsed as a
-                // calculation and preserved with its numeric subtree folded
-                // (`abs(1px + 2px - var(--c))` -> `abs(3px - var(--c))`).
-                // Without such a substitution the argument resolves to a plain
-                // number, so the deprecated `math.abs` global handles it as
-                // before (`abs(1 + 1px)` -> `2px`, `abs(-3) -> 3`).
+                // `abs()` calculation. Its single positional argument is
+                // evaluated as a calculation. A number goes to the deprecated
+                // `math.abs` global (`abs(1 + 1px)` -> `2px`, `abs(-3) -> 3`),
+                // and anything else preserves the call with its numeric subtree
+                // folded (`abs(1px + 2px - var(--c))` -> `abs(3px - var(--c))`,
+                // `abs(1px + 1vw)`; dart-sass 1.109.0 and 2.3.0, 2026-12-26).
                 if facts.abs
-                    && !has_user_fn
+                    && is_calculation
                     && args.len() == 1
                     && args[0].name.is_none()
                     && !args[0].splat
-                    && expr_contains_calc_substitution(&args[0].value)
+                    && !expr_is_calc_unsafe(&args[0].value)
                 {
-                    let node = self.eval_calc(&args[0].value)?;
-                    return Ok(Value::Str(SassStr {
-                        text: format!("abs({})", node.to_calc_css(self.compressed())).into(),
-                        quoted: false,
-                    }));
+                    let node = self
+                        .eval_calc_as(&args[0].value, true)
+                        .map_err(|e| e.or_at(*pos, *length))?;
+                    if !matches!(node, CalcNode::Number(_)) {
+                        return Ok(Value::calc(CalcNode::Func {
+                            name: "abs".to_string(),
+                            args: vec![node].into(),
+                        }));
+                    }
+                    calc_args = Some(vec![calc_node_arg(&node)]);
                 }
                 // `round()` is likewise the CSS round() calculation: each
                 // argument evaluates as a calculation (so `1.4px + var(--c)`
@@ -669,7 +696,7 @@ impl<'a> Evaluator<'a> {
                 // to the legacy one-argument `math.round` (arity errors and
                 // all).
                 if facts.round
-                    && !has_user_fn
+                    && is_calculation
                     && (1..=3).contains(&args.len())
                     && !args.iter().any(|a| a.splat || a.name.is_some())
                 {
@@ -677,19 +704,22 @@ impl<'a> Evaluator<'a> {
                     // plain function, and the only plain `round` is the legacy
                     // one-argument `math.round` — multi-argument forms are an
                     // arity error (dart-sass).
-                    if args.iter().any(|a| expr_has_non_calc_op(&a.value)) {
+                    if args.iter().any(|a| expr_is_calc_unsafe(&a.value)) {
                         if args.len() > 1 {
+                            // An error inside an argument comes first.
+                            self.eval_call_args(args)?;
                             return Err(Error::at(
                                 format!("Only 1 argument allowed, but {} were passed.", args.len()),
                                 *pos,
                             ));
                         }
                         // A single argument falls through to the legacy builtin.
-                    } else if let Ok(nodes) =
-                        args.iter()
-                            .map(|a| self.eval_calc(&a.value))
+                    } else {
+                        let nodes = args
+                            .iter()
+                            .map(|a| self.eval_calc_as(&a.value, true))
                             .collect::<Result<Vec<CalcNode>, Error>>()
-                    {
+                            .map_err(|e| e.or_at(*pos, *length))?;
                         let simplified = |i: usize, n: &CalcNode| match n {
                             CalcNode::Number(_) => true,
                             // A leading strategy keyword participates as a
@@ -712,7 +742,8 @@ impl<'a> Evaluator<'a> {
                                 args: nodes.into(),
                             }));
                         }
-                        // Fall through to the normal builtin path below.
+                        // The normal builtin path below computes it.
+                        calc_args = Some(nodes.iter().map(calc_node_arg).collect());
                     }
                 }
                 // `min`/`max` are likewise CSS calculations: their arguments
@@ -723,30 +754,39 @@ impl<'a> Evaluator<'a> {
                 // before, and SassScript-only operators (`7 % 3`) keep the
                 // whole call on the legacy path.
                 if facts.min_max
-                    && !has_user_fn
+                    && is_calculation
                     && !args.is_empty()
                     && !args.iter().any(|a| a.splat || a.name.is_some())
-                    && !args.iter().any(|a| expr_has_non_calc_op(&a.value))
+                    && !args.iter().any(|a| expr_is_calc_unsafe(&a.value))
                 {
-                    if let Ok(nodes) = args
+                    let nodes = args
                         .iter()
-                        .map(|a| self.eval_calc(&a.value))
+                        .map(|a| self.eval_calc_as(&a.value, true))
                         .collect::<Result<Vec<CalcNode>, Error>>()
-                    {
-                        if !nodes.iter().all(|n| matches!(n, CalcNode::Number(_))) {
-                            // A preserved min/max is a first-class Calculation
-                            // (`meta.calc-name`/`calc-args` see it).
-                            return Ok(Value::calc(CalcNode::Func {
-                                name: name.to_ascii_lowercase(),
-                                args: nodes.into(),
-                            }));
-                        }
+                        .map_err(|e| e.or_at(*pos, *length))?;
+                    // The normal builtin path below computes with numbers.
+                    calc_args = calc_number_args(&nodes);
+                    if calc_args.is_none() {
+                        // The numbers among them must still agree.
+                        verify_calc_numbers(&nodes).map_err(|e| e.or_at(*pos, *length))?;
+                        // A preserved min/max is a first-class Calculation
+                        // (`meta.calc-name`/`calc-args` see it).
+                        return Ok(Value::calc(CalcNode::Func {
+                            name: name.to_ascii_lowercase(),
+                            args: nodes.into(),
+                        }));
                     }
-                    // Fall through to the normal builtin path below.
                 }
                 // Evaluate args, expanding any `...` splat into positional /
                 // keyword arguments.
-                let (mut pos_args, mut named, call_sep) = self.eval_call_args(args)?;
+                if calc_args.is_none() && is_calculation {
+                    let legacy = facts.min_max || facts.round || facts.abs;
+                    calc_args = self.eval_slash_list_calc_args(args, legacy)?;
+                }
+                let (mut pos_args, mut named, call_sep) = match calc_args {
+                    Some(values) => (values, Vec::new(), ListSep::Comma),
+                    None => self.eval_call_args(args)?,
+                };
                 // Whatever this call is deprecated for, it is reported here:
                 // before every dispatch — the `sass:meta` predicates below
                 // resolve against evaluator state and return early — and after
@@ -889,8 +929,8 @@ impl<'a> Evaluator<'a> {
                 // override built-in globals but lose to user `@function`s and
                 // module members (checked above). Resolved by calling back into
                 // the embedder with the bound args serialized to the host-value
-                // wire format.
-                if !self.options.functions.is_empty() {
+                // wire format. Plain CSS calls no function.
+                if !self.in_plain_css && !self.options.functions.is_empty() {
                     let norm = crate::host_fn::normalize_name(name);
                     if let Some(idx) = self.options.functions.iter().position(|f| f.name == norm) {
                         // Extract the owned signature + callback so the immutable

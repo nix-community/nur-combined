@@ -19,7 +19,7 @@ impl Parser {
         self.skip_ws_inline();
         // Source-map: the loop variable's definition span is `from`'s.
         let from_pos = self.sc.position();
-        let from = self.additive()?;
+        let from = self.slash_list_of(Self::additive)?;
         let inclusive = if self.try_keyword("through") {
             true
         } else if self.try_keyword("to") {
@@ -28,7 +28,7 @@ impl Parser {
             return Err(Error::at("expected \"through\" or \"to\"", self.sc.position()));
         };
         self.skip_ws_inline();
-        let to = self.additive()?;
+        let to = self.slash_list_of(Self::additive)?;
         let body = self.parse_braced_body()?;
         Ok(Stmt::For(Box::new(ForStmt {
             var,

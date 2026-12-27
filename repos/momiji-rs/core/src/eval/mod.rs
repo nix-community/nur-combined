@@ -59,12 +59,17 @@ type CachedImport = std::rc::Rc<(
     Option<String>,
 )>;
 
-/// Parse imported/`@use`d source with the front-end matching its file syntax.
-fn parse_with_syntax(src: &str, syntax: Syntax) -> Result<crate::ast::Stylesheet, Error> {
+/// Parse source with the front-end matching its syntax.
+/// `dart_sass_2` is [`EvalOptions::dart_sass_2`].
+pub(crate) fn parse_with_syntax(
+    src: &str,
+    syntax: Syntax,
+    dart_sass_2: bool,
+) -> Result<crate::ast::Stylesheet, Error> {
     match syntax {
-        Syntax::Scss => crate::parser::parse(src),
-        Syntax::Css => crate::parser::parse_plain_css(src),
-        Syntax::Sass => crate::sass_parser::parse(src),
+        Syntax::Scss => crate::parser::parse(src, dart_sass_2),
+        Syntax::Css => crate::parser::parse_plain_css(src, dart_sass_2),
+        Syntax::Sass => crate::sass_parser::parse(src, dart_sass_2),
     }
 }
 
@@ -1177,6 +1182,9 @@ pub(crate) struct EvalOptions<'a> {
     /// plain CSS — nesting preserved, `@import "theme"` passed through, no
     /// Sass evaluation — like a `.css` file reached through `@use`.
     pub plain_css: bool,
+    /// Compile under Dart Sass 2.x rules (`Options::__with_dart_sass_2`). So
+    /// far that is slash-separated lists.
+    pub dart_sass_2: bool,
     /// Whether this compile produces a source map. Gates the variable
     /// definition-span bookkeeping (`var_spans` et al.), which only source-map
     /// emission reads: when false the span chain stays empty and every
@@ -1280,6 +1288,11 @@ pub(crate) struct Evaluator<'a> {
     /// `calc(1 + 2)` literal in `@supports (a: calc(1 + 2))`), matching
     /// dart-sass `_inSupportsDeclaration`.
     in_supports_declaration: bool,
+    /// Whether the calculation being evaluated is a global Sass function too
+    /// (`min`, `max`, `round`, `abs`), whose `+` and `-` take a unitless
+    /// operand beside one with a unit (dart-sass `inLegacySassFunction`). Set
+    /// by `Evaluator::eval_calc_as`, which every calculation goes through.
+    calc_legacy: bool,
     /// True while evaluating a plain-CSS (`.css`) module's statements: no
     /// function — user-defined or built-in — is invoked there (dart-sass
     /// `plainCss`); calls re-serialize verbatim. CSS calculations still
@@ -2081,6 +2094,7 @@ impl<'a> Evaluator<'a> {
             extends: Vec::new(),
             decl_prefix: None,
             in_supports_declaration: false,
+            calc_legacy: false,
             in_plain_css: false,
             config_is_implicit: false,
             forwarded_globals: HashMap::default(),
@@ -4445,12 +4459,13 @@ impl<'a> Evaluator<'a> {
                                     // body is dart's "This at-rule is not
                                     // allowed here."); plain CSS has nothing
                                     // to validate.
-                                    let parsed = parse_with_syntax(&src, syntax).and_then(|sheet| {
-                                        if !matches!(syntax, Syntax::Css) {
-                                            validate_declarations(&sheet)?;
-                                        }
-                                        Ok(sheet)
-                                    });
+                                    let parsed = parse_with_syntax(&src, syntax, self.options.dart_sass_2)
+                                        .and_then(|sheet| {
+                                            if !matches!(syntax, Syntax::Css) {
+                                                validate_declarations(&sheet)?;
+                                            }
+                                            Ok(sheet)
+                                        });
                                     let sheet = match parsed {
                                         Ok(sheet) => sheet,
                                         Err(err) => {
@@ -4800,31 +4815,6 @@ fn expr_has_substitution(e: &Expr) -> bool {
     }
 }
 
-/// Whether an expression tree contains a calculation substitution — a
-/// `var()`/`env()` reference or an interpolation — anywhere within it
-/// (recursing through operations, parentheses, nested calculations, and
-/// lists). Used to decide whether a legacy global math function such as `abs()`
-/// is being used as a CSS calculation (so its argument is preserved) rather
-/// than as the deprecated Sass global.
-fn expr_contains_calc_substitution(e: &Expr) -> bool {
-    if expr_has_substitution(e) {
-        return true;
-    }
-    match e {
-        Expr::Binary { lhs, rhs, .. } => {
-            expr_contains_calc_substitution(lhs) || expr_contains_calc_substitution(rhs)
-        }
-        Expr::Div { lhs, rhs, .. } => {
-            expr_contains_calc_substitution(lhs) || expr_contains_calc_substitution(rhs)
-        }
-        Expr::Unary { operand, .. } => expr_contains_calc_substitution(operand),
-        Expr::Paren(inner) => expr_contains_calc_substitution(inner),
-        Expr::Calc { inner } => expr_contains_calc_substitution(inner),
-        Expr::List { items, .. } => items.iter().any(expr_contains_calc_substitution),
-        _ => false,
-    }
-}
-
 /// Nest module CSS under the style rule enclosing an `@import` (descendant
 /// join on every top-level rule, recursing into at-rule bodies). dart-sass
 /// clones the module's CSS into the current parent; a top-level import
@@ -4894,12 +4884,13 @@ fn reparent_nodes(nodes: Vec<OutNode>, parents: &[String]) -> Vec<OutNode> {
     out
 }
 
-/// Whether an expression contains a SassScript-only operator (`%`, a
-/// comparison, boolean logic) that can never appear in a CSS calculation.
-/// dart-sass's parser then treats the whole call as a plain function rather
-/// than a calculation (`round(7 % 3, 1)` is the legacy one-argument
-/// `math.round` — an arity error).
-fn expr_has_non_calc_op(e: &Expr) -> bool {
+/// Whether an expression contains SassScript that can never appear in a CSS
+/// calculation: an operator such as `%`, a comparison or boolean logic, a sign
+/// on anything but a number, or a literal of another type. dart-sass then
+/// treats the whole call as a plain function rather than a calculation
+/// (`round(7 % 3, 1)` is the legacy one-argument `math.round` — an arity error;
+/// `min("a", 1)` says `"a" is not a number.`). dart-sass `isCalculationSafe`.
+fn expr_is_calc_unsafe(e: &Expr) -> bool {
     match e {
         Expr::Binary { op, lhs, rhs, .. } => {
             matches!(
@@ -4914,13 +4905,39 @@ fn expr_has_non_calc_op(e: &Expr) -> bool {
                     | BinOp::And
                     | BinOp::Or
                     | BinOp::SingleEq
-            ) || expr_has_non_calc_op(lhs)
-                || expr_has_non_calc_op(rhs)
+            ) || expr_is_calc_unsafe(lhs)
+                || expr_is_calc_unsafe(rhs)
         }
-        Expr::Div { lhs, rhs, .. } => expr_has_non_calc_op(lhs) || expr_has_non_calc_op(rhs),
-        Expr::Unary { operand, .. } => expr_has_non_calc_op(operand),
-        Expr::Paren(inner) => expr_has_non_calc_op(inner),
-        Expr::List { items, .. } => items.iter().any(expr_has_non_calc_op),
+        Expr::Div { lhs, rhs, .. } => expr_is_calc_unsafe(lhs) || expr_is_calc_unsafe(rhs),
+        // The parser keeps the sign of a literal (`-1px`) as an operator.
+        Expr::Unary { op, operand } => matches!(op, UnOp::Not) || !matches!(**operand, Expr::Number(..)),
+        Expr::Paren(inner) => expr_is_calc_unsafe(inner),
+        Expr::List {
+            items,
+            sep,
+            bracketed,
+        } => {
+            *bracketed || *sep == ListSep::Comma || items.is_empty() || items.iter().any(expr_is_calc_unsafe)
+        }
+        Expr::QuotedString(_) | Expr::Color(_) | Expr::Bool(_) | Expr::Null | Expr::Map(_) | Expr::Parent => {
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Whether an operand of `e` is an unbracketed slash-separated list literal,
+/// which only Dart Sass 2.x rules produce.
+fn expr_has_slash_list(e: &Expr) -> bool {
+    match e {
+        Expr::List {
+            items,
+            sep,
+            bracketed,
+        } => (*sep == ListSep::Slash && !bracketed) || items.iter().any(expr_has_slash_list),
+        Expr::Binary { lhs, rhs, .. } => expr_has_slash_list(lhs) || expr_has_slash_list(rhs),
+        Expr::Unary { operand, .. } => expr_has_slash_list(operand),
+        Expr::Paren(inner) => expr_has_slash_list(inner),
         _ => false,
     }
 }
@@ -5915,25 +5932,6 @@ fn is_pure_calc_math_function(name: &str) -> bool {
     NAMES.iter().any(|n| name.eq_ignore_ascii_case(n))
 }
 
-/// Whether a calc node carries an opaque operand — a `var()`, interpolation, or
-/// unknown identifier preserved verbatim — anywhere in its tree. Such a node
-/// cannot reduce to a single number, so a math calculation containing it stays
-/// preserved (`sin(2px + var(--c))`).
-fn calc_node_has_opaque(node: &CalcNode) -> bool {
-    // A tree built at run time can be deeper than the stack (#312).
-    if crate::stack::trip() {
-        return true;
-    }
-    match node {
-        CalcNode::Number(_) => false,
-        CalcNode::Str(_) => true,
-        CalcNode::Op { left, right, .. } => calc_node_has_opaque(left) || calc_node_has_opaque(right),
-        // A nested calculation function is already preserved, so a calc holding
-        // it cannot reduce to a single number.
-        CalcNode::Func { .. } => true,
-    }
-}
-
 /// Serialize an unquoted string as dart-sass `_visitUnquotedString` does: each
 /// newline becomes a single space, and any whitespace immediately following a
 /// newline is dropped. Used for `@supports` custom-property values.
@@ -5963,7 +5961,7 @@ fn unquoted_string_css(s: &str) -> String {
 /// Whether `name` is a CSS math function that dart-sass parses as a calculation
 /// (and so keeps unsimplified inside a `@supports` declaration). Matched
 /// case-insensitively, mirroring dart-sass's calculation-function set.
-fn is_supports_calc_function(name: &str) -> bool {
+pub(crate) fn is_supports_calc_function(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     matches!(
         lower.as_str(),
@@ -10814,7 +10812,7 @@ mod tests {
         }
         let imp = crate::FsImporter::new(vec![dir.clone()]);
         let source = format!("@use \"sass:meta\";\n@include meta.load-css(\"l{LEVELS}\");\n");
-        let sheet = crate::parser::parse(&source).expect("parse");
+        let sheet = crate::parser::parse(&source, false).expect("parse");
         let mut ev = Evaluator::new(EvalOptions {
             style: OutputStyle::Expanded,
             importer: Some(&imp),
@@ -10829,6 +10827,7 @@ mod tests {
             quiet_deps: None,
             silenced_deprecations: &[],
             plain_css: false,
+            dart_sass_2: false,
             source_map: false,
         });
         let mut out = Vec::new();

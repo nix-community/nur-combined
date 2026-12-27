@@ -11,7 +11,7 @@ REPO = "https://github.com/sass/sass-spec.git"
 # Last mainline change for Dart Sass 2.3.0. Keep this comparison fixed when
 # upstream changes the case set. These counts are informational, never gates.
 V2 = "281a59e76822af1a79883e060eeebbe56d91afdb"
-V2_PASSING = 13347
+V2_PASSING = 13928
 
 
 def score(checkout, sha, output):
@@ -22,6 +22,7 @@ def score(checkout, sha, output):
     proc = subprocess.run([
         sys.executable, HERE / "run_spec.py", "--quiet",
         "--suite", checkout / "spec", "--out", output,
+        "--compiler-arg=--experimental-dart-sass-2",
     ], stdout=sys.stderr)
     # run_spec exits 1 for ordinary CSS mismatches. A missing report, empty
     # suite or harness failure must still surface in the scheduled job.

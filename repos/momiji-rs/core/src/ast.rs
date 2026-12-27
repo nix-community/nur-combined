@@ -870,8 +870,10 @@ pub(crate) enum Expr {
     },
     /// A `calc()` calculation whose interior is the wrapped expression.
     /// Evaluated with calc simplification rules (numeric subtrees fold,
-    /// everything else is preserved verbatim).
-    Calc { inner: Box<Expr> },
+    /// everything else is preserved verbatim). The whole call is kept, its one
+    /// argument being the interior: a function named `calc` replaces the
+    /// calculation, and which spelling it matches is known at evaluation.
+    Calc(Box<FuncCall>),
     /// Unary negation.
     Unary { op: UnOp, operand: Box<Expr> },
     /// Function call. `module` is the namespace of a `ns.fn(...)` call (the

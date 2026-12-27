@@ -218,6 +218,9 @@ struct Parser {
     /// grammar liberties dart's `SassParser` takes over `ScssParser` apply —
     /// an `@import` URL may be an unquoted token.
     indented: bool,
+    /// Dart Sass 2.x: outside a calculation `/` separates list elements
+    /// instead of dividing.
+    slash_lists: bool,
     /// Inside a block where a declaration may stand — a style rule, `@mixin`,
     /// an `@include` content block, or an unknown at-rule (dart's
     /// `_inStyleRule || _inUnknownAtRule || _inMixin || _inContentBlock`).
@@ -328,23 +331,24 @@ impl StatementList for Rc<[Stmt]> {
     }
 }
 
-/// Parse a complete stylesheet (SCSS).
-pub(crate) fn parse(src: &str) -> Result<Stylesheet, Error> {
-    parse_inner(src, false, false)
+/// Parse a complete stylesheet (SCSS). `slash_lists` selects the Dart Sass 2.x
+/// reading of `/` (see [`Parser::slash_lists`]).
+pub(crate) fn parse(src: &str, slash_lists: bool) -> Result<Stylesheet, Error> {
+    parse_inner(src, false, false, slash_lists)
 }
 
 /// Parse a plain-CSS stylesheet (a loaded `.css` file): the same brace/semicolon
 /// grammar, but Sass features are rejected.
-pub(crate) fn parse_plain_css(src: &str) -> Result<Stylesheet, Error> {
-    parse_inner(src, true, false)
+pub(crate) fn parse_plain_css(src: &str, slash_lists: bool) -> Result<Stylesheet, Error> {
+    parse_inner(src, true, false, slash_lists)
 }
 
 /// Parse the SCSS reconstruction of an indented-syntax (`.sass`) stylesheet.
-pub(crate) fn parse_indented(src: &str) -> Result<Stylesheet, Error> {
-    parse_inner(src, false, true)
+pub(crate) fn parse_indented(src: &str, slash_lists: bool) -> Result<Stylesheet, Error> {
+    parse_inner(src, false, true, slash_lists)
 }
 
-fn parse_inner(src: &str, plain_css: bool, indented: bool) -> Result<Stylesheet, Error> {
+fn parse_inner(src: &str, plain_css: bool, indented: bool, slash_lists: bool) -> Result<Stylesheet, Error> {
     let mut p = Parser {
         sc: Scanner::new(src),
         unit_names: Vec::new(),
@@ -357,6 +361,7 @@ fn parse_inner(src: &str, plain_css: bool, indented: bool) -> Result<Stylesheet,
         plain_css,
         plain_css_interp: false,
         indented,
+        slash_lists,
         decl_context: false,
         stmt_scratch: Vec::new(),
         expr_scratch: Vec::new(),
@@ -800,7 +805,7 @@ fn is_slash_operand(expr: &Expr) -> bool {
         // `calc(1)/2` -> `1/2`, `calc(2px)/calc(4px)` -> `2px/4px`. The calc
         // operand folds to a number at eval time, so the slash repr is its
         // serialized value.
-        Expr::Calc { .. } => true,
+        Expr::Calc(_) => true,
         Expr::Div { slash, .. } => *slash,
         Expr::Unary {
             op: UnOp::Neg,
