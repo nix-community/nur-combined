@@ -109,6 +109,60 @@ rustPlatform.buildRustPackage (finalAttrs: {
       echo "gpclient: the submodule is not version ${finalAttrs.version}" >&2
       exit 1
     }
+
+    # Cargo puts the test executable under build/.../out and its nix rlib in
+    # a separate build directory. Keep the panic-abort test and fix its lookup.
+    fix_test_lookup='let executable_directory = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+      let target_directory = executable_directory
+        .ancestors()
+        .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "target"))
+        .expect("Cargo target directory");
+      let mut directories = vec![target_directory.to_path_buf()];
+      let mut nix_rlib = None;
+      let mut libraries = Vec::new();
+      while let Some(directory) = directories.pop() {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+          continue;
+        };
+        for entry in entries.flatten() {
+          let path = entry.path();
+          if path.is_dir() {
+            directories.push(path);
+          } else if path.extension().is_some_and(|ext| ext == "rlib") {
+            if path.file_name().unwrap().to_string_lossy().starts_with("libnix-")
+              && nix_rlib.is_none()
+            {
+              nix_rlib = Some(path.clone());
+            }
+            libraries.push(path);
+          }
+        }
+      }
+      let nix_rlib = nix_rlib.expect("compiled nix rlib");
+      let profile_directory = nix_rlib
+        .ancestors()
+        .find(|ancestor| {
+          ancestor
+            .file_name()
+            .is_some_and(|name| name == "release" || name == "release-tmp")
+        })
+        .expect("Cargo profile directory");
+      let dependencies = profile_directory.join("fixture-deps");
+      std::fs::create_dir_all(&dependencies).unwrap();
+      for library in libraries {
+        let name = library.file_name().unwrap();
+        if name.to_string_lossy().starts_with("libnix-") {
+          continue;
+        }
+        let dependency = dependencies.join(name);
+        if !dependency.exists() {
+          std::os::unix::fs::symlink(library, dependency).unwrap();
+        }
+      }
+      let nix = dependencies.join(nix_rlib.file_name().unwrap());
+      std::os::unix::fs::symlink(&nix_rlib, &nix).unwrap();'
+    substituteInPlace apps/gpclient/src/dashboard/tests.rs \
+      --replace-fail 'let dependencies = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();' "$fix_test_lookup"
   '';
 
   postInstall = ''
