@@ -15,7 +15,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "blood";
-  version = "0.0.23";
+  version = "0.0.25";
 
   # the compiler is written in Blood, so building it from source needs a release binary anyway
   src =
@@ -23,15 +23,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       sources = {
         x86_64-linux = fetchurl {
           url = "https://github.com/anomalyco/blood/releases/download/v${finalAttrs.version}/blood-${finalAttrs.version}-linux-x86_64.tar.gz";
-          hash = "sha256-Irx7SJZgffwNadq5HbVEFrlDZ7gWRud9EgVPaChm7Jo=";
+          hash = "sha256-DF6Qh37aKhdFANvgLzezWwxedxp+YJGbPrQstRf9foQ=";
         };
         aarch64-linux = fetchurl {
           url = "https://github.com/anomalyco/blood/releases/download/v${finalAttrs.version}/blood-${finalAttrs.version}-linux-arm64.tar.gz";
-          hash = "sha256-2RYk4ArHVg0hOxe24ORL0UdxCXGhWk+9aYW/bvtQbX4=";
+          hash = "sha256-aKDdCfQ4buijnEEghX4BX8lK+hgwypg0G7eg+ylLIkk=";
         };
         aarch64-darwin = fetchurl {
           url = "https://github.com/anomalyco/blood/releases/download/v${finalAttrs.version}/blood-${finalAttrs.version}-macos-arm64.tar.gz";
-          hash = "sha256-8hGHioWeLCMKlSCSoQsHl5eDr8GNaKsyH06pJ8PjQ1U=";
+          hash = "sha256-1IDxPIBaEagpKX/V3MnLDO9x+8u6yuh3Jd0+2qvb5WY=";
         };
       };
     in
@@ -114,7 +114,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       owner = "anomalyco";
       repo = "blood";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-C40fsI6Ntp9S4sW0sI/bCtBG4T1dXuRvnLr0YodxAQE=";
+      hash = "sha256-2u4qny62ikTgKrgdQzO0ZXVj7nXwHL4GJCtEB6c1bFE=";
     };
 
     updateScript = nix-update-script {
