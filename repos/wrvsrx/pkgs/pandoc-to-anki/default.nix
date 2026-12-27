@@ -24,5 +24,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sqlite
     zstd
   ];
+  # Cargo 1.100+ changed OUT_DIR nesting (build/<pkg>/<hash>/out), breaking
+  # anki_proto_gen's default OUT_DIR/../../anki_descriptors.bin fallback.
+  preBuild = ''
+    mkdir -p "$PWD/target"
+    export DESCRIPTORS_BIN="$PWD/target/anki_descriptors.bin"
+  '';
   cargoHash = "sha256-K3t4N5hnZ9rBAEfaqdR5n3MlPYcra34tZn0Yiu8uSVs=";
 })

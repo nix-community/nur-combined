@@ -25,6 +25,10 @@ Prefer `fetchFromGitHub` for package sources hosted on GitHub, including forks. 
 
 When adding a patch hosted on GitHub, prefer `fetchpatch` with a GitHub Compare Diff URL ending in `.diff`. For patches covering multiple commits from a tag on a linear branch, use `https://github.com/<owner>/<repo>/compare/<tag>~<count>..<tag>.diff`; `~<count>` walks back that many first-parent commits (for example, `<tag>~3..<tag>`). Use a tag-to-tag range such as `<base-tag>..<target-tag>` when both endpoints are known. Reserve `^<parent-number>` for selecting a specific parent of a merge commit: unlike `~<count>`, it does not mean “the Nth previous commit.” Prefer `.diff` over `.patch` because a compare range can combine multiple commits, reducing the chance of conflicts when the patch is applied. If the repository is maintained in a personal fork, prefer this tag-based diff form over a manually copied patch or a commit-only URL, because the range is stable and remains easy to audit. Record the resulting fixed-output `hash` alongside the URL.
 
+### Temporary Workarounds and Pins
+
+Only put reusable, free (`allowUnfree = false`) packages and overlays here; temporary upstream `nixpkgs` regressions belong in `~/Documents/flake-fork` so `git rebase` retires them automatically. Whenever an overlay adds a temporary version pin, `markUnbroken`, or attribute workaround that does not fail naturally on upstream updates, guard it with a self-expiring `assert lib.assertMsg ...` (for example checking `lib.versionOlder` or `meta.broken`) so future updates fail loudly once the workaround is no longer needed.
+
 ## Testing Guidelines
 
 There is no separate test suite. For an isolated package change, run `nix build .#<package>` for each changed derivation; a full `nix flake check` is not required. Run `nix flake check` when changing shared package wiring, overlays, flake outputs, templates, or NixOS modules. For formatter-only changes, run `treefmt`. When changing overlays, build or evaluate an attribute from the affected set, such as `.#python3Packages.<name>`.

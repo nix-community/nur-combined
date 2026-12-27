@@ -17,10 +17,8 @@ zellij-unwrapped.overrideAttrs (oldAttrs: {
       ];
       hash = "sha256-CWzJx9LEbzUzbI+LndfASNaWxDSTSz4GCzH7cW2yy/4=";
     })
-    (fetchpatch {
-      # Dynamic `terminal` theme derived from host OSC 10/11 and OSC 4;0..15 palette.
-      url = "https://github.com/wrvsrx/zellij/compare/v0.46.0...v0.46.0+terminal-theme.2.diff";
-      hash = "sha256-9+2CXOXpD6CwNFHBMMyoL0Zwx8/nHkk3SNpSHJYKxaw=";
-    })
+    # Dynamic `terminal` theme derived from host OSC 10/11 and OSC 4;0..15 palette
+    # (rebased from wrvsrx/zellij v0.46.0+terminal-theme.2 onto zellij 0.46.2).
+    ./terminal-theme.patch
   ];
 })

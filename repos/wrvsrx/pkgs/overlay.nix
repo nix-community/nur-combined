@@ -44,7 +44,10 @@ let
     zellij-unwrapped = callPackage ./zellij-unwrapped { inherit (prev) zellij-unwrapped; };
   };
   python-overlay = import ./python-overlay;
-  haskell-overlay = import ./haskell-overlay;
+  haskell-overlay = import ./haskell-overlay {
+    inherit (prev) lib;
+    inherit (prev.haskell.lib.compose) markUnbroken;
+  };
   qt5-overlay = qfinal: qprev: {
     qt5ct = qprev.callPackage ./qt5ct {
       inherit (qprev)

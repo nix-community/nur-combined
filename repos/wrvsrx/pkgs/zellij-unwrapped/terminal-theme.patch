@@ -1,0 +1,1387 @@
+diff --git a/zellij-client/src/lib.rs b/zellij-client/src/lib.rs
+index 465ff3a..cd2b0d6 100644
+--- a/zellij-client/src/lib.rs
++++ b/zellij-client/src/lib.rs
+@@ -1368,6 +1368,8 @@ pub fn start_client(
+     }
+ 
+     let on_force_close = config_options.on_force_close.unwrap_or_default();
++    let query_terminal_palette =
++        config_options.theme.as_deref() == Some(zellij_utils::consts::TERMINAL_THEME_NAME);
+     let stdin_ansi_parser = Arc::new(Mutex::new(StdinAnsiParser::new()));
+ 
+     let (resize_sender, resize_receiver) = std::sync::mpsc::channel::<()>();
+@@ -1387,6 +1389,7 @@ pub fn start_client(
+                     support_kitty_graphics_protocol,
+                     !is_a_reconnect,
+                     nested_session_host_check,
++                    query_terminal_palette,
+                     Some(resize_sender),
+                 )
+             }
+diff --git a/zellij-client/src/stdin_handler.rs b/zellij-client/src/stdin_handler.rs
+index 6bf5689..627e003 100644
+--- a/zellij-client/src/stdin_handler.rs
++++ b/zellij-client/src/stdin_handler.rs
+@@ -13,6 +13,7 @@ const LONE_ESC_FLUSH_INTERVAL: Duration = Duration::from_millis(50);
+ const PARTIAL_REPLY_FLUSH_GUARD: Duration = Duration::from_millis(1000);
+ use zellij_utils::{
+     channels::SenderWithContext,
++    data::HostTerminalThemeMode,
+     vendored::termwiz::input::{InputEvent, InputParser},
+ };
+ 
+@@ -24,6 +25,7 @@ pub(crate) fn stdin_loop(
+     support_kitty_graphics_protocol: bool,
+     query_host_theme: bool,
+     query_terminal_name: bool,
++    query_terminal_palette: bool,
+     resize_sender: Option<std::sync::mpsc::Sender<()>>,
+ ) {
+     // On Windows we choose between the VT byte path (termwiz/kitty parsing)
+@@ -32,25 +34,27 @@ pub(crate) fn stdin_loop(
+     #[cfg(windows)]
+     let use_vt_reader = use_vt_path() && enable_vt_input();
+ 
++    // On Windows native console, the crossterm event::read() loop
++    // reads INPUT_RECORDs via ReadConsoleInput — not raw bytes — so
++    // ANSI query responses can never be read on that path.
++    #[cfg(windows)]
++    let can_query_terminal = use_vt_reader;
++    #[cfg(not(windows))]
++    let can_query_terminal = true;
++
+     // Send the startup host query string so the host terminal replies
+     // with its live pixel dimensions, fg/bg, sync-output support, and
+-    // palette registers. These replies will be classified by the
+-    // continuous parser as they arrive and routed via `InputInstruction::
+-    // AnsiStdinInstructions` — no deadline, no cache, no loading gate.
++    // (when the dynamic terminal theme is enabled) ANSI 0..15 palette
++    // registers. These replies will be classified by the continuous parser
++    // as they arrive and routed via `InputInstruction::AnsiStdinInstructions`
++    // — no deadline, no cache, no loading gate.
+     {
+-        // On Windows native console, the crossterm event::read() loop
+-        // reads INPUT_RECORDs via ReadConsoleInput — not raw bytes — so
+-        // ANSI query responses can never be read on that path.
+-        #[cfg(windows)]
+-        let can_query_terminal = use_vt_reader;
+-        #[cfg(not(windows))]
+-        let can_query_terminal = true;
+-
+         if can_query_terminal {
+-            let query_string = build_startup_query_string(
++            let query_string = build_startup_query_string_with_palette(
+                 support_kitty_graphics_protocol,
+                 query_host_theme,
+                 query_terminal_name,
++                query_terminal_palette,
+             );
+             {
+                 let mut stdin_ansi_parser = stdin_ansi_parser.lock().unwrap();
+@@ -105,6 +109,8 @@ pub(crate) fn stdin_loop(
+     // metadata).
+     let mut kitty_parser = KittyKeyboardParser::new();
+     let mut current_buffer = vec![];
++    let refresh_os_input = os_input.clone();
++    let mut last_host_theme_mode: Option<HostTerminalThemeMode> = None;
+     let (stdin_tx, stdin_rx) = mpsc::sync_channel(32);
+     let _stdin_pump = std::thread::Builder::new()
+         .name("stdin_pump".to_string())
+@@ -151,6 +157,27 @@ pub(crate) fn stdin_loop(
+                             continue;
+                         }
+                         if !parse_output.replies.is_empty() {
++                            if can_query_terminal && query_terminal_palette {
++                                let mut should_refresh_palette = false;
++                                for reply in &parse_output.replies {
++                                    if let HostReply::HostTerminalThemeChanged(mode) = reply {
++                                        if last_host_theme_mode.is_some()
++                                            && last_host_theme_mode != Some(*mode)
++                                        {
++                                            should_refresh_palette = true;
++                                        }
++                                        last_host_theme_mode = Some(*mode);
++                                    }
++                                }
++                                if should_refresh_palette {
++                                    let query_string = build_terminal_palette_refresh_query();
++                                    let mut parser = stdin_ansi_parser.lock().unwrap();
++                                    parser.open_own_query_batch();
++                                    let mut stdout = refresh_os_input.get_stdout_writer();
++                                    let _ = stdout.write_all(query_string.as_bytes());
++                                    let _ = stdout.flush();
++                                }
++                            }
+                             let _ = send_input_instructions.send(
+                                 InputInstruction::AnsiStdinInstructions(parse_output.replies),
+                             );
+@@ -415,15 +442,48 @@ fn realign_current_buffer(current_buffer: &mut Vec<u8>, input_parser: &InputPars
+ /// Build the fire-and-forget host-query batch sent at client startup.
+ /// The host's replies refine `Screen`'s cached state asynchronously as
+ /// they arrive; the UI does not block on them.
++#[cfg(test)]
+ fn build_startup_query_string(
+     support_kitty_graphics_protocol: bool,
+     query_host_theme: bool,
+     query_terminal_name: bool,
++) -> String {
++    build_startup_query_string_with_palette(
++        support_kitty_graphics_protocol,
++        query_host_theme,
++        query_terminal_name,
++        false,
++    )
++}
++
++fn build_ansi_palette_register_queries() -> String {
++    let mut query = String::with_capacity(16 * 10);
++    for index in 0..16 {
++        use std::fmt::Write;
++        let _ = write!(&mut query, "\u{1b}]4;{};?\u{1b}\\", index);
++    }
++    query
++}
++
++fn build_terminal_palette_refresh_query() -> String {
++    format!(
++        "\u{1b}]11;?\u{1b}\\\u{1b}]10;?\u{1b}\\{}\u{1b}[c",
++        build_ansi_palette_register_queries()
++    )
++}
++
++fn build_startup_query_string_with_palette(
++    support_kitty_graphics_protocol: bool,
++    query_host_theme: bool,
++    query_terminal_name: bool,
++    query_terminal_palette: bool,
+ ) -> String {
+     // <ESC>[14t => get text area size in pixels,
+     // <ESC>[16t => get character cell size in pixels
+     // <ESC>]11;?<ESC>\ => get background color
+     // <ESC>]10;?<ESC>\ => get foreground color
++    // <ESC>]4;0..15;?<ESC>\ => get ANSI 0..15 palette registers (only when
++    // the dynamic `terminal` theme is configured)
+     // <ESC>[?2026$p => get synchronised output mode
+     // <ESC>_Ga=q,...<ESC>\ => probe kitty graphics support (omitted when the
+     // protocol is disabled), answered by capable terminals only; the trailing
+@@ -439,10 +499,16 @@ fn build_startup_query_string(
+     } else {
+         ""
+     };
++    let palette_register_queries = if query_terminal_palette {
++        build_ansi_palette_register_queries()
++    } else {
++        String::new()
++    };
+     format!(
+-        "{}{}\u{1b}]11;?\u{1b}\u{5c}\u{1b}]10;?\u{1b}\u{5c}\u{1b}[?2026$p{}{}{}\u{1b}[?2027$p\u{1b}[c",
++        "{}{}\u{1b}]11;?\u{1b}\u{5c}\u{1b}]10;?\u{1b}\u{5c}{}\u{1b}[?2026$p{}{}{}\u{1b}[?2027$p\u{1b}[c",
+         host_theme_query,
+         PIXEL_SIZE_QUERY,
++        palette_register_queries,
+         if query_terminal_name {
+             crate::stdin_ansi_parser::TERMINAL_NAME_QUERY
+         } else {
+@@ -602,4 +668,24 @@ mod tests {
+         assert!(query.ends_with("\u{1b}[c"));
+         assert!(query.starts_with("\u{1b}[14t\u{1b}[16t"));
+     }
++
++    #[test]
++    fn startup_query_includes_ansi_palette_registers_when_requested() {
++        let query = super::build_startup_query_string_with_palette(false, true, true, true);
++        let barrier_pos = query.find("\u{1b}[c").unwrap();
++        for idx in 0..16 {
++            let probe = format!("\u{1b}]4;{};?\u{1b}\\", idx);
++            let pos = query.find(&probe).expect("missing OSC 4 probe");
++            assert!(pos < barrier_pos);
++        }
++        assert_eq!(query.matches("\u{1b}]4;").count(), 16);
++    }
++
++    #[test]
++    fn terminal_palette_refresh_query_contains_bg_fg_ansi_and_barrier() {
++        let query = super::build_terminal_palette_refresh_query();
++        assert!(query.starts_with("\u{1b}]11;?\u{1b}\\\u{1b}]10;?\u{1b}\\"));
++        assert_eq!(query.matches("\u{1b}]4;").count(), 16);
++        assert!(query.ends_with("\u{1b}[c"));
++    }
+ }
+diff --git a/zellij-server/src/lib.rs b/zellij-server/src/lib.rs
+index b7531cf..93b1ed0 100644
+--- a/zellij-server/src/lib.rs
++++ b/zellij-server/src/lib.rs
+@@ -1319,6 +1319,7 @@ impl SessionMetaData {
+                         .unwrap_or_else(Styling::default),
+                     host_theme_dark,
+                     host_theme_light,
++                    dynamic_terminal_theme: new_config.uses_dynamic_terminal_theme(),
+                     explicit_theme_hue: new_config.options.explicit_theme_hue,
+                     simplified_ui: new_config.options.simplified_ui.unwrap_or(false),
+                     default_shell: new_config
+diff --git a/zellij-server/src/screen.rs b/zellij-server/src/screen.rs
+index c0edde0..763454f 100644
+--- a/zellij-server/src/screen.rs
++++ b/zellij-server/src/screen.rs
+@@ -119,7 +119,7 @@ use crate::{
+ use zellij_utils::{
+     data::{Event, InputMode, ModeInfo, Palette, PaletteColor, PluginCapabilities, Style},
+     errors::{ContextType, ScreenContext},
+-    input::get_mode_info,
++    input::{get_mode_info, terminal_theme::HostTerminalPalette},
+     ipc::{ClientAttributes, PixelDimensions},
+     nested_session::{self, NestedSessionCapability, NestedSessionMessage},
+ };
+@@ -877,6 +877,7 @@ pub enum ScreenInstruction {
+         host_theme_dark: Option<Styling>,
+         /// Resolved styling for `theme_light`. See `host_theme_dark`.
+         host_theme_light: Option<Styling>,
++        dynamic_terminal_theme: bool,
+         explicit_theme_hue: Option<ThemeHue>,
+         simplified_ui: bool,
+         default_shell: Option<PathBuf>,
+@@ -2218,6 +2219,8 @@ pub(crate) struct Screen {
+     configured_explicit_theme_hue: Option<ThemeHue>,
+     host_theme_dark_styling: Option<Styling>,
+     host_theme_light_styling: Option<Styling>,
++    dynamic_terminal_theme: bool,
++    host_terminal_palette: HostTerminalPalette,
+     nested_session_handling: NestedSessionHandling,
+     last_mobile_state_sent: HashMap<ClientId, MobileStatePayload>,
+     pane_output_activity: HashMap<PaneId, Instant>,
+@@ -2595,6 +2598,8 @@ impl Screen {
+             configured_explicit_theme_hue: None,
+             host_theme_dark_styling: None,
+             host_theme_light_styling: None,
++            dynamic_terminal_theme: false,
++            host_terminal_palette: HostTerminalPalette::default(),
+             nested_session_handling,
+             last_mobile_state_sent: HashMap::new(),
+             pane_output_activity: HashMap::new(),
+@@ -3909,29 +3914,133 @@ impl Screen {
+         }
+     }
+ 
+-    pub fn update_terminal_background_color(&mut self, background_color_instruction: String) {
++    pub fn update_terminal_background_color(
++        &mut self,
++        background_color_instruction: String,
++    ) -> bool {
+         if let Some(AnsiCode::RgbCode((r, g, b))) =
+             xparse_color(background_color_instruction.as_bytes())
+         {
+             let bg_palette_color = PaletteColor::Rgb((r, g, b));
+             self.terminal_emulator_colors.borrow_mut().bg = bg_palette_color;
++            if self.host_terminal_palette.set_bg((r, g, b)) {
++                return self.apply_dynamic_terminal_theme_if_enabled();
++            }
+         }
++        false
+     }
+ 
+-    pub fn update_terminal_foreground_color(&mut self, foreground_color_instruction: String) {
++    pub fn update_terminal_foreground_color(
++        &mut self,
++        foreground_color_instruction: String,
++    ) -> bool {
+         if let Some(AnsiCode::RgbCode((r, g, b))) =
+             xparse_color(foreground_color_instruction.as_bytes())
+         {
+             let fg_palette_color = PaletteColor::Rgb((r, g, b));
+             self.terminal_emulator_colors.borrow_mut().fg = fg_palette_color;
++            if self.host_terminal_palette.set_fg((r, g, b)) {
++                return self.apply_dynamic_terminal_theme_if_enabled();
++            }
+         }
++        false
+     }
+ 
+-    pub fn update_terminal_color_registers(&mut self, color_registers: Vec<(usize, String)>) {
+-        let mut terminal_emulator_color_codes = self.terminal_emulator_color_codes.borrow_mut();
+-        for (color_register, color_sequence) in color_registers {
+-            terminal_emulator_color_codes.insert(color_register, color_sequence);
++    pub fn update_terminal_color_registers(
++        &mut self,
++        color_registers: Vec<(usize, String)>,
++    ) -> bool {
++        let mut palette_changed = false;
++        {
++            let mut terminal_emulator_color_codes =
++                self.terminal_emulator_color_codes.borrow_mut();
++            for (color_register, color_sequence) in color_registers {
++                if color_register < 16 {
++                    if let Some(AnsiCode::RgbCode((r, g, b))) =
++                        xparse_color(color_sequence.as_bytes())
++                    {
++                        palette_changed |=
++                            self.host_terminal_palette.set_ansi(color_register, (r, g, b));
++                    }
++                }
++                terminal_emulator_color_codes.insert(color_register, color_sequence);
++            }
++        }
++        if palette_changed {
++            return self.apply_dynamic_terminal_theme_if_enabled();
+         }
++        false
++    }
++
++    fn apply_dynamic_terminal_theme_if_enabled(&mut self) -> bool {
++        if !self.dynamic_terminal_theme {
++            return false;
++        }
++        let Some(derived) = self.host_terminal_palette.derive_styling() else {
++            return false;
++        };
++        if derived == self.style.colors {
++            return false;
++        }
++        if let Err(err) = self.apply_theme_styling(derived) {
++            log::warn!("failed to apply derived terminal theme: {:?}", err);
++            return false;
++        }
++        true
++    }
++
++    fn apply_theme_styling(&mut self, theme: Styling) -> Result<()> {
++        self.style.colors = theme;
++        self.default_mode_info.update_theme(theme);
++        for tab in self.tabs.values_mut() {
++            tab.update_theme(theme);
++        }
++        // Update every known client:
++        // - `active_tab_ids` (clients attached to a tab, even if they never
++        //   manually changed mode),
++        // - `connected_clients`, and
++        // - any pre-populated `self.mode_info` entry (for example inserted by
++        //   `set_client_host_terminal_env` on startup before `ApplyLayout`
++        //   runs `add_client`). Skipping pre-populated `self.mode_info`
++        //   entries leaves `add_client` reading the stale initial theme
++        //   forever.
++        let mut client_ids: Vec<ClientId> = self.active_tab_ids.keys().copied().collect();
++        for client_id in self.connected_clients.borrow().keys() {
++            if !client_ids.contains(client_id) {
++                client_ids.push(*client_id);
++            }
++        }
++        for client_id in self.mode_info.keys() {
++            if !client_ids.contains(client_id) {
++                client_ids.push(*client_id);
++            }
++        }
++        let default_for_new = self.default_mode_info.clone();
++        for client_id in client_ids {
++            self.ensure_client_keybinds(client_id);
++            let mode_info = self
++                .mode_info
++                .entry(client_id)
++                .or_insert_with(|| default_for_new.clone());
++            mode_info.update_theme(theme);
++            let mode_info_clone = mode_info.clone();
++            // Push the freshly-themed mode_info into every tab's
++            // per-client mode_info map. `update_input_modes` below
++            // reads from THAT map (not Screen's) when fanning out
++            // ModeUpdate to plugins, so without this step plugins
++            // receive ModeUpdate carrying the *old* style and the
++            // status-bar / tab-bar do not repaint. Also mark the
++            // active pane for rerender so terminal panes refresh
++            // their borders/title using the new palette.
++            for tab in self.tabs.values_mut() {
++                tab.change_mode_info(mode_info_clone.clone(), client_id);
++                tab.mark_active_pane_for_rerender(client_id);
++            }
++        }
++        for tab in self.tabs.values_mut() {
++            tab.update_input_modes()?;
++        }
++        Ok(())
+     }
+ 
+     /// Enqueue a whitelisted host-terminal query from pane `pane_id`.
+@@ -9706,41 +9815,7 @@ impl Screen {
+             self.host_theme_dark_styling.is_some() && self.host_theme_light_styling.is_some();
+         if auto_switch_enabled {
+             if let Some(theme) = resolved {
+-                self.style.colors = theme;
+-                self.default_mode_info.update_theme(theme);
+-                for tab in self.tabs.values_mut() {
+-                    tab.update_theme(theme);
+-                }
+-                // Iterate every connected client (active_tab_ids is the
+-                // canonical "who is connected" map). Iterating
+-                // self.mode_info.keys() would skip any client that has
+-                // never manually changed mode
+-                let client_ids: Vec<ClientId> = self.active_tab_ids.keys().copied().collect();
+-                let default_for_new = self.default_mode_info.clone();
+-                for client_id in client_ids {
+-                    self.ensure_client_keybinds(client_id);
+-                    let mode_info = self
+-                        .mode_info
+-                        .entry(client_id)
+-                        .or_insert_with(|| default_for_new.clone());
+-                    mode_info.update_theme(theme);
+-                    let mode_info_clone = mode_info.clone();
+-                    // Push the freshly-themed mode_info into every tab's
+-                    // per-client mode_info map. `update_input_modes` below
+-                    // reads from THAT map (not Screen's) when fanning out
+-                    // ModeUpdate to plugins, so without this step plugins
+-                    // receive ModeUpdate carrying the *old* style and the
+-                    // status-bar / tab-bar do not repaint. Also mark the
+-                    // active pane for rerender so terminal panes refresh
+-                    // their borders/title using the new palette.
+-                    for tab in self.tabs.values_mut() {
+-                        tab.change_mode_info(mode_info_clone.clone(), client_id);
+-                        tab.mark_active_pane_for_rerender(client_id);
+-                    }
+-                }
+-                for tab in self.tabs.values_mut() {
+-                    tab.update_input_modes().with_context(err_context)?;
+-                }
++                self.apply_theme_styling(theme).with_context(err_context)?;
+             } else {
+                 log::warn!(
+                     "host theme auto-switch enabled but resolved styling missing for {:?}",
+@@ -10933,6 +11008,7 @@ pub(crate) fn screen_thread_main(
+     // continue to flow through `propagate_configuration_changes`.
+     let host_theme_dark_styling = config.theme_dark().map(|theme| theme.palette);
+     let host_theme_light_styling = config.theme_light().map(|theme| theme.palette);
++    let dynamic_terminal_theme = config.uses_dynamic_terminal_theme();
+     if config.options.theme_dark.is_some() && host_theme_dark_styling.is_none() {
+         log::warn!(
+             "theme_dark='{}' not found in themes; auto-theme switch disabled for dark.",
+@@ -11088,6 +11164,7 @@ pub(crate) fn screen_thread_main(
+     screen.update_context_menu_enabled(config_options.context_menu_enabled.unwrap_or(true));
+     screen.host_theme_dark_styling = host_theme_dark_styling;
+     screen.host_theme_light_styling = host_theme_light_styling;
++    screen.dynamic_terminal_theme = dynamic_terminal_theme;
+     screen.paste_buffer_read_enabled = dangerously_enable_paste_buffer_read;
+     screen.swap_layout_notification = config_options.swap_layout_notification.unwrap_or(true);
+     screen.update_grapheme_clusters(config_options.grapheme_clusters.unwrap_or(true));
+@@ -13229,13 +13306,19 @@ pub(crate) fn screen_thread_main(
+                 }
+             },
+             ScreenInstruction::TerminalBackgroundColor(background_color_instruction) => {
+-                screen.update_terminal_background_color(background_color_instruction);
++                if screen.update_terminal_background_color(background_color_instruction) {
++                    screen.render(None)?;
++                }
+             },
+             ScreenInstruction::TerminalForegroundColor(background_color_instruction) => {
+-                screen.update_terminal_foreground_color(background_color_instruction);
++                if screen.update_terminal_foreground_color(background_color_instruction) {
++                    screen.render(None)?;
++                }
+             },
+             ScreenInstruction::TerminalColorRegisters(color_registers) => {
+-                screen.update_terminal_color_registers(color_registers);
++                if screen.update_terminal_color_registers(color_registers) {
++                    screen.render(None)?;
++                }
+             },
+             ScreenInstruction::SetKittyGraphicsSupport {
+                 client_id,
+@@ -14874,6 +14957,7 @@ pub(crate) fn screen_thread_main(
+                 theme,
+                 host_theme_dark,
+                 host_theme_light,
++                dynamic_terminal_theme,
+                 explicit_theme_hue,
+                 simplified_ui,
+                 default_shell,
+@@ -14907,11 +14991,20 @@ pub(crate) fn screen_thread_main(
+                 screen.update_context_menu_enabled(context_menu_enabled);
+                 screen.host_theme_dark_styling = host_theme_dark;
+                 screen.host_theme_light_styling = host_theme_light;
++                screen.dynamic_terminal_theme = dynamic_terminal_theme;
++                let effective_theme = if dynamic_terminal_theme {
++                    screen
++                        .host_terminal_palette
++                        .derive_styling()
++                        .unwrap_or(theme)
++                } else {
++                    theme
++                };
+                 screen
+                     .reconfigure(
+                         keybinds,
+                         default_mode,
+-                        theme,
++                        effective_theme,
+                         simplified_ui,
+                         default_shell,
+                         pane_frame_style,
+diff --git a/zellij-server/src/tab/mod.rs b/zellij-server/src/tab/mod.rs
+index 1e4f535..466454c 100644
+--- a/zellij-server/src/tab/mod.rs
++++ b/zellij-server/src/tab/mod.rs
+@@ -9417,6 +9417,12 @@ impl Tab {
+         // changed mode) receive `Event::ModeUpdate` carrying the old
+         // style and skip their re-render.
+         self.default_mode_info.update_theme(theme);
++        // Also update any per-client `mode_info` entries already stored on
++        // this tab (e.g. copied from `Screen::mode_info` during `new_tab`
++        // before `add_client` populates `active_tab_ids`).
++        for mode_info in self.mode_info.borrow_mut().values_mut() {
++            mode_info.update_theme(theme);
++        }
+         self.floating_panes.update_pane_themes(theme);
+         self.tiled_panes.update_pane_themes(theme);
+         for (_, pane) in self.suppressed_panes.values_mut() {
+diff --git a/zellij-server/src/unit/screen_tests.rs b/zellij-server/src/unit/screen_tests.rs
+index 4912096..df5ba4b 100644
+--- a/zellij-server/src/unit/screen_tests.rs
++++ b/zellij-server/src/unit/screen_tests.rs
+@@ -10507,6 +10507,101 @@ fn non_empty_reply_bypasses_synthesis() {
+     );
+ }
+ 
++#[test]
++fn dynamic_terminal_theme_updates_screen_styling_from_osc_replies() {
++    let size = Size { cols: 80, rows: 20 };
++    let (mut screen, _capture) = create_new_screen_with_forward_capture(size);
++    screen.dynamic_terminal_theme = true;
++
++    assert!(screen.update_terminal_background_color("rgb:1e1e/1e1e/2e2e".to_string()));
++    assert!(screen.update_terminal_foreground_color("rgb:cdcd/d6d6/f4f4".to_string()));
++    assert_eq!(
++        screen.style.colors.text_unselected.background,
++        zellij_utils::data::PaletteColor::Rgb((0x1e, 0x1e, 0x2e))
++    );
++    assert_eq!(
++        screen.style.colors.text_unselected.base,
++        zellij_utils::data::PaletteColor::Rgb((0xcd, 0xd6, 0xf4))
++    );
++    assert!(matches!(
++        screen.style.colors.exit_code_success.base,
++        zellij_utils::data::PaletteColor::EightBit(2)
++    ));
++
++    assert!(screen.update_terminal_color_registers(vec![
++        (1, "rgb:f3f3/8b8b/a8a8".to_string()),
++        (2, "rgb:a6a6/e3e3/a1a1".to_string()),
++        (3, "rgb:f9f9/e2e2/afaf".to_string()),
++        (4, "rgb:8989/b4b4/fafa".to_string()),
++        (5, "rgb:cbcb/a6a6/f7f7".to_string()),
++        (6, "rgb:9494/e2e2/d5d5".to_string()),
++    ]));
++    assert_eq!(
++        screen.style.colors.exit_code_success.base,
++        zellij_utils::data::PaletteColor::Rgb((0xa6, 0xe3, 0xa1))
++    );
++    assert_eq!(
++        screen.default_mode_info.style.colors,
++        screen.style.colors
++    );
++}
++
++#[test]
++fn dynamic_terminal_theme_updates_prepopulated_mode_info_before_add_client() {
++    let size = Size { cols: 80, rows: 20 };
++    let (mut screen, _capture) = create_new_screen_with_forward_capture(size);
++    screen.dynamic_terminal_theme = true;
++    let client_id: ClientId = 1;
++
++    // Simulate startup ordering: `SetClientHostTerminalEnv` populates
++    // `screen.mode_info[client_id]` with the fallback theme BEFORE `ApplyLayout`
++    // calls `add_client` (so `active_tab_ids` is still empty).
++    let mut env = std::collections::BTreeMap::new();
++    env.insert("TERM".to_string(), "xterm-kitty".to_string());
++    screen.set_client_host_terminal_env(client_id, env);
++    assert!(screen.active_tab_ids.is_empty());
++    assert!(screen.mode_info.contains_key(&client_id));
++
++    assert!(screen.update_terminal_background_color("rgb:1e1e/1e1e/2e2e".to_string()));
++    assert!(screen.update_terminal_foreground_color("rgb:cdcd/d6d6/f4f4".to_string()));
++    assert!(screen.update_terminal_color_registers(vec![
++        (1, "rgb:f3f3/8b8b/a8a8".to_string()),
++        (2, "rgb:a6a6/e3e3/a1a1".to_string()),
++        (3, "rgb:f9f9/e2e2/afaf".to_string()),
++        (4, "rgb:8989/b4b4/fafa".to_string()),
++        (5, "rgb:f5f5/c2c2/e7e7".to_string()),
++        (6, "rgb:9494/e2e2/d5d5".to_string()),
++    ]));
++
++    let client_colors = screen
++        .mode_info
++        .get(&client_id)
++        .expect("pre-populated client mode_info must remain present")
++        .style
++        .colors;
++    assert_eq!(
++        client_colors, screen.style.colors,
++        "pre-populated client mode_info must receive the derived theme even before add_client"
++    );
++    assert_eq!(
++        client_colors.ribbon_selected.background,
++        zellij_utils::data::PaletteColor::Rgb((0xf5, 0xc2, 0xe7))
++    );
++}
++
++#[test]
++fn static_theme_ignores_osc_palette_updates_for_screen_styling() {
++    let size = Size { cols: 80, rows: 20 };
++    let (mut screen, _capture) = create_new_screen_with_forward_capture(size);
++    let initial = screen.style.colors;
++    screen.dynamic_terminal_theme = false;
++
++    assert!(!screen.update_terminal_background_color("rgb:1e1e/1e1e/2e2e".to_string()));
++    assert!(!screen.update_terminal_foreground_color("rgb:cdcd/d6d6/f4f4".to_string()));
++    assert!(!screen.update_terminal_color_registers(vec![(2, "rgb:a6a6/e3e3/a1a1".to_string())]));
++    assert_eq!(screen.style.colors, initial);
++}
++
+ // =====================================================================
+ // (CSI 2031 / DSR 997) (dark/light theme changes)
+ // =====================================================================
+diff --git a/zellij-utils/src/consts.rs b/zellij-utils/src/consts.rs
+index 28465b4..ae83f02 100644
+--- a/zellij-utils/src/consts.rs
++++ b/zellij-utils/src/consts.rs
+@@ -33,6 +33,7 @@ pub static ZELLIJ_DEFAULT_THEMES: Dir = include_dir!("$CARGO_MANIFEST_DIR/assets
+ 
+ pub const DEFAULT_THEME_NAME: &str = "default";
+ pub const DEFAULT_LIGHT_THEME_NAME: &str = "default-light";
++pub const TERMINAL_THEME_NAME: &str = "terminal";
+ 
+ pub const CLIENT_SERVER_CONTRACT_VERSION: usize = 1;
+ 
+diff --git a/zellij-utils/src/input/config.rs b/zellij-utils/src/input/config.rs
+index 1c7d92b..b834906 100644
+--- a/zellij-utils/src/input/config.rs
++++ b/zellij-utils/src/input/config.rs
+@@ -27,7 +27,7 @@ use super::terminal::TerminalConfig;
+ use super::theme::{Theme, Themes, UiConfig};
+ use super::web_client::WebClientConfig;
+ use crate::cli::{CliArgs, Command};
+-use crate::consts::{DEFAULT_LIGHT_THEME_NAME, DEFAULT_THEME_NAME};
++use crate::consts::{DEFAULT_LIGHT_THEME_NAME, DEFAULT_THEME_NAME, TERMINAL_THEME_NAME};
+ use crate::envs::EnvironmentVariables;
+ use crate::{home, setup};
+ 
+@@ -275,9 +275,19 @@ impl Config {
+     pub fn theme_config(&self, theme_name: Option<&String>) -> Option<Styling> {
+         self.theme(theme_name).map(|theme| theme.palette)
+     }
++    pub fn uses_dynamic_terminal_theme(&self) -> bool {
++        self.options.theme.as_deref() == Some(TERMINAL_THEME_NAME)
++            && self.themes.get_theme(TERMINAL_THEME_NAME).is_none()
++    }
+     pub fn theme(&self, theme_name: Option<&String>) -> Option<Theme> {
+         match &theme_name {
+-            Some(theme_name) => self.themes.get_theme(theme_name).copied(),
++            Some(theme_name) => self.themes.get_theme(theme_name).copied().or_else(|| {
++                if theme_name.as_str() == TERMINAL_THEME_NAME {
++                    self.themes.get_theme("ansi").copied()
++                } else {
++                    None
++                }
++            }),
+             None => self.themes.get_theme(DEFAULT_THEME_NAME).copied(),
+         }
+     }
+diff --git a/zellij-utils/src/input/config_settings.rs b/zellij-utils/src/input/config_settings.rs
+index fcfbaa4..d260bca 100644
+--- a/zellij-utils/src/input/config_settings.rs
++++ b/zellij-utils/src/input/config_settings.rs
+@@ -1260,6 +1260,7 @@ pub fn theme_names(config: &Config) -> Vec<String> {
+         .keys()
+         .cloned()
+         .chain(built_in.iter().cloned())
++        .chain(std::iter::once(crate::consts::TERMINAL_THEME_NAME.to_string()))
+         .collect();
+     names.into_iter().collect()
+ }
+diff --git a/zellij-utils/src/input/mod.rs b/zellij-utils/src/input/mod.rs
+index d9f5924..9f47988 100644
+--- a/zellij-utils/src/input/mod.rs
++++ b/zellij-utils/src/input/mod.rs
+@@ -17,6 +17,7 @@ pub mod permission;
+ pub mod plugins;
+ pub mod session_suggestions;
+ pub mod terminal;
++pub mod terminal_theme;
+ pub mod theme;
+ pub mod theme_contrast;
+ pub mod web_client;
+diff --git b/zellij-utils/src/input/terminal_theme.rs b/zellij-utils/src/input/terminal_theme.rs
+new file mode 100644
+index 0000000..6d42078
+--- /dev/null
++++ b/zellij-utils/src/input/terminal_theme.rs
+@@ -0,0 +1,675 @@
++use crate::data::{MultiplayerColors, PaletteColor, StyleDeclaration, Styling};
++use crate::input::theme_contrast::{contrast, luminance, LINE_CONTRAST, TEXT_CONTRAST};
++
++const BLACK: (u8, u8, u8) = (0, 0, 0);
++const WHITE: (u8, u8, u8) = (255, 255, 255);
++const DEFAULT_LIGHT_FG: (u8, u8, u8) = (225, 225, 225);
++const DEFAULT_DARK_FG: (u8, u8, u8) = (25, 25, 25);
++const DEFAULT_DARK_BG: (u8, u8, u8) = (18, 18, 24);
++const DEFAULT_LIGHT_BG: (u8, u8, u8) = (246, 246, 250);
++
++/// Live color palette reported by the host terminal via OSC 10, OSC 11, and OSC 4.
++#[derive(Debug, Default, Clone, PartialEq, Eq)]
++pub struct HostTerminalPalette {
++    pub fg: Option<(u8, u8, u8)>,
++    pub bg: Option<(u8, u8, u8)>,
++    pub ansi: [Option<(u8, u8, u8)>; 16],
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum AccentColor {
++    Rgb((u8, u8, u8)),
++    EightBit(u8),
++}
++
++impl HostTerminalPalette {
++    pub fn set_bg(&mut self, rgb: (u8, u8, u8)) -> bool {
++        if self.bg == Some(rgb) {
++            return false;
++        }
++        self.bg = Some(rgb);
++        true
++    }
++
++    pub fn set_fg(&mut self, rgb: (u8, u8, u8)) -> bool {
++        if self.fg == Some(rgb) {
++            return false;
++        }
++        self.fg = Some(rgb);
++        true
++    }
++
++    pub fn set_ansi(&mut self, index: usize, rgb: (u8, u8, u8)) -> bool {
++        if index >= self.ansi.len() {
++            return false;
++        }
++        if self.ansi[index] == Some(rgb) {
++            return false;
++        }
++        self.ansi[index] = Some(rgb);
++        true
++    }
++
++    /// Derive a full Zellij [`Styling`] from the host terminal's reported colors.
++    ///
++    /// Returns `None` until at least a foreground or background color has been
++    /// received from the host terminal. When ANSI 0..15 registers have been
++    /// reported via OSC 4, every slot is produced as an RGB color with contrast
++    /// guarantees; when OSC 4 registers are unavailable, accent colors degrade
++    /// cleanly to 8-bit ANSI palette indices while surfaces still use the host's
++    /// exact background/foreground ramp.
++    pub fn derive_styling(&self) -> Option<Styling> {
++        let (bg, fg) = match (self.bg, self.fg) {
++            (Some(bg), Some(fg)) => (bg, fg),
++            (Some(bg), None) => {
++                let fg = if is_dark(bg) {
++                    DEFAULT_LIGHT_FG
++                } else {
++                    DEFAULT_DARK_FG
++                };
++                (bg, fg)
++            },
++            (None, Some(fg)) => {
++                let bg = if is_dark(fg) {
++                    DEFAULT_LIGHT_BG
++                } else {
++                    DEFAULT_DARK_BG
++                };
++                (bg, fg)
++            },
++            (None, None) => return None,
++        };
++
++        let surface_0 = bg;
++        let surface_1 = mix_rgb(bg, fg, 0.08);
++        let surface_2 = mix_rgb(bg, fg, 0.16);
++        let surface_3 = mix_rgb(bg, fg, 0.22);
++
++        let text_base = ensure_contrast(fg, surface_3, TEXT_CONTRAST, fg, bg);
++        let text_base = ensure_contrast(text_base, surface_0, TEXT_CONTRAST, fg, bg);
++
++        let red = self.resolve_accent(1, 9);
++        let green = self.resolve_accent(2, 10);
++        let yellow = self.resolve_accent(3, 11);
++        let blue = self.resolve_accent(4, 12);
++        let magenta = self.resolve_accent(5, 13);
++        let cyan = self.resolve_accent(6, 14);
++        let orange = match (red, yellow) {
++            (AccentColor::Rgb(r), AccentColor::Rgb(y)) => AccentColor::Rgb(mix_rgb(r, y, 0.5)),
++            _ => AccentColor::EightBit(9),
++        };
++
++        let text_emphasis_on = |surface: (u8, u8, u8)| -> [PaletteColor; 4] {
++            [
++                accent_on(orange, surface, TEXT_CONTRAST, fg, bg),
++                accent_on(cyan, surface, TEXT_CONTRAST, fg, bg),
++                accent_on(green, surface, TEXT_CONTRAST, fg, bg),
++                accent_on(magenta, surface, TEXT_CONTRAST, fg, bg),
++            ]
++        };
++
++        let [tu_e0, tu_e1, tu_e2, tu_e3] = text_emphasis_on(surface_0);
++        let [ts_e0, ts_e1, ts_e2, ts_e3] = text_emphasis_on(surface_3);
++
++        let ribbon_unselected = StyleDeclaration {
++            base: PaletteColor::Rgb(ensure_contrast(fg, surface_1, TEXT_CONTRAST, fg, bg)),
++            background: PaletteColor::Rgb(surface_1),
++            emphasis_0: accent_on(red, surface_1, TEXT_CONTRAST, fg, bg),
++            emphasis_1: PaletteColor::Rgb(ensure_contrast(fg, surface_1, TEXT_CONTRAST, fg, bg)),
++            emphasis_2: accent_on(blue, surface_1, TEXT_CONTRAST, fg, bg),
++            emphasis_3: accent_on(magenta, surface_1, TEXT_CONTRAST, fg, bg),
++        };
++
++        let ribbon_hover = StyleDeclaration {
++            base: PaletteColor::Rgb(ensure_contrast(fg, surface_2, TEXT_CONTRAST, fg, bg)),
++            background: PaletteColor::Rgb(surface_2),
++            emphasis_0: accent_on(yellow, surface_2, TEXT_CONTRAST, fg, bg),
++            emphasis_1: PaletteColor::Rgb(ensure_contrast(fg, surface_2, TEXT_CONTRAST, fg, bg)),
++            emphasis_2: accent_on(blue, surface_2, TEXT_CONTRAST, fg, bg),
++            emphasis_3: accent_on(magenta, surface_2, TEXT_CONTRAST, fg, bg),
++        };
++
++        let ribbon_selected = match magenta {
++            AccentColor::Rgb(m) => {
++                let ribbon_bg = ensure_contrast(m, surface_0, 2.0, fg, bg);
++                let ribbon_fg = contrasting_pole(ribbon_bg, bg, fg, TEXT_CONTRAST);
++                StyleDeclaration {
++                    base: PaletteColor::Rgb(ribbon_fg),
++                    background: PaletteColor::Rgb(ribbon_bg),
++                    emphasis_0: PaletteColor::Rgb(ensure_contrast(
++                        match red {
++                            AccentColor::Rgb(r) => r,
++                            AccentColor::EightBit(_) => ribbon_fg,
++                        },
++                        ribbon_bg,
++                        TEXT_CONTRAST,
++                        ribbon_fg,
++                        fg,
++                    )),
++                    emphasis_1: PaletteColor::Rgb(ensure_contrast(
++                        match orange {
++                            AccentColor::Rgb(o) => o,
++                            AccentColor::EightBit(_) => ribbon_fg,
++                        },
++                        ribbon_bg,
++                        TEXT_CONTRAST,
++                        ribbon_fg,
++                        fg,
++                    )),
++                    emphasis_2: PaletteColor::Rgb(ensure_contrast(
++                        match cyan {
++                            AccentColor::Rgb(c) => c,
++                            AccentColor::EightBit(_) => ribbon_fg,
++                        },
++                        ribbon_bg,
++                        TEXT_CONTRAST,
++                        ribbon_fg,
++                        fg,
++                    )),
++                    emphasis_3: PaletteColor::Rgb(ensure_contrast(
++                        match blue {
++                            AccentColor::Rgb(b) => b,
++                            AccentColor::EightBit(_) => ribbon_fg,
++                        },
++                        ribbon_bg,
++                        TEXT_CONTRAST,
++                        ribbon_fg,
++                        fg,
++                    )),
++                }
++            },
++            AccentColor::EightBit(idx) => {
++                let ribbon_fg = if is_dark(bg) { bg } else { fg };
++                StyleDeclaration {
++                    base: PaletteColor::Rgb(ribbon_fg),
++                    background: PaletteColor::EightBit(idx),
++                    emphasis_0: PaletteColor::EightBit(1),
++                    emphasis_1: PaletteColor::EightBit(9),
++                    emphasis_2: PaletteColor::Rgb(ribbon_fg),
++                    emphasis_3: PaletteColor::EightBit(4),
++                }
++            },
++        };
++
++        let frame_muted = ensure_contrast(mix_rgb(bg, fg, 0.45), surface_0, LINE_CONTRAST, fg, bg);
++        let frame_selected_base = match magenta {
++            AccentColor::Rgb(m) => {
++                let c = ensure_contrast(m, surface_3, LINE_CONTRAST, fg, bg);
++                PaletteColor::Rgb(ensure_contrast(c, surface_0, LINE_CONTRAST, fg, bg))
++            },
++            AccentColor::EightBit(idx) => PaletteColor::EightBit(idx),
++        };
++
++        let table_title_base = accent_on(magenta, surface_0, TEXT_CONTRAST, fg, bg);
++
++        let player_color = |accent: AccentColor, fallback_mix: f64| -> PaletteColor {
++            match accent {
++                AccentColor::Rgb(c) => {
++                    PaletteColor::Rgb(ensure_player_contrast(c, surface_0, fg, bg))
++                },
++                AccentColor::EightBit(idx) => {
++                    if fallback_mix > 0.0 {
++                        PaletteColor::Rgb(ensure_player_contrast(
++                            mix_rgb(bg, fg, fallback_mix),
++                            surface_0,
++                            fg,
++                            bg,
++                        ))
++                    } else {
++                        PaletteColor::EightBit(idx)
++                    }
++                },
++            }
++        };
++
++        let player_mix = |a: AccentColor, b: AccentColor, t: f64, fallback_idx: u8| -> PaletteColor {
++            match (a, b) {
++                (AccentColor::Rgb(ca), AccentColor::Rgb(cb)) => {
++                    PaletteColor::Rgb(ensure_player_contrast(mix_rgb(ca, cb, t), surface_0, fg, bg))
++                },
++                _ => PaletteColor::EightBit(fallback_idx),
++            }
++        };
++
++        let text_unselected = StyleDeclaration {
++            base: PaletteColor::Rgb(text_base),
++            background: PaletteColor::Rgb(surface_0),
++            emphasis_0: tu_e0,
++            emphasis_1: tu_e1,
++            emphasis_2: tu_e2,
++            emphasis_3: tu_e3,
++        };
++
++        let text_selected = StyleDeclaration {
++            base: PaletteColor::Rgb(text_base),
++            background: PaletteColor::Rgb(surface_3),
++            emphasis_0: ts_e0,
++            emphasis_1: ts_e1,
++            emphasis_2: ts_e2,
++            emphasis_3: ts_e3,
++        };
++
++        Some(Styling {
++            text_unselected,
++            text_selected,
++            ribbon_unselected,
++            ribbon_selected,
++            ribbon_hover: Some(ribbon_hover),
++            table_title: StyleDeclaration {
++                base: table_title_base,
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: tu_e0,
++                emphasis_1: tu_e1,
++                emphasis_2: tu_e2,
++                emphasis_3: tu_e3,
++            },
++            table_cell_unselected: text_unselected,
++            table_cell_selected: text_selected,
++            list_unselected: text_unselected,
++            list_selected: text_selected,
++            frame_unselected: Some(StyleDeclaration {
++                base: PaletteColor::Rgb(frame_muted),
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: accent_on(yellow, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_1: accent_on(cyan, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_2: accent_on(blue, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_3: accent_on(magenta, surface_0, LINE_CONTRAST, fg, bg),
++            }),
++            frame_selected: StyleDeclaration {
++                base: frame_selected_base,
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: accent_on(orange, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_1: accent_on(cyan, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_2: accent_on(magenta, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_3: accent_on(blue, surface_0, LINE_CONTRAST, fg, bg),
++            },
++            frame_highlight: StyleDeclaration {
++                base: accent_on(red, surface_0, LINE_CONTRAST, fg, bg),
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: accent_on(magenta, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_1: accent_on(orange, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_2: accent_on(yellow, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_3: accent_on(orange, surface_0, LINE_CONTRAST, fg, bg),
++            },
++            exit_code_success: StyleDeclaration {
++                base: accent_on(green, surface_0, LINE_CONTRAST, fg, bg),
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: accent_on(cyan, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_1: PaletteColor::Rgb(surface_1),
++                emphasis_2: accent_on(magenta, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_3: accent_on(blue, surface_0, LINE_CONTRAST, fg, bg),
++            },
++            exit_code_error: StyleDeclaration {
++                base: accent_on(red, surface_0, LINE_CONTRAST, fg, bg),
++                background: PaletteColor::Rgb(surface_0),
++                emphasis_0: accent_on(yellow, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_1: accent_on(orange, surface_0, LINE_CONTRAST, fg, bg),
++                emphasis_2: PaletteColor::Rgb(frame_muted),
++                emphasis_3: accent_on(blue, surface_0, LINE_CONTRAST, fg, bg),
++            },
++            multiplayer_user_colors: MultiplayerColors {
++                player_1: player_color(magenta, 0.0),
++                player_2: player_color(blue, 0.0),
++                player_3: player_color(green, 0.0),
++                player_4: player_color(yellow, 0.0),
++                player_5: player_color(cyan, 0.0),
++                player_6: player_color(orange, 0.0),
++                player_7: player_color(red, 0.0),
++                player_8: player_mix(magenta, blue, 0.5, 5),
++                player_9: player_mix(green, cyan, 0.5, 6),
++                player_10: player_mix(yellow, green, 0.5, 3),
++            },
++        })
++    }
++
++    fn resolve_accent(&self, normal_idx: usize, bright_idx: usize) -> AccentColor {
++        if let Some(rgb) = self.ansi[normal_idx].or(self.ansi[bright_idx]) {
++            AccentColor::Rgb(rgb)
++        } else {
++            AccentColor::EightBit(normal_idx as u8)
++        }
++    }
++}
++
++fn is_dark(rgb: (u8, u8, u8)) -> bool {
++    luminance(PaletteColor::Rgb(rgb)) < 0.2
++}
++
++fn mix_rgb(a: (u8, u8, u8), b: (u8, u8, u8), t: f64) -> (u8, u8, u8) {
++    let t = t.clamp(0.0, 1.0);
++    let blend = |x: u8, y: u8| -> u8 {
++        ((x as f64) + ((y as f64) - (x as f64)) * t)
++            .round()
++            .clamp(0.0, 255.0) as u8
++    };
++    (blend(a.0, b.0), blend(a.1, b.1), blend(a.2, b.2))
++}
++
++fn rgb_contrast(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
++    contrast(PaletteColor::Rgb(a), PaletteColor::Rgb(b))
++}
++
++fn accent_on(
++    accent: AccentColor,
++    surface: (u8, u8, u8),
++    min_ratio: f64,
++    preferred_a: (u8, u8, u8),
++    preferred_b: (u8, u8, u8),
++) -> PaletteColor {
++    match accent {
++        AccentColor::Rgb(c) => {
++            PaletteColor::Rgb(ensure_contrast(c, surface, min_ratio, preferred_a, preferred_b))
++        },
++        AccentColor::EightBit(idx) => PaletteColor::EightBit(idx),
++    }
++}
++
++fn contrasting_pole(
++    surface: (u8, u8, u8),
++    candidate_a: (u8, u8, u8),
++    candidate_b: (u8, u8, u8),
++    min_ratio: f64,
++) -> (u8, u8, u8) {
++    let first = if rgb_contrast(candidate_a, surface) >= rgb_contrast(candidate_b, surface) {
++        candidate_a
++    } else {
++        candidate_b
++    };
++    ensure_contrast(first, surface, min_ratio, candidate_a, candidate_b)
++}
++
++/// Preserve `color` verbatim when it already satisfies `min_ratio` against `bg`.
++/// Otherwise minimally nudge it toward a high-contrast target until `min_ratio`
++/// is met.
++fn ensure_contrast(
++    color: (u8, u8, u8),
++    bg: (u8, u8, u8),
++    min_ratio: f64,
++    preferred_a: (u8, u8, u8),
++    preferred_b: (u8, u8, u8),
++) -> (u8, u8, u8) {
++    if rgb_contrast(color, bg) >= min_ratio {
++        return color;
++    }
++
++    let extreme = if rgb_contrast(WHITE, bg) >= rgb_contrast(BLACK, bg) {
++        WHITE
++    } else {
++        BLACK
++    };
++
++    let mut targets = [preferred_a, preferred_b, extreme];
++    targets.sort_by(|x, y| {
++        rgb_contrast(*y, bg)
++            .partial_cmp(&rgb_contrast(*x, bg))
++            .unwrap_or(std::cmp::Ordering::Equal)
++    });
++
++    for target in targets {
++        if rgb_contrast(target, bg) < min_ratio {
++            continue;
++        }
++        let mut lo = 0.0_f64;
++        let mut hi = 1.0_f64;
++        let mut best = target;
++        for _ in 0..16 {
++            let mid = (lo + hi) * 0.5;
++            let candidate = mix_rgb(color, target, mid);
++            if rgb_contrast(candidate, bg) >= min_ratio {
++                best = candidate;
++                hi = mid;
++            } else {
++                lo = mid;
++            }
++        }
++        return best;
++    }
++
++    extreme
++}
++
++/// Multiplayer cursor badges are rendered against both the page background and
++/// black cursor text (`(0, 0, 0)`), so adjust the color to satisfy `LINE_CONTRAST`
++/// against both.
++fn ensure_player_contrast(
++    color: (u8, u8, u8),
++    page_bg: (u8, u8, u8),
++    fg: (u8, u8, u8),
++    bg: (u8, u8, u8),
++) -> (u8, u8, u8) {
++    if rgb_contrast(color, page_bg) >= LINE_CONTRAST
++        && rgb_contrast(color, BLACK) >= LINE_CONTRAST
++    {
++        return color;
++    }
++
++    if is_dark(page_bg) {
++        let c = ensure_contrast(color, page_bg, LINE_CONTRAST, fg, WHITE);
++        return ensure_contrast(c, BLACK, LINE_CONTRAST, WHITE, fg);
++    }
++
++    // On a light page background, we need a mid-tone color dark enough against
++    // `page_bg` and bright enough against pure black cursor text.
++    let mut candidate = color;
++    if rgb_contrast(candidate, page_bg) < LINE_CONTRAST {
++        candidate = ensure_contrast(candidate, page_bg, LINE_CONTRAST, BLACK, bg);
++    }
++    if rgb_contrast(candidate, BLACK) >= LINE_CONTRAST
++        && rgb_contrast(candidate, page_bg) >= LINE_CONTRAST
++    {
++        return candidate;
++    }
++
++    // Search along the hue-preserving ramp from `color` toward `WHITE` or `BLACK`
++    // for a point that satisfies both constraints.
++    for target in [WHITE, BLACK, fg] {
++        for step in 1..=32 {
++            let c = mix_rgb(color, target, step as f64 / 32.0);
++            if rgb_contrast(c, page_bg) >= LINE_CONTRAST
++                && rgb_contrast(c, BLACK) >= LINE_CONTRAST
++            {
++                return c;
++            }
++        }
++    }
++
++    // Neutral mid-gray fallback guaranteed to exceed 3:1 against both white and black.
++    (118, 118, 118)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::input::theme_contrast::pair_contrasts;
++
++    fn make_palette(
++        bg: (u8, u8, u8),
++        fg: (u8, u8, u8),
++        colors: [(u8, u8, u8); 6],
++    ) -> HostTerminalPalette {
++        let mut p = HostTerminalPalette::default();
++        p.set_bg(bg);
++        p.set_fg(fg);
++        p.set_ansi(0, bg);
++        p.set_ansi(7, fg);
++        p.set_ansi(8, mix_rgb(bg, fg, 0.25));
++        p.set_ansi(15, fg);
++        for (offset, rgb) in colors.into_iter().enumerate() {
++            p.set_ansi(offset + 1, rgb);
++            p.set_ansi(offset + 9, rgb);
++        }
++        p
++    }
++
++    #[test]
++    fn empty_palette_returns_none() {
++        assert_eq!(HostTerminalPalette::default().derive_styling(), None);
++    }
++
++    #[test]
++    fn bg_fg_only_falls_back_to_ansi_accents_with_rgb_surfaces() {
++        let mut p = HostTerminalPalette::default();
++        assert!(p.set_bg((30, 30, 46)));
++        assert!(p.set_fg((205, 214, 244)));
++        let styling = p.derive_styling().expect("should derive styling");
++        assert_eq!(
++            styling.text_unselected.background,
++            PaletteColor::Rgb((30, 30, 46))
++        );
++        assert_eq!(
++            styling.text_unselected.base,
++            PaletteColor::Rgb((205, 214, 244))
++        );
++        assert!(matches!(
++            styling.exit_code_success.base,
++            PaletteColor::EightBit(2)
++        ));
++        assert!(matches!(
++            styling.exit_code_error.base,
++            PaletteColor::EightBit(1)
++        ));
++        assert!(matches!(
++            styling.ribbon_selected.background,
++            PaletteColor::EightBit(5)
++        ));
++    }
++
++    #[test]
++    fn catppuccin_mocha_preserves_exact_host_colors_and_passes_all_contrasts() {
++        let p = make_palette(
++            (0x1e, 0x1e, 0x2e),
++            (0xcd, 0xd6, 0xf4),
++            [
++                (0xf3, 0x8b, 0xa8), // red
++                (0xa6, 0xe3, 0xa1), // green
++                (0xf9, 0xe2, 0xaf), // yellow
++                (0x89, 0xb4, 0xfa), // blue
++                (0xcb, 0xa6, 0xf7), // magenta
++                (0x94, 0xe2, 0xd5), // cyan
++            ],
++        );
++        let styling = p.derive_styling().expect("should derive styling");
++        assert_eq!(
++            styling.text_unselected.background,
++            PaletteColor::Rgb((0x1e, 0x1e, 0x2e))
++        );
++        assert_eq!(
++            styling.text_unselected.base,
++            PaletteColor::Rgb((0xcd, 0xd6, 0xf4))
++        );
++        assert_eq!(
++            styling.exit_code_success.base,
++            PaletteColor::Rgb((0xa6, 0xe3, 0xa1))
++        );
++        assert_eq!(
++            styling.exit_code_error.base,
++            PaletteColor::Rgb((0xf3, 0x8b, 0xa8))
++        );
++        for found in pair_contrasts(&styling) {
++            assert!(found.passes(), "Catppuccin Mocha contrast failed: {:?}", found);
++        }
++    }
++
++    #[test]
++    fn diverse_dark_and_light_terminal_palettes_pass_all_contrast_targets() {
++        let palettes = [
++            (
++                "catppuccin-latte",
++                make_palette(
++                    (0xef, 0xf1, 0xf5),
++                    (0x4c, 0x4f, 0x69),
++                    [
++                        (0xd2, 0x0f, 0x39),
++                        (0x40, 0xa0, 0x2b),
++                        (0xdf, 0x8e, 0x1d),
++                        (0x1e, 0x66, 0xf5),
++                        (0x88, 0x39, 0xef),
++                        (0x17, 0x92, 0x99),
++                    ],
++                ),
++            ),
++            (
++                "solarized-dark",
++                make_palette(
++                    (0x00, 0x2b, 0x36),
++                    (0x83, 0x94, 0x96),
++                    [
++                        (0xdc, 0x32, 0x2f),
++                        (0x85, 0x99, 0x00),
++                        (0xb5, 0x89, 0x00),
++                        (0x26, 0x8b, 0xd2),
++                        (0xd3, 0x36, 0x82),
++                        (0x2a, 0xa1, 0x98),
++                    ],
++                ),
++            ),
++            (
++                "solarized-light",
++                make_palette(
++                    (0xfd, 0xf6, 0xe3),
++                    (0x65, 0x7b, 0x83),
++                    [
++                        (0xdc, 0x32, 0x2f),
++                        (0x85, 0x99, 0x00),
++                        (0xb5, 0x89, 0x00),
++                        (0x26, 0x8b, 0xd2),
++                        (0xd3, 0x36, 0x82),
++                        (0x2a, 0xa1, 0x98),
++                    ],
++                ),
++            ),
++            (
++                "gruvbox-dark",
++                make_palette(
++                    (0x28, 0x28, 0x28),
++                    (0xeb, 0xdb, 0xb2),
++                    [
++                        (0xcc, 0x24, 0x1d),
++                        (0x98, 0x97, 0x1a),
++                        (0xd7, 0x99, 0x21),
++                        (0x45, 0x85, 0x88),
++                        (0xb1, 0x62, 0x86),
++                        (0x68, 0x9d, 0x6a),
++                    ],
++                ),
++            ),
++            (
++                "classic-xterm-black",
++                make_palette(
++                    (0x00, 0x00, 0x00),
++                    (0xe5, 0xe5, 0xe5),
++                    [
++                        (0xcd, 0x00, 0x00),
++                        (0x00, 0xcd, 0x00),
++                        (0xcd, 0xcd, 0x00),
++                        (0x00, 0x00, 0xee),
++                        (0xcd, 0x00, 0xcd),
++                        (0x00, 0xcd, 0xcd),
++                    ],
++                ),
++            ),
++            (
++                "tokyo-night",
++                make_palette(
++                    (0x1a, 0x1b, 0x26),
++                    (0xc0, 0xca, 0xf5),
++                    [
++                        (0xf7, 0x76, 0x8e),
++                        (0x9e, 0xce, 0x6a),
++                        (0xe0, 0xaf, 0x68),
++                        (0x7a, 0xa2, 0xf7),
++                        (0xbb, 0x9a, 0xf7),
++                        (0x7d, 0xcf, 0xff),
++                    ],
++                ),
++            ),
++        ];
++
++        for (name, palette) in palettes {
++            let styling = palette.derive_styling().expect("should derive styling");
++            for found in pair_contrasts(&styling) {
++                assert!(found.passes(), "{} contrast failed: {:?}", name, found);
++            }
++        }
++    }
++}
