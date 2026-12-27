@@ -20,7 +20,7 @@ let
   sources = (callPackage ../../_sources/generated.nix { }).timew-sync-client;
 in
 buildPythonApplication {
-  pname = "timew-sync-client";
+  pname = "timewsync";
   version = "0-unstable-${sources.date}";
   pyproject = true;
 
