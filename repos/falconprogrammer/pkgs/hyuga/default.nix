@@ -7,6 +7,8 @@
 , toolz
 , pygls
 , setuptools
+, pythonOlder
+, sphinx
 , ...
 }:
 
@@ -56,5 +58,6 @@ buildPythonApplication rec {
     license = licenses.mit;
     maintainers = with maintainers; [ ];
     mainProgram = "hyuga";
+    broken = pythonOlder "3.13" && versionAtLeast sphinx.version "9.2.0";
   };
 }

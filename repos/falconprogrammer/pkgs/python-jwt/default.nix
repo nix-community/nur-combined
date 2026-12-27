@@ -4,6 +4,8 @@
 , setuptools
 , wheel
 , jwcrypto
+, pythonOlder
+, sphinx
 , ...
 }:
 
@@ -31,5 +33,6 @@ buildPythonPackage {
     homepage = "https://pypi.org/project/python-jwt/";
     license = licenses.mit;
     maintainers = with maintainers; [ ];
+    broken = pythonOlder "3.13" && versionAtLeast sphinx.version "9.2.0";
   };
 }
