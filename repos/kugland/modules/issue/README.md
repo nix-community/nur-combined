@@ -21,12 +21,10 @@ are always current.
 | ----------- | --------------------------------------------------- | --------------------------------- |
 | `enable`    | `false`                                             | Replace `/etc/issue`.             |
 | `padding`   | `16`                                                | Left margin, in columns.          |
-| `netIfaces` | `config.hostConfig.{primary,wireless}NetIface`      | Network interfaces to show.       |
-| `colors`    | First 16 colors of `config.scheme.toList`           | The 16 console colors, as `rrggbb` hex strings without `#`. |
+| `netIfaces` | none, required                                      | Network interfaces to show.       |
+| `colors`    | The default palette of the Linux console            | The 16 console colors, as `rrggbb` hex strings without `#`. |
 
-The defaults of `netIfaces` and `colors` read `config.hostConfig` and `config.scheme`, which are
-defined in my own configuration. If you use this module, set both options yourself. `netIfaces`
-must not be empty.
+`netIfaces` must not be empty.
 
 ## What it does
 

@@ -212,21 +212,34 @@ in
         description = "Padding to use for the issue file";
       };
       netIfaces = mkOption {
-        type = types.listOf types.str;
-        default = lib.uniqueStrings (
-          builtins.filter (x: x != null) (
-            with config.hostConfig;
-            [
-              primaryNetIface
-              wirelessNetIface
-            ]
-          )
-        );
+        type = types.nonEmptyListOf types.str;
+        example = [
+          "eth0"
+          "wlan0"
+        ];
         description = "Network interfaces to show IP addresses for";
       };
       colors = mkOption {
         type = types.listOf types.str;
-        default = lib.take 16 config.scheme.toList;
+        # The kernel's own palette: default_{red,grn,blu} in drivers/tty/vt/vt.c.
+        default = [
+          "000000"
+          "aa0000"
+          "00aa00"
+          "aa5500"
+          "0000aa"
+          "aa00aa"
+          "00aaaa"
+          "aaaaaa"
+          "555555"
+          "ff5555"
+          "55ff55"
+          "ffff55"
+          "5555ff"
+          "ff55ff"
+          "55ffff"
+          "ffffff"
+        ];
         description = "Console colors to use";
       };
     };
