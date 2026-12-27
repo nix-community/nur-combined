@@ -1,5 +1,5 @@
 { pkgs }:
 
-# updated 2026-12-25
-(builtins.getFlake "github:nagy/libtickdata/d19f806397f6f10f458e6d4fe8741c727fab7834")
+# updated 2026-12-26
+(builtins.getFlake "github:nagy/libtickdata/c49acbc74373293e7c34c362f289de7791afdba6")
 .packages.${pkgs.stdenv.hostPlatform.system}.tickdata-cli

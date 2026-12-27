@@ -5,8 +5,8 @@
   ...
 }:
 let
-  # updated 2026-12-02
-  upstream = builtins.getFlake "github:nagy/go-mod-ts-extras-mode/c6666521ca8b74b5eb6431eaa56eb1447c9be61e";
+  # updated 2026-12-27
+  upstream = builtins.getFlake "github:nagy/go-mod-ts-extras-mode/31f3ea316d9e8837a24cd1de7a260369f6092879";
 in
 (mkEmacsPackage {
   inherit emacs;

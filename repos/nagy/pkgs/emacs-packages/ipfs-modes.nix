@@ -4,8 +4,8 @@
   ...
 }:
 let
-  # updated 2026-12-01
-  upstream = builtins.getFlake "github:nagy/emacs-ipfs-modes/cb48b4f10815407aeca133c6faf900ad1a0ad64b";
+  # updated 2026-12-26
+  upstream = builtins.getFlake "github:nagy/emacs-ipfs-modes/9d42a791ad9f8502d3033e96592fc1859ec8af3e";
 in
 (mkEmacsPackage {
   inherit emacs;
