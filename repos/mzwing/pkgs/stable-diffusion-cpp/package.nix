@@ -11,6 +11,7 @@
   openssl,
   libwebp,
   libwebm,
+  libopus,
   fetchPnpmDeps,
   pnpmConfigHook,
   pnpm_10,
@@ -63,6 +64,7 @@
   opensslSupport ? true,
   webpSupport ? true,
   webmSupport ? webpSupport,
+  opusSupport ? webmSupport,
   extraCmakeFlags ? [],
 }: let
   inherit
@@ -276,6 +278,9 @@ in
         ]
         ++ optionals webmSupport [
           libwebm
+        ]
+        ++ optionals opusSupport [
+          libopus
         ];
 
       # Fortify adds __memcpy_chk references that the SYCL device compiler rejects
@@ -345,6 +350,8 @@ in
           (cmakeBool "SD_USE_SYSTEM_WEBP" webpSupport)
           (cmakeBool "SD_WEBM" webmSupport)
           (cmakeBool "SD_USE_SYSTEM_WEBM" webmSupport)
+          (cmakeBool "SD_OPUS" opusSupport)
+          (cmakeBool "SD_USE_SYSTEM_OPUS" opusSupport)
           (cmakeBool "SD_SERVER_BUILD_FRONTEND" webuiSupport)
         ]
         ++ optionals useGgmlBlas [
@@ -461,7 +468,8 @@ in
           || (nativeCpuSupport && cpuIsa != null)
           || (cpuArchDynamicDispatch && (nativeCpuSupport || cpuIsa != null || effectiveStdenv.hostPlatform.isStatic))
           || (cudaForceMmq && cudaForceCublas)
-          || (webmSupport && !webpSupport);
+          || (webmSupport && !webpSupport)
+          || (opusSupport && !webmSupport);
       };
     }
     // lib.optionalAttrs webuiSupport {
