@@ -3,7 +3,9 @@
   stdenv,
   kdePackages,
   bzip2,
+  ffmpeg-full,
   opentimelineio,
+  vvenc,
 }:
 
 # nixpkgs' Kdenlive is packaged for Linux only, and its KF6 dependencies are
@@ -114,7 +116,19 @@ let
     "v4l-utils"
   ];
 
-  base = kdePackagesPatched.kdenlive;
+  # vvenc 1.14.0 builds with -Werror, and libc++ 22 makes its nlohmann_json
+  # usage fail on the deprecation of char_traits<unsigned char>. Drop the
+  # error promotion for that warning so ffmpeg-full can build on Darwin.
+  vvencPatched = vvenc.overrideAttrs (old: {
+    env = (old.env or { }) // {
+      NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=deprecated-declarations";
+    };
+  });
+
+  ffmpegFullPatched =
+    if isDarwin then ffmpeg-full.override { vvenc = vvencPatched; } else ffmpeg-full;
+
+  base = kdePackagesPatched.kdenlive.override { ffmpeg-full = ffmpegFullPatched; };
 in
 base.overrideAttrs (old: {
   pname = "kdenlive_patched";
