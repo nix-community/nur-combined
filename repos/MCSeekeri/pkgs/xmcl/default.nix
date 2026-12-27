@@ -12,7 +12,7 @@
   pkg-config,
   darwin,
   python3,
-  electron,
+  electron_43,
   nix-update-script,
   symlinkJoin,
   commandLineArgs ? [ ],
@@ -20,7 +20,7 @@
 let
   pname = "xmcl";
 
-  common = callPackage ./common.nix { };
+  common = callPackage ./common.nix { electron = electron_43; };
   inherit (common)
     version
     srcArgs
@@ -96,7 +96,8 @@ let
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [ darwin.autoSignDarwinBinariesHook ];
 
-    buildInputs = electron.buildInputs ++ lib.optionals stdenv.hostPlatform.isLinux common.runtimeLibs;
+    buildInputs =
+      electron_43.buildInputs ++ lib.optionals stdenv.hostPlatform.isLinux common.runtimeLibs;
 
     dontUseCmakeConfigure = true;
 
@@ -106,7 +107,7 @@ let
       COREPACK_ENABLE_STRICT = "0";
       CURSEFORGE_API_KEY = ""; # 回头再修好这个
       npm_config_build_from_source = "true";
-      npm_config_nodedir = "${electron.headers}";
+      npm_config_nodedir = "${electron_43.headers}";
       NODE_ENV = "production";
     };
 
@@ -131,15 +132,15 @@ let
 
       pnpm build:renderer
 
-      electronDist="${electron.dist}"
+      electronDist="${electron_43.dist}"
       ${lib.optionalString stdenv.hostPlatform.isDarwin ''
         electronDist="$TMPDIR/electron-dist"
-        cp -R "${electron.dist}" "$electronDist"
+        cp -R "${electron_43.dist}" "$electronDist"
         chmod -R u+w "$electronDist"
       ''}
 
       ELECTRON_DIST="$electronDist" \
-      ELECTRON_VERSION="${electron.version}" \
+      ELECTRON_VERSION="${electron_43.version}" \
         pnpm build
 
       runHook postBuild

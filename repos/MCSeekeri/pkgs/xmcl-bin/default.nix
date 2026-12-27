@@ -7,12 +7,13 @@
   runCommand,
   nix-update-script,
   symlinkJoin,
+  electron_43,
   commandLineArgs ? [ ],
 }:
 let
   pname = "xmcl-bin";
 
-  common = callPackage ../xmcl/common.nix { };
+  common = callPackage ../xmcl/common.nix { electron = electron_43; };
   inherit (common)
     version
     srcArgs
