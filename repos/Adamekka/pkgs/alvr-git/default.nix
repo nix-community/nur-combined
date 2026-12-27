@@ -10,6 +10,7 @@
   nix-update-script,
   replaceVars,
   rustPlatform,
+  shaderc,
   vulkan-headers,
   x264,
   zstd,
@@ -18,13 +19,13 @@
 let
   src = fetchFromGitHub {
     fetchSubmodules = true;
-    hash = "sha256-/drJK+cRc2jy3Pg0zq4WczPTexyP3dO1YcBYdORToiA=";
+    hash = "sha256-PoCkWE/mFO2Hv4uwN6ook8OysiLxpCR1IaGxn6ipox4=";
     owner = "alvr-org";
     repo = "ALVR";
-    rev = "2945d90e6285c4794a7ce89b07d85ca8e5d52185";
+    rev = "d20d507b1f7184702f59f93730c1ffeaa14e8df5";
   };
 
-  # ALVR master uses FFmpeg 8.1 and patches its encoder; Nixpkgs ALVR uses FFmpeg 6.0.
+  # ALVR main uses FFmpeg 8.1 and patches its encoder; Nixpkgs ALVR uses FFmpeg 6.0.
   ffmpeg-alvr =
     (ffmpeg_8.override {
       hash = "sha256-FdKhhCveEo5UodEoyUh3aBHABv3OT2VXmwBXE1ce3p0=";
@@ -56,12 +57,12 @@ in
 
   # buildRustPackage captures the release cargoHash before overrideAttrs runs.
   cargoDeps = rustPlatform.fetchCargoVendor {
-    hash = "sha256-Wj8FVh8X7biYf/Fnjz/9t7jRfG85j9W21Pae5RnXZVA=";
+    hash = "sha256-hO7Bqe5hqOwfZeeNECCGHEeNmXU1GxxEr2YSQTHDLJE=";
     inherit src;
   };
 
   meta = oldAttrs.meta // {
-    changelog = "https://github.com/alvr-org/ALVR/commits/master/";
+    changelog = "https://github.com/alvr-org/ALVR/commits/main/";
     maintainers = oldAttrs.meta.maintainers ++ [ maintainer ];
   };
 
@@ -70,15 +71,16 @@ in
     (makeBinaryWrapper.overrideAttrs (attrs: {
       cc = "${attrs.cc} -static -L${glibc.static}/lib";
     }))
+    shaderc
   ];
 
   passthru = oldAttrs.passthru // {
-    # ALVR release tags do not track master.
+    # ALVR release tags do not track main.
     updateScript = nix-update-script {
       extraArgs = [
         # The derivation comes from an override, so nix-update would look in nixpkgs.
         "--override-filename=pkgs/alvr-git/default.nix"
-        "--version=branch=master"
+        "--version=branch=main"
       ];
     };
   };
@@ -102,6 +104,8 @@ in
 
   # The release patch targets an older build script and its FFmpeg 6.0 dependency.
   patches = [
+    # Upstream dropped Linux direct mode when it replaced master with main.
+    ./linux-direct-mode.patch
     (replaceVars ./fix-finding-libs.patch {
       ffmpeg = lib.getDev ffmpeg-alvr;
       vulkanHeaders = lib.getDev vulkan-headers;
@@ -112,6 +116,20 @@ in
   ];
 
   pname = "alvr-git";
+
+  # This replaces Nixpkgs' substitutions, which fix release-only code and fail when they find no match.
+  postPatch = ''
+    # Direct mode replaces these files, but the build would still compile them.
+    rm -r alvr/{vrcompositor_wrapper,vulkan_layer}
+    rm alvr/server_openvr/cpp/platform/linux/{CEncoder,EncodePipelineSW,FormatConverter,FrameRender}.{cpp,h} \
+      alvr/server_openvr/cpp/platform/linux/Renderer.h
+
+    # ALVR embeds compiled shaders, which linux-direct-mode.patch cannot update.
+    for shader in alvr/server_openvr/cpp/platform/linux/shader/{ffr,quad}.comp; do
+      glslc -O "$shader" -o "$shader.spv"
+    done
+  '';
+
   inherit src;
-  version = "20.14.1-unstable-2026-11-08";
+  version = "20.14.1-unstable-2026-12-22";
 })

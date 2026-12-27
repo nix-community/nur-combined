@@ -1,4 +1,5 @@
 diff --git a/alvr/dashboard/src/dashboard/components/devices.rs b/alvr/dashboard/src/dashboard/components/devices.rs
+index 598f9820..8940e0f8 100644
 --- a/alvr/dashboard/src/dashboard/components/devices.rs
 +++ b/alvr/dashboard/src/dashboard/components/devices.rs
 @@ -1,7 +1,7 @@
@@ -10,7 +11,7 @@ diff --git a/alvr/dashboard/src/dashboard/components/devices.rs b/alvr/dashboard
  use alvr_session::{ClientConnectionConfig, SessionConfig};
  use alvr_sockets::WIRED_CLIENT_HOSTNAME;
  use eframe::{
-@@ -21,6 +21,7 @@
+@@ -21,6 +21,7 @@ pub struct DevicesTab {
      trusted_devices: Option<Vec<(String, ClientConnectionConfig)>>,
      edit_popup_state: Option<EditPopupState>,
      adb_download_progress: Option<f32>,
@@ -18,7 +19,7 @@ diff --git a/alvr/dashboard/src/dashboard/components/devices.rs b/alvr/dashboard
  }
  
  impl DevicesTab {
-@@ -30,10 +31,14 @@
+@@ -30,10 +31,14 @@ impl DevicesTab {
              trusted_devices: None,
              edit_popup_state: None,
              adb_download_progress: None,
@@ -33,11 +34,10 @@ diff --git a/alvr/dashboard/src/dashboard/components/devices.rs b/alvr/dashboard
          let (trusted_clients, untrusted_clients) =
              session
                  .client_connections
-@@ -98,6 +103,36 @@
-             }
+@@ -99,6 +104,36 @@ impl DevicesTab {
  
              ui.add_space(theme::FRAME_PADDING);
-+
+ 
 +            if self.trusted_devices.is_some() {
 +                Frame::group(ui.style())
 +                    .fill(theme::SECTION_BG)
@@ -67,15 +67,17 @@ diff --git a/alvr/dashboard/src/dashboard/components/devices.rs b/alvr/dashboard
 +
 +                ui.add_space(theme::FRAME_PADDING);
 +            }
- 
++
              if let Some(clients) = &self.new_devices
                  && let Some(request) = new_clients_section(ui, clients)
+             {
 diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connection.rs
+index 8f536eac..8c5b4742 100644
 --- a/alvr/server_core/src/connection.rs
 +++ b/alvr/server_core/src/connection.rs
-@@ -290,17 +290,26 @@
- pub fn handshake_loop(ctx: Arc<ConnectionContext>, lifecycle_state: Arc<RwLock<LifecycleState>>) {
-     dbg_connection!("handshake_loop: Begin");
+@@ -286,17 +286,26 @@ pub fn compute_restart_settings_hash(
+ pub fn discovery_loop(ctx: Arc<ConnectionContext>, lifecycle_state: Arc<RwLock<LifecycleState>>) {
+     dbg_connection!("discovery_loop: Begin");
  
 -    let welcome_socket = match WelcomeSocket::new() {
 -        Ok(socket) => socket,
@@ -104,10 +106,10 @@ diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connectio
 +            welcome_socket = None;
 +        }
 +
-         dbg_connection!("handshake_loop: Try connect to wired device");
+         dbg_connection!("discovery_loop: Try connect to wired device");
  
          let mut wired_client_ips = HashMap::new();
-@@ -388,6 +397,11 @@
+@@ -378,6 +387,11 @@ pub fn discovery_loop(ctx: Arc<ConnectionContext>, lifecycle_state: Arc<RwLock<L
              continue;
          }
  
@@ -116,10 +118,10 @@ diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connectio
 +            continue;
 +        }
 +
-         dbg_connection!("handshake_loop: Try connect to manual IPs");
+         dbg_connection!("discovery_loop: Try connect to manual IPs");
  
          let available_manual_client_ips = {
-@@ -421,16 +435,23 @@
+@@ -411,16 +425,23 @@ pub fn discovery_loop(ctx: Arc<ConnectionContext>, lifecycle_state: Arc<RwLock<L
              continue;
          }
  
@@ -133,7 +135,7 @@ diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connectio
 +        if let Switch::Enabled(config) = discovery_config
 +            && SESSION_MANAGER.read().settings().connection.enable_wireless
 +        {
-             dbg_connection!("handshake_loop: Discovering clients");
+             dbg_connection!("discovery_loop: Discovering clients");
  
 -            let clients = match welcome_socket.recv_all() {
 +            if welcome_socket.is_none() {
@@ -151,7 +153,7 @@ diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connectio
                  Ok(clients) => clients,
                  Err(e) => {
                      warn!("mDNS listening error: {e:?}");
-@@ -446,6 +467,11 @@
+@@ -436,6 +457,11 @@ pub fn discovery_loop(ctx: Arc<ConnectionContext>, lifecycle_state: Arc<RwLock<L
              }
  
              for (client_hostname, client_ip) in clients {
@@ -164,9 +166,10 @@ diff --git a/alvr/server_core/src/connection.rs b/alvr/server_core/src/connectio
                      let mut session_manager = SESSION_MANAGER.write();
  
 diff --git a/alvr/server_core/src/sockets.rs b/alvr/server_core/src/sockets.rs
+index 75a0c437..8c1248e4 100644
 --- a/alvr/server_core/src/sockets.rs
 +++ b/alvr/server_core/src/sockets.rs
-@@ -8,14 +8,27 @@
+@@ -8,14 +8,27 @@ use mdns_sd::{Receiver, ServiceDaemon, ServiceEvent};
  use std::{collections::HashMap, net::IpAddr};
  
  pub struct WelcomeSocket {
@@ -196,7 +199,7 @@ diff --git a/alvr/server_core/src/sockets.rs b/alvr/server_core/src/sockets.rs
      }
  
      // Returns: client IP, client hostname
-@@ -65,3 +78,12 @@
+@@ -65,3 +78,12 @@ impl WelcomeSocket {
          Ok(clients)
      }
  }
@@ -210,9 +213,10 @@ diff --git a/alvr/server_core/src/sockets.rs b/alvr/server_core/src/sockets.rs
 +    }
 +}
 diff --git a/alvr/session/src/lib.rs b/alvr/session/src/lib.rs
+index 5204085d..d6a7b4a9 100644
 --- a/alvr/session/src/lib.rs
 +++ b/alvr/session/src/lib.rs
-@@ -505,6 +505,7 @@
+@@ -521,6 +521,7 @@ fn json_session_settings_to_settings(
  #[cfg(test)]
  mod tests {
      use super::*;
@@ -220,12 +224,10 @@ diff --git a/alvr/session/src/lib.rs b/alvr/session/src/lib.rs
  
      #[test]
      fn test_manual_session_to_settings() {
-@@ -529,6 +530,55 @@
-         SessionConfig::default()
-             .merge_from_json(&json::to_value(SessionConfig::default()).unwrap())
+@@ -547,6 +548,55 @@ mod tests {
              .unwrap();
-+    }
-+
+     }
+ 
 +    #[test]
 +    fn test_wireless_toggle_migrates_existing_session() {
 +        let mut old_session = json::to_value(SessionConfig::default()).unwrap();
@@ -273,29 +275,32 @@ diff --git a/alvr/session/src/lib.rs b/alvr/session/src/lib.rs
 +
 +        assert!(!restored.session_settings.connection.enable_wireless);
 +        assert!(!restored.to_settings().connection.enable_wireless);
-     }
- 
++    }
++
      #[test]
+     fn test_session_extrapolation_diff() {
+         let input_json_string = r#"{
 diff --git a/alvr/session/src/settings.rs b/alvr/session/src/settings.rs
+index e66f36e5..5718e645 100644
 --- a/alvr/session/src/settings.rs
 +++ b/alvr/session/src/settings.rs
-@@ -1398,6 +1398,13 @@
- TCP: Slower than UDP, but more stable. Pick this if you experience video or audio stutters with UDP."#
+@@ -1400,6 +1400,13 @@ TCP: Slower than UDP, but more stable. Pick this if you experience video or audi
      ))]
-     pub stream_protocol: SocketProtocol,
-+
+     pub preferred_stream_transports: PreferredStreamTransportsConfig,
+ 
 +    #[schema(flag = "real-time")]
 +    #[schema(strings(
 +        display_name = "Enable wireless",
 +        help = "Allow discovery and new connections over Wi-Fi. Existing streams continue when this is disabled."
 +    ))]
 +    pub enable_wireless: bool,
- 
++
      pub client_discovery: Switch<DiscoveryConfig>,
  
-@@ -2172,6 +2179,7 @@
-             stream_protocol: SocketProtocolDefault {
-                 variant: SocketProtocolDefaultVariant::Udp,
+     #[schema(strings(
+@@ -2186,6 +2193,7 @@ pub fn session_settings_default() -> SettingsDefault {
+                     variant: SocketTransportDefaultVariant::Udp,
+                 },
              },
 +            enable_wireless: true,
              client_discovery: SwitchDefault {
