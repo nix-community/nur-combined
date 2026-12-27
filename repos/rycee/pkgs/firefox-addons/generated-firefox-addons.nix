@@ -596,15 +596,15 @@
     };
     "audiocontext-suspender" = buildMozillaXpiAddon {
       pname = "audiocontext-suspender";
-      version = "1.4";
+      version = "1.5";
       addonId = "audiocontextsuspender@h43z";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4377466/audiocontext_suspender-1.4.xpi";
-      sha256 = "c6b941dc5d8633005b72627575c9aa2dbbb4ea9edb7e1ab00bda35bc177adaf4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5473358/audiocontext_suspender-1.5.xpi";
+      sha256 = "a0f2d75a1475c129bf6fd4dc2642a1ababd33034edb8b595969c40733fa94e78";
       meta = with lib;
       {
         description = "Suspending AudioContext instances automatically";
         license = licenses.mpl20;
-        mozPermissions = [ "activeTab" "<all_urls>" ];
+        mozPermissions = [ "<all_urls>" ];
         platforms = platforms.all;
       };
     };
@@ -948,10 +948,10 @@
     };
     "aw-watcher-web" = buildMozillaXpiAddon {
       pname = "aw-watcher-web";
-      version = "0.6.1";
+      version = "0.6.2";
       addonId = "{ef87d84c-2127-493f-b952-5b4e744245bc}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5424805/aw_watcher_web-0.6.1.xpi";
-      sha256 = "010cc4a4f9c4126ffc767b10428ed824473537483a8e6762cbac46c0020abe44";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5472305/aw_watcher_web-0.6.2.xpi";
+      sha256 = "53f49dae282c4b5f77305092bbc6b5bb3f4d64ee787d5696326ef72b357fd28a";
       meta = with lib;
       {
         homepage = "https://github.com/ActivityWatch/aw-watcher-web";
@@ -5740,10 +5740,10 @@
     };
     "hover-zoom-plus" = buildMozillaXpiAddon {
       pname = "hover-zoom-plus";
-      version = "1.1.21";
+      version = "1.1.22";
       addonId = "{92e6fe1c-6e1d-44e1-8bc6-d309e59406af}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5433654/hover_zoom_plus-1.1.21.xpi";
-      sha256 = "a22f5d575500a95f83542473039ab73056d906ddc854c060aa5fc436d3800656";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5474811/hover_zoom_plus-1.1.22.xpi";
+      sha256 = "47ce6cae7360df80098c8173a8ece22b4946ec382fee71278fd7ac9bc04cbaaa";
       meta = with lib;
       {
         homepage = "https://github.com/extesy/hoverzoom/";
@@ -6472,6 +6472,8 @@
           "*://*.loc.gov/*"
           "*://*.duitang.com/*"
           "*://*.hibid.com/*"
+          "*://*.shopgoodwill.com/*"
+          "*://*.weidian.com/*"
           "*://*.maxsold.com/*"
           "*://*.myanimelist.net/*"
           "*://*.themoviedb.org/*"
@@ -6480,13 +6482,42 @@
           "*://*.catawiki.com/*"
           "*://*.qwant.com/*"
           "*://*.duckduckgo.com/*"
+          "*://*.vinted.com/*"
+          "*://*.vinted.at/*"
+          "*://*.vinted.be/*"
+          "*://*.vinted.co.uk/*"
+          "*://*.vinted.cz/*"
+          "*://*.vinted.de/*"
+          "*://*.vinted.dk/*"
+          "*://*.vinted.ee/*"
+          "*://*.vinted.es/*"
+          "*://*.vinted.fi/*"
+          "*://*.vinted.fr/*"
+          "*://*.vinted.gr/*"
+          "*://*.vinted.hr/*"
+          "*://*.vinted.hu/*"
+          "*://*.vinted.ie/*"
+          "*://*.vinted.it/*"
+          "*://*.vinted.lt/*"
+          "*://*.vinted.lu/*"
+          "*://*.vinted.lv/*"
+          "*://*.vinted.nl/*"
+          "*://*.vinted.pl/*"
+          "*://*.vinted.pt/*"
+          "*://*.vinted.ro/*"
+          "*://*.vinted.se/*"
+          "*://*.vinted.si/*"
+          "*://*.vinted.sk/*"
           "*://*.sogou.com/*"
+          "*://*.you.com/*"
+          "*://*.temu.com/*"
+          "*://*.douyin.com/*"
+          "*://*.lemon8-app.com/*"
           "*://docs.google.com/spreadsheets/*"
           "*://*.naver.com/*"
           "*://*.allegro.pl/*"
           "*://*.startpage.com/*"
           "*://*.redgifs.com/*"
-          "*://*.you.com/*"
           "*://*.wikifeet.com/*"
           "*://*.wikifeetx.com/*"
           "*://*.tipeee.com/*"
@@ -6520,7 +6551,6 @@
           "*://*.homeexchange.fr/*"
           "*://*.homeexchange.it/*"
           "*://*.fandom.com/*"
-          "*://*.temu.com/*"
           "*://*.fotocommunity.com/*"
           "*://*.fotocommunity.de/*"
           "*://*.fotocommunity.es/*"
@@ -6537,9 +6567,7 @@
           "*://*.etejo.com/*"
           "*://*.wildcritters.ws/*"
           "*://*.auscelebs.net/*"
-          "*://*.douyin.com/*"
           "*://*.picsart.com/*"
-          "*://*.lemon8-app.com/*"
           "*://*.gcsurplus.ca/*"
           "*://*.iwara.tv/*"
           "*://*.usbeketrica.com/*"
@@ -6628,32 +6656,6 @@
           "*://*.sapo.pt/*"
           "*://*.listal.com/*"
           "*://*.sankaku.app/*"
-          "*://*.vinted.com/*"
-          "*://*.vinted.at/*"
-          "*://*.vinted.be/*"
-          "*://*.vinted.co.uk/*"
-          "*://*.vinted.cz/*"
-          "*://*.vinted.de/*"
-          "*://*.vinted.dk/*"
-          "*://*.vinted.ee/*"
-          "*://*.vinted.es/*"
-          "*://*.vinted.fi/*"
-          "*://*.vinted.fr/*"
-          "*://*.vinted.gr/*"
-          "*://*.vinted.hr/*"
-          "*://*.vinted.hu/*"
-          "*://*.vinted.ie/*"
-          "*://*.vinted.it/*"
-          "*://*.vinted.lt/*"
-          "*://*.vinted.lu/*"
-          "*://*.vinted.lv/*"
-          "*://*.vinted.nl/*"
-          "*://*.vinted.pl/*"
-          "*://*.vinted.pt/*"
-          "*://*.vinted.ro/*"
-          "*://*.vinted.se/*"
-          "*://*.vinted.si/*"
-          "*://*.vinted.sk/*"
           "*://*.olx.pt/*"
           "*://*.olx.bg/*"
           "*://*.olx.pl/*"
@@ -6688,6 +6690,7 @@
           "*://*.filmin.pt/*"
           "*://*.filmin.es/*"
           "*://*.filmtwist.pt/*"
+          "*://archive.gamehistory.org/*"
         ];
         platforms = platforms.all;
       };
@@ -8962,10 +8965,10 @@
     };
     "lockedin-yt" = buildMozillaXpiAddon {
       pname = "lockedin-yt";
-      version = "1.2.8";
+      version = "1.2.9";
       addonId = "kartik@lockedin.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5451422/lockedin_yt-1.2.8.xpi";
-      sha256 = "58f8759aeefdb733db4f7ce29b0039b9cb02cca6c517ed10983368b179d48bb6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5475316/lockedin_yt-1.2.9.xpi";
+      sha256 = "c979955abd0f684ec9927cb14ef7ffc88f3e6ef41ff425814c7ba0aa375a4a68";
       meta = with lib;
       {
         homepage = "https://kartikrashmin.github.io/LockedIn-YT/";
@@ -10554,19 +10557,15 @@
     };
     "nixpkgs-pr-tracker" = buildMozillaXpiAddon {
       pname = "nixpkgs-pr-tracker";
-      version = "0.1.5";
+      version = "0.1.6";
       addonId = "nixpkgs-pr-tracker@tahayassine.me";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5441222/nixpkgs_pr_tracker-0.1.5.xpi";
-      sha256 = "512ae90d73f12b06bd072784d1a0e640c2e551a7a01f01e69ff1dc6e93ac9362";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5476417/nixpkgs_pr_tracker-0.1.6.xpi";
+      sha256 = "afa442896f7af6e72c9e0790c3e4a4c13cde29f33bf8b86eb2d75334c8900f08";
       meta = with lib;
       {
         description = "Shows which branch a Nixpkgs PR is merged into.";
         license = licenses.mit;
-        mozPermissions = [
-          "storage"
-          "https://api.github.com/"
-          "https://github.com/*"
-        ];
+        mozPermissions = [ "storage" "https://github.com/*" ];
         platforms = platforms.all;
       };
     };
@@ -12397,10 +12396,10 @@
     };
     "purpleadblock" = buildMozillaXpiAddon {
       pname = "purpleadblock";
-      version = "2.10.0";
+      version = "2.11.0";
       addonId = "{a7399979-5203-4489-9861-b168187b52e1}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5392632/purpleadblock-2.10.0.xpi";
-      sha256 = "8c713c46ebd4e2907c985ba22209e433080713797c4fa7978c68d8ef297422c6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5476181/purpleadblock-2.11.0.xpi";
+      sha256 = "08220fc4416d33986087fb1056bfd46385a41e5ff3827f2d2e47578fe0dcf606";
       meta = with lib;
       {
         description = "Blocks the ads Twitch puts in live streams by editing the stream playlists inside the Twitch player. No proxy, no data collected.";
@@ -14064,10 +14063,10 @@
     };
     "save-all-images-webextension" = buildMozillaXpiAddon {
       pname = "save-all-images-webextension";
-      version = "1.1.5.1";
+      version = "1.1.6";
       addonId = "{32af1358-428a-446d-873e-5f8eb5f2a72e}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5259481/save_all_images_webextension-1.1.5.1.xpi";
-      sha256 = "42cf63cbb604bc5d0abe3cb893c8a0fbf42ca76a71b4b91eb0bee6d31030c099";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5472967/save_all_images_webextension-1.1.6.xpi";
+      sha256 = "53f5122f959fd7041daf2d60e510463c413602afa5e0fc7f94e3c4066fe8bdd7";
       meta = with lib;
       {
         homepage = "https://webextension.org/listing/save-images.html";
@@ -14676,10 +14675,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.48.1";
+      version = "1.49.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5457563/single_file-1.48.1.xpi";
-      sha256 = "d761e6b25841df1ba897f3b3869277e500cc10c7f6eb9a78e7b2dfd7232e06af";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5474242/single_file-1.49.0.xpi";
+      sha256 = "7b278d860a329c97658b73e55bff196704635458129c918ee3b308ebfe4a7a01";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -18826,10 +18825,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.31";
+      version = "18.12.32";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5467802/youtube_subscription_groups-18.12.31.xpi";
-      sha256 = "716631cc6bd3d689a218400b49ba29ab50b9ffe55801a01aa66e92df032cdded";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5475324/youtube_subscription_groups-18.12.32.xpi";
+      sha256 = "b59ddade46b371fbd41a91d65e843555f0a22f0fef9b7434f540a0b2228a8d62";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
