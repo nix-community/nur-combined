@@ -11,22 +11,9 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-home@e950d3581f34e9d361ee89522c9beea530d19bca # v1
-      - name: Configure forgejo-cli token # TODO: move this to setup-home action as optional behavior
-        env:
-          API_KEY: ${{ secrets.AUTO_REVIEW_API_KEY }}
-        run: |
-          host="${FORGEJO_SERVER_URL#https://}"
-          host="${host#http://}"
-          host="${host%%/*}"
-          keys_dir="${XDG_DATA_HOME:-$HOME/.local/share}/forgejo-cli"
-          mkdir -p "$keys_dir"
-          jq -n --arg host "$host" --arg token "$API_KEY" \
-            '{hosts: {($host): {token: $token}}}' \
-            > "$keys_dir/keys.json"
-      - name: Review PR
-        run: |
-          export NIX_PATH="nixpkgs=$(nix eval --raw .#inputs.nixpkgs.outPath):$NIX_PATH"
-          ./ci/review-pr.sh "${{ github.event.pull_request.number }}" --no-shell --review
+      - uses: actions/fj-nix-auto-review@9751db53682fb27f33ba6acfbff768bda21d76bb # v1
+        with:
+          api_key: ${{ secrets.AUTO_REVIEW_API_KEY }}
       - name: Remove Auto-review label
         env:
           API_KEY: ${{ secrets.AUTO_REVIEW_API_KEY }}
