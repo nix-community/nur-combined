@@ -5,7 +5,7 @@
     allow-import-from-derivation = "true";
     extra-substituters = [
       "https://nix-community.cachix.org"
-      "https://cache.codgician.me/serenitea-pot"
+      "https://cache.codgician.me/nur-packages"
     ];
     extra-trusted-public-keys = [
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="

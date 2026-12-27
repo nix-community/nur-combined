@@ -21,15 +21,19 @@ let
     };
   };
   variant = variants.${cudaVariant} or (throw "seppia-bin: unsupported cudaVariant ${cudaVariant}");
+
+  fetchArchive =
+    name: hash: version:
+    fetchurl {
+      url = "https://github.com/sfumato-ai/seppia/releases/download/v${version}/seppia-linux-x86_64-${name}.tar.gz";
+      inherit hash;
+    };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "seppia-bin";
   version = "0.8.5";
 
-  src = fetchurl {
-    url = "https://github.com/sfumato-ai/seppia/releases/download/v${finalAttrs.version}/seppia-linux-x86_64-${cudaVariant}.tar.gz";
-    inherit (variant) hash;
-  };
+  src = fetchArchive cudaVariant variant.hash finalAttrs.version;
 
   # Not part of the release archive.
   dashboard = fetchurl {
@@ -64,9 +68,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];
 
-  # No updateScript on purpose: upstream calls every release before 1.0
-  # unstable, so bump by hand after trying the new one.
-  passthru = { inherit (variant) minDriverVersion; };
+  passthru = {
+    inherit (variant) minDriverVersion;
+
+    # Lets the update script refresh the hash of the archive that `src` does not use.
+    cu128Archive = fetchArchive "cu128" variants.cu128.hash finalAttrs.version;
+    updateScript = ./update.sh;
+  };
 
   meta = {
     description = "Local LLM inference server in C++ and CUDA for consumer NVIDIA GPUs";
