@@ -1,0 +1,56 @@
+From: nikp123 <nikp123@users.noreply.github.com>
+Subject: [PATCH] pmdomain: sunxi: sun50i-h6-prcm-ppu: power on always-on domains
+
+On the T95 Max (H616) TV box the bootloader leaves the PRCM VDD_SYS
+register at 0x07010250 as 0. This means the ANA power domain, which the
+driver marks as GENPD_FLAG_ALWAYS_ON, reads as off at probe time.
+
+pm_genpd_init() rejects registering an always-on genpd while it is off
+with -EINVAL. That makes the whole PPU driver fail to probe, so the GPU
+power domain is never registered and panfrost defers forever until the
+deferred probe timeout (-ETIMEDOUT/-110).
+
+Power on always-on domains before registering them. If the hardware
+still reports the domain as off, keep the always-on contract by forcing
+the initial state to on after warning, rather than aborting the probe
+and losing all power domains (including the GPU one).
+
+Signed-off-by: nikp123 <nikp123@users.noreply.github.com>
+---
+ drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c | 19 +++++++++++++++++--
+ 1 file changed, 17 insertions(+), 2 deletions(-)
+
+--- a/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c
++++ b/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c
+@@ -123,6 +123,7 @@
+ 	const struct sun50i_h6_ppu_data *data;
+ 	void __iomem *base;
+ 	int ret, i;
++	bool is_off;
+ 
+ 	data = of_device_get_match_data(dev);
+ 	if (!data)
+@@ -160,8 +161,19 @@
+ 		pd->reg			= base + desc->offset - PD_H6_PPU_OFFSET;
+ 		pd->gate_mask		= desc->mask;
+ 
+-		ret = pm_genpd_init(&pd->genpd, NULL,
+-				    !sun50i_h6_ppu_power_status(pd));
++		is_off = !sun50i_h6_ppu_power_status(pd);
++		if (is_off && (pd->genpd.flags & GENPD_FLAG_ALWAYS_ON)) {
++			sun50i_h6_ppu_pd_power_on(&pd->genpd);
++			is_off = !sun50i_h6_ppu_power_status(pd);
++			if (is_off) {
++				dev_warn(dev,
++					 "Always-on %s power domain stays off; forcing state on\n",
++					 pd->genpd.name);
++				is_off = false;
++			}
++		}
++
++		ret = pm_genpd_init(&pd->genpd, NULL, is_off);
+ 		if (ret) {
+ 			dev_warn(dev, "Failed to add %s power domain: %d\n",
+ 				 desc->name, ret);
+-- 
+2.52.0

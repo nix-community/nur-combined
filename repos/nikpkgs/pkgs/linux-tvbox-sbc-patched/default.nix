@@ -5,6 +5,10 @@
       name = "brcmfmac-bcm43342";
       patch = ./bcm43342.patch;
     }
+    {
+      name = "h616-prcm-ppu-ana-always-on";
+      patch = ./h616-prcm-ppu-ana-always-on.patch;
+    }
   ] ++ builtins.map (file: {
     name = "h616-hdmi-${file}";
     patch = ./h616-hdmi/${file};
