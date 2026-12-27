@@ -18,7 +18,6 @@ callPackage ./build-pili-application.nix { } {
 
   patches = [
     ./disable-auto-update.patch
-    ./no-remove-before-patch.patch
   ];
 
   passthru.updateScript = [ ./update.sh ];

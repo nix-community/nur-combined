@@ -304,7 +304,7 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "pubspec.lock": "sha256-IhW0TKDf7Pfr7zD65SEF3eXzKwrkvBLX+7XhWEyiyD8=/pubspec.lock"
+            "pubspec.lock": "sha256-n3c9PJQEJf3dpajpLRM_j6cN3Ipg87EiB0YEVFO0HWI=/pubspec.lock"
         },
         "name": "piliplus",
         "passthru": null,
@@ -316,12 +316,12 @@
             "name": null,
             "owner": "bggRGjQaUbCoE",
             "repo": "PiliPlus",
-            "rev": "2.2.1",
-            "sha256": "sha256-IhW0TKDf7Pfr7zD65SEF3eXzKwrkvBLX+7XhWEyiyD8=",
+            "rev": "2.2.2-pre",
+            "sha256": "sha256-n3c9PJQEJf3dpajpLRM/j6cN3Ipg87EiB0YEVFO0HWI=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "2.2.1"
+        "version": "2.2.2-pre"
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
@@ -393,11 +393,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-wzuPYxvGL1RWAx225eFUrlO7LXsMBdmtn8PU8l5alxU=/Cargo.lock",
+                "sha256-STPOZeO+SABKp1_B9rOBTvIB5sH+daip8GYGcrZBrlA=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-25",
+        "date": "2026-12-26",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -409,12 +409,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "3ffba1f2302bbcdf8426c87f4f1752c9d955b601",
-            "sha256": "sha256-wzuPYxvGL1RWAx225eFUrlO7LXsMBdmtn8PU8l5alxU=",
+            "rev": "b7848938898f30d7d0455c8dcfdadd389e24ed1e",
+            "sha256": "sha256-STPOZeO+SABKp1/B9rOBTvIB5sH+daip8GYGcrZBrlA=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "3ffba1f2302bbcdf8426c87f4f1752c9d955b601"
+        "version": "b7848938898f30d7d0455c8dcfdadd389e24ed1e"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,

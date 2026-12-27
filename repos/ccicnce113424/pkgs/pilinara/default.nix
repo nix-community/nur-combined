@@ -6,10 +6,8 @@
   gitHashes,
   lib,
   callPackage,
-  flutter350,
 }:
-# PiliNara tracks a newer Flutter than PiliPlus (see pubspec.yaml `flutter:`).
-callPackage ../piliplus/build-pili-application.nix { flutterSdk = flutter350; } {
+callPackage ../piliplus/build-pili-application.nix { } {
   inherit (sources) pname src;
   inherit
     version
@@ -20,7 +18,6 @@ callPackage ../piliplus/build-pili-application.nix { flutterSdk = flutter350; } 
 
   patches = [
     ./disable-auto-update.patch
-    ../piliplus/no-remove-before-patch.patch # shared with the PiliPlus fork
   ];
 
   passthru.updateScript = [ ./update.sh ];

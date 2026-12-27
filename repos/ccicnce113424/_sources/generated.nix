@@ -193,16 +193,16 @@
   };
   piliplus = {
     pname = "piliplus";
-    version = "2.2.1";
+    version = "2.2.2-pre";
     src = fetchFromGitHub {
       owner = "bggRGjQaUbCoE";
       repo = "PiliPlus";
-      rev = "2.2.1";
+      rev = "2.2.2-pre";
       fetchSubmodules = false;
-      sha256 = "sha256-IhW0TKDf7Pfr7zD65SEF3eXzKwrkvBLX+7XhWEyiyD8=";
+      sha256 = "sha256-n3c9PJQEJf3dpajpLRM/j6cN3Ipg87EiB0YEVFO0HWI=";
     };
     extract = {
-      "pubspec.lock" = ./. + "/sha256-IhW0TKDf7Pfr7zD65SEF3eXzKwrkvBLX+7XhWEyiyD8=/pubspec.lock";
+      "pubspec.lock" = ./. + "/sha256-n3c9PJQEJf3dpajpLRM_j6cN3Ipg87EiB0YEVFO0HWI=/pubspec.lock";
     };
   };
   pipewire-bluez5-lhdc-git = {
@@ -250,21 +250,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "3ffba1f2302bbcdf8426c87f4f1752c9d955b601";
+    version = "b7848938898f30d7d0455c8dcfdadd389e24ed1e";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "3ffba1f2302bbcdf8426c87f4f1752c9d955b601";
+      rev = "b7848938898f30d7d0455c8dcfdadd389e24ed1e";
       fetchSubmodules = false;
-      sha256 = "sha256-wzuPYxvGL1RWAx225eFUrlO7LXsMBdmtn8PU8l5alxU=";
+      sha256 = "sha256-STPOZeO+SABKp1/B9rOBTvIB5sH+daip8GYGcrZBrlA=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-wzuPYxvGL1RWAx225eFUrlO7LXsMBdmtn8PU8l5alxU=/Cargo.lock";
+      lockFile = ./. + "/sha256-STPOZeO+SABKp1_B9rOBTvIB5sH+daip8GYGcrZBrlA=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-25";
+    date = "2026-12-26";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";

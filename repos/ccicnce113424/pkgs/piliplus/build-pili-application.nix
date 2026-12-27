@@ -3,13 +3,13 @@
 # arguments, so the Flutter/patch pipeline lives in exactly one place.
 {
   lib,
-  flutter347,
-  flutterSdk ? flutter347,
+  flutter350,
   gitMinimal,
   powershell,
   makeDesktopItem,
   copyDesktopItems,
   autoPatchelfHook,
+  buildPackages,
   pkg-config,
   alsa-lib,
   mpv-unwrapped,
@@ -21,7 +21,7 @@
   libxi,
 }:
 let
-  flutter = flutterSdk;
+  flutter = flutter350;
 in
 lib.extendMkDerivation {
   constructDrv = flutter.buildFlutterApplication;
@@ -67,28 +67,11 @@ lib.extendMkDerivation {
       ];
 
       preBuild = (args.preBuild or "") + ''
-        # package:hooks runs native-asset build hooks (cnativeapi) in a stripped
-        # environment where only PATH, HOME, TMP*, NIX_* ... survive, so
-        # PKG_CONFIG_PATH is lost and its `pkg-config --cflags gtk+-3.0 x11 xi`
-        # cannot find the .pc files. Wrap pkg-config to restore the search path
-        # when it is missing; the hook resolves it through PATH, which is passed
-        # through. When PKG_CONFIG_PATH is already set (e.g. the Linux CMake
-        # build), stay out of the way so the pkg-config wrapper's own role-based
-        # search path keeps working.
-        hookPkgConfigPath="''${PKG_CONFIG_PATH:-}"
-        for v in "''${PKG_CONFIG_PATH_FOR_BUILD:-}" "''${PKG_CONFIG_PATH_FOR_TARGET:-}"; do
-          [ -z "$v" ] || hookPkgConfigPath="$hookPkgConfigPath:$v"
-        done
-        mkdir -p .pkg-config-wrapper
-        cat > .pkg-config-wrapper/pkg-config <<EOF
-        #!$(command -v sh)
-        if [ -z "\$PKG_CONFIG_PATH" ]; then
-          export PKG_CONFIG_PATH="$hookPkgConfigPath"
-        fi
-        exec "${pkg-config}/bin/pkg-config" "\$@"
-        EOF
-        chmod +x .pkg-config-wrapper/pkg-config
-        export PATH="$PWD/.pkg-config-wrapper:$PATH"
+        # Dart's native build hooks filter PKG_CONFIG_PATH out of the environment.
+        mkdir -p .pkg-config
+        makeWrapper ${lib.getExe buildPackages.pkg-config} "$PWD/.pkg-config/pkg-config" \
+          --prefix PKG_CONFIG_PATH : "$PKG_CONFIG_PATH"
+        export PATH="$PWD/.pkg-config:$PATH"
 
         # see lib/scripts/build.ps1
         cat <<JSON > pili_release.json
@@ -123,18 +106,28 @@ lib.extendMkDerivation {
           echo "$cacheDir"
         }
         materialUiCacheDir="$(buildWritablePubCache material_ui)"
-        buildWritablePubCache cupertino_ui > /dev/null
+        cupertinoUiCacheDir="$(buildWritablePubCache cupertino_ui)"
+
+        # Keep our writable pub cache entries intact and avoid running pub get offline.
+        substituteInPlace lib/scripts/patch.ps1 \
+          --replace-fail 'Remove-Item -Path $MaterialUiDir.FullName -Recurse -Force' "" \
+          --replace-quiet 'Remove-Item -Path $CupertinoUiDir.FullName -Recurse -Force' "" \
+          --replace-fail 'flutter pub get' ""
 
         HOME="$PWD" GITHUB_WORKSPACE="$PWD" pwsh lib/scripts/patch.ps1 Linux
 
-        # point package resolution at the patched Flutter SDK and material_ui.
-        jq --arg flutterRoot "file://$FLUTTER_ROOT" --arg materialRoot "file://$materialUiCacheDir/." '
+        # point package resolution at the patched Flutter SDK, material_ui, and cupertino_ui.
+        jq \
+          --arg flutterRoot "file://$FLUTTER_ROOT" \
+          --arg materialRoot "file://$materialUiCacheDir/." \
+          --arg cupertinoRoot "file://$cupertinoUiCacheDir/." '
           .packages |= map(
             if (.rootUri | contains("flutter-sdk-")) then
               if .name == "sky_engine" then .rootUri = "\($flutterRoot)/bin/cache/pkg/sky_engine/."
               else .rootUri = "\($flutterRoot)/packages/\(.name)/."
               end
             elif .name == "material_ui" then .rootUri = $materialRoot
+            elif .name == "cupertino_ui" then .rootUri = $cupertinoRoot
             else .
             end
           )
