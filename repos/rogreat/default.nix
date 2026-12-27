@@ -12,6 +12,12 @@
 }:
 let
   lib = import ./lib { inherit pkgs; };
+  buildMozillaXpiAddon = lib.mozilla.mkBuildMozillaXpiAddon { inherit (pkgs) fetchurl stdenv; };
+
+  packages = pkgs.lib.packagesFromDirectoryRecursive {
+    inherit (pkgs) callPackage;
+    directory = ./pkgs;
+  };
 in
 {
   # The `lib`, `overlays`, `nixosModules`, `homeModules`,
@@ -22,5 +28,7 @@ in
   # darwinModules = { }; # nix-darwin modules
   # flakeModules = { }; # flake-parts modules
   overlays = import ./overlays; # nixpkgs overlays
+
+  firefox-addons = pkgs.callPackage ./firefox-addons { inherit buildMozillaXpiAddon; };
 }
-// import ./pkgs { inherit pkgs lib; }
+// packages
