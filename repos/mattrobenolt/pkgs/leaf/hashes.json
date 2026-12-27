@@ -1,10 +1,10 @@
 {
   "hashes": {
-    "aarch64-darwin": "sha256-dOdZl+Exg6YJ0BALUxu6Dcghk4qwkqzMxqpwJQuFEpY=",
-    "aarch64-linux": "sha256-j/nKOYW/w6HeiBwpoyby+jrcnqdoeNAGTaHx3rAP4Wc=",
-    "x86_64-darwin": "sha256-AVPnsg9oqTCE5oFiWbx8hTyLKbzuBn+bfthW6/HFqN8=",
-    "x86_64-linux": "sha256-9v84NgBzjIGg7GHGMIES6yeD8Hw6b8AYX11ixhDFaSo="
+    "aarch64-darwin": "sha256-qNr25nneGlFOTLge9RESqwCXzC2TIxqyHrUSYPfrcpw=",
+    "aarch64-linux": "sha256-yNrATPfvTv8FI03JB0SYyR+HWVpFLiIA3/TbvtD/gqw=",
+    "x86_64-darwin": "sha256-oFqod6L98GN60MA/AcfeNtBLQ5qN8ttt9NLW2irF1DY=",
+    "x86_64-linux": "sha256-4M5VdPZ/odSqD8fE+GKBokcrxsF60KNt/8AiN3aZYVU="
   },
-  "rexPlugin": "sha256-HiUU7o5Z0F6SM8Jrf+aHd97U8urNPUzoYiCrPIRhUQI=",
-  "version": "0.22.2"
+  "rexPlugin": "sha256-oXGUiFh6VOW8dv2l8pRoDQqRC6fHCZK9JsMi58QWUe4=",
+  "version": "0.22.3"
 }
