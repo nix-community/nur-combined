@@ -1,0 +1,38 @@
+From c03fd4cd1cbbe897b55a5a17db0419eaf8fc5db4 Mon Sep 17 00:00:00 2001
+From: Xingjian <xingjian.zhang@qq.com>
+Date: Mon, 21 Dec 2026 23:16:42 -0500
+Subject: [PATCH 4/7] panvk: recompute input attachment conversions at each
+ render pass
+
+A shader's attachment reads (input attachments and tile image reads) decode
+the tile buffer by the bound colour attachments' formats, which each render
+pass sets anew, but the conversions were recomputed only when the input
+attachment map changed. A later pass in the same command buffer with other
+formats and the same map, the identity one most often, read its tiles
+through the earlier pass's conversions: RGBA8 after RGBA16F came out as
+255,0,64,64 for 89,115,166,191 (Mali-G610). In iOS's compositor on
+metal2vulkan that was flickering red and black blocks in the glass.
+Recompute them when the render state is dirty too.
+
+Upstream Mesa has the same code.
+---
+ src/panfrost/vulkan/panvk_vX_cmd_draw.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/panvk_vX_cmd_draw.c
+index 04493db..5d0f1b1 100644
+--- a/src/panfrost/vulkan/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/panvk_vX_cmd_draw.c
+@@ -1041,7 +1041,10 @@ panvk_per_arch(cmd_prepare_draw_sysvals)(struct panvk_cmd_buffer *cmdbuf,
+ 
+    }
+ 
+-   if (dyn_gfx_state_dirty(cmdbuf, INPUT_ATTACHMENT_MAP))
++   /* The conversions are of the bound attachments' formats, which each render pass sets anew,
++    * while the map can stay the same across passes. */
++   if (dyn_gfx_state_dirty(cmdbuf, INPUT_ATTACHMENT_MAP) ||
++       gfx_state_dirty(cmdbuf, RENDER_STATE))
+       prepare_iam_sysvals(cmdbuf, dirty_sysvals);
+ 
+    prepare_gs_viewports(cmdbuf, dirty_sysvals);
+

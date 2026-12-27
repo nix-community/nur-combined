@@ -1,0 +1,121 @@
+diff --git a/hw/vmapple/bdif.c b/hw/vmapple/bdif.c
+index 4dc10c1..f28f813 100644
+--- a/hw/vmapple/bdif.c
++++ b/hw/vmapple/bdif.c
+@@ -21,13 +21,27 @@
+ #include "system/block-backend.h"
+ #include "system/dma.h"
+ 
++/*
++ * Each drive is attached to a device of its own, as query-block names a drive
++ * by its device. libvirt takes two drives of one name for an error, and kills
++ * the machine when it connects to it again.
++ */
++#define TYPE_VMAPPLE_BDIF_DRIVE "vmapple-bdif-drive"
++OBJECT_DECLARE_SIMPLE_TYPE(VMAppleBdifDrive, VMAPPLE_BDIF_DRIVE)
++
++struct VMAppleBdifDrive {
++    DeviceState parent_obj;
++
++    BlockBackend *blk;
++};
++
+ OBJECT_DECLARE_SIMPLE_TYPE(VMAppleBdifState, VMAPPLE_BDIF)
+ 
+ struct VMAppleBdifState {
+     SysBusDevice parent_obj;
+ 
+-    BlockBackend *aux;
+-    BlockBackend *root;
++    VMAppleBdifDrive aux;
++    VMAppleBdifDrive root;
+     MemoryRegion mmio;
+ };
+ 
+@@ -212,10 +226,10 @@ static void bdif_write(void *opaque, hwaddr offset,
+     case REG_CMD:
+         switch (devid) {
+         case DEVID_ROOT:
+-            vblk_cmd(devid, s->root, value, 0x0);
++            vblk_cmd(devid, s->root.blk, value, 0x0);
+             break;
+         case DEVID_AUX:
+-            vblk_cmd(devid, s->aux, value, 0x0);
++            vblk_cmd(devid, s->aux.blk, value, 0x0);
+             break;
+         }
+         break;
+@@ -243,32 +257,59 @@ static void bdif_init(Object *obj)
+     memory_region_init_io(&s->mmio, obj, &bdif_ops, obj,
+                          "VMApple Backdoor Interface", VMAPPLE_BDIF_SIZE);
+     sysbus_init_mmio(SYS_BUS_DEVICE(obj), &s->mmio);
++
++    object_initialize_child(obj, "aux-drive", &s->aux, TYPE_VMAPPLE_BDIF_DRIVE);
++    object_property_add_alias(obj, "aux", OBJECT(&s->aux), "drive");
++    object_initialize_child(obj, "root-drive", &s->root,
++                            TYPE_VMAPPLE_BDIF_DRIVE);
++    object_property_add_alias(obj, "root", OBJECT(&s->root), "drive");
+ }
+ 
+-static const Property bdif_properties[] = {
+-    DEFINE_PROP_DRIVE("aux", VMAppleBdifState, aux),
+-    DEFINE_PROP_DRIVE("root", VMAppleBdifState, root),
+-};
++static void bdif_realize(DeviceState *dev, Error **errp)
++{
++    VMAppleBdifState *s = VMAPPLE_BDIF(dev);
++
++    if (!qdev_realize(DEVICE(&s->aux), NULL, errp)) {
++        return;
++    }
++    qdev_realize(DEVICE(&s->root), NULL, errp);
++}
+ 
+ static void bdif_class_init(ObjectClass *klass, const void *data)
+ {
+     DeviceClass *dc = DEVICE_CLASS(klass);
+ 
+     dc->desc = "VMApple Backdoor Interface";
+-    device_class_set_props(dc, bdif_properties);
++    dc->realize = bdif_realize;
+ }
+ 
+-static const TypeInfo bdif_info = {
+-    .name          = TYPE_VMAPPLE_BDIF,
+-    .parent        = TYPE_SYS_BUS_DEVICE,
+-    .instance_size = sizeof(VMAppleBdifState),
+-    .instance_init = bdif_init,
+-    .class_init    = bdif_class_init,
++static const Property bdif_drive_properties[] = {
++    DEFINE_PROP_DRIVE("drive", VMAppleBdifDrive, blk),
+ };
+ 
+-static void bdif_register_types(void)
++static void bdif_drive_class_init(ObjectClass *klass, const void *data)
+ {
+-    type_register_static(&bdif_info);
++    DeviceClass *dc = DEVICE_CLASS(klass);
++
++    dc->desc = "VMApple Backdoor Interface drive";
++    dc->user_creatable = false;
++    device_class_set_props(dc, bdif_drive_properties);
+ }
+ 
+-type_init(bdif_register_types)
++static const TypeInfo bdif_types[] = {
++    {
++        .name          = TYPE_VMAPPLE_BDIF_DRIVE,
++        .parent        = TYPE_DEVICE,
++        .instance_size = sizeof(VMAppleBdifDrive),
++        .class_init    = bdif_drive_class_init,
++    },
++    {
++        .name          = TYPE_VMAPPLE_BDIF,
++        .parent        = TYPE_SYS_BUS_DEVICE,
++        .instance_size = sizeof(VMAppleBdifState),
++        .instance_init = bdif_init,
++        .class_init    = bdif_class_init,
++    },
++};
++
++DEFINE_TYPES(bdif_types)

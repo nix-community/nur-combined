@@ -1,0 +1,309 @@
+v4l2: make a frame's memory when a picture needs it
+
+Each decoder made 32 whole frames before its first picture, and 32 bitstream
+buffers that are each as large as the luma of a frame: 1 GiB for 4K 10-bit
+video. Most streams keep a few frames, and a still picture one. Make the memory
+of a frame for the first picture that needs it, and ask for the 8 bitstream
+buffers that the kernel driver makes at the least: more decode no faster.
+
+A picture kept its V4L2 buffer for as long as the client held it, so the 33rd
+picture held at once was refused, and the rest of the stream lost its
+references. The VPU needs the buffer only until the picture is done. Give it
+other memory then, and leave the picture's to the client.
+
+Refuse a picture with no data. The VPU never gives its buffer back, and in H.264
+and VP9 it stops for seconds, for every process. Take back the bitstream buffer
+of a picture that is not submitted, fail when there is no memory for a frame,
+and handle what the VPU reports while waiting for a bitstream buffer.
+
+---
+diff --git a/devices/surface_pool.cpp b/devices/surface_pool.cpp
+index f802122..eb7d22f 100644
+--- a/devices/surface_pool.cpp
++++ b/devices/surface_pool.cpp
+@@ -409,10 +409,14 @@ void SurfacePool::DestroyUnusedSurface(VASurfaceID id)
+ 
+ int32_t SurfacePool::CreateSurface()
+ {
+-    surfaces.push_back(
+-        new Surface(width, height, format_fourcc,
+-            VA_INVALID_SURFACE, lengths, pitches, offsets)
+-    );
++    auto surface = new Surface(width, height, format_fourcc,
++        VA_INVALID_SURFACE, lengths, pitches, offsets);
++    if (surface->GetBuffer()->GetFd() < 0) {
++        CIX_VAAPI_ERROR("Failed to allocate a surface of %dx%d\n", width, height);
++        delete surface;
++        return -1;
++    }
++    surfaces.push_back(surface);
+ 
+     CIX_VAAPI_DEBUG("Created surface in pool: %dx%d, %s, %d planes\n",
+         width, height, GetFourccString(format_fourcc), lengths.size());
+@@ -444,14 +448,16 @@ void SurfacePool::DestroySurface(VASurfaceID id)
+ Surface *SurfacePool::FetchSurface()
+ {
+     for (auto surface : surfaces) {
+-        if (!surface->IsInUse()) {
++        // One with an ID holds a picture of the client's
++        if (!surface->IsInUse() && !surface->HasUser() && surface->GetId() == VA_INVALID_SURFACE) {
+             surface->SetInUse(true);
+             return surface;
+         }
+     }
+ 
+     // No free surface, create a new one
+-    CreateSurface();
++    if (CreateSurface() != 0)
++        return nullptr;
+     surfaces.back()->SetInUse(true);
+     return surfaces.back();
+ }
+diff --git a/devices/v4l2/v4l2_stateful.cpp b/devices/v4l2/v4l2_stateful.cpp
+index d805e3a..4c5c77f 100644
+--- a/devices/v4l2/v4l2_stateful.cpp
++++ b/devices/v4l2/v4l2_stateful.cpp
+@@ -266,14 +266,6 @@ void Port::CreateBuffers(uint32_t num_buffers, enum v4l2_memory memory) {
+     for (int i = 0; i < reqbuf.count; i++) {
+         auto buf = new V4l2Buffer(fd_, type, memory, i);
+         buffers[buf->GetId()] = buf;
+-        if (surface_pool != nullptr) {
+-            auto surface = surface_pool->FetchSurface();
+-            CIX_VAAPI_CHECK_RETURN(surface->GetPitch(0) == fmt.fmt.pix_mp.plane_fmt[0].bytesperline,
+-                "Surface plane %d pitch %d does not match buffer plane bytesperline %d\n",
+-                0, surface->GetPitch(0), fmt.fmt.pix_mp.plane_fmt[0].bytesperline);
+-            buf->BindSurface(surface);
+-            surface->SetId(VA_INVALID_SURFACE);
+-        }
+     }
+ 
+     this->memory = memory;
+@@ -346,6 +338,9 @@ V4l2Buffer *Port::GetBuffer(uint32_t id) {
+ }
+ 
+ V4l2Buffer *Port::GetFreeBuffer() {
++    if (surface_pool != nullptr)
++        return GetFreeFrame();
++
+     for (auto &buf : buffers) {
+         if (buf.second->isFreeBuffer()) {
+             auto s = buf.second->GetSurface();
+@@ -359,6 +354,38 @@ V4l2Buffer *Port::GetFreeBuffer() {
+     return nullptr;
+ }
+ 
++// A buffer for the VPU to put a picture in. Its memory is made only once a picture needs it,
++// as a whole pool of frames is large and few streams use all of it. The client may hold more
++// pictures than there are buffers: they keep their memory, and the buffer gets another.
++V4l2Buffer *Port::GetFreeFrame() {
++    V4l2Buffer *frame = nullptr;
++    for (auto &entry : buffers) {
++        auto buf = entry.second;
++        auto s = buf->GetSurface();
++        if (buf->IsInQueue())
++            continue;
++        if (s != nullptr && s->GetId() == VA_INVALID_SURFACE) {
++            buf->SetInUse(true);
++            return buf;
++        }
++        if (frame == nullptr || (s == nullptr && frame->GetSurface() != nullptr))
++            frame = buf;
++    }
++    if (frame == nullptr)
++        return nullptr;
++
++    CIX_VAAPI_CHECK_RETURN_CODE(
++        surface_pool->GetPitch(0) == fmt.fmt.pix_mp.plane_fmt[0].bytesperline, nullptr,
++        "Surface plane %d pitch %d does not match buffer plane bytesperline %d\n",
++        0, surface_pool->GetPitch(0), fmt.fmt.pix_mp.plane_fmt[0].bytesperline);
++    auto surface = surface_pool->FetchSurface();
++    if (surface == nullptr)
++        return nullptr;
++    frame->BindSurface(surface);
++    frame->SetInUse(true);
++    return frame;
++}
++
+ int32_t Port::HandleBuffer(V4l2Buffer *buf) {
+     if (buf == nullptr)
+         return -1;
+diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
+index 63988c3..4c10890 100644
+--- a/devices/v4l2/v4l2_stateful.h
++++ b/devices/v4l2/v4l2_stateful.h
+@@ -30,6 +30,9 @@
+ #define V4L2_STATEFUL_CODEC_NUM_BIG_BITSTREAM_BUFFERS   15
+ #define V4L2_STATEFUL_CODEC_NUM_BITSTREAM_BUFFERS       32
+ #define V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS           32
++// The kernel driver makes no fewer for a decoder. Each is as large as the luma of a
++// frame, and more of them decode no faster.
++#define V4L2_STATEFUL_DECODER_NUM_BITSTREAM_BUFFERS     8
+ // How long the VPU may be silent while it has data to take in, and once it has taken in
+ // all of it: a picture that has not come by then will not. The next ones refer to it,
+ // so they are not waited for as long until one comes.
+@@ -113,6 +116,7 @@ public:
+     void UpdateResolution(uint32_t w, uint32_t h, uint32_t f);
+ 
+ private:
++    V4l2Buffer *GetFreeFrame();
+     uint32_t GetNumPlanes(uint32_t format);
+     uint32_t GetRowBpp(uint32_t format, int32_t plane);
+     int32_t fd_;
+diff --git a/devices/v4l2/v4l2_stateful_dec.cpp b/devices/v4l2/v4l2_stateful_dec.cpp
+index 8342120..58c2831 100644
+--- a/devices/v4l2/v4l2_stateful_dec.cpp
++++ b/devices/v4l2/v4l2_stateful_dec.cpp
+@@ -54,7 +54,6 @@ V4l2StatefulDecoder::V4l2StatefulDecoder(
+     slice_param_count(0),
+     slice_data_count(0),
+     sps_count(0),
+-    num_capture_buffers(0),
+     sps_id(-1),
+     first_slice(true),
+     frame_count(0),
+@@ -100,16 +99,10 @@ V4l2StatefulDecoder::~V4l2StatefulDecoder()
+ void V4l2StatefulDecoder::CreateBuffers()
+ {
+     Port &port = GetOutPort();
+-    uint32_t num = GetNumBitstreamBuffers();
+-    port.CreateBuffers(num, V4L2_MEMORY_MMAP);
++    port.CreateBuffers(V4L2_STATEFUL_DECODER_NUM_BITSTREAM_BUFFERS, V4L2_MEMORY_MMAP);
+     port.StreamOn();
+ }
+ 
+-void V4l2StatefulDecoder::AddSurfaces(uint32_t num)
+-{
+-    num_capture_buffers = num ? num : V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS;
+-}
+-
+ // Only the first render target tells the size and the format of the frames for
+ // certain: the context may be created without surfaces, and before there are any.
+ void V4l2StatefulDecoder::StartCapture()
+@@ -118,7 +111,7 @@ void V4l2StatefulDecoder::StartCapture()
+     Port &port = GetCapPort();
+     port.SetSurfacePool(pool);
+     port.SetFormat(pool->GetWidth(), pool->GetHeight(), pool->GetFormat());
+-    port.CreateBuffers(num_capture_buffers, V4L2_MEMORY_DMABUF);
++    port.CreateBuffers(V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS, V4L2_MEMORY_DMABUF);
+     port.StreamOn();
+ }
+ 
+@@ -206,25 +199,36 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     if (!GetCapPort().IsStreamOn())
+         StartCapture();
+ 
++    // Of a picture that was begun, but not submitted
++    ReleaseInput();
++
+     // poll to get as many output/capture port buffers as possible
+     while (frame_count > 0 && Poll(POLLOUT | POLLIN, 0) == 0);
+ 
++    // The VPU stops at a change of the stream until its event is handled
+     buf = GetOutPort().GetFreeBuffer();
+-    if (buf == nullptr) {
+-        CIX_VAAPI_WARNING("Failed to get free buffer from output port\n");
+-
+-        while (buf == nullptr && (Poll(POLLOUT, GetPatience()) != -1 || GetPatience() > 0))
+-            buf = GetOutPort().GetFreeBuffer();
+-
+-        CIX_VAAPI_CHECK_RETURN_CODE(buf != nullptr, -1,
+-            "Failed to get free buffer from output port\n");
+-    }
++    while (buf == nullptr &&
++           (Poll(POLLPRI | POLLOUT | POLLIN, GetPatience()) != -1 || GetPatience() > 0))
++        buf = GetOutPort().GetFreeBuffer();
++    CIX_VAAPI_CHECK_RETURN_CODE(buf != nullptr, -1,
++        "Failed to get free buffer from output port\n");
+ 
+     CIX_VAAPI_INFO("Get free buffer for frame %d: id = %d\n",
+         frame_count, buf->GetId());
+     buf->SetBytesUsed(0, 0);
+     buf->SetUserData(surface);
+ 
++    if (QueueCapture(surface) != 0) {
++        ReleaseInput();
++        return -1;
++    }
++
++    return 0;
++}
++
++// Gives the VPU a buffer for the picture of a surface
++int32_t V4l2StatefulDecoder::QueueCapture(VASurfaceID surface)
++{
+     // Find the render target buffer and clear its in_use flag
+     auto v4l2buf = GetCapPort().FindBufferByRenderTarget(surface);
+     if (v4l2buf && v4l2buf->IsReady())
+@@ -258,13 +262,19 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     // Then get a free buffer from capture port and queue it
+     v4l2buf = GetCapPort().GetFreeBuffer();
+ 
+-    // There should be always a free buffer in capture port as we just cleared one
++    // There is always one, as long as there is memory for it
+     CIX_VAAPI_CHECK_RETURN_CODE(v4l2buf != nullptr, -1,
+         "Failed to get free buffer from capture port\n");
+     v4l2buf->ClearData();
+-    QueueBuffer(v4l2buf);
++    return QueueBuffer(v4l2buf);
++}
+ 
+-    return 0;
++// The bitstream buffer of a picture that was not submitted is free for the next one
++void V4l2StatefulDecoder::ReleaseInput()
++{
++    if (buf != nullptr && !buf->IsInQueue())
++        buf->SetInUse(false);
++    buf = nullptr;
+ }
+ 
+ void V4l2StatefulDecoder::ResetFrameData()
+@@ -275,7 +285,7 @@ void V4l2StatefulDecoder::ResetFrameData()
+     data_offset = 0;
+     first_slice = true;
+     data_blocks.clear();
+-    buf = nullptr;
++    ReleaseInput();
+     if (parser)
+         parser->ResetPictureState();
+ }
+@@ -361,6 +371,10 @@ int32_t V4l2StatefulDecoder::Submit()
+     if (packer != nullptr && packer->CheckIntegrity() != 0)
+         return -1;
+ 
++    // The VPU would never give an empty buffer back
++    CIX_VAAPI_CHECK_RETURN_CODE(buf->GetBytesUsed(0) > 0, -1,
++        "Nothing of picture %d to decode\n", frame_count);
++
+     DUMP_Write(bits_dump, buf->Map(0), buf->GetBytesUsed(0));
+ 
+     buf->GetV4l2Buffer()->timestamp.tv_usec = 1 + frame_count % 999999;
+diff --git a/devices/v4l2/v4l2_stateful_dec.h b/devices/v4l2/v4l2_stateful_dec.h
+index ba74bfd..31930f0 100644
+--- a/devices/v4l2/v4l2_stateful_dec.h
++++ b/devices/v4l2/v4l2_stateful_dec.h
+@@ -49,7 +49,7 @@ public:
+     ~V4l2StatefulDecoder();
+ 
+     virtual void CreateBuffers() override;
+-    virtual void AddSurfaces(uint32_t num) override;
++    virtual void AddSurfaces(uint32_t num) override {} // see StartCapture()
+     virtual void SetPicParamBuffer(void *data, uint32_t size, VABufferID id) override;
+     virtual int32_t SetIQMatrix(void *data, uint32_t size) override;
+     virtual void SetSliceParamBuffer(void *data, uint32_t size, uint32_t num_elements) override;
+@@ -69,6 +69,8 @@ public:
+ 
+ private:
+     void StartCapture();
++    int32_t QueueCapture(VASurfaceID surface);
++    void ReleaseInput();
+     DataBlock *GetDataBlockByBufferId(uint32_t id);
+     void RemoveDataBlockByBufferId(uint32_t id);
+     Packer *packer;
+@@ -79,7 +81,6 @@ private:
+     uint32_t slice_param_count;
+     uint32_t slice_data_count;
+     uint32_t sps_count;
+-    uint32_t num_capture_buffers;
+     bool first_slice;
+     std::vector<DataBlock> data_blocks;
+     std::deque<struct timeval> submitted; // the pictures the VPU has yet to output, see GetOutputSurface()

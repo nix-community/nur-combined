@@ -1,0 +1,94 @@
+From 4df0dcbd256bf6e931179f00a006dda7b31e6721 Mon Sep 17 00:00:00 2001
+From: Xingjian <xingjian.zhang@qq.com>
+Date: Tue, 22 Dec 2026 00:06:18 -0500
+Subject: [PATCH 6/7] panvk: count the varying descriptors before lowering the
+ fragment shader descriptors
+
+The driver set of a v9+ fragment shader holds the attribute descriptors of its
+varying loads, then the dummy sampler, then the dynamic buffers.
+nir_lower_descriptors bakes the handles of the last two into the shader from
+fs_varying_attr_desc_count, which was only set after the shader was compiled:
+it was 0 at that point, always.
+
+A shader whose varyings go through LD_VAR (one compiled without its vertex
+shader, as a graphics pipeline library is, or one with varyings past the reach
+of LD_VAR_BUF) then took a varying descriptor for the dummy sampler, and
+texelFetch and input attachment reads returned zero. Dynamic uniform and storage
+buffers were off by the same count.
+
+Compute the count from the vertex shader layout before the lowering.
+---
+ src/panfrost/vulkan/panvk_vX_shader.c | 45 +++++++++++++++++++++------
+ 1 file changed, 36 insertions(+), 9 deletions(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index f9108f1..4f4c697 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -2335,6 +2335,32 @@ panvk_vs_xfb_passthrough(const nir_shader *nir)
+           panvk_gs_xfb_table(nir->xfb_info, table) > 0;
+ }
+ 
++#if PAN_ARCH >= 9
++/* Attribute descriptors the fragment shader's varying loads need at the start of the driver set.
++ * LD_VAR_BUF[_IMM] needs none, but has a fixed-size offset: when a varying lies past it, or the
++ * vertex shader's layout is not known (a fragment shader compiled on its own), the load falls
++ * back to LD_VAR[_IMM] (see pan_nir_lower_fs_inputs).
++ * TODO: We could only emit descriptors that overflow the offset, saving a bit of space. */
++static uint32_t
++fs_varying_attr_desc_count(const nir_shader *nir,
++                           const struct pan_varying_layout *vs_varying_layout)
++{
++   if (!vs_varying_layout)
++      return nir->num_inputs;
++
++   nir_foreach_shader_in_variable(var, nir) {
++      const unsigned slots = glsl_count_attribute_slots(var->type, false);
++      for (unsigned s = 0; s < slots; s++) {
++         const struct pan_varying_slot *slot =
++            pan_varying_layout_find_slot(vs_varying_layout, var->data.location + s);
++         if (slot && slot->offset >= pan_ld_var_buf_off_size(PAN_ARCH))
++            return nir->num_inputs;
++      }
++   }
++   return 0;
++}
++#endif
++
+ static VkResult
+ panvk_compile_shader(struct panvk_device *dev,
+                      struct vk_shader_compile_info *info,
+@@ -2631,6 +2657,13 @@ panvk_compile_shader(struct panvk_device *dev,
+       /* VS (if known) decides the memory layout */
+       inputs.varying_layout = vs_varying_layout;
+ 
++#if PAN_ARCH >= 9
++      /* Before the descriptor lowering: the dummy sampler and the dynamic buffers follow these
++       * descriptors in the driver set, and their handles are baked into the shader there. */
++      shader->desc_info.fs_varying_attr_desc_count =
++         fs_varying_attr_desc_count(nir, vs_varying_layout);
++#endif
++
+       panvk_lower_nir(dev, nir, info->set_layout_count, info->set_layouts,
+                       info->robustness, state, &shader->desc_info, false);
+ 
+@@ -2657,15 +2690,9 @@ panvk_compile_shader(struct panvk_device *dev,
+          return result;
+       }
+ 
+-      #if PAN_ARCH >= 9
+-      /* LD_VAR_BUF[_IMM] has a fixed-size offset, when shaders overflow
+-       * that they fall back to LD_VAR[_IMM] and require descriptors.
+-       * TODO: We could only emit descriptors that overflow the offset,
+-       *       saving a bit of space.
+-       */
+-      shader->desc_info.fs_varying_attr_desc_count =
+-         variant->info.bifrost.uses_ld_var ? nir->num_inputs : 0;
+-      #endif
++#if PAN_ARCH >= 9
++      assert(!variant->info.bifrost.uses_ld_var || shader->desc_info.fs_varying_attr_desc_count);
++#endif
+ 
+       break;
+    }
+

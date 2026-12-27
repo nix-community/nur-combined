@@ -1,0 +1,848 @@
+hevc: decode for every VA-API client
+
+VA-API does not carry the reference picture sets of the SPS, so HEVC decoded
+only with the raw SPS that CIX's own ffmpeg may pass in a private buffer type.
+Pack an SPS without any from the picture parameters instead, and write each
+picture's own set, known from ReferenceFrames, into the slice headers that
+would take it from the SPS.
+
+Declare all seven temporal sub-layers in it. With only one declared, the VPU
+drops pictures that a higher sub-layer refers to.
+
+Take the size and the format of the decoded frames from the first render
+target. A context may be created with no surfaces, and before there are any.
+
+---
+diff --git a/devices/v4l2/v4l2_stateful.cpp b/devices/v4l2/v4l2_stateful.cpp
+index f94f56e..91f8417 100644
+--- a/devices/v4l2/v4l2_stateful.cpp
++++ b/devices/v4l2/v4l2_stateful.cpp
+@@ -238,6 +238,13 @@ void Port::SetFormat() {
+     }
+ }
+ 
++void Port::SetFormat(uint32_t w, uint32_t h, uint32_t f) {
++    width = w;
++    height = h;
++    format = f;
++    SetFormat();
++}
++
+ void Port::CreateBuffers(uint32_t num_buffers, enum v4l2_memory memory) {
+     struct v4l2_requestbuffers reqbuf;
+     reqbuf.type = type;
+diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
+index e527acc..2b9932a 100644
+--- a/devices/v4l2/v4l2_stateful.h
++++ b/devices/v4l2/v4l2_stateful.h
+@@ -85,6 +85,7 @@ public:
+     uint32_t GetPixelFormat() { return format; }
+     void GetFormat();
+     void SetFormat();
++    void SetFormat(uint32_t w, uint32_t h, uint32_t f);
+     void CreateBuffers(uint32_t num_buffers, enum v4l2_memory memory);
+     void DestroyBuffers();
+     // uint32_t GetBufferDelta() { return request_delta; }
+diff --git a/devices/v4l2/v4l2_stateful_dec.cpp b/devices/v4l2/v4l2_stateful_dec.cpp
+index 6cd3bf2..3edde09 100644
+--- a/devices/v4l2/v4l2_stateful_dec.cpp
++++ b/devices/v4l2/v4l2_stateful_dec.cpp
+@@ -53,6 +53,7 @@ V4l2StatefulDecoder::V4l2StatefulDecoder(
+     slice_param_count(0),
+     slice_data_count(0),
+     sps_count(0),
++    num_capture_buffers(0),
+     sps_id(-1),
+     first_slice(true),
+     frame_count(0),
+@@ -92,7 +93,8 @@ V4l2StatefulDecoder::~V4l2StatefulDecoder()
+         parser = nullptr;
+     }
+ 
+-    Drain();
++    if (GetCapPort().IsStreamOn())
++        Drain();
+ 
+     DUMP_Close(bits_dump);
+ }
+@@ -107,9 +109,18 @@ void V4l2StatefulDecoder::CreateBuffers()
+ 
+ void V4l2StatefulDecoder::AddSurfaces(uint32_t num)
+ {
++    num_capture_buffers = num ? num : V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS;
++}
++
++// Only the first render target tells the size and the format of the frames for
++// certain: the context may be created without surfaces, and before there are any.
++void V4l2StatefulDecoder::StartCapture()
++{
++    auto pool = GetSurfacePool();
+     Port &port = GetCapPort();
+-    port.SetSurfacePool(GetSurfacePool());
+-    port.CreateBuffers(num ? num : 32, V4L2_MEMORY_DMABUF);
++    port.SetSurfacePool(pool);
++    port.SetFormat(pool->GetWidth(), pool->GetHeight(), pool->GetFormat());
++    port.CreateBuffers(num_capture_buffers, V4L2_MEMORY_DMABUF);
+     port.StreamOn();
+ }
+ 
+@@ -194,6 +205,9 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     if (parser)
+         surface = parser->GetRenderTargetSurfaceId(surface);
+ 
++    if (!GetCapPort().IsStreamOn())
++        StartCapture();
++
+     // poll to get as many output/capture port buffers as possible
+     while (frame_count > 0 && Poll(POLLOUT | POLLIN, 0) == 0);
+ 
+diff --git a/devices/v4l2/v4l2_stateful_dec.h b/devices/v4l2/v4l2_stateful_dec.h
+index f9c187e..a7e3acc 100644
+--- a/devices/v4l2/v4l2_stateful_dec.h
++++ b/devices/v4l2/v4l2_stateful_dec.h
+@@ -63,6 +63,7 @@ public:
+     virtual Port &GetSurfacePort() override { return GetCapPort(); }
+ 
+ private:
++    void StartCapture();
+     DataBlock *GetDataBlockByBufferId(uint32_t id);
+     void RemoveDataBlockByBufferId(uint32_t id);
+     Packer *packer;
+@@ -73,6 +74,7 @@ private:
+     uint32_t slice_param_count;
+     uint32_t slice_data_count;
+     uint32_t sps_count;
++    uint32_t num_capture_buffers;
+     bool first_slice;
+     std::vector<DataBlock> data_blocks;
+     V4l2Buffer *buf;
+diff --git a/utils/packer/packer.cpp b/utils/packer/packer.cpp
+index 088f741..4498f86 100644
+--- a/utils/packer/packer.cpp
++++ b/utils/packer/packer.cpp
+@@ -130,49 +130,3 @@ uint32_t Packer::CopyBits(
+ 
+     return (uint32_t)(dst - out);
+ }
+-
+-// Copy bits from `in` (starting at `in_bit_offset`) to `out` (starting at `out_bit_offset`)
+-// without the H.264-specific cabac_alignment_one_bit trailing fill. Bits in the final
+-// destination byte that fall outside the copied range are cleared to 0 so the destination
+-// buffer remains a faithful bit-for-bit continuation of the source. Use this for HEVC SPS
+-// rewriting where appending 1-bits would corrupt rbsp_trailing_bits / following fields.
+-uint32_t Packer::CopyBitsRaw(
+-    uint8_t *out, uint32_t out_size, uint32_t out_bit_offset,
+-    uint8_t *in, uint32_t in_size, uint32_t in_bit_offset)
+-{
+-    CIX_VAAPI_DEBUG("Copy bits raw: out_size = %d, out_bit_offset = %d, in_size = %d, in_bit_offset = %d\n",
+-        out_size, out_bit_offset, in_size, in_bit_offset);
+-
+-    uint32_t total_in_bits = in_size << 3;
+-    if (in_bit_offset >= total_in_bits)
+-        return (out_bit_offset + 7) >> 3;
+-
+-    uint32_t copy_bits = total_in_bits - in_bit_offset;
+-    uint32_t out_bit_end = out_bit_offset + copy_bits;
+-    uint32_t out_byte_end = (out_bit_end + 7) >> 3;
+-    if (out_byte_end > out_size) {
+-        CIX_VAAPI_ERROR("CopyBitsRaw: destination too small: need %u bytes, have %u\n",
+-            out_byte_end, out_size);
+-        return 0;
+-    }
+-
+-    for (uint32_t i = 0; i < copy_bits; i++) {
+-        uint32_t src_bit_index = in_bit_offset + i;
+-        uint32_t dst_bit_index = out_bit_offset + i;
+-        uint8_t bit = (in[src_bit_index >> 3] >> (7 - (src_bit_index & 7))) & 1;
+-        uint8_t dst_mask = (uint8_t)(1u << (7 - (dst_bit_index & 7)));
+-        if (bit)
+-            out[dst_bit_index >> 3] |= dst_mask;
+-        else
+-            out[dst_bit_index >> 3] &= (uint8_t)~dst_mask;
+-    }
+-
+-    // Clear any bits past the last copied bit in the final byte (avoid trailing garbage).
+-    uint32_t tail_bits = out_bit_end & 7;
+-    if (tail_bits != 0) {
+-        uint8_t keep_mask = (uint8_t)(0xff << (8 - tail_bits));
+-        out[out_byte_end - 1] &= keep_mask;
+-    }
+-
+-    return out_byte_end;
+-}
+diff --git a/utils/packer/packer.h b/utils/packer/packer.h
+index 8415733..c487797 100644
+--- a/utils/packer/packer.h
++++ b/utils/packer/packer.h
+@@ -45,9 +45,6 @@ public:
+     uint32_t CopyBits(
+         uint8_t *out, uint32_t out_size, uint32_t out_bit_offset,
+         uint8_t *in, uint32_t in_size, uint32_t in_bit_offset);
+-    uint32_t CopyBitsRaw(
+-        uint8_t *out, uint32_t out_size, uint32_t out_bit_offset,
+-        uint8_t *in, uint32_t in_size, uint32_t in_bit_offset);
+ 
+ private:
+     void *cache;
+diff --git a/utils/packer/packer_hevc.cpp b/utils/packer/packer_hevc.cpp
+index b86c3b5..b645652 100644
+--- a/utils/packer/packer_hevc.cpp
++++ b/utils/packer/packer_hevc.cpp
+@@ -14,15 +14,20 @@
+  * limitations under the License.
+  */
+ 
++#include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <va/va_backend.h>
+ #include "packer_hevc.h"
++#include "parser_bsr.h"
+ #include "slice.h"
+-#include "sequence.h"
+ 
+ #define HEVC_NALU_TYPE_NONIDR_SLICE 1
+-#define HEVC_NALU_TYPE_IDR_SLICE 19
++#define HEVC_NALU_TYPE_BLA_W_LP 16
++#define HEVC_NALU_TYPE_IDR_W_RADL 19
++#define HEVC_NALU_TYPE_IDR_N_LP 20
++#define HEVC_NALU_TYPE_RSV_IRAP_VCL23 23
+ #define HEVC_NALU_TYPE_VPS 32
+ #define HEVC_NALU_TYPE_SPS 33
+ #define HEVC_NALU_TYPE_PPS 34
+@@ -31,14 +36,39 @@
+ #define HEVC_PROFILE_MAIN 1
+ #define HEVC_PROFILE_MAIN10 2
+ 
++// VA-API does not tell how many temporal sub-layers the stream has. Were fewer
++// declared, the VPU would drop pictures that only a higher sub-layer refers to.
++#define HEVC_MAX_SUB_LAYERS 7
++
+ #define cix_bsw_put_ue cix_bsw_put_ue_wide
+ 
++static int32_t CeilLog2(uint32_t value)
++{
++    return value > 1 ? 32 - __builtin_clz(value - 1) : 0;
++}
++
++static void TransferBits(cix_bsw_ctx *w, CixBitReader *r, uint32_t bits)
++{
++    for (; bits > 16; bits -= 16)
++        cix_bsw_write(w, 16, cix_br_read_u(r, 16));
++    cix_bsw_write(w, bits, cix_br_read_u(r, bits));
++}
++
++static bool IsReference(const VAPictureHEVC &pic, bool long_term)
++{
++    return pic.picture_id != VA_INVALID_SURFACE &&
++        !(pic.flags & VA_PICTURE_HEVC_INVALID) &&
++        ((pic.flags & VA_PICTURE_HEVC_LONG_TERM_REFERENCE) != 0) == long_term;
++}
++
+ PackerHEVC::PackerHEVC() :
+-    update_vps(true),
++    slices_copied(0),
++    update_vps(false),
+     update_sps(false),
+     update_pps(false),
+     update_scaling_list(false),
+-    sps_inserted(false),
++    last_sps_id(-1),
++    last_pps_id(-1),
+     custom_scaling_lists(0)
+ {
+     memset(&pic_param, 0xFF, sizeof(VAPictureParameterBufferHEVC));
+@@ -68,12 +98,12 @@ void PackerHEVC::DetectPPSChange(VAPictureParameterBufferHEVC *new_param)
+     update_pps |= pic_param.pic_fields.bits.transquant_bypass_enabled_flag != new_param->pic_fields.bits.transquant_bypass_enabled_flag;
+     update_pps |= pic_param.pic_fields.bits.tiles_enabled_flag != new_param->pic_fields.bits.tiles_enabled_flag;
+     update_pps |= pic_param.pic_fields.bits.entropy_coding_sync_enabled_flag != new_param->pic_fields.bits.entropy_coding_sync_enabled_flag;
+-    if (pic_param.pic_fields.bits.tiles_enabled_flag) {
++    if (new_param->pic_fields.bits.tiles_enabled_flag) {
+         update_pps |= pic_param.num_tile_columns_minus1 != new_param->num_tile_columns_minus1;
+         update_pps |= pic_param.num_tile_rows_minus1 != new_param->num_tile_rows_minus1;
+-        for (int i = 0; i < pic_param.num_tile_columns_minus1; i++)
++        for (int i = 0; i < new_param->num_tile_columns_minus1; i++)
+             update_pps |= pic_param.column_width_minus1[i] != new_param->column_width_minus1[i];
+-        for (int i = 0; i < pic_param.num_tile_rows_minus1; i++)
++        for (int i = 0; i < new_param->num_tile_rows_minus1; i++)
+             update_pps |= pic_param.row_height_minus1[i] != new_param->row_height_minus1[i];
+         update_pps |= pic_param.pic_fields.bits.loop_filter_across_tiles_enabled_flag != new_param->pic_fields.bits.loop_filter_across_tiles_enabled_flag;
+     }
+@@ -96,8 +126,21 @@ void PackerHEVC::SetPictureParameter(void *data, uint32_t size)
+         return;
+ 
+     DetectPPSChange((VAPictureParameterBufferHEVC *)data);
+-    if (update_pps)
+-        pic_param = *(VAPictureParameterBufferHEVC *)data;
++    pic_param = *(VAPictureParameterBufferHEVC *)data;
++    slice_params.clear();
++    slices_copied = 0;
++
++    // Another SPS takes the VPS before it and the PPS after it along.
++    void *cache;
++    uint32_t cache_size;
++    GetCache(&cache, &cache_size);
++    cix_bsw_init(&p, (uint8_t *)cache, cache_size);
++    PackSPS();
++    uint32_t bytes = cix_bsw_bit_position(&p) >> 3;
++    if (bytes != sps.size() || std::memcmp(cache, sps.data(), bytes)) {
++        sps.assign((uint8_t *)cache, (uint8_t *)cache + bytes);
++        update_vps = update_sps = update_pps = true;
++    }
+ 
+     // TODO: handle this unsupported error
+     CIX_VAAPI_CHECK_RETURN(pic_param.pic_fields.bits.chroma_format_idc == 1,
+@@ -225,6 +268,14 @@ void PackerHEVC::PackVpsNalu(void *out, uint32_t out_size, uint32_t &offset)
+ 
+ void PackerHEVC::PackSpsNalu(void *out, uint32_t out_size, uint32_t &offset)
+ {
++    if (!update_sps)
++        return;
++
++    offset += AddStartCode((uint8_t *)out + offset);
++    offset += AddNaluHeader((uint8_t *)out + offset, HEVC_NALU_TYPE_SPS);
++    offset += AddEmulationPrevention((uint8_t *)out + offset, out_size - offset,
++                                     sps.data(), sps.size());
++    update_sps = false;
+ }
+ 
+ void PackerHEVC::PackPpsNalu(void *out, uint32_t out_size, uint32_t &offset, int32_t sps_id, int32_t pps_id)
+@@ -243,6 +294,8 @@ void PackerHEVC::PackPpsNalu(void *out, uint32_t out_size, uint32_t &offset, int
+     uint32_t bytes = cix_bsw_bit_position(&p) >> 3;
+     offset += AddEmulationPrevention((uint8_t *)out + offset, out_size - offset,
+                                      (uint8_t *)cache, bytes);
++    last_sps_id = sps_id;
++    last_pps_id = pps_id;
+     update_pps = false;
+ }
+ 
+@@ -254,63 +307,29 @@ void PackerHEVC::PackFrame(void *in, uint32_t in_size, void *out, uint32_t out_s
+ {
+ }
+ 
+-uint32_t PackerHEVC::CopySPS(void *out, uint32_t out_size, void *seq_hdr)
++uint32_t PackerHEVC::CopySlice(void *out, uint32_t out_size, void *in, uint32_t in_size, bool first_slice)
+ {
+-    CIX_VAAPI_CHECK_RETURN_CODE(seq_hdr != nullptr, 0,
+-        "Invalid sequence header pointer\n");
++    CIX_VAAPI_CHECK_RETURN_CODE(slices_copied < slice_params.size(), 0,
++        "Slice data without slice parameters\n");
+ 
+-    SequenceHeader *seq_header = (SequenceHeader *)seq_hdr;
+-    uint8_t *in = (uint8_t *)seq_header->data;
+-    uint32_t in_size = seq_header->size;
+     uint32_t offset = 0;
+-    offset += AddStartCode((uint8_t *)out, false);
+-    uint8_t *buf = (uint8_t *)out + offset;
+-    if (seq_header->has_cropping) {
+-        CIX_VAAPI_INFO("Remove conformance window info from SPS\n");
+-        // Copy the bits before conformance_window_flag
++    uint32_t data_offset = PackSliceHeader((uint8_t *)in, in_size, slice_params[slices_copied++]);
++    uint32_t header_size = data_offset > 0 ? cix_bsw_bit_position(&p) >> 3 : 0;
++    // The start code, and up to an emulation prevention byte for every two of the header
++    uint32_t max_size = 4 + header_size + header_size / 2 + in_size - data_offset;
++    CIX_VAAPI_CHECK_RETURN_CODE(max_size <= out_size, 0,
++        "Slice of %d bytes does not fit in %d\n", in_size, out_size);
++
++    offset += AddStartCode((uint8_t *)out, !first_slice);
++    if (header_size > 0) {
+         void *cache;
+         uint32_t cache_size;
+-        uint32_t bytes = seq_header->bit_offset.conformance_window_flag >> 3;
+         GetCache(&cache, &cache_size);
+-        memcpy(cache, in, bytes);
+-        // Repack conformance_window_flag as 0
+-        uint32_t bits = seq_header->bit_offset.conformance_window_flag & 7;
+-        *((uint8_t *)cache + bytes) = bits == 0 ? 0 : (in[bytes] & ~(0xff >> bits));
+-        // Copy the remaining bits from bit_depth_luma_minus8 onward, without the H.264
+-        // cabac_alignment_one_bit trailing fill that the generic CopyBits would inject.
+-        int bit_offset = seq_header->bit_offset.conformance_window_flag + 1;
+-        in_size = CopyBitsRaw((uint8_t *)cache, cache_size, bit_offset,
+-                              in, in_size, seq_header->bit_offset.bit_depth_luma_minus8);
+-        in = (uint8_t *)cache;
++        offset += AddEmulationPrevention((uint8_t *)out + offset, out_size - offset,
++                                         (uint8_t *)cache, header_size);
+     }
+-    offset += AddEmulationPrevention((uint8_t *)buf, out_size - offset,
+-                                     (uint8_t *)in, in_size);
+-    // Set VPS id to 0
+-    buf[2] &= 0x0f; // The first 16-bits is NALU header, and then 4-bit sps_video_parameter_set_id
+-    // *((uint8_t *)out + offset) = 0x80;
+-    // offset++;
+-    sps_inserted = true;
+-    return offset;
+-}
+-
+-uint32_t PackerHEVC::CopySlice(void *out, uint32_t out_size, void *in, uint32_t in_size, bool first_slice)
+-{
+-    uint32_t offset = 0;
+-    offset += AddStartCode((uint8_t *)out, !first_slice);
+-    memcpy((uint8_t *)out + offset, in, in_size);
+-    offset += in_size;
+-    slice_params.clear();
+-    return offset;
+-}
+-
+-int32_t PackerHEVC::CheckIntegrity()
+-{
+-    if (!sps_inserted) {
+-        CIX_VAAPI_ERROR("SPS is missing\n");
+-        return -1;
+-    }
+-
+-    return 0;
++    memcpy((uint8_t *)out + offset, (uint8_t *)in + data_offset, in_size - data_offset);
++    return offset + in_size - data_offset;
+ }
+ 
+ uint32_t PackerHEVC::AddStartCode(uint8_t *buf, bool short_start_code)
+@@ -358,6 +377,7 @@ void PackerHEVC::PackProfileTierLevel()
+     cix_bsw_write(s, 35, 0); // general_reserved_zero_35bits
+     cix_bsw_write_bit(s, 0); // general_inbld_flag
+     cix_bsw_write(s, 8, 186); // general_level_idc, 186 means level 6.2
++    cix_bsw_write(s, 16, 0); // sub_layer_{profile,level}_present_flag[ i ], reserved_zero_2bits[ i ]
+ }
+ 
+ void PackerHEVC::PackVPS()
+@@ -369,8 +389,8 @@ void PackerHEVC::PackVPS()
+     cix_bsw_write_bit(s, 1); // vps_base_layer_internal_flag
+     cix_bsw_write_bit(s, 1); // vps_base_layer_available_flag
+     cix_bsw_write(s, 6, 0); // vps_max_layers_minus1
+-    cix_bsw_write(s, 3, 0); // vps_max_sub_layers_minus1
+-    cix_bsw_write_bit(s, 1); // vps_temporal_id_nesting_flag
++    cix_bsw_write(s, 3, HEVC_MAX_SUB_LAYERS - 1); // vps_max_sub_layers_minus1
++    cix_bsw_write_bit(s, 0); // vps_temporal_id_nesting_flag
+     cix_bsw_write(s, 16, 0xffff); // vps_reserved_0xffff_16bits
+     PackProfileTierLevel();
+     cix_bsw_write_bit(s, 0); // vps_sub_layer_ordering_info_present_flag
+@@ -390,8 +410,8 @@ void PackerHEVC::PackSPS()
+     cix_bsw_ctx *s = &p;
+ 
+     cix_bsw_write(s, 4, 0); // sps_video_parameter_set_id
+-    cix_bsw_write_bit(s, 0); // sps_max_sub_layers_minus1
+-    cix_bsw_write_bit(s, 1); // sps_temporal_id_nesting_flag
++    cix_bsw_write(s, 3, HEVC_MAX_SUB_LAYERS - 1); // sps_max_sub_layers_minus1
++    cix_bsw_write_bit(s, 0); // sps_temporal_id_nesting_flag
+     PackProfileTierLevel();
+     cix_bsw_put_ue(s, 0); // sps_seq_parameter_set_id
+     cix_bsw_put_ue(s, 1); // chroma_format_idc = 1, 4:2:0
+@@ -424,19 +444,11 @@ void PackerHEVC::PackSPS()
+         cix_bsw_put_ue(s, pic_param.log2_diff_max_min_pcm_luma_coding_block_size);
+         cix_bsw_write_bit(s, pic_param.pic_fields.bits.pcm_loop_filter_disabled_flag);
+     }
+-    cix_bsw_put_ue(s, pic_param.num_short_term_ref_pic_sets);
+-    for (int i = 0; i < pic_param.num_short_term_ref_pic_sets; i++) {
+-        // TODO: st_ref_pic_set(i)
+-    }
+-    cix_bsw_write_bit(s, 0); //pic_param.slice_parsing_fields.bits.long_term_ref_pics_present_flag);
+-    if (pic_param.slice_parsing_fields.bits.long_term_ref_pics_present_flag) {
+-        CIX_VAAPI_WARNING("long_term_ref_pics_present_flag = 1 is not supported\n");
+-        cix_bsw_put_ue(s, pic_param.num_long_term_ref_pic_sps);
+-        for (int i = 0; i < pic_param.num_long_term_ref_pic_sps; i++) {
+-            // TODO: lt_ref_pic_poc_lsb_sps[i]
+-            // TODO: used_by_curr_pic_sps_flag[i]
+-        }
+-    }
++    // VA-API does not pass the reference picture sets of the SPS, see PackSliceHeader()
++    cix_bsw_put_ue(s, 0); // num_short_term_ref_pic_sets
++    cix_bsw_write_bit(s, pic_param.slice_parsing_fields.bits.long_term_ref_pics_present_flag);
++    if (pic_param.slice_parsing_fields.bits.long_term_ref_pics_present_flag)
++        cix_bsw_put_ue(s, 0); // num_long_term_ref_pics_sps
+     cix_bsw_write_bit(s, pic_param.slice_parsing_fields.bits.sps_temporal_mvp_enabled_flag);
+     cix_bsw_write_bit(s, pic_param.pic_fields.bits.strong_intra_smoothing_enabled_flag);
+     cix_bsw_write_bit(s, 0); // vui_parameters_present_flag, ignore vui which is not critical for decoding
+@@ -581,7 +593,205 @@ void PackerHEVC::PackPPS(int32_t sps_id, int32_t pps_id)
+     cix_bsw_flush_bits(s);
+ }
+ 
+-void PackerHEVC::PackSliceHeader()
++// Writes the short-term reference picture set the way a slice header has it
++// when it does not take it from the SPS.
++void PackerHEVC::PackShortTermRefPicSet()
++{
++    struct Reference {
++        int32_t delta_poc;
++        bool used;
++    };
++    cix_bsw_ctx *s = &p;
++    Reference refs[sizeof(pic_param.ReferenceFrames) / sizeof(pic_param.ReferenceFrames[0])];
++    int32_t num_refs = 0;
++    int32_t num_past = 0;
++
++    for (const auto &frame : pic_param.ReferenceFrames) {
++        int32_t delta_poc = frame.pic_order_cnt - pic_param.CurrPic.pic_order_cnt;
++        if (!IsReference(frame, false) || delta_poc == 0)
++            continue;
++        refs[num_refs].delta_poc = delta_poc;
++        refs[num_refs].used = (frame.flags &
++            (VA_PICTURE_HEVC_RPS_ST_CURR_BEFORE | VA_PICTURE_HEVC_RPS_ST_CURR_AFTER)) != 0;
++        num_refs++;
++        num_past += delta_poc < 0;
++    }
++
++    // The past pictures come first, and each side goes from the nearest outwards
++    std::sort(refs, refs + num_refs, [](const Reference &a, const Reference &b) {
++        if ((a.delta_poc < 0) != (b.delta_poc < 0))
++            return a.delta_poc < 0;
++        return abs(a.delta_poc) < abs(b.delta_poc);
++    });
++
++    cix_bsw_write_bit(s, 0); // short_term_ref_pic_set_sps_flag
++    cix_bsw_put_ue(s, num_past); // num_negative_pics
++    cix_bsw_put_ue(s, num_refs - num_past); // num_positive_pics
++    for (int i = 0; i < num_refs; i++) {
++        int32_t last_poc = (i == 0 || i == num_past) ? 0 : refs[i - 1].delta_poc;
++        cix_bsw_put_ue(s, abs(refs[i].delta_poc - last_poc) - 1); // delta_poc_s{0,1}_minus1[ i ]
++        cix_bsw_write_bit(s, refs[i].used); // used_by_curr_pic_s{0,1}_flag[ i ]
++    }
++}
++
++// Reads the long-term pictures of a slice header, and writes those it takes
++// from the SPS as its own.
++void PackerHEVC::PackLongTermRefPics(CixBitReader *r)
++{
++    struct LongTermPicture {
++        bool in_sps;
++        bool used;
++        bool msb_present;
++        uint32_t poc_lsb;
++        int32_t msb_cycle;
++    };
++    cix_bsw_ctx *s = &p;
++    const int32_t lsb_bits = pic_param.log2_max_pic_order_cnt_lsb_minus4 + 4;
++    const int32_t lsb_mask = (1 << lsb_bits) - 1;
++    const uint32_t num_in_sps = cix_eg_read_ue(r); // num_long_term_sps
++    const uint32_t num_pics = num_in_sps + cix_eg_read_ue(r); // num_long_term_pics
++    std::vector<LongTermPicture> pics;
++    int32_t msb_cycle = 0;
++
++    for (uint32_t i = 0; i < num_pics && r->bit_index < r->bit_length; i++) {
++        LongTermPicture pic = {};
++        pic.in_sps = i < num_in_sps;
++        if (pic.in_sps) {
++            cix_br_skip_bits(r, CeilLog2(pic_param.num_long_term_ref_pic_sps)); // lt_idx_sps[ i ]
++        } else {
++            pic.poc_lsb = cix_br_read_u(r, lsb_bits); // poc_lsb_lt[ i ]
++            pic.used = cix_br_read_flag(r); // used_by_curr_pic_lt_flag[ i ]
++        }
++        pic.msb_present = cix_br_read_flag(r); // delta_poc_msb_present_flag[ i ]
++        if (i == num_in_sps)
++            msb_cycle = 0;
++        if (pic.msb_present)
++            msb_cycle += cix_eg_read_ue(r); // delta_poc_msb_cycle_lt[ i ]
++        pic.msb_cycle = msb_cycle;
++        pics.push_back(pic);
++    }
++
++    // An index into the SPS does not tell its picture. It is one of the
++    // long-term frames that no other entry names.
++    std::vector<VAPictureHEVC> frames;
++    for (const auto &frame : pic_param.ReferenceFrames) {
++        if (IsReference(frame, true))
++            frames.push_back(frame);
++    }
++    auto take_frame = [&](LongTermPicture &pic) {
++        for (auto it = frames.begin(); it != frames.end(); ++it) {
++            uint32_t poc_lsb = it->pic_order_cnt & lsb_mask;
++            int32_t cycle = ((pic_param.CurrPic.pic_order_cnt & ~lsb_mask) -
++                             (it->pic_order_cnt & ~lsb_mask)) >> lsb_bits;
++            if ((!pic.in_sps && poc_lsb != pic.poc_lsb) || (pic.msb_present && cycle != pic.msb_cycle))
++                continue;
++            if (pic.in_sps) {
++                pic.poc_lsb = poc_lsb;
++                pic.used = (it->flags & VA_PICTURE_HEVC_RPS_LT_CURR) != 0;
++            }
++            frames.erase(it);
++            return true;
++        }
++        return false;
++    };
++    for (auto &pic : pics) {
++        if (!pic.in_sps)
++            take_frame(pic);
++    }
++    pics.erase(std::remove_if(pics.begin(), pics.end(), [&](LongTermPicture &pic) {
++        return pic.in_sps && !take_frame(pic);
++    }), pics.end());
++
++    msb_cycle = 0;
++    cix_bsw_put_ue(s, pics.size()); // num_long_term_pics
++    for (const auto &pic : pics) {
++        // The cycles add up along the list, so none can be less than the last
++        bool msb_present = pic.msb_present && pic.msb_cycle >= msb_cycle;
++        cix_bsw_write(s, lsb_bits, pic.poc_lsb); // poc_lsb_lt[ i ]
++        cix_bsw_write_bit(s, pic.used); // used_by_curr_pic_lt_flag[ i ]
++        cix_bsw_write_bit(s, msb_present); // delta_poc_msb_present_flag[ i ]
++        if (msb_present) {
++            cix_bsw_put_ue(s, pic.msb_cycle - msb_cycle); // delta_poc_msb_cycle_lt[ i ]
++            msb_cycle = pic.msb_cycle;
++        }
++    }
++}
++
++// VA-API does not pass the reference picture sets of the SPS, so PackSPS()
++// writes none. A slice header names them by number, and even its syntax depends
++// on how many there are. Such a header is packed again, with the reference
++// picture set of its picture in it. Returns where the slice data starts in the
++// slice, or 0 if its header can stay as it is.
++uint32_t PackerHEVC::PackSliceHeader(
++    const uint8_t *in, uint32_t in_size, const VASliceParameterBufferHEVC &slice_param)
+ {
++    const auto &fields = pic_param.slice_parsing_fields.bits;
++    const uint8_t nal_type = (in[0] >> 1) & 0x3f;
++    if (nal_type == HEVC_NALU_TYPE_IDR_W_RADL || nal_type == HEVC_NALU_TYPE_IDR_N_LP ||
++        (pic_param.num_short_term_ref_pic_sets == 0 && pic_param.num_long_term_ref_pic_sps == 0))
++        return 0;
++
++    // slice_data_byte_offset does not count the emulation prevention bytes
++    std::vector<uint8_t> header;
++    uint32_t data_offset = 0;
++    for (uint32_t zeros = 0; header.size() < slice_param.slice_data_byte_offset; data_offset++) {
++        CIX_VAAPI_CHECK_RETURN_CODE(data_offset < in_size, 0, "Slice header is truncated\n");
++        if (zeros >= 2 && in[data_offset] == 3) {
++            zeros = 0;
++            continue;
++        }
++        zeros = in[data_offset] == 0 ? zeros + 1 : 0;
++        header.push_back(in[data_offset]);
++    }
++
++    // byte_alignment() ends the header: a one, and zeros up to the next byte
++    CIX_VAAPI_CHECK_RETURN_CODE(!header.empty() && header.back() != 0, 0,
++        "Slice header does not end with byte_alignment()\n");
++    const int32_t header_bits = header.size() * 8 - __builtin_ctz(header.back());
++    header.resize(header.size() + 16); // A broken header is found out only after a few reads past its end
++
++    CixBitReader r;
++    cix_br_init_bits(&r, header.data(), header_bits);
++    cix_br_skip_bits(&r, 16); // nal_unit_header()
++    bool first_slice = cix_br_read_flag(&r); // first_slice_segment_in_pic_flag
++    if (nal_type >= HEVC_NALU_TYPE_BLA_W_LP && nal_type <= HEVC_NALU_TYPE_RSV_IRAP_VCL23)
++        cix_br_skip_bits(&r, 1); // no_output_of_prior_pics_flag
++    cix_eg_read_ue(&r); // slice_pic_parameter_set_id
++    if (!first_slice) {
++        if (fields.dependent_slice_segments_enabled_flag && cix_br_read_flag(&r))
++            return 0; // dependent_slice_segment_flag: the rest comes from the slice before
++        uint32_t ctb_bits = pic_param.log2_min_luma_coding_block_size_minus3 + 3 +
++            pic_param.log2_diff_max_min_luma_coding_block_size;
++        uint32_t width = (pic_param.pic_width_in_luma_samples + (1 << ctb_bits) - 1) >> ctb_bits;
++        uint32_t height = (pic_param.pic_height_in_luma_samples + (1 << ctb_bits) - 1) >> ctb_bits;
++        cix_br_skip_bits(&r, CeilLog2(width * height)); // slice_segment_address
++    }
++    cix_br_skip_bits(&r, pic_param.num_extra_slice_header_bits); // slice_reserved_flag[ i ]
++    cix_eg_read_ue(&r); // slice_type
++    if (fields.output_flag_present_flag)
++        cix_br_skip_bits(&r, 1); // pic_output_flag
++    cix_br_skip_bits(&r, pic_param.log2_max_pic_order_cnt_lsb_minus4 + 4); // slice_pic_order_cnt_lsb
++    const int32_t set_offset = r.bit_index;
++    CIX_VAAPI_CHECK_RETURN_CODE(set_offset < header_bits, 0, "Slice header is truncated\n");
++
++    void *cache;
++    uint32_t cache_size;
++    GetCache(&cache, &cache_size);
++    cix_bsw_init(&p, (uint8_t *)cache, cache_size);
++    r.bit_index = 0;
++    TransferBits(&p, &r, set_offset);
++    PackShortTermRefPicSet();
++    if (cix_br_read_flag(&r)) // short_term_ref_pic_set_sps_flag
++        cix_br_skip_bits(&r, CeilLog2(pic_param.num_short_term_ref_pic_sets)); // short_term_ref_pic_set_idx
++    else
++        cix_br_skip_bits(&r, pic_param.st_rps_bits); // st_ref_pic_set()
++    CIX_VAAPI_CHECK_RETURN_CODE(r.bit_index < header_bits, 0, "Slice header is truncated\n");
++    if (pic_param.num_long_term_ref_pic_sps > 0)
++        PackLongTermRefPics(&r);
++    CIX_VAAPI_CHECK_RETURN_CODE(r.bit_index < header_bits, 0, "Slice header is truncated\n");
++    TransferBits(&p, &r, header_bits - r.bit_index);
++    cix_bsw_align_fill_zero(&p);
++
++    return data_offset;
+ }
+ 
+diff --git a/utils/packer/packer_hevc.h b/utils/packer/packer_hevc.h
+index 0886828..ceb2439 100644
+--- a/utils/packer/packer_hevc.h
++++ b/utils/packer/packer_hevc.h
+@@ -20,6 +20,8 @@
+ #include "device_common.h"
+ #include "packer.h"
+ 
++struct CixBitReader;
++
+ class PackerHEVC : public Packer {
+ public:
+     PackerHEVC();
+@@ -34,9 +36,7 @@ public:
+     virtual void PackPpsNalu(void *out, uint32_t out_size, uint32_t &offset, int32_t sps_id, int32_t pps_id);
+     virtual void PackSliceNalu(void *out, uint32_t out_size, uint32_t &offset, void *in, uint32_t in_size, void *slice_param);
+     virtual void PackFrame(void *in, uint32_t in_size, void *out, uint32_t out_size);
+-    virtual uint32_t CopySPS(void *out, uint32_t out_size, void *seq_header);
+     virtual uint32_t CopySlice(void *out, uint32_t out_size, void *in, uint32_t in_size, bool first_slice);
+-    virtual int32_t CheckIntegrity();
+ 
+ private:
+     uint32_t AddStartCode(uint8_t *buf, bool short_start_code = false);
+@@ -45,7 +45,10 @@ private:
+     void PackVPS();
+     void PackSPS();
+     void PackPPS(int32_t sps_id, int32_t pps_id);
+-    void PackSliceHeader();
++    uint32_t PackSliceHeader(
++        const uint8_t *in, uint32_t in_size, const VASliceParameterBufferHEVC &slice_param);
++    void PackShortTermRefPicSet();
++    void PackLongTermRefPics(CixBitReader *r);
+     void PackScalingList(cix_bsw_ctx *s);
+     const uint8_t *GetDefaultList(int32_t size_id, int32_t list_id);
+     int32_t GetPredListId(int32_t size_id, int32_t list_id);
+@@ -54,11 +57,12 @@ private:
+     VAPictureParameterBufferHEVC pic_param;
+     VAIQMatrixBufferHEVC iq_matrix;
+     std::vector<VASliceParameterBufferHEVC> slice_params;
++    uint32_t slices_copied;
++    std::vector<uint8_t> sps; // the last one packed, without emulation prevention
+     bool update_vps;
+     bool update_sps;
+     bool update_pps;
+     bool update_scaling_list;
+-    bool sps_inserted;
+     int32_t last_sps_id;
+     int32_t last_pps_id;
+     uint32_t custom_scaling_lists;
+diff --git a/utils/parser/parser_hevc.cpp b/utils/parser/parser_hevc.cpp
+index d05cfb6..39ee9e5 100644
+--- a/utils/parser/parser_hevc.cpp
++++ b/utils/parser/parser_hevc.cpp
+@@ -20,19 +20,13 @@
+ #include "parser_bsr.h"
+ 
+ #define HEVC_NALU_HEADER_BITS 16
+-#define HEVC_NALU_TYPE_SPS 33
+ #define HEVC_NALU_TYPE_BLA_W_LP 16
+ #define HEVC_NALU_TYPE_RSV_IRAP_VCL23 23
+-#define HEVC_SPS_BUFFER_SIZE 4096
+ 
+ ParserHEVC::ParserHEVC() : Parser(),
+     output_flag(true),
+     slice_pic_parameter_set_id(-1)
+ {
+-    memset(&seq_header, 0, sizeof(SequenceHeader));
+-    seq_header.data = malloc(HEVC_SPS_BUFFER_SIZE);
+-    CIX_VAAPI_CHECK_RETURN(seq_header.data != nullptr,
+-        "Failed to allocate memory for HEVC sequence header buffer.\n");
+ }
+ 
+ void ParserHEVC::SetPictureParameter(void *data, uint32_t size)
+@@ -43,77 +37,6 @@ void ParserHEVC::SetPictureParameter(void *data, uint32_t size)
+     pic_param = *(VAPictureParameterBufferHEVC *)data;
+ }
+ 
+-void *ParserHEVC::ParseSPS(void *data, uint32_t size)
+-{
+-    int32_t value = 0;
+-
+-    CIX_VAAPI_CHECK_RETURN_NULL(data != nullptr && size > 0,
+-        "Invalid data buffer: data = %p, size = %d\n", data, size);
+-
+-    if (seq_header.data && !memcmp(seq_header.data, data, size) && seq_header.size == size)
+-        return &seq_header;
+-
+-    CixBitReader gb;
+-    int ret = cix_br_init_bytes(&gb, (uint8_t *)data, size);
+-    CIX_VAAPI_CHECK_RETURN_NULL(ret >= 0, "Failed to initialize stream reader.\n");
+-    cix_br_skip_bits(&gb, 1); // forbidden_zero_bit
+-    int nal_unit_type = cix_br_read_u(&gb, 6);
+-    CIX_VAAPI_CHECK_RETURN_NULL(nal_unit_type == HEVC_NALU_TYPE_SPS,
+-        "Not an SPS NAL unit (got %d).\n", nal_unit_type);
+-    cix_br_skip_bits(&gb, 6); // nuh_layer_id
+-    cix_br_skip_bits(&gb, 3); // nuh_temporal_id_plus1
+-
+-    cix_br_skip_bits(&gb, 4); // sps_video_parameter_set_id
+-    CIX_VAAPI_CHECK_RETURN_NULL(cix_br_read_u(&gb, 3) == 0,
+-        "sps_max_sub_layers_minus1 > 0 is not expected.\n");
+-    cix_br_skip_bits(&gb, 1); // sps_temporal_id_nesting_flag
+-
+-    // profile_tier_level( 1, sps_max_sub_layers_minus1 )
+-    cix_br_skip_bits(&gb, 2); // general_profile_space
+-    cix_br_skip_bits(&gb, 1); // general_tier_flag
+-    cix_br_skip_bits(&gb, 5); // general_profile_idc
+-    cix_br_skip_bits(&gb, 32); // general_profile_compatibility_flag[ j ]
+-    cix_br_skip_bits(&gb, 1); // general_progressive_source_flag
+-    cix_br_skip_bits(&gb, 1); // general_interlaced_source_flag
+-    cix_br_skip_bits(&gb, 1); // general_non_packed_constraint_flag
+-    cix_br_skip_bits(&gb, 1); // general_frame_only_constraint_flag
+-    cix_br_skip_bits(&gb, 7); // general_reserved_zero_7bits
+-    cix_br_skip_bits(&gb, 1); // general_one_picture_only_constraint_flag
+-    cix_br_skip_bits(&gb, 35); // general_reserved_zero_35bits
+-    cix_br_skip_bits(&gb, 1); // general_inbld_flag
+-    cix_br_skip_bits(&gb, 8); // general_level_idc
+-
+-    seq_header.sps_seq_parameter_set_id = cix_eg_read_ue(&gb);
+-    value = cix_eg_read_ue(&gb); // chroma_format_idc
+-    CIX_VAAPI_CHECK_RETURN_NULL(value < 2, "Unsupported chroma_format_idc %d.\n", value);
+-    cix_eg_read_ue(&gb); // pic_width_in_luma_samples
+-    cix_eg_read_ue(&gb); // pic_height_in_luma_samples
+-
+-    seq_header.bit_offset.conformance_window_flag = gb.bit_index;
+-    seq_header.has_cropping = false;
+-    if (cix_br_read_flag(&gb)) { // conformance_window_flag
+-        seq_header.has_cropping |= cix_eg_read_ue(&gb) != 0; // conf_win_left_offset
+-        seq_header.has_cropping |= cix_eg_read_ue(&gb) != 0; // conf_win_right_offset
+-        seq_header.has_cropping |= cix_eg_read_ue(&gb) != 0; // conf_win_top_offset
+-        seq_header.has_cropping |= cix_eg_read_ue(&gb) != 0; // conf_win_bottom_offset
+-    }
+-
+-    seq_header.bit_offset.bit_depth_luma_minus8 = gb.bit_index;
+-    seq_header.size = size;
+-    if (seq_header.data && size <= HEVC_SPS_BUFFER_SIZE)
+-        memcpy(seq_header.data, data, size);
+-    else
+-        seq_header.data = data;
+-
+-    return &seq_header;
+-}
+-
+-int32_t ParserHEVC::GetSPSID(void *data, uint32_t size)
+-{
+-    ParseSPS(data, size);
+-    return seq_header.sps_seq_parameter_set_id;
+-}
+-
+ void ParserHEVC::ParseSliceHeader(void *data, uint32_t size)
+ {
+     CIX_VAAPI_CHECK_RETURN(data != nullptr && size > 0,
+@@ -139,6 +62,7 @@ void ParserHEVC::ParseSliceHeader(void *data, uint32_t size)
+ 
+     cix_br_skip_bits(&gb, pic_param.num_extra_slice_header_bits); // slice_reserved_flag[ i ]
+     cix_eg_read_ue(&gb); // slice_type
++    output_flag = true;
+     if (pic_param.slice_parsing_fields.bits.output_flag_present_flag) {
+         output_flag = cix_br_read_flag(&gb); // pic_output_flag
+         if (!output_flag)
+diff --git a/utils/parser/parser_hevc.h b/utils/parser/parser_hevc.h
+index 3498c53..25df0f8 100644
+--- a/utils/parser/parser_hevc.h
++++ b/utils/parser/parser_hevc.h
+@@ -19,23 +19,19 @@
+ 
+ #include <vector>
+ #include "parser.h"
+-#include "sequence.h"
+ 
+ class ParserHEVC : public Parser {
+ public:
+     ParserHEVC();
+     ~ParserHEVC() {};
+     virtual void SetPictureParameter(void *data, uint32_t size);
+-    virtual void *ParseSPS(void *data, uint32_t size);
+     virtual void ParseSliceHeader(void *data, uint32_t size);
+-    virtual int32_t GetSPSID(void *data, uint32_t size);
+     virtual int32_t GetPPSID() { return slice_pic_parameter_set_id; };
+     virtual bool GetOutputFlag() { return output_flag; };
+ 
+ private:
+     VAPictureParameterBufferHEVC pic_param;
+     std::vector<VASliceParameterBufferHEVC> slice_params;
+-    SequenceHeader seq_header;
+     int32_t slice_pic_parameter_set_id;
+     bool output_flag;
+ };

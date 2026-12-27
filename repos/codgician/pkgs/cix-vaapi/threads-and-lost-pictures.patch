@@ -1,0 +1,1159 @@
+v4l2: let threads share a display, and give up on lost pictures
+
+libva lets any thread call the driver at any time, but two contexts created at
+once got the same ID, and nothing guarded the maps and the pools that contexts
+share: two decoders in one process crashed it. Hold one lock in every entry
+point, and release it only while waiting for the VPU or closing the device. A
+thread that would wait for a codec that another one waits for lets that one
+handle what comes. Give each coded buffer its own segment, as the encoders
+overwrote each other's.
+
+The VPU leaves out pictures that it cannot make sense of, and their surfaces
+were waited for for 15 s. Stopping the decoder then lost the rest of the stream,
+and could hang the firmware. Match what the VPU outputs to what it was given,
+and take a picture for lost when it has not come 2 s after the VPU has taken in
+all its data; with 40 decoders at once it was silent for 0.3 s at most. Fail at
+once for a stream that it does not recognize: it gives the first data back
+without announcing one.
+
+Do not wait for the end-of-stream flag when closing a decoder, as it may not
+come. Add vaSyncSurface2, for clients that ask without waiting.
+
+Free what packers, parsers and extractors hold, too, through virtual
+destructors.
+
+---
+diff --git a/ddi/cix_va_ddi.cpp b/ddi/cix_va_ddi.cpp
+index d9b6b15..764d1a5 100644
+--- a/ddi/cix_va_ddi.cpp
++++ b/ddi/cix_va_ddi.cpp
+@@ -38,6 +38,7 @@ VAStatus CixVaInterface::QueryConfigEntrypoints(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->QueryConfigEntrypoints(profile, entrypoints, num_entrypoints);
+ }
+ 
+@@ -48,6 +49,7 @@ VAStatus CixVaInterface::QueryConfigProfiles(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->QueryConfigProfiles(profile_list, num_profiles);
+ }
+ 
+@@ -60,6 +62,7 @@ VAStatus CixVaInterface::GetConfigAttributes(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->GetConfigAttributes(profile, entrypoint, attrib_list, num_attribs);
+ }
+ 
+@@ -73,6 +76,7 @@ VAStatus CixVaInterface::CreateConfig(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->CreateConfig(profile, entrypoint, attrib_list, num_attribs, config_id);
+ }
+ 
+@@ -82,6 +86,7 @@ VAStatus CixVaInterface::DestroyConfig(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->DestroyConfig(config_id);
+ }
+ 
+@@ -95,6 +100,7 @@ VAStatus CixVaInterface::QueryConfigAttributes(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->QueryConfigAttributes(config_id, profile, entrypoint, attrib_list, num_attribs);
+ }
+ 
+@@ -108,6 +114,7 @@ VAStatus CixVaInterface::CreateSurfaces(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+ 
+     return device->CreateSurfaces(width, height, format, num_surfaces, surfaces);
+ }
+@@ -119,6 +126,7 @@ VAStatus CixVaInterface::DestroySurfaces(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->DestroySurfaces(surface_list, num_surfaces);
+ }
+ 
+@@ -134,6 +142,7 @@ VAStatus CixVaInterface::CreateSurfaces2(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->CreateSurfaces2(width, height, format, num_surfaces, surfaces, attrib_list, num_attribs);
+ }
+ 
+@@ -150,6 +159,7 @@ VAStatus CixVaInterface::CreateContext(
+     CIX_VAAPI_ENTER_FUNCTION;
+ 
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->CreateContext(config_id, picture_width, picture_height,
+         flag, render_targets, num_render_targets, context);
+ }
+@@ -160,6 +170,7 @@ VAStatus CixVaInterface::DestroyContext(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->DestroyContext(context);
+ }
+ 
+@@ -177,6 +188,7 @@ VAStatus CixVaInterface::CreateBuffer(
+         return VA_STATUS_ERROR_INVALID_PARAMETER;
+ 
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     VAStatus ret = device->CreateBuffer(context, type, size, num_elements, data, buf_id);
+     // CIX_VAAPI_INFO("Create buffer %d\n", buf_id[0]);
+     return ret;
+@@ -199,6 +211,7 @@ VAStatus CixVaInterface::MapBuffer(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->MapBuffer(buf_id, pbuf);
+ }
+ 
+@@ -208,6 +221,7 @@ VAStatus CixVaInterface::UnmapBuffer(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->UnmapBuffer(buf_id);
+ }
+ 
+@@ -217,6 +231,7 @@ VAStatus CixVaInterface::DestroyBuffer(
+ ) {
+     // CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     // CIX_VAAPI_INFO("Destroy buffer %d\n", buf_id);
+     return device->DestroyBuffer(buf_id);
+ }
+@@ -228,6 +243,7 @@ VAStatus CixVaInterface::BeginPicture(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->BeginPicture(context, render_target);
+ }
+ 
+@@ -241,6 +257,7 @@ VAStatus CixVaInterface::RenderPicture(
+         return VA_STATUS_ERROR_INVALID_PARAMETER;
+ 
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->RenderPicture(context, buffers, num_buffers);
+ }
+ 
+@@ -249,6 +266,7 @@ VAStatus CixVaInterface::EndPicture(
+     VAContextID context
+ ) {
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->EndPicture(context);
+ }
+ 
+@@ -257,10 +275,21 @@ VAStatus CixVaInterface::SyncSurface(
+     VASurfaceID render_target
+ ) {
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->SyncSurface(render_target);
+ }
+ 
+ #if VA_CHECK_VERSION(1, 9, 0)
++VAStatus CixVaInterface::SyncSurface2(
++    VADriverContextP ctx,
++    VASurfaceID render_target,
++    uint64_t timeout_ns
++) {
++    MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
++    return device->SyncSurface(render_target, timeout_ns);
++}
++
+ VAStatus CixVaInterface::SyncBuffer(
+     VADriverContextP ctx,
+     VABufferID buf_id,
+@@ -270,6 +299,7 @@ VAStatus CixVaInterface::SyncBuffer(
+         return VA_STATUS_SUCCESS;
+ 
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->SyncBuffer(buf_id);
+ }
+ #endif
+@@ -303,6 +333,7 @@ VAStatus CixVaInterface::QuerySurfaceAttributes(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+ 
+     if (num_attribs == nullptr)
+         return VA_STATUS_ERROR_INVALID_PARAMETER;
+@@ -387,6 +418,7 @@ VAStatus CixVaInterface::QueryImageFormats(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->QueryImageFormats(format_list, num_formats);
+ }
+ 
+@@ -398,6 +430,7 @@ VAStatus CixVaInterface::CreateImage(
+     VAImage *image
+ ) {
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->CreateImage(format, width, height, image);
+ }
+ 
+@@ -408,6 +441,7 @@ VAStatus CixVaInterface::DeriveImage(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->DeriveImage(surface, image);
+ }
+ 
+@@ -417,6 +451,7 @@ VAStatus CixVaInterface::DestroyImage(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->DestroyImage(image);
+ }
+ 
+@@ -430,6 +465,7 @@ VAStatus CixVaInterface::GetImage(
+     VAImageID image
+ ) {
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->GetImage(surface, x, y, width, height, image);
+ }
+ 
+@@ -452,6 +488,7 @@ VAStatus CixVaInterface::AcquireBufferHandle(
+ ) {
+     CIX_VAAPI_ENTER_FUNCTION;
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->AcquireBufferHandle(buf_id, buf_info);
+ }
+ 
+@@ -472,6 +509,7 @@ VAStatus CixVaInterface::ExportSurfaceHandle(
+     void *descriptor
+ ) {
+     MediaDevice *device = static_cast<MediaDevice *>(ctx->pDriverData);
++    const std::lock_guard<std::mutex> lock(device->GetMutex());
+     return device->ExportSurfaceHandle(surface, mem_type, flags, descriptor);
+ }
+ 
+@@ -689,7 +727,7 @@ VAStatus CixVaInterface::LoadFunction(VADriverContextP ctx)
+     pVTable->vaEndPicture                    = CixVaInterface::EndPicture;
+     pVTable->vaSyncSurface                   = CixVaInterface::SyncSurface;
+ #if VA_CHECK_VERSION(1, 9, 0)
+-    pVTable->vaSyncSurface2                  = nullptr;
++    pVTable->vaSyncSurface2                  = CixVaInterface::SyncSurface2;
+     pVTable->vaSyncBuffer                    = CixVaInterface::SyncBuffer;
+ #endif
+     pVTable->vaQuerySurfaceStatus            = CixVaInterface::QuerySurfaceStatus;
+diff --git a/ddi/cix_va_ddi.h b/ddi/cix_va_ddi.h
+index 920d7d5..12c4faf 100644
+--- a/ddi/cix_va_ddi.h
++++ b/ddi/cix_va_ddi.h
+@@ -180,6 +180,12 @@ public:
+     );
+ 
+ #if VA_CHECK_VERSION(1, 9, 0)
++    static VAStatus SyncSurface2(
++        VADriverContextP ctx,
++        VASurfaceID render_target,
++        uint64_t timeout_ns
++    );
++
+     static VAStatus SyncBuffer(
+         VADriverContextP ctx,
+         VABufferID buf_id,
+diff --git a/devices/device_common.cpp b/devices/device_common.cpp
+index 34f837b..0539998 100644
+--- a/devices/device_common.cpp
++++ b/devices/device_common.cpp
+@@ -51,6 +51,7 @@ MediaDevice::MediaDevice() :
+ }
+ 
+ MediaDevice::~MediaDevice() {
++    const std::lock_guard<std::mutex> lock(mutex);
+     v4l2_.reset();   // v4l2_ first (may call RemoveContextFromSurfaces)
+     cme_.reset();    // then cme_
+     for (auto pool : surface_pools) {
+@@ -326,7 +327,7 @@ VAStatus MediaDevice::EndPicture(VAContextID context) {
+     return VA_STATUS_ERROR_INVALID_CONTEXT;
+ }
+ 
+-VAStatus MediaDevice::SyncSurface(VASurfaceID render_target) {
++VAStatus MediaDevice::SyncSurface(VASurfaceID render_target, uint64_t timeout_ns) {
+     auto pool = GetSurfacePoolBySurfaceID(render_target);
+     if (pool) {
+         VAContextID context = pool->GetContextBySurfaceID(render_target);
+@@ -337,7 +338,7 @@ VAStatus MediaDevice::SyncSurface(VASurfaceID render_target) {
+         if (cme_->HasContextId(context))
+             return cme_->SyncSurface(render_target);
+         if (v4l2_->HasContextId(context))
+-            return v4l2_->SyncSurface(render_target);
++            return v4l2_->SyncSurface(render_target, timeout_ns);
+         return VA_STATUS_ERROR_INVALID_CONTEXT;
+     }
+     return VA_STATUS_ERROR_INVALID_SURFACE;
+diff --git a/devices/device_common.h b/devices/device_common.h
+index 91fdcca..882cb53 100644
+--- a/devices/device_common.h
++++ b/devices/device_common.h
+@@ -104,6 +104,9 @@ public:
+ 
+     static MediaDevice* CreateDevice();
+ 
++    // Held by every entry point of the driver, as libva lets any thread call them
++    std::mutex &GetMutex() { return mutex; }
++
+     int32_t GetMaxProfiles() const;
+     int32_t GetMaxEntrypoints() const { return CIX_VAAPI_MAX_ENTRYPOINTS; }
+     int32_t GetMaxImageFormats() const;
+@@ -207,7 +210,7 @@ public:
+ 
+     VAStatus EndPicture(VAContextID context);
+ 
+-    VAStatus SyncSurface(VASurfaceID render_target);
++    VAStatus SyncSurface(VASurfaceID render_target, uint64_t timeout_ns = VA_TIMEOUT_INFINITE);
+ 
+     VAStatus QueryImageFormats(VAImageFormat *format_list, int *num_formats);
+ 
+@@ -254,6 +257,7 @@ private:
+     bool Initialize();
+     VAStatus FillImageInfo(VAImage *image, SurfacePool *pool, VABufferID buf);
+ 
++    std::mutex mutex;
+     uint32_t surface_count;
+     std::vector<SurfacePool *> surface_pools;
+     BufferPool buffer_pool;
+diff --git a/devices/surface_pool.cpp b/devices/surface_pool.cpp
+index 9ddb355..f802122 100644
+--- a/devices/surface_pool.cpp
++++ b/devices/surface_pool.cpp
+@@ -428,6 +428,11 @@ void SurfacePool::DestroySurface(VASurfaceID id)
+             auto context = GetContextBySurfaceID(id);
+             CIX_VAAPI_CHECK_RETURN(context == VA_INVALID_ID,
+                 "Surface %d is in use by context %d\n", id, context);
++            // A codec that another thread is about to leave still has it
++            if (surface->HasUser()) {
++                surface->SetId(VA_INVALID_SURFACE);
++                return;
++            }
+             delete surface;
+             surfaces.erase(it);
+             CIX_VAAPI_INFO("Destroyed surface: %d\n", id);
+diff --git a/devices/v4l2/v4l2_stateful.cpp b/devices/v4l2/v4l2_stateful.cpp
+index 91f8417..d805e3a 100644
+--- a/devices/v4l2/v4l2_stateful.cpp
++++ b/devices/v4l2/v4l2_stateful.cpp
+@@ -22,12 +22,20 @@
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
+ #include <poll.h>
++#include <algorithm>
+ #include "v4l2_stateful.h"
+ #include "mvx-v4l2-controls.h"
+ 
++// Lets other threads into the driver while this one waits for the VPU: what they share
++// may have changed afterwards.
++class DriverUnlock {
++public:
++    explicit DriverUnlock(std::mutex *mutex) : mutex(mutex) { mutex->unlock(); }
++    ~DriverUnlock() { mutex->lock(); }
+ 
+-#define SYNC_SURFACE_POLL_TIMEOUT_MS 1000
+-#define SYNC_SURFACE_MAX_RETRIES 15
++private:
++    std::mutex *mutex;
++};
+ 
+ const std::map<uint32_t, VAImageFormat> image_formats = {
+     {V4L2_PIX_FMT_GREY,     {VA_FOURCC_Y800, VA_LSB_FIRST,  8,  0, 0, 0, 0, 0}},
+@@ -351,17 +359,6 @@ V4l2Buffer *Port::GetFreeBuffer() {
+     return nullptr;
+ }
+ 
+-V4l2Buffer *Port::GetDequeuedBuffer() {
+-    for (auto &buf : buffers) {
+-        if (buf.second->IsReady()) {
+-            buf.second->SetInUse(true);
+-            return buf.second;
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+ int32_t Port::HandleBuffer(V4l2Buffer *buf) {
+     if (buf == nullptr)
+         return -1;
+@@ -434,9 +431,12 @@ V4l2Stateful::V4l2Stateful(
+     cap_port(fd_, cap_type, pic_width, pic_height, cap_format),
+     pic_width(pic_width),
+     pic_height(pic_height),
++    driver_mutex(nullptr),
++    polling(false),
++    failed(false),
++    lost(false),
+     surface_pool(nullptr),
+-    buffer_pool(nullptr),
+-    eos(false)
++    buffer_pool(nullptr)
+ {
+     if (Open(device_name) < 0)
+         return;
+@@ -465,14 +465,20 @@ int32_t V4l2Stateful::Close() {
+     if (fd_ < 0)
+         return 0;
+ 
+-    /* Same order as Drain(): M2M capture off before output. */
+-    cap_port.StreamOff();
+-    out_port.StreamOff();
++    {
++        const DriverUnlock unlock(driver_mutex);
++        /* M2M capture off before output. */
++        cap_port.StreamOff();
++        out_port.StreamOff();
++    }
+     cap_port.DestroyBuffers();
+     out_port.DestroyBuffers();
+ 
+     CIX_VAAPI_INFO("Close device: fd = %d\n", fd_);
+-    close(fd_);
++    {
++        const DriverUnlock unlock(driver_mutex);
++        close(fd_);
++    }
+     fd_ = -1;
+     out_port.SetFd(-1);
+     cap_port.SetFd(-1);
+@@ -501,6 +507,8 @@ int32_t V4l2Stateful::QueueBuffer(V4l2Buffer *buf) {
+     int32_t ret = ioctl(fd_, VIDIOC_QBUF, v4l2buf);
+     if (ret == 0) {
+         buf->SetInQueue(true);
++        if (v4l2buf->type == out_port.GetBufType())
++            last_event = std::chrono::steady_clock::now();
+         CIX_VAAPI_INFO("Queued type %d buffer %d: ts = %d\n",
+             v4l2buf->type, buf->GetId(), v4l2buf->timestamp.tv_sec);
+         for (int i = 0; i < v4l2buf->length; i++) {
+@@ -557,12 +565,16 @@ V4l2Buffer *V4l2Stateful::DequeueBuffer(Port &port) {
+         auto surface = buffer->GetSurface();
+         if (surface != nullptr) {
+             auto surface_id = buf.m.planes[0].bytesused ?
+-                            buffer->GetUserData() : VA_INVALID_SURFACE;
++                            GetOutputSurface(buf.timestamp) : VA_INVALID_SURFACE;
+             surface->SetId(surface_id); // Bind surface ID
+             // Once the surface is dequeued, unbind it from the context as
+             // it should be independent from the context now.
+             FreeSurface(surface_id);
+-            eos.store(eos.load() || (buf.flags & V4L2_BUF_FLAG_LAST));
++            // Of no picture, so free for the next one
++            if (surface_id == VA_INVALID_SURFACE)
++                buffer->SetInUse(false);
++            else
++                lost = false;
+         }
+     }
+     CIX_VAAPI_INFO("Dequeued type %d buffer %d: ts = %d\n",
+@@ -571,53 +583,65 @@ V4l2Buffer *V4l2Stateful::DequeueBuffer(Port &port) {
+ }
+ 
+ int32_t V4l2Stateful::Poll(int16_t events, int32_t timeout) {
++    // Another thread is waiting for this codec already, and handles what comes
++    if (polling)
++        return polled.wait_for(*driver_mutex, std::chrono::milliseconds(timeout)) ==
++            std::cv_status::timeout ? -1 : 1;
++
++    struct pollfd p = {
++        .fd = fd_, .events = events
++    };
+     int32_t ret = 0;
+ 
+-    const std::lock_guard<std::mutex> lock(mutex);
+-    do {
+-        struct pollfd p = {
+-            .fd = fd_, .events = events
+-        };
+-
++    polling = true;
++    {
++        const DriverUnlock unlock(driver_mutex);
+         // CIX_VAAPI_DEBUG("Poll from fd %d\n", fd_);
+         ret = poll(&p, 1, timeout);
+-        if (ret < 0) {
+-            if (errno == EAGAIN)
+-                continue;
+-            else
+-                break;
+-        }
++    }
++    if (ret > 0) {
++        ret = HandleEvents(p.revents);
++        failed = ret < 0;
++        if (!failed)
++            last_event = std::chrono::steady_clock::now();
++    } else {
++        ret = -1;
++    }
++    polling = false;
++    polled.notify_all();
+ 
+-        CIX_VAAPI_DEBUG("Poll returned with revents 0x%x\n", p.revents);
+-        CIX_VAAPI_CHECK_RETURN_CODE(!(p.revents & POLLERR), -1,
+-            "Poll returned error event\n");
+-        // CIX_VAAPI_CHECK_RETURN_CODE(ret > 0, -1, "Poll timeout\n");
+-        if (ret == 0)
+-            return -1;
+-
+-        if (p.revents & POLLOUT) {
+-            auto buf = DequeueBuffer(out_port);
+-            CIX_VAAPI_CHECK_RETURN_CODE(out_port.HandleBuffer(buf) == 0, -1,
+-                "Failed to handle output port buffer\n");
+-        }
++    return ret;
++}
+ 
+-        if (p.revents & POLLIN) {
+-            auto buf = DequeueBuffer(cap_port);
+-            if (buf)
+-                eos.store(eos.load() || buf->GetV4l2Buffer()->m.planes[0].bytesused == 0);
+-            CIX_VAAPI_CHECK_RETURN_CODE(cap_port.HandleBuffer(buf) == 0, -1,
+-                "Failed to handle capture port buffer\n");
+-        }
++int32_t V4l2Stateful::HandleEvents(int16_t revents) {
++    CIX_VAAPI_DEBUG("Poll returned with revents 0x%x\n", revents);
++    CIX_VAAPI_CHECK_RETURN_CODE(!(revents & POLLERR), -1,
++        "Poll returned error event\n");
+ 
+-        if (p.revents & POLLPRI) {
+-            ret = HandleEvent();
+-            eos.store(eos.load() || (ret == V4L2_EVENT_EOS));
+-            if (ret < 0)
+-                break;
+-        }
+-    } while (0);
++    if (revents & POLLOUT) {
++        auto buf = DequeueBuffer(out_port);
++        CIX_VAAPI_CHECK_RETURN_CODE(out_port.HandleBuffer(buf) == 0, -1,
++            "Failed to handle output port buffer\n");
++    }
+ 
+-    return ret;
++    if (revents & POLLIN) {
++        auto buf = DequeueBuffer(cap_port);
++        CIX_VAAPI_CHECK_RETURN_CODE(cap_port.HandleBuffer(buf) == 0, -1,
++            "Failed to handle capture port buffer\n");
++    }
++
++    return revents & POLLPRI ? HandleEvent() : 1;
++}
++
++// How much longer to wait for the VPU, in ms: to be asked again after a Poll() of
++// that long has found nothing, as what came earlier may just not have been looked at.
++int32_t V4l2Stateful::GetPatience() {
++    const auto silence = std::chrono::steady_clock::now() - last_event;
++    const auto limit = std::chrono::milliseconds(out_port.GetQueuedBuffers() > 0 ?
++        VPU_BUSY_TIMEOUT_MS : lost ? VPU_LOST_TIMEOUT_MS : VPU_IDLE_TIMEOUT_MS);
++    if (failed || silence >= limit)
++        return 0;
++    return 1 + std::chrono::duration_cast<std::chrono::milliseconds>(limit - silence).count();
+ }
+ 
+ int32_t V4l2Stateful::SetV4l2Control(uint32_t id, int32_t value) {
+@@ -642,48 +666,6 @@ int32_t V4l2Stateful::SetRateControlMode(uint32_t mode) {
+     return 0;
+ }
+ 
+-void V4l2Stateful::Drain() {
+-    CIX_VAAPI_INFO("Start to drain, eos %d\n", eos.load());
+-    SendDecCmd(V4L2_DEC_CMD_STOP);
+-
+-    // Queue an extra buffer to capture port for the EOS flag
+-    auto v4l2buf = GetCapPort().GetFreeBuffer();
+-    if (v4l2buf == nullptr) {
+-        uint32_t retry = 0;
+-        // Allocate one if no free buffer
+-        CIX_VAAPI_INFO("No free buffer available, allocate one more buffer for draining\n");
+-        v4l2buf = cap_port.GetDequeuedBuffer();
+-        while (v4l2buf == nullptr && retry++ < 10) {
+-            CIX_VAAPI_INFO("Failed to get a dequeued buffer for draining. \
+-                Poll and try again (%d).\n", retry);
+-            Poll(POLLPRI | POLLOUT | POLLIN, 100);
+-            v4l2buf = cap_port.GetDequeuedBuffer();
+-        }
+-
+-        if (v4l2buf == nullptr) {
+-            CIX_VAAPI_ERROR("Failed to get a dequeued buffer for draining after %d retries. \
+-                Stop draining.\n", retry);
+-            cap_port.StreamOff();
+-            out_port.StreamOff();
+-            return;
+-        }
+-
+-        auto s = surface_pool->FetchSurface();
+-        v4l2buf->BindSurface(s);
+-    }
+-    v4l2buf->ClearData();
+-    QueueBuffer(v4l2buf);
+-
+-    // Wait for draining to complete
+-    while (!eos.load()) {
+-        if (Poll(POLLPRI | POLLOUT | POLLIN, 1000) == -1)
+-            eos.store(true);
+-    }
+-
+-    cap_port.StreamOff();
+-    out_port.StreamOff();
+-}
+-
+ int32_t V4l2Stateful::HandleEvent() {
+     struct v4l2_event ev = { 0 };
+     int32_t ret = ioctl(fd_, VIDIOC_DQEVENT, &ev);
+@@ -708,41 +690,44 @@ int32_t V4l2Stateful::SendDecCmd(uint32_t cmd) {
+     CIX_VAAPI_INFO("Send decoder command: %d\n", cmd);
+     struct v4l2_decoder_cmd dec_cmd = { 0 };
+     dec_cmd.cmd = cmd;
+-    int ret = ioctl(fd_, VIDIOC_DECODER_CMD, &dec_cmd);
++    int ret = 0;
++    {
++        const DriverUnlock unlock(driver_mutex);
++        ret = ioctl(fd_, VIDIOC_DECODER_CMD, &dec_cmd);
++    }
+     CIX_VAAPI_CHECK_RETURN_CODE(ret == 0, -1,
+         "Failed to send decoder command %d: %d\n", cmd, ret);
+     return ret;
+ }
+ 
+-int32_t V4l2Stateful::SyncSurface(VASurfaceID render_target) {
+-    V4l2Buffer *buf = nullptr;
+-    uint32_t retries = 0;
++// Waits until the VPU is done with a surface: 0 once it is, 1 if it is not by the
++// timeout, -1 if its picture does not come.
++int32_t V4l2Stateful::SyncSurface(VASurfaceID render_target, uint64_t timeout_ns) {
++    const bool bounded = timeout_ns <= INT64_MAX;
++    const auto start = std::chrono::steady_clock::now();
+     CIX_VAAPI_INFO("Sync surface: %d\n", render_target);
+-    while (!buf) {
+-        // TODO: It's not expected if a buffer is found but not ready. Handle this error.
+-        buf = GetSurfacePort().FindBufferByRenderTarget(render_target);
+-        if (buf) CIX_VAAPI_DEBUG("buffer is ready: %d\n", buf->IsReady());
+-        if (buf && buf->IsReady())
++    while (IsPending(render_target)) {
++        int64_t timeout = GetPatience();
++        std::chrono::nanoseconds left(0);
++        if (bounded) {
++            left = std::chrono::nanoseconds(timeout_ns) - (std::chrono::steady_clock::now() - start);
++            timeout = std::max<int64_t>(0, std::min<int64_t>(timeout,
++                std::chrono::duration_cast<std::chrono::milliseconds>(left).count()));
++        }
++        if (Poll(POLLPRI | POLLOUT | POLLIN, timeout) != -1)
++            continue;
++        if (GetPatience() == 0) {
++            ForgetPending();
+             break;
+-        else if (Poll(POLLPRI | POLLOUT | POLLIN, SYNC_SURFACE_POLL_TIMEOUT_MS) == -1) {
+-            // Poll timeout may just mean hardware is busy under heavy load (e.g.
+-            // 4K@60fps transcode). Retry several times before assuming EOS.
+-            if (++retries < SYNC_SURFACE_MAX_RETRIES) {
+-                CIX_VAAPI_WARNING("Poll timeout, retry %u/%u\n",
+-                    retries, SYNC_SURFACE_MAX_RETRIES);
+-                continue;
+-            }
+-            CIX_VAAPI_WARNING("Poll timeout .. Stop the decoder and poll again\n");
+-            if (!eos.load()) {
+-                SendDecCmd(V4L2_DEC_CMD_STOP);
+-                eos.store(true);
+-            } else {
+-                CIX_VAAPI_ERROR("Failed to sync surface %d\n", render_target);
+-                return -1;
+-            }
+         }
++        if (bounded && left < std::chrono::milliseconds(1))
++            return 1;
+     }
+-    return 0;
++
++    if (!CheckSurfaceOwnership(render_target))
++        return 0;
++    FreeSurface(render_target);
++    return -1;
+ }
+ 
+ bool V4l2Stateful::CheckSurfaceOwnership(VASurfaceID surface) {
+diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
+index 2b9932a..63988c3 100644
+--- a/devices/v4l2/v4l2_stateful.h
++++ b/devices/v4l2/v4l2_stateful.h
+@@ -19,6 +19,7 @@
+ 
+ #include <map>
+ #include <vector>
++#include <chrono>
+ #include <mutex>
+ #include <condition_variable>
+ #include <linux/videodev2.h>
+@@ -29,6 +30,12 @@
+ #define V4L2_STATEFUL_CODEC_NUM_BIG_BITSTREAM_BUFFERS   15
+ #define V4L2_STATEFUL_CODEC_NUM_BITSTREAM_BUFFERS       32
+ #define V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS           32
++// How long the VPU may be silent while it has data to take in, and once it has taken in
++// all of it: a picture that has not come by then will not. The next ones refer to it,
++// so they are not waited for as long until one comes.
++#define VPU_BUSY_TIMEOUT_MS 4000
++#define VPU_IDLE_TIMEOUT_MS 2000
++#define VPU_LOST_TIMEOUT_MS 200
+ #define IS_HUGE_RESOLUTION(width, height) ((width * height) > (8192 * 8192))
+ #define IS_BIG_RESOLUTION(width, height) ((width * height) > (4096 * 4096))
+ 
+@@ -59,9 +66,12 @@ public:
+     void *Map(int32_t plane);
+     void Unmap(int32_t plane);
+     void Unmap();
++    // What the client reads of a coded buffer, for as long as it has it mapped
++    VACodedBufferSegment &GetCodedSegment() { return coded_segment; }
+ 
+ private:
+     int32_t fd_;
++    VACodedBufferSegment coded_segment{};
+     struct v4l2_buffer buf;
+     struct v4l2_plane planes[VIDEO_MAX_PLANES];
+     bool in_use;
+@@ -92,7 +102,6 @@ public:
+     uint32_t GetQueuedBuffers();
+     V4l2Buffer *GetBuffer(uint32_t id);
+     V4l2Buffer *GetFreeBuffer();
+-    V4l2Buffer *GetDequeuedBuffer();
+     int32_t HandleBuffer(V4l2Buffer *buf);
+     V4l2Buffer *FindBufferByRenderTarget(VASurfaceID id);
+     V4l2Buffer *GetBufferByUserData(uint32_t userdata);
+@@ -153,11 +162,15 @@ public:
+     virtual void ResetFrameData() = 0;
+     virtual int32_t InitializeBuffers(VABufferID render_target) = 0;
+     virtual int32_t ProcessBuffers(VABufferID *buffers, int num_buffers) = 0;
+-    virtual int32_t SyncSurface(VASurfaceID render_target);
++    virtual int32_t SyncSurface(VASurfaceID render_target, uint64_t timeout_ns = VA_TIMEOUT_INFINITE);
+     virtual int32_t SyncBuffer(VABufferID id) { return 0; };
++    virtual VASurfaceID GetOutputSurface(const struct timeval &timestamp) { return timestamp.tv_sec; }
+     virtual uint32_t FindV4l2BufferIdBySurfaceId(VASurfaceID surface) = 0;
+     virtual Surface *GetSurfaceFromV4l2BufferId(uint32_t id) = 0;
+     virtual int32_t Submit() = 0;
++    virtual void Drain() {}
++    virtual bool IsPending(VASurfaceID surface) { return CheckSurfaceOwnership(surface); }
++    virtual void ForgetPending() { lost = true; }
+     virtual bool IsEncoder() { return false; }
+     virtual VABufferID GetCodedBufferID() { return VA_INVALID_ID; }
+     virtual int32_t SetRateControlMode(uint32_t mode);
+@@ -168,20 +181,22 @@ public:
+     int32_t QueueBuffer(V4l2Buffer *buf);
+     V4l2Buffer *DequeueBuffer(Port &port);
+     int32_t Poll(int16_t events, int32_t timeout);
++    int32_t GetPatience();
+     uint32_t GetPicWidth() { return pic_width; }
+     uint32_t GetPicHeight() { return pic_height; }
+     int32_t SetV4l2Control(uint32_t id, int32_t value);
+     int32_t SetV4l2Parm(struct v4l2_streamparm *parm);
+     void SetSurfacePool(SurfacePool *pool) { surface_pool = pool; };
+     SurfacePool *GetSurfacePool() { return surface_pool; };
++    void SetDriverMutex(std::mutex *mutex) { driver_mutex = mutex; };
+     void SetBufferPool(BufferPool *pool) { buffer_pool = pool; };
+     BufferPool *GetBufferPool() { return buffer_pool; };
+     bool CheckSurfaceOwnership(VASurfaceID surface);
+     void OwnSurface(VASurfaceID surface) { surface_pool->SetSurfaceContext(surface, context); };
+     void FreeSurface(VASurfaceID surface) { surface_pool->SetSurfaceContext(surface, VA_INVALID_ID); }
+-    void Drain();
+ 
+ private:
++    int32_t HandleEvents(int16_t revents);
+     int32_t HandleEvent();
+     int32_t SendDecCmd(uint32_t cmd);
+     int32_t fd_;
+@@ -190,10 +205,14 @@ private:
+     Port cap_port;
+     uint32_t pic_width;
+     uint32_t pic_height;
+-    std::mutex mutex;
++    std::mutex *driver_mutex;
++    bool polling;
++    std::condition_variable_any polled;
++    std::chrono::steady_clock::time_point last_event;
++    bool failed;
++    bool lost;
+     SurfacePool *surface_pool;
+     BufferPool *buffer_pool;
+-    std::atomic<bool> eos;
+ };
+ 
+ #endif  // V4L2_STATEFUL_H_
+\ No newline at end of file
+diff --git a/devices/v4l2/v4l2_stateful_dec.cpp b/devices/v4l2/v4l2_stateful_dec.cpp
+index 3edde09..8342120 100644
+--- a/devices/v4l2/v4l2_stateful_dec.cpp
++++ b/devices/v4l2/v4l2_stateful_dec.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <algorithm>
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include <string>
+@@ -93,9 +94,6 @@ V4l2StatefulDecoder::~V4l2StatefulDecoder()
+         parser = nullptr;
+     }
+ 
+-    if (GetCapPort().IsStreamOn())
+-        Drain();
+-
+     DUMP_Close(bits_dump);
+ }
+ 
+@@ -215,7 +213,7 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     if (buf == nullptr) {
+         CIX_VAAPI_WARNING("Failed to get free buffer from output port\n");
+ 
+-        while (buf == nullptr && Poll(POLLOUT, 100))
++        while (buf == nullptr && (Poll(POLLOUT, GetPatience()) != -1 || GetPatience() > 0))
+             buf = GetOutPort().GetFreeBuffer();
+ 
+         CIX_VAAPI_CHECK_RETURN_CODE(buf != nullptr, -1,
+@@ -238,10 +236,7 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     // same render target ID, which is not expected.
+     auto spool = GetSurfacePool();
+     spool->DestroyUnusedSurface(surface);
+-    if (!spool->GetPicOutput(surface))
+-        return 0;
+-    if (v4l2buf == nullptr && CheckSurfaceOwnership(surface)) {
+-        SyncSurface(surface);
++    if (v4l2buf == nullptr && CheckSurfaceOwnership(surface) && SyncSurface(surface) == 0) {
+         v4l2buf = GetCapPort().FindBufferByRenderTarget(surface);
+         CIX_VAAPI_CHECK_RETURN_CODE(v4l2buf != nullptr, -1,
+             "Failed to find buffer of render target %d\n", surface);
+@@ -256,6 +251,10 @@ int32_t V4l2StatefulDecoder::InitializeBuffers(VABufferID render_target)
+     if (surf)
+         surf->SetId(VA_INVALID_SURFACE);
+ 
++    // A picture that was not output has left its buffer for this one
++    if (GetCapPort().GetQueuedBuffers() > submitted.size())
++        return 0;
++
+     // Then get a free buffer from capture port and queue it
+     v4l2buf = GetCapPort().GetFreeBuffer();
+ 
+@@ -364,19 +363,72 @@ int32_t V4l2StatefulDecoder::Submit()
+ 
+     DUMP_Write(bits_dump, buf->Map(0), buf->GetBytesUsed(0));
+ 
++    buf->GetV4l2Buffer()->timestamp.tv_usec = 1 + frame_count % 999999;
++    const struct timeval timestamp = buf->GetV4l2Buffer()->timestamp;
++
+     int32_t ret = QueueBuffer(buf);
+     CIX_VAAPI_CHECK_RETURN_CODE(ret == 0, ret, "Failed to queue buffer\n");
+ 
+-    // If it's the first buffer, poll for SOURCE_CHANGE event
++    if (GetSurfacePool()->GetPicOutput(timestamp.tv_sec))
++        submitted.push_back(timestamp);
++    else
++        FreeSurface(timestamp.tv_sec);
++
++    // If it's the first buffer, poll for SOURCE_CHANGE event. The VPU sends it before
++    // it gives the buffer back, if it finds a picture there.
+     if (frame_count++ == 0) {
+         do {
+-            ret = Poll(POLLPRI, 1000);
++            const bool taken = GetOutPort().GetQueuedBuffers() == 0;
++            ret = Poll(POLLPRI | POLLOUT, taken ? 0 : GetPatience());
++            if (ret == -1 && (taken || GetPatience() == 0)) {
++                ForgetPending();
++                CIX_VAAPI_ERROR("The VPU does not recognize the stream\n");
++                return -1;
++            }
+         } while (ret != V4L2_EVENT_SOURCE_CHANGE);
+     }
+ 
+     return ret;
+ }
+ 
++void V4l2StatefulDecoder::Drain()
++{
++    while (!submitted.empty() &&
++           (Poll(POLLPRI | POLLOUT | POLLIN, GetPatience()) != -1 || GetPatience() > 0));
++}
++
++void V4l2StatefulDecoder::ForgetPending()
++{
++    V4l2Stateful::ForgetPending();
++    submitted.clear();
++}
++
++bool V4l2StatefulDecoder::IsPending(VASurfaceID surface)
++{
++    return CheckSurfaceOwnership(surface) &&
++        std::any_of(submitted.begin(), submitted.end(), [&](const struct timeval &t) {
++            return (VASurfaceID)t.tv_sec == surface;
++        });
++}
++
++// Each picture is submitted with a timestamp of its own, and the VPU outputs
++// them in that order. A damaged one comes out with no timestamp, or with that
++// of the picture before: it is the next one due.
++VASurfaceID V4l2StatefulDecoder::GetOutputSurface(const struct timeval &timestamp)
++{
++    if (submitted.empty())
++        return VA_INVALID_SURFACE;
++
++    auto it = std::find_if(submitted.begin(), submitted.end(), [&](const struct timeval &t) {
++        return t.tv_sec == timestamp.tv_sec && t.tv_usec == timestamp.tv_usec;
++    });
++    if (it == submitted.end())
++        it = submitted.begin();
++    VASurfaceID surface = it->tv_sec;
++    submitted.erase(submitted.begin(), it + 1);
++    return surface;
++}
++
+ uint32_t V4l2StatefulDecoder::FindV4l2BufferIdBySurfaceId(VASurfaceID surface_id) {
+     auto port = GetCapPort();
+     auto vbuf = port.FindBufferByRenderTarget(surface_id);
+diff --git a/devices/v4l2/v4l2_stateful_dec.h b/devices/v4l2/v4l2_stateful_dec.h
+index a7e3acc..ba74bfd 100644
+--- a/devices/v4l2/v4l2_stateful_dec.h
++++ b/devices/v4l2/v4l2_stateful_dec.h
+@@ -17,6 +17,7 @@
+ #ifndef V4L2_STATEFUL_DEC_H_
+ #define V4L2_STATEFUL_DEC_H_
+ 
++#include <deque>
+ #include "v4l2_stateful.h"
+ #include "packer.h"
+ #include "parser.h"
+@@ -58,6 +59,10 @@ public:
+     virtual int32_t InitializeBuffers(VABufferID render_target) override;
+     virtual int32_t ProcessBuffers(VABufferID *buffers, int num_buffers) override;
+     virtual int32_t Submit() override;
++    virtual void Drain() override;
++    virtual bool IsPending(VASurfaceID surface) override;
++    virtual void ForgetPending() override;
++    virtual VASurfaceID GetOutputSurface(const struct timeval &timestamp) override;
+     virtual uint32_t FindV4l2BufferIdBySurfaceId(VASurfaceID surface) override;
+     virtual Surface *GetSurfaceFromV4l2BufferId(uint32_t id) override;
+     virtual Port &GetSurfacePort() override { return GetCapPort(); }
+@@ -77,6 +82,7 @@ private:
+     uint32_t num_capture_buffers;
+     bool first_slice;
+     std::vector<DataBlock> data_blocks;
++    std::deque<struct timeval> submitted; // the pictures the VPU has yet to output, see GetOutputSurface()
+     V4l2Buffer *buf;
+     DUMP_HANDLE bits_dump;
+     uint64_t frame_count;
+diff --git a/devices/v4l2/v4l2_stateful_device.cpp b/devices/v4l2/v4l2_stateful_device.cpp
+index 5344bb2..6b21516 100644
+--- a/devices/v4l2/v4l2_stateful_device.cpp
++++ b/devices/v4l2/v4l2_stateful_device.cpp
+@@ -311,7 +311,7 @@ VAStatus MediaDeviceV4l2Stateful::CreateContext(
+ 
+     uint32_t id = codec_count;
+     if (IS_DECODE_ENTRYPOINT(config->entrypoint))
+-        codecs[id] = new V4l2StatefulDecoder(
++        codecs[id].reset(new V4l2StatefulDecoder(
+             dec_device.c_str(),
+             id,
+             picture_width,
+@@ -320,9 +320,9 @@ VAStatus MediaDeviceV4l2Stateful::CreateContext(
+             V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE,
+             compressed_format,
+             raw_format
+-        );
++        ));
+     else if (IS_ENCODE_ENTRYPOINT(config->entrypoint))
+-        codecs[id] = new V4l2StatefulEncoder(
++        codecs[id].reset(new V4l2StatefulEncoder(
+             enc_device.c_str(),
+             id,
+             picture_width,
+@@ -331,7 +331,9 @@ VAStatus MediaDeviceV4l2Stateful::CreateContext(
+             V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE,
+             raw_format,
+             compressed_format
+-        );
++        ));
++
++    codecs[id]->SetDriverMutex(&media_device_.GetMutex());
+ 
+     if (pool)
+         codecs[id]->SetSurfacePool(pool);
+@@ -365,8 +367,10 @@ VAStatus MediaDeviceV4l2Stateful::DestroyContext(
+ ) {
+     auto codec = codecs[context];
+     CIX_VAAPI_INFO("Destroy V4L2 stateful context %d\n", context);
+-    delete codec;
++    // Other threads may be waiting for its last surfaces: it is theirs until they leave
++    codec->Drain();
+     codecs.erase(context);
++    codec.reset();
+ 
+     RemoveContextFromSurfaces(context);
+ 
+@@ -449,7 +453,6 @@ VAStatus MediaDeviceV4l2Stateful::BeginPicture(
+     auto codec = codecs[context];
+     codec->SetSurfacePool(pool);
+ 
+-    const std::lock_guard<std::mutex> lock(mutex);
+     if (codec->InitializeBuffers(render_target) != 0)
+         return VA_STATUS_ERROR_OPERATION_FAILED;
+ 
+@@ -471,13 +474,14 @@ VAStatus MediaDeviceV4l2Stateful::EndPicture(
+     VAContextID context
+ ) {
+     auto codec = codecs[context];
+-    codec->Submit();
++    int32_t ret = codec->Submit();
+     codec->ResetFrameData();
+-    return VA_STATUS_SUCCESS;
++    return ret < 0 ? VA_STATUS_ERROR_OPERATION_FAILED : VA_STATUS_SUCCESS;
+ }
+ 
+ VAStatus MediaDeviceV4l2Stateful::SyncSurface(
+-    VASurfaceID render_target
++    VASurfaceID render_target,
++    uint64_t timeout_ns
+ ) {
+     auto pool = GetSurfacePoolBySurfaceID(render_target);
+     CIX_VAAPI_CHECK_RETURN_CODE(pool != nullptr,
+@@ -494,12 +498,13 @@ VAStatus MediaDeviceV4l2Stateful::SyncSurface(
+         VA_STATUS_ERROR_OPERATION_FAILED,
+         "Context %d got from surface %d not found\n", render_target, context);
+ 
+-    const std::lock_guard<std::mutex> lock(mutex);
+-    CIX_VAAPI_CHECK_RETURN_CODE(codecs[context]->SyncSurface(render_target) == 0,
++    auto codec = codecs[context];
++    int32_t ret = codec->SyncSurface(render_target, timeout_ns);
++    CIX_VAAPI_CHECK_RETURN_CODE(ret >= 0,
+         VA_STATUS_ERROR_OPERATION_FAILED,
+         "Failed to sync surface %d\n", render_target);
+ 
+-    return VA_STATUS_SUCCESS;
++    return ret > 0 ? VA_STATUS_ERROR_TIMEDOUT : VA_STATUS_SUCCESS;
+ }
+ 
+ VAStatus MediaDeviceV4l2Stateful::QueryImageFormats(
+@@ -870,8 +875,9 @@ VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id) {
+         "Buffer %d not found during SyncBuffer\n", id);
+ 
+     auto it = codecs.find(buf->ctx);
+-    if (it != codecs.end() && it->second)
+-        it->second->SyncBuffer(id);
++    auto codec = (it != codecs.end()) ? it->second : nullptr;
++    if (codec)
++        codec->SyncBuffer(id);
+ 
+     return VA_STATUS_SUCCESS;
+ }
+@@ -880,7 +886,6 @@ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
+     VABufferID buf_id,
+     void **pbuf
+ ) {
+-    const std::lock_guard<std::mutex> lock(mutex);
+     // Sync buffer and then map
+     CIX_VAAPI_CHECK_RETURN_CODE(SyncBuffer(buf_id) == VA_STATUS_SUCCESS,
+         VA_STATUS_ERROR_OPERATION_FAILED,
+@@ -898,6 +903,7 @@ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
+         VA_STATUS_ERROR_OPERATION_FAILED,
+         "Coded buffer %d not found in codec\n", buf_id);
+ 
++    auto &coded_buffer_segment = vbuf->GetCodedSegment();
+     coded_buffer_segment.buf = (uint8_t *)vbuf->Map(0) + vbuf->GetDataOffset(0);
+     coded_buffer_segment.size = vbuf->GetBytesUsed(0) - vbuf->GetDataOffset(0);
+     coded_buffer_segment.bit_offset = 0;
+diff --git a/devices/v4l2/v4l2_stateful_device.h b/devices/v4l2/v4l2_stateful_device.h
+index bc2ba17..e672584 100644
+--- a/devices/v4l2/v4l2_stateful_device.h
++++ b/devices/v4l2/v4l2_stateful_device.h
+@@ -99,7 +99,7 @@ public:
+ 
+     VAStatus EndPicture(VAContextID context);
+ 
+-    VAStatus SyncSurface(VASurfaceID render_target);
++    VAStatus SyncSurface(VASurfaceID render_target, uint64_t timeout_ns = VA_TIMEOUT_INFINITE);
+ 
+     VAStatus QueryImageFormats(VAImageFormat *format_list, int *num_formats);
+ 
+@@ -135,13 +135,11 @@ private:
+     int32_t fd_;
+     uint32_t image_count;
+     uint32_t buffer_count;
+-    typedef std::map<uint32_t, V4l2Stateful *> CodecMap;
++    typedef std::map<uint32_t, std::shared_ptr<V4l2Stateful>> CodecMap;
+     CodecMap codecs;
+     uint32_t codec_count;
+     std::vector<CodecProfile> supported_profiles;
+-    VACodedBufferSegment coded_buffer_segment{};
+     bool initialized_;
+-    std::mutex mutex;
+ };
+ 
+ #endif  // V4L2_STATEFUL_DEVICE_H_
+diff --git a/utils/extractor/extractor.h b/utils/extractor/extractor.h
+index 76f2231..2179998 100644
+--- a/utils/extractor/extractor.h
++++ b/utils/extractor/extractor.h
+@@ -29,7 +29,7 @@
+ class Extractor {
+ public:
+     Extractor();
+-    ~Extractor() {};
++    virtual ~Extractor() {};
+ 
+     virtual void SetSequenceParameter(void *data, uint32_t size) {};
+     virtual void SetPictureParameter(void *data, uint32_t size) = 0;
+diff --git a/utils/packer/packer.h b/utils/packer/packer.h
+index c487797..a582cf3 100644
+--- a/utils/packer/packer.h
++++ b/utils/packer/packer.h
+@@ -23,7 +23,7 @@
+ class Packer {
+ public:
+     Packer();
+-    ~Packer() {};
++    virtual ~Packer() {};
+ 
+     virtual void SetPictureParameter(void *data, uint32_t size) = 0;
+     virtual void *GetPictureParameter() = 0;
+diff --git a/utils/parser/parser.h b/utils/parser/parser.h
+index dfbf38b..181f17a 100644
+--- a/utils/parser/parser.h
++++ b/utils/parser/parser.h
+@@ -24,7 +24,7 @@
+ class Parser {
+ public:
+     Parser() {};
+-    ~Parser() {};
++    virtual ~Parser() {};
+     virtual void SetPictureParameter(void *data, uint32_t size) {};
+     virtual int32_t GetSPSID(void *data, uint32_t size) { return -1; };
+     virtual int32_t GetPPSID() { return -1; };

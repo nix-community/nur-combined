@@ -30,6 +30,17 @@ stdenv.mkDerivation {
     hash = "sha256-363d/J+kpPGOQ8jHj+LNMyIx2TDLqF0ojdSG8hDam/A=";
   };
 
+  patches = [
+    # Upstream decodes HEVC only with the raw SPS that CIX's own ffmpeg may pass.
+    ./hevc-decode.patch
+    # Upstream crashes with two codecs in one process, and waits 15 s for each
+    # picture that the VPU drops from a damaged stream.
+    ./threads-and-lost-pictures.patch
+    # Upstream takes 1 GiB for each 4K 10-bit decoder, and refuses the 33rd
+    # picture that a client holds.
+    ./frame-memory.patch
+  ];
+
   nativeBuildInputs = [
     cmake
     pkg-config
@@ -41,9 +52,15 @@ stdenv.mkDerivation {
     cix-media-engine
   ];
 
+  # AV1 decodes only for clients that pass its raw headers through an extension
+  # of CIX's libva, which none does; the others wait for frames that never come.
+  # Not listing it leaves AV1 to their software decoders.
+  #
   # The VPU control header is kernel-independent; the top-level
   # `cix-vpu-driver` (built against nixpkgs' default kernel) provides it.
   postPatch = ''
+    substituteInPlace devices/v4l2/v4l2_stateful_device.cpp \
+      --replace-fail 'EnumProfiles(V4L2_CID_MVE_VIDEO_AV1_PROFILE, false);' ""
     substituteInPlace CMakeLists.txt \
       --replace-fail "''${CMAKE_SYSROOT}/usr/share/cix/include" \
                      '${cix-vpu-driver}/include/cix' \

@@ -1,0 +1,145 @@
+Let macOS use a virtio-serial device on the vmapple machine, for the guest
+agent that it ships.
+
+- macOS 27 does not start a virtio PCI device whose capability list runs
+  backwards; the network and sound devices already have this fix here.
+- Its driver may give the device an address one page away from the one it
+  reads when a queue is small, so vmapple's queues have 256 entries.
+
+diff --git a/hw/char/virtio-serial-bus.c b/hw/char/virtio-serial-bus.c
+index cfc48fc1d4..10925a1967 100644
+--- a/hw/char/virtio-serial-bus.c
++++ b/hw/char/virtio-serial-bus.c
+@@ -1090,6 +1090,8 @@ static void virtio_serial_device_realize(DeviceState *dev, Error **errp)
+     VirtIODevice *vdev = VIRTIO_DEVICE(dev);
+     VirtIOSerial *vser = VIRTIO_SERIAL(dev);
+     uint32_t i, max_supported_ports;
++    uint16_t port_queue_size = vser->serial.queue_size ?: 128;
++    uint16_t control_queue_size = vser->serial.queue_size ?: 32;
+     size_t config_size = sizeof(struct virtio_console_config);
+ 
+     if (!vser->serial.max_virtserial_ports) {
+@@ -1105,6 +1107,14 @@ static void virtio_serial_device_realize(DeviceState *dev, Error **errp)
+         return;
+     }
+ 
++    if (!is_power_of_2(port_queue_size) ||
++        port_queue_size > VIRTQUEUE_MAX_SIZE) {
++        error_setg(errp, "invalid x-queue-size property (%" PRIu16 "), "
++                   "must be a power of 2 (max %d)",
++                   port_queue_size, VIRTQUEUE_MAX_SIZE);
++        return;
++    }
++
+     virtio_init(vdev, VIRTIO_ID_CONSOLE, config_size);
+ 
+     /* Spawn a new virtio-serial bus on which the ports will ride as devices */
+@@ -1119,9 +1129,9 @@ static void virtio_serial_device_realize(DeviceState *dev, Error **errp)
+     vser->ovqs = g_new(VirtQueue *, vser->serial.max_virtserial_ports);
+ 
+     /* Add a queue for host to guest transfers for port 0 (backward compat) */
+-    vser->ivqs[0] = virtio_add_queue(vdev, 128, handle_input);
++    vser->ivqs[0] = virtio_add_queue(vdev, port_queue_size, handle_input);
+     /* Add a queue for guest to host transfers for port 0 (backward compat) */
+-    vser->ovqs[0] = virtio_add_queue(vdev, 128, handle_output);
++    vser->ovqs[0] = virtio_add_queue(vdev, port_queue_size, handle_output);
+ 
+     /* TODO: host to guest notifications can get dropped
+      * if the queue fills up. Implement queueing in host,
+@@ -1130,15 +1140,15 @@ static void virtio_serial_device_realize(DeviceState *dev, Error **errp)
+      * this will save 4Kbyte of guest memory per entry. */
+ 
+     /* control queue: host to guest */
+-    vser->c_ivq = virtio_add_queue(vdev, 32, control_in);
++    vser->c_ivq = virtio_add_queue(vdev, control_queue_size, control_in);
+     /* control queue: guest to host */
+-    vser->c_ovq = virtio_add_queue(vdev, 32, control_out);
++    vser->c_ovq = virtio_add_queue(vdev, control_queue_size, control_out);
+ 
+     for (i = 1; i < vser->bus.max_nr_ports; i++) {
+         /* Add a per-port queue for host to guest transfers */
+-        vser->ivqs[i] = virtio_add_queue(vdev, 128, handle_input);
++        vser->ivqs[i] = virtio_add_queue(vdev, port_queue_size, handle_input);
+         /* Add a per-per queue for guest to host transfers */
+-        vser->ovqs[i] = virtio_add_queue(vdev, 128, handle_output);
++        vser->ovqs[i] = virtio_add_queue(vdev, port_queue_size, handle_output);
+     }
+ 
+     vser->ports_map = g_malloc0((DIV_ROUND_UP(vser->serial.max_virtserial_ports, 32))
+@@ -1219,6 +1229,7 @@ static const Property virtio_serial_properties[] = {
+                                                   31),
+     DEFINE_PROP_BIT64("console-size", VirtIOSerial, host_features,
+                       VIRTIO_CONSOLE_F_SIZE, false),
++    DEFINE_PROP_UINT16("x-queue-size", VirtIOSerial, serial.queue_size, 0),
+ };
+ 
+ static void virtio_serial_class_init(ObjectClass *klass, const void *data)
+diff --git a/hw/virtio/virtio-serial-pci.c b/hw/virtio/virtio-serial-pci.c
+index 6d33d149df..5ee46100c6 100644
+--- a/hw/virtio/virtio-serial-pci.c
++++ b/hw/virtio/virtio-serial-pci.c
+@@ -35,6 +35,7 @@ DECLARE_INSTANCE_CHECKER(VirtIOSerialPCI, VIRTIO_SERIAL_PCI,
+ struct VirtIOSerialPCI {
+     VirtIOPCIProxy parent_obj;
+     VirtIOSerial vdev;
++    bool ascending_capabilities;
+ };
+ 
+ static void virtio_serial_pci_realize(VirtIOPCIProxy *vpci_dev, Error **errp)
+@@ -67,9 +68,15 @@ static void virtio_serial_pci_realize(VirtIOPCIProxy *vpci_dev, Error **errp)
+     }
+ 
+     qdev_realize(vdev, BUS(&vpci_dev->bus), errp);
++
++    if (dev->ascending_capabilities && qdev_is_realized(vdev)) {
++        pci_link_capabilities_ascending(&vpci_dev->pci_dev);
++    }
+ }
+ 
+ static const Property virtio_serial_pci_properties[] = {
++    DEFINE_PROP_BOOL("x-ascending-capabilities", VirtIOSerialPCI,
++                     ascending_capabilities, false),
+     DEFINE_PROP_BIT("ioeventfd", VirtIOPCIProxy, flags,
+                     VIRTIO_PCI_FLAG_USE_IOEVENTFD_BIT, true),
+     DEFINE_PROP_UINT32("vectors", VirtIOPCIProxy, nvectors, 2),
+diff --git a/hw/vmapple/vmapple.c b/hw/vmapple/vmapple.c
+index ce51e643b6..8b36da28a8 100644
+--- a/hw/vmapple/vmapple.c
++++ b/hw/vmapple/vmapple.c
+@@ -41,6 +41,7 @@
+ #include "hw/usb/hcd-xhci-pci.h"
+ #include "hw/virtio/virtio-net.h"
+ #include "hw/virtio/virtio-pci.h"
++#include "hw/virtio/virtio-serial.h"
+ #include "hw/vmapple/vmapple.h"
+ #include "net/net.h"
+ #include "qapi/error.h"
+@@ -749,7 +750,15 @@ static GlobalProperty vmapple_compat_defaults[] = {
+      * capabilities are linked from high offsets to low.
+      */
+     { "virtio-net-pci-base", "x-ascending-capabilities", "on" },
++    { "virtio-serial-pci-base", "x-ascending-capabilities", "on" },
+     { "virtio-sound-pci", "x-ascending-capabilities", "on" },
++    /*
++     * macOS's virtio driver gives the device a used ring one page below the
++     * one it reads where a queue's available ring crosses a 4 KiB boundary.
++     * It allocates a queue of 256 entries or more in whole pages, where none
++     * does, and a smaller one at any offset.
++     */
++    { TYPE_VIRTIO_SERIAL, "x-queue-size", "256" },
+     /*
+      * macOS's virtio-net driver can miss the completion of its first control
+      * command, which QEMU gives before the driver waits for it, and the
+diff --git a/include/hw/virtio/virtio-serial.h b/include/hw/virtio/virtio-serial.h
+index bda6d5312a..1985b839e2 100644
+--- a/include/hw/virtio/virtio-serial.h
++++ b/include/hw/virtio/virtio-serial.h
+@@ -23,6 +23,8 @@
+ struct virtio_serial_conf {
+     /* Max. number of ports we can have for a virtio-serial device */
+     uint32_t max_virtserial_ports;
++    /* Entries in every queue; 0 for 32 in the control queues, 128 elsewhere */
++    uint16_t queue_size;
+ };
+ 
+ #define TYPE_VIRTIO_SERIAL_PORT "virtio-serial-port"
