@@ -18,6 +18,7 @@ python3Packages.buildPythonApplication {
 
   dontUseSetuptoolsBuild = true;
   dontUseSetuptoolsCheck = true;
+  dontCheckPythonMetadata = true;
 
   installPhase =
     let

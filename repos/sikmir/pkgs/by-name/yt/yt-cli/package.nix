@@ -8,7 +8,7 @@
 }:
 
 python3Packages.buildPythonApplication (finalAttrs: {
-  pname = "yt-cli";
+  pname = "youtrack-cli";
   version = "0.27.0";
   pyproject = true;
 
