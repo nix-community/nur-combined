@@ -7,13 +7,13 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "cpp2il";
-  version = "2022.1.0-pre-release.21-unstable-2026-11-28";
+  version = "2022.1.0-pre-release.21-unstable-2026-12-24";
 
   src = fetchFromGitHub {
     owner = "SamboyCoding";
     repo = "Cpp2IL";
-    rev = "e57e5d5f1ccf7e59ee8e6ef90c4d267a2ab84d5b";
-    hash = "sha256-wZr8YSsaeyB9TgMAvuh1imhP0F4mucaJaFZ7nbSudgg=";
+    rev = "5dceb929917288f7a956618968da4a9a95e9978f";
+    hash = "sha256-9aZl4BCYA9hX4LVUrhHVy0w7SydBLSoV8JeruR9neHg=";
   };
 
   dotnet-sdk =
