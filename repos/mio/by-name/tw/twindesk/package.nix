@@ -15,11 +15,31 @@ let
 
   updateScript = writeShellApplication {
     name = "update-twindesk";
-    runtimeInputs = [ nix-update ];
+    runtimeInputs = [
+      nix-update
+      pkgs.coreutils
+      pkgs.gnused
+      pkgs.git
+      pkgs.nix
+    ];
     text = ''
-      exec nix-update --flake --src-only \
+      ${pkgs.lib.getExe nix-update} --flake --src-only \
         --version-regex '^v([0-9]+[.][0-9]+[.][0-9]+)$' \
         --override-filename by-name/tw/twindesk/package.nix twindesk "$@"
+
+      # nix-update does not know about the npm dependency lock, so refresh the
+      # npmDeps hash after the source bump.
+      repo=$(git rev-parse --show-toplevel)
+      pkg="$repo/by-name/tw/twindesk/package.nix"
+      sed -i -E 's|^      hash = "sha256-.*";|      hash = pkgs.lib.fakeHash;|' "$pkg"
+      cd "$repo"
+      build_log=$(nix build .#twindesk 2>&1 || true)
+      npm_hash=$(printf '%s\n' "$build_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
+      if [ -z "$npm_hash" ]; then
+        echo "twindesk: could not determine the npm dependency hash; set npmDeps hash by hand" >&2
+        exit 1
+      fi
+      sed -i -E "s|^      hash = pkgs[.]lib[.]fakeHash;|      hash = \"$npm_hash\";|" "$pkg"
     '';
   };
 
@@ -49,11 +69,10 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     __noChroot = true;
     dontFixup = true;
 
-    # The update script is --src-only, so refresh this hash by hand on a version bump.
     npmDeps = pkgs.fetchNpmDeps {
       inherit src;
       postPatch = "cp mac/package-lock.json package-lock.json";
-      hash = "sha256-exZCOgjGYvO5OVQHVwQaLutldxgfi+hFkSf7TPVWvH0=";
+      hash = "sha256-fyPAY2uxblesgX4QJdlDy3of+Decuw7vu6GYz2WDLCM=";
     };
 
     nativeBuildInputs = [
