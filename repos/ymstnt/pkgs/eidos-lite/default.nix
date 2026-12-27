@@ -10,6 +10,7 @@
   nodejs_22,
   electron,
   rustPlatform,
+  llvmPackages_21,
   cargo,
   rustc,
   pkg-config,
@@ -58,7 +59,9 @@ stdenv.mkDerivation (finalAttrs: {
     cargo
     rustc
     rustPlatform.cargoSetupHook
-    rustPlatform.bindgenHook
+    # sqlite3ext-sys (vendored by xmeta) pins bindgen 0.60.1, which emits opaque
+    # structs (e.g. `sqlite3_api_routines { _address: u8 }`) with libclang >= 22.
+    (rustPlatform.bindgenHook.override { clang = llvmPackages_21.clang; })
     pkg-config
     autoPatchelfHook
     copyDesktopItems
