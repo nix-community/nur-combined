@@ -23,7 +23,7 @@ let
   # `remmina-file-wrapper`, which is also not installed on Darwin, so this one
   # starts `remmina` directly.
   desktopItem = makeDesktopItem {
-    name = "remmina";
+    name = "org.remmina.Remmina";
     desktopName = "Remmina";
     genericName = "Remote Desktop Client";
     comment = "Connect to remote desktops";
@@ -48,7 +48,7 @@ in
     postInstall =
       (old.postInstall or "")
       + lib.optionalString stdenv.hostPlatform.isDarwin ''
-        install -Dm644 ${desktopItem}/share/applications/remmina.desktop \
-          "$out/share/applications/remmina.desktop"
+        install -Dm644 ${desktopItem}/share/applications/org.remmina.Remmina.desktop \
+          "$out/share/applications/org.remmina.Remmina.desktop"
       '';
   })
