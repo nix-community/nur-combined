@@ -56,6 +56,15 @@ let
   serverName = if isVscodium then "codium-server" else "code-server-oss";
   nodejs = nodejs_24;
 
+  # nixpkgs sets version 0.1.1 (the v0.1.1 tag), but upstream's setup.py still
+  # hardcodes version="0.1.0", so pythonMetadataCheckPhase fails. Stamp the
+  # derivation version into setup.py so the wheel metadata matches.
+  npmLockfileFix = npm-lockfile-fix.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace setup.py --replace-fail 'version="0.1.0"' 'version="${old.version}"'
+    '';
+  });
+
   # The integrated terminal is drawn by xterm.js' WebGL renderer, which sets the
   # glyph atlas' canvas font with a leading space (" 12px Menlo"). Chromium
   # 150.0.7871.250's rewritten CSS font parser drops such a font and silently
@@ -228,7 +237,7 @@ let
 
       nativeBuildInputs = [
         prefetch-npm-deps
-        npm-lockfile-fix
+        npmLockfileFix
         git
         jq
       ];
