@@ -35,6 +35,7 @@ stdenv.mkDerivation rec {
   installPhase = ''
     runHook preInstall
     install -Dm755 ytm-rs $out/bin/aeri
+    install -Dm644 ytm-rs.png $out/share/icons/hicolor/256x256/apps/aeri.png
     runHook postInstall
   '';
 
