@@ -5,18 +5,19 @@
   meson,
   ninja,
   libsodium,
+  utf8proc,
   cunit,
   fetchFromGitHub,
 }:
 stdenv.mkDerivation (_final: rec {
   pname = "bip39";
-  version = "0.3.1";
+  version = "0.4.0";
 
   src = fetchFromGitHub {
     owner = "kugland";
     repo = "bip39";
     rev = "v${version}";
-    hash = "sha256-xMz8t8PBBm55Y+/kdu+/vjODPSFK8X/2yxqH53ANVtM=";
+    hash = "sha256-iHHUSjSb6+L9v/r/UUEW10q/VNNcXrWoRfQP7n4J7mE=";
   };
 
   nativeBuildInputs = [
@@ -24,7 +25,10 @@ stdenv.mkDerivation (_final: rec {
     meson
     ninja
   ];
-  buildInputs = [ libsodium ];
+  buildInputs = [
+    libsodium
+    utf8proc
+  ];
   checkInputs = [ cunit ];
 
   doCheck = true;
