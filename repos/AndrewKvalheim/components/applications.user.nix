@@ -245,6 +245,7 @@ in
 
       # System
       bustle
+      d-spy
       dconf-editor
       displaycal
       dua

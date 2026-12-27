@@ -21,6 +21,7 @@ specify {
   ansible.version = "≥2.22"; # Compatibility with Python 3.15
   ansible-vault-pass-client = any;
   apex = any;
+  atomdrift-scan = any;
   attachments.deps = { inherit (import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/303bd8071377433a2d8f76e684ec773d70c5b642.tar.gz") { config.allowUnfree = true; overlays = [ ]; }) yarn2nix-moretea; }; # TODO: Migrate
   audit-nix-roots = any;
   blocky-ui = any;
