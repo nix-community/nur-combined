@@ -1,36 +1,23 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
+  fetchgit,
   meson,
   ninja,
   pkg-config,
   libva,
   libdrm,
-  enableX11 ? stdenv.hostPlatform.isLinux,
-  libX11,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "libva-v4l2-request";
-  version = "fix-kernel-6.6";
+  version = "1.2";
 
-  outputs = [
-    "out"
-    "dev"
-  ];
-
-  src = fetchFromGitHub {
-    owner = "fenrig";
-    repo = "libva-v4l2-request";
-    rev = "${version}";
-    hash = "sha256-R0qCR966PxmEFkSxm5GWHtpbYAWwIbAyvFgwa+7NRoQ=";
+  src = fetchgit {
+    url = "https://xff.cz/git/libva-v4l2_request";
+    rev = "cac6ece0e23ac1f944dd3af266680aff0c3184df";
+    hash = "sha256-YKjkw2au8O/ckBJLsCNxVepAJpqryZYKme327QvZ3EI=";
   };
-
-  postPatch = ''
-    substituteInPlace src/Makefile.am \
-      --replace "/usr/lib/dri" "${placeholder "out"}/lib/dri"
-  '';
 
   nativeBuildInputs = [
     meson
@@ -41,31 +28,28 @@ stdenv.mkDerivation rec {
   buildInputs = [
     libva
     libdrm
-  ] ++ lib.optional enableX11 libX11;
+  ];
+
+  mesonFlags = [
+    "-Ddriverdir=${placeholder "out"}/lib/dri"
+  ];
 
   meta = with lib; {
-    description = "LibVA implementation for the Linux Video4Linux2 Request API";
+    description = "LibVA backend for V4L2 stateless video decoders using the Media Request API";
     longDescription = ''
-      This is a fork that fixes the original bootlin's repository so that it actually compiles on modern Linux machines.
+      A VA-API (libva) backend driver for V4L2 stateless video decoders.
+      Supports MPEG-2, H.264, HEVC, VP8, VP9 and AV1 when provided by the
+      kernel driver.
 
-      In order to use this you'll have to use the folllowing nixOS configuration:
-      {
-        hardware.opengl = {
-          enable = true;
-          extraPackages = [ this_package ];
-        };
-        environment.sessionVariables = {
-          LIBVA_DRIVER_NAME = "v4l2_request";
-          LIBVA_V4L2_REQUEST_MEDIA_PATH = "/dev/video0"; # change this to point to your actual V4L2 decode/encode device
-        };
-      }
+      To use it, enable hardware.graphics and add this package to
+      hardware.graphics.extraPackages, then set:
+        LIBVA_DRIVER_NAME = "v4l2_request";
+        # Optional: restrict probing to one media controller
+        LIBVA_V4L2_REQUEST_MEDIA_PATH = "/dev/media0";
     '';
-    homepage = "https://github.com/fenrig/libva-v4l2-request/tree/${version}";
-    changelog = "https://github.com/fenrig/libva-v4l2-request/commits/${version}";
-    license = with licenses; [
-      lgpl21
-      mit
-    ];
+    homepage = "https://xff.cz/git/libva-v4l2_request";
+    changelog = "https://xff.cz/git/libva-v4l2_request/log/";
+    license = licenses.gpl3Plus;
     platforms = platforms.linux;
   };
 }

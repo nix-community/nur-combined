@@ -1,5 +1,11 @@
 { pkgs, ... }:
 (pkgs.linuxPackages_testing.kernel.override (originalArgs: {
+  structuredExtraConfig = (originalArgs.structuredExtraConfig or { }) // {
+    # Allwinner H616 Cedar video engine (V4L2 stateless decoder).
+    VIDEO_SUNXI = pkgs.lib.kernel.yes;
+    VIDEO_SUNXI_CEDRUS = pkgs.lib.kernel.module;
+  };
+
   kernelPatches = (originalArgs.kernelPatches or [ ]) ++ [
     {
       name = "brcmfmac-bcm43342";
