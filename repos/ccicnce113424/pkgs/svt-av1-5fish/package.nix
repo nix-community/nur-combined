@@ -22,6 +22,11 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-E3JnhNKP8WpI0eZoPj+8/+9xxcxP/rU1E+1EekLltps=";
   };
 
+  outputs = [
+    "out"
+    "dev"
+  ];
+
   strictDeps = true;
   __structuredAttrs = true;
 

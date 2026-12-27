@@ -16,8 +16,6 @@ lib.makeScope pkgs.newScope (
   self:
   {
     # keep-sorted start block=yes newline_separated=yes
-    avm = self.callPackage ./avm { };
-
     daed = self.callPackage ./daed/package.nix { };
 
     dav2d = self.callPackage ./dav2d/package.nix { };
@@ -185,6 +183,8 @@ lib.makeScope pkgs.newScope (
     svt-av1-essential = self.callPackage ./svt-av1-essential/package.nix { stdenv = customStdenv; };
 
     svt-av1-hdr = self.callPackage ./svt-av1-hdr/package.nix { stdenv = customStdenv; };
+
+    svt-av2 = self.callPackage ./svt-av2/package.nix { stdenv = customStdenv; };
 
     udfclient = self.callPackage ./udfclient/package.nix { };
 
