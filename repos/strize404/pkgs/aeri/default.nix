@@ -17,11 +17,11 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "aeri";
-  version = "0.5.0";
+  version = "0.5.1";
 
   src = fetchzip {
-    url = "https://github.com/grapedjuice/ytm-rs/releases/download/v${version}/aeri-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-BASzykUMYfMCHAdC5xwiZgtbKQivmUV7JdLXmlSs9F8=";
+    url = "https://github.com/grapedjuice/aeri/releases/download/v${version}/aeri-${version}-linux-x86_64.tar.gz";
+    hash = "sha256-/RkojHprZxQRVvDUoCNNwUp9AunWo+IKlMQ9VyVYomg=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook copyDesktopItems ];
@@ -35,7 +35,6 @@ stdenv.mkDerivation rec {
   installPhase = ''
     runHook preInstall
     install -Dm755 ytm-rs $out/bin/aeri
-    install -Dm644 ytm-rs.png $out/share/icons/hicolor/256x256/apps/aeri.png
     runHook postInstall
   '';
 
@@ -56,7 +55,7 @@ stdenv.mkDerivation rec {
 
   meta = {
     description = "Native YouTube Music client";
-    homepage = "https://github.com/grapedjuice/ytm-rs";
+    homepage = "https://github.com/grapedjuice/aeri";
     license = lib.licenses.gpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = [ "x86_64-linux" ];

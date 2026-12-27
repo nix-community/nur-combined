@@ -6,11 +6,12 @@ My personal Nix packages, for use with flakes or as a [NUR](https://github.com/n
 
 ## Packages
 
-| Package                    | Description                                                         | License |
-| -------------------------- | ------------------------------------------------------------------- | ------- |
-| `audio-relay`              | Stream audio between devices ([AudioRelay](https://audiorelay.net)) | Unfree  |
-| `shutter-encoder`          | Video/audio converter and encoder                                   | Unfree  |
-| `aeri` (formerly `ytm-rs`) | YouTube Music client                                                | Free    |
+| Package                                                            | Description                       | License |
+| ------------------------------------------------------------------ | --------------------------------- | ------- |
+| [AudioRelay](https://audiorelay.net)                               | Stream audio between devices      | Unfree  |
+| [shutter-encoder](https://github.com/paulpacifico/shutter-encoder) | Video/audio converter and encoder | Free    |
+| [Aeri](https://github.com/grapedjuice/aeri) (formerly `ytm-rs`)    | YouTube Music client in Rust 🦀   | Free    |
+| [Lap](https://github.com/julyx10/lap)                              | Offline-first photo manager       | Free    |
 
 Platform: `x86_64-linux`
 
