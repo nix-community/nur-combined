@@ -41,6 +41,10 @@ code128	48120612
 
 The first run compiles the program once, in about three minutes on 16 cores; the next runs start at once. The photo stays on your computer.
 
+This film shows the same command on Linux, installed with Snap instead of Nix, reading a photo with five codes. It lasts 32 seconds: [watch it on YouTube](https://www.youtube.com/watch?v=xjEwnzV0dQE), with captions in 40 languages.
+
+[![Film: qrscan reads the QR code, the two barcodes, the Data Matrix and the Aztec code of a market table with one command](https://raw.githubusercontent.com/qrcode-ai-com/qrcode-barcode-scanner-rust/main/docs/assets/films/qrscan.jpg?v=e34ad55f0ae9)](https://www.youtube.com/watch?v=xjEwnzV0dQE)
+
 ## Install it
 
 In your profile:
