@@ -12,22 +12,19 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "agent2api";
-  version = "3.7.5";
+  version = "3.7.6";
 
   src = fetchFromGitHub {
     owner = "aimod-cc";
     repo = "Agent2API";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-Y9o/dciL5lSZU2rLyFJpfsYSwtf12wKluZFfUCx8vTE=";
+    hash = "sha256-9vT0DCJVwLanroGuYb0SgmDJ2+oVdE4CDq9GzS5k7ZA=";
   };
 
   cargoRoot = "desktop-tauri/src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
   cargoLock = {
     lockFile = "${finalAttrs.src}/desktop-tauri/src-tauri/Cargo.lock";
-    outputHashes = {
-      "agent2api-provider-protocol-0.2.1" = "sha256-KiebbY8VtV6Dc1YAqIgt2PhB/eRQTJjXlSph2qcJBtQ=";
-    };
   };
   cargoBuildFlags = [
     "-p"

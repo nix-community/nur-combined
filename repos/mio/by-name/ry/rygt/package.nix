@@ -30,14 +30,14 @@ let
 in
 stdenv.mkDerivation {
   pname = "rygt";
-  version = "rygt-2026-12-03-unstable-2026-12-20";
+  version = "rygt-2026-12-24-unstable-2026-12-24";
 
   src = fetchFromGitHub {
     name = "rygt-source";
     owner = "RyGT-Team";
     repo = "RyGT";
-    rev = "3cb21477b056ea1a452a0c2d9b6038fc412394ac";
-    hash = "sha256-Wyn7nJa8GBxrPvv/oDvbEj2e3hOgpAdl1zxfrMwWqOk=";
+    rev = "2bf2ac8e75066add8ee6f7b8b539c3a13fcf4961";
+    hash = "sha256-UMtQuNmJtP0Hz3YuW7WYRVojiTYk8EL3S/G9pL0Z0jg=";
     fetchSubmodules = true;
   };
 

@@ -76,13 +76,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cheip-shell";
-  version = "0.6.42";
+  version = "0.6.46";
 
   src = fetchFromGitHub {
     owner = "cheipstudio-cmyk";
     repo = "cheip-os";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-//hJvH6n3p9oxBeBt+w8T2921stUJNFU9rIFreFlU/U=";
+    hash = "sha256-E4GgFVHezGOnkcCMJAUtoFROjiyeazYufalQB721wdE=";
   };
 
   cargoRoot = "shell";

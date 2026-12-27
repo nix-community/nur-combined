@@ -6,12 +6,12 @@
 
 let
   pname = "antigravity-manager";
-  version = "0.0.23";
+  version = "0.0.24";
   hashes = {
-    "aarch64-darwin" = "sha256-CO7dDlYEkwmt7iaxnyiFwDEQ1K0ucN7cclNHxTYPQV0=";
-    "x86_64-darwin" = "sha256-3dIh+lrrC9Zw/WyRp+ybSkOOSWTm/pxtgZ5uRTBkZUo=";
-    "aarch64-linux" = "sha256-iITfEqwgEZIJUHqvjLr24YM5qpGAF5nHnyO8KIR4YGQ=";
-    "x86_64-linux" = "sha256-XwA8JBQmHGikLyNtTfwVndeBWiDpkgTEpKmhKNJ1/JQ=";
+    "aarch64-darwin" = "sha256-yeewSp/D9r718OWuNJ2wQ8gb/gOjI7sCuiKRYR6oWvw=";
+    "x86_64-darwin" = "sha256-YEWNnmcVLkiuK6sczG8hCPTZmHJsogAdiqNzUhj0LJw=";
+    "aarch64-linux" = "sha256-VsqIuU3ZJZQ1g/RIhSRANJbE/NE0tCL31/KU+NZW2HA=";
+    "x86_64-linux" = "sha256-PUlWYOkpJWjnxi0LE5mPUbOXeVRZQ6RDjIZnmVtMjEs=";
   };
   system = stdenv.hostPlatform.system;
   package = callPackage ./release.nix {

@@ -61,7 +61,7 @@ let
 in
 buildPythonPackage rec {
   pname = "Mathics3";
-  version = "10.0.2.dev0";
+  version = "10.0.1";
   pyproject = true;
 
   src = fetchFromGitHub {

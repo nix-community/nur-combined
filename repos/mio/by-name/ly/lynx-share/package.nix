@@ -8,6 +8,7 @@
   pkg-config,
   alsa-lib,
   curl,
+  glib,
   fontconfig,
   freetype,
   libGL,
@@ -33,7 +34,7 @@
 }:
 
 let
-  version = "0.1.35-unstable-2026-12-22";
+  version = "0.1.35.1-unstable-2026-12-26";
 
   # LYNX applies a large compatibility patch set to JUCE 8.0.4's sources.
   juceVersion = "8.0.4";
@@ -60,6 +61,7 @@ let
   linuxBuildInputs = [
     alsa-lib
     curl
+    glib
     fontconfig
     freetype
     libGL
@@ -82,8 +84,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Ka1-S";
     repo = "LYNX-SHARE";
-    rev = "29ca6cf5d7ea88e93e0cdb68c21b47e5a0ef1852";
-    hash = "sha256-o+/yo7SayiA/hTYewjvsHqmGuselLSK2l+RKt2i1zBg=";
+    rev = "d14e54c1fd139763a15e3cfe666a0bd23cd5f42d";
+    hash = "sha256-LkshGv7eOYCUsMbvUiQmLfjNWWImbs+TvKBYkvAHF3M=";
   };
 
   nativeBuildInputs = [

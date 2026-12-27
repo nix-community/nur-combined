@@ -14,13 +14,13 @@
 }:
 
 let
-  version = "0.3.50-unstable-2026-12-22";
-  upstreamVersion = "0.3.50";
+  version = "0.3.54-unstable-2026-12-26";
+  upstreamVersion = "0.3.54";
   src = fetchFromGitHub {
     owner = "magnitudedev";
     repo = "magnitude";
-    rev = "@magnitudedev/cli@0.3.50";
-    hash = "sha256-Ex5M4MeqPJA6a4tR+lvH4WAfFg5FplgCXO3CEA4lpzs=";
+    rev = "@magnitudedev/cli@0.3.54";
+    hash = "sha256-LRNAJgg+/L+DHl7ugk4Y6tEvpbic2I6SGVUUIFJY0dc=";
   };
 
   deps = stdenvNoCC.mkDerivation {
@@ -29,7 +29,7 @@ let
     nativeBuildInputs = [ bun ];
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-jHUOEXwm5pzztlZnAAL8pe0BTdNLlRmPT7KMrhcgaMg=";
+    outputHash = "sha256-fIZb6wWbtud/sCkk+6IxJtp12XmghN7qVR+ipUEKPuQ=";
     dontConfigure = true;
     dontBuild = true;
     dontFixup = true;
@@ -79,7 +79,7 @@ stdenvNoCC.mkDerivation {
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    "$out/bin/magnitude" --version | grep -Fx "0.3.50"
+    "$out/bin/magnitude" --version | grep -Fx "0.3.54"
   '';
   passthru = {
     inherit deps src upstreamVersion;

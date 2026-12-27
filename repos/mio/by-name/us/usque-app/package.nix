@@ -37,12 +37,12 @@
   python3,
 }:
 let
-  version = "0.4.0";
+  version = "0.4.1";
   src = fetchFromGitHub {
     owner = "GeorgeXie2333";
     repo = "usque-app";
     tag = "v${version}";
-    hash = "sha256-n/2zinT7/sduwTzk7S+8Prmgkn3CsdB3Q25vjDZD24g=";
+    hash = "sha256-/O79XIuEihvqqdRNIPU/75IKT/5d7Lc+gtmLTcaXB2w=";
   };
   sidecars = rustPlatform.buildRustPackage {
     pname = "usque-app-sidecars";
@@ -72,6 +72,9 @@ let
     # Upstream's Linux release path compiles these sidecars and runs the Linux
     # package contract checks separately; cargo tests cover the full workspace.
     doCheck = false;
+    postPatch = ''
+      sed -i '1i #![recursion_limit = "256"]' crates/usque-engine/src/lib.rs
+    '';
     postInstall = ''
       mkdir -p $out/bin
       for program in usque-engine usque-agent usque-update; do

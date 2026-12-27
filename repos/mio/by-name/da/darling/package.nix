@@ -38,6 +38,7 @@
   ninja,
   pkg-config,
   unzip,
+  util-linux,
   xz,
   bison,
   flex,
@@ -135,7 +136,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-23";
+  version = "0.1.20260608-unstable-2026-12-26";
 
   src = fetchgit {
     # The swift submodule stores its prebuilt libraries through Git LFS, and
@@ -144,10 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "0ce1e45b26a99ec73ffb46ee2bbb6031589797e1";
+    rev = "b0ebafe7870149917eae711934a94b90f3cf7186";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-IbssIFHVxBZSYwbQeXm9SiWkTtZr6PU9Yr1C2/Yr3wI=";
+    hash = "sha256-TDweGCoVmCaA9iTx7QcUugb4o5FMLqh7sMJ3xjeXr6k=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
@@ -240,6 +241,7 @@ stdenv.mkDerivation (finalAttrs: {
     pkg-config
     (python3.withPackages (ps: [ ps.pyyaml ]))
     unzip
+    util-linux
     xz
   ]
   ++ lib.optional compilePy2Bytecode python2;

@@ -16,9 +16,9 @@ let
     hash = "sha256-Rk0Z2OtU3NPrptAuqH1X5IqCAneX/qAdhwUhb2c4K7M=";
   }) { inherit pkgs; };
   toolchain_components = fenix.targets.x86_64-unknown-linux-gnu.toolchainOf {
-    channel = "nightly";
-    date = "2026-08-21";
-    sha256 = "sha256-PDDMZVp1SdCzABXNAy+Unocj2lrQOfZy0EUgu66k520=";
+    channel = "beta";
+    date = "2026-12-22";
+    sha256 = "sha256-p2l96PN3MNmiLsgSFXvzcndrxTL4pduZydTCCVWXPaA=";
   };
   toolchain = fenix.combine [
     toolchain_components.rustc
@@ -29,8 +29,8 @@ let
     toolchain_components.rust-src
   ];
 
-  # Kani 0.68.0
-  version = "0.68.0";
+  # Kani 0.69.0
+  version = "0.69.0";
 
   rustPlatform = makeRustPlatform {
     cargo = toolchain;
@@ -46,10 +46,10 @@ rustPlatform.buildRustPackage rec {
     repo = "kani";
     rev = "kani-${version}";
     fetchSubmodules = true;
-    hash = "sha256-OwjC0I06KxFxnQ4J/599v6ktZKqWgE3Kn/SY8hSk6DY=";
+    hash = "sha256-f3r9SnYiXb+4pHej8444Vq7qRmi7aAyHFyaNgr3pc+s=";
   };
 
-  cargoHash = "sha256-ZXeYvQu/x3W1CCb/urUtMe4sNr9j6t17igwL8glOGlM=";
+  cargoHash = "sha256-f4BdyoSVYTNZ+O5CcqYyMhJw1Ddw3EU8r0dT9gSsA94=";
 
   env = {
     RUSTUP_HOME = "dummy";
@@ -73,7 +73,7 @@ rustPlatform.buildRustPackage rec {
 
   preBuild = ''
         echo "Creating fake sysroot to fix lockfile conflicts..."
-        REAL_SYSROOT=$(rustc --print sysroot)
+        export REAL_SYSROOT=$(rustc --print sysroot)
         export FAKE_SYSROOT=$TMPDIR/fake-sysroot
         mkdir -p $FAKE_SYSROOT/lib/rustlib/src
         
@@ -111,7 +111,7 @@ rustPlatform.buildRustPackage rec {
          ];
          rustc_args.extend_from_slice(extra_rustc_args);
     +    let wrapper_path = compiler_path.with_extension("wrapper");
-    +    std::fs::write(&wrapper_path, format!("#!/bin/sh\nif [ \"$1\" = \"--print\" ] && [ \"$2\" = \"sysroot\" ]; then echo \"{}\"; elif [ \"$1\" = \"--print=sysroot\" ]; then echo \"{}\"; else exec {} \"$@\"; fi\n", std::env::var("FAKE_SYSROOT").unwrap(), std::env::var("FAKE_SYSROOT").unwrap(), compiler_path.display())).unwrap();
+    +    std::fs::write(&wrapper_path, format!("#!/bin/sh\ncase \" $* \" in\n  *\" --print=sysroot \"*|*\" --print sysroot \"*)\n    \"{}\" \"$@\" | sed \"s|$REAL_SYSROOT|$FAKE_SYSROOT|g\"\n    ;;\n  *)\n    exec \"{}\" \"$@\"\n    ;;\nesac\n", compiler_path.display(), compiler_path.display())).unwrap();
     +    std::process::Command::new("chmod").arg("+x").arg(&wrapper_path).status().unwrap();
          let mut cmd = Command::new("cargo")
              .env("CARGO_ENCODED_RUSTFLAGS", rustc_args.join("\x1f"))
@@ -132,7 +132,7 @@ rustPlatform.buildRustPackage rec {
   installPhase = ''
     runHook preInstall
     mkdir -p $out
-    tar -xzf kani-0.68.0-*.tar.gz -C $out --strip-components=1
+    tar -xzf kani-${version}-*.tar.gz -C $out --strip-components=1
 
     # Remove proxy wrappers and symlink the real kani-driver
     rm -f $out/bin/cargo-kani $out/bin/kani

@@ -34,13 +34,10 @@
      MEMORY_BASIC_INFORMATION info;
      auto cursor = static_cast<const char*>(address);
      const auto end = cursor + size;
-@@ -514,6 +520,22 @@
+@@ -525,6 +525,22 @@
          cursor = static_cast<const char*>(info.BaseAddress) + info.RegionSize;
      }
      return true;
--}
--
--}
 +#else
 +    auto cursor = reinterpret_cast<std::uintptr_t>(address);
 +    if (size > std::numeric_limits<std::uintptr_t>::max() - cursor) return false;
@@ -57,9 +54,9 @@
 +    }
 +    return false;
 +#endif
-+}
-+
-+}
+ }
+ 
+ }
 --- a/core/libs/prx/libScePad/CMakeLists.txt
 +++ b/core/libs/prx/libScePad/CMakeLists.txt
 @@ -3,10 +3,11 @@

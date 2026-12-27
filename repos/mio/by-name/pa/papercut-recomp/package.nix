@@ -35,14 +35,14 @@
 
 let
   pname = "papercut-recomp";
-  version = "0.2.7";
+  version = "0.2.8";
   stdenv = llvmPackages.stdenv;
 
   src = fetchFromGitHub {
     owner = "rydof";
     repo = "PaperCutRecomp";
     tag = "v${version}";
-    hash = "sha256-42Yz65RbBfBL4G6E1yb7J/6+hVUAYGLclZwk0J7pYoI=";
+    hash = "sha256-MAkAVpjtkYS5QK7bDvo8NRi4fRNzUfv1ESkix/4CZic=";
   };
 
   generatorPython = python3.withPackages (ps: [
@@ -325,7 +325,12 @@ stdenv.mkDerivation {
 
   passthru = {
     inherit gameData gameLib;
-    updateScript = nix-update-script { };
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--version-regex"
+        "^v([0-9.]+)$"
+      ];
+    };
   };
 
   meta = {

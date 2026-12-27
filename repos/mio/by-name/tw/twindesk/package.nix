@@ -5,12 +5,12 @@
   writeShellApplication,
 }:
 let
-  version = "3.3.5";
+  version = "3.5.1";
   src = fetchFromGitHub {
     owner = "InukaAsith";
     repo = "TwinDesk";
     tag = "v${version}";
-    hash = "sha256-QIIbE5FD3f99x8cHuozF5icXHSxeVLvLGdZ45G3ivsM=";
+    hash = "sha256-fVEG4G7pHiaMUvCMmndFB2fNHskPrqLsioZi0oUsTr8=";
   };
 
   updateScript = writeShellApplication {

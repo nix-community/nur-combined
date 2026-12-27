@@ -441,12 +441,12 @@ let
       stdenv;
 
   pname = "local-ai";
-  version = "5.3.0";
+  version = "5.3.1";
   src = fetchFromGitHub {
     owner = "mudler";
     repo = "LocalAI";
     tag = "v${version}";
-    hash = "sha256-1VqbDbV52nuXXJ/mx1mkyW5sRxvZJ7EyUFmdW1WZvw0=";
+    hash = "sha256-uv0dMz7pLkoDV6u8mZ/9U1TlLRYELUonOb3j3vNGlR0=";
   };
 
   prepare-sources =

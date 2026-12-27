@@ -25,13 +25,13 @@
 # runtime) works normally.
 stdenv.mkDerivation {
   pname = "darling-launcher";
-  version = "0.1-unstable-2026-12-23";
+  version = "0.1-unstable-2026-12-26";
 
   src = fetchFromGitHub {
     owner = "cristim";
     repo = "darling-launcher";
-    rev = "46c9a0d3be104792a28a1461ff0fea6edc377baa";
-    hash = "sha256-SpwgzY55eZMgb6Jicp2EbIKP8e+Nn3Q9WsWqEN3pMYM=";
+    rev = "a2431d2a699f0bd2295945d4fccefd5f45bb28a1";
+    hash = "sha256-tjR6+jIp+915oXfEbJ+wqh9HFUQgJn7/hIluqe0+c+I=";
   };
 
   patches = [

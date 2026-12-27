@@ -47,14 +47,14 @@
 }:
 
 let
-  version = "1.24";
+  version = "1.25";
   isDarwin = stdenv.hostPlatform.isDarwin;
   src = fetchFromGitHub {
     owner = "junminlee2004";
     repo = "GR2port";
     tag = "v${version}";
     fetchSubmodules = true;
-    hash = "sha256-xKYWFn7uV6k1054IVfQOl4DEYqGIOwZg4Es/vay7Qco=";
+    hash = "sha256-jr9ZVySS0OPcS7tkQWc7VtFfpFRgz8DeqvDZ4kIThh8=";
   };
   ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { withWebM = false; };
   llvmClangLibs = runCommand "gr2port-llvm-clang-libs" { } ''

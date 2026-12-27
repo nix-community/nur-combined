@@ -34,8 +34,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "mstorsjo";
     repo = "msvc-wine";
-    rev = "5dd115047b7ddcbb53cbc8b5b14163a20f4334fe";
-    hash = "sha256-7EHHCZcFKJL5GVRBwxdcbbY2LRKY6jyheFwzc5NZtjQ=";
+    rev = "38ecd7f1e1d8a0d247e68e1c35499ae089b4fe02";
+    hash = "sha256-P3zZHkkOEmjAMNgHQhzXHBPiY2KB4Cik219sifsn3X0=";
   };
 
   # vsdownload.py unpacks the Visual Studio installers with msitools; the

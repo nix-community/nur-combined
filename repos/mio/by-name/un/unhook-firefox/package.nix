@@ -10,7 +10,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "unhook-firefox";
-  version = "1.6";
+  version = "1.7";
 
   extid = "@unhookng";
 
@@ -18,7 +18,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "TheArchons";
     repo = "unhookng";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-uNWki72RTjGUD+KUR+aF1umOYxZhDZpe6E7DUCEqZF4=";
+    hash = "sha256-keawrJIqyg+1o6ul9DuzfO9dOe18AgEx6epqVY9gqGk=";
   };
 
   patches = [

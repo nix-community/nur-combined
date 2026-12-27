@@ -18,13 +18,13 @@
 
 flutter.buildFlutterApplication rec {
   pname = "rain";
-  version = "1.4.0";
+  version = "1.4.1";
 
   src = fetchFromGitHub {
     owner = "darkmoonight";
     repo = "Rain";
     tag = "v${version}";
-    hash = "sha256-dvQ/qONu7f+VfIqWUX6El3RBO8D9h+jpN5mrB0lyUWs=";
+    hash = "sha256-HzrlHd/RJpgk1njN70grUJ+65jtDhhBwPJGOY67BTBE=";
   };
 
   pubspecLock =

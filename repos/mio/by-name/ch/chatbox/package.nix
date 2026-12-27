@@ -25,13 +25,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "chatbox";
-  version = "1.25.1";
+  version = "1.25.2";
 
   src = fetchFromGitHub {
     owner = "chatboxai";
     repo = "chatbox";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-QlD4Y9ctXLAwX2qdxuWmj6NmOrREbU9ys9ns2QqmuPI=";
+    hash = "sha256-qgRmX/WY4EhwX6PVgssu3GWANpTLq6amqMUoggylJPY=";
   };
 
   pnpmDeps = fetchPnpmDeps {

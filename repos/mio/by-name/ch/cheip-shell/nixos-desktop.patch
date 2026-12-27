@@ -198,10 +198,10 @@ diff --git a/shell/src/main.rs b/shell/src/main.rs
 index 763036d..3546ffc 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -62,5 +62,7 @@ fn main() -> Result<(), slint::PlatformError> {
-     cheip_shell::keys::listen(|k| {
-         let _ = slint::invoke_from_event_loop(move || controller::on_key(k));
+@@ -64,5 +64,7 @@
      });
+     // the phone's own Home and Back keys: navigation may leave the screen
+     ui.global::<cheip_shell::Sys>().set_has_nav_keys(cheip_shell::keys::has_nav_keys());
 +    #[cfg(feature = "device")]
 +    i_slint_backend_linuxkms::set_activity_hook(cheip_shell::keys::on_libinput_activity);
      ui.run()

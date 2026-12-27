@@ -38,13 +38,13 @@
 }:
 
 let
-  version = "0.5.0";
+  version = "0.5.1";
 
   src = fetchFromGitHub {
     owner = "OverkillLabs3";
     repo = "driveclub-recomp";
     tag = "v${version}";
-    hash = "sha256-8Y0cQj9Q4GivCHw7v+MXzXKFxoF7X770fe4x/IF+MMw=";
+    hash = "sha256-ViN8wggGJA2uts2rKErqvY3/EyVhTfo4rQSFeLJRjXY=";
   };
 
   # The unpacker memory-maps each PKG read-write, so it gets a copy of the store file. These

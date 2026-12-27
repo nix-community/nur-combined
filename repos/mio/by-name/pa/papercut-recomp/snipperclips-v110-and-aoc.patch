@@ -5,7 +5,7 @@ index 42083c5..537f822 100644
 @@ -1,3 +1,5 @@
  #pragma once
  // Known main-module build ids (first 16 hex digits) and the subsdk modules they ship.
--#define GAME_VERSIONS(X) X("1.0.0", "93a98177f8bc854f", true, 5, 0)
+-#define GAME_VERSIONS(X) X("1.1.0", "93a98177f8bc854f", true, 5, 0)
 +#define GAME_VERSIONS(X) \
 +    X("1.0.0", "93a98177f8bc854f", true, 5, 0) \
 +    X("1.1.0", "f8bd16f83b79b9de", true, 5, 0)
@@ -335,13 +335,13 @@ index fa03cc8..87b5d1a 100644
  PAGE = 0x1000
  LOAD_ORDER = ["main"] + [f"subsdk{i}" for i in range(10)] + ["sdk"]
 -GAME_SUBSDKS = {"93a98177f8bc854f": [f"subsdk{i}" for i in range(5)]}
--GAME_VERSIONS = {"93a98177f8bc854f": "1.0.0"}
+-GAME_VERSIONS = {"93a98177f8bc854f": "1.1.0"}
 +GAME_SUBSDKS = {
 +    "93a98177f8bc854f": [f"subsdk{i}" for i in range(5)],
 +    "f8bd16f83b79b9de": [f"subsdk{i}" for i in range(5)],
 +}
 +GAME_VERSIONS = {
-+    "93a98177f8bc854f": "1.0.0",
++    "93a98177f8bc854f": "1.1.0",
 +    "f8bd16f83b79b9de": "1.1.0",
 +}
  
