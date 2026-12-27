@@ -50,20 +50,25 @@ in
     enable = true;
     package = pkgs.t3code.override {
       codex = config.programs.codex.package;
+      extraPackages = [ inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.grok ];
     };
 
     clientSettings = {
       composerRichTextEnabled = false;
       confirmThreadArchive = true;
       confirmThreadDelete = true;
-      diffWordWrap = false;
       followUpBehavior = "queue";
       sidebarWorkingShelfEnabled = false;
+      telemetryTier = "off";
       threadDetailsItems = {
         changes = false;
         gitActions = false;
+        openIn = false;
+        scripts = false;
+        tasks = false;
         usage = true;
       };
+      wordWrap = true;
     };
 
     userSettings = {
@@ -150,7 +155,10 @@ in
           ];
       };
 
+      promptSuggestionsEnabled = true;
       sidebarAutoSettleAfterDays = 7;
+      sidebarAutoSettleOnMerge = false;
+      threadGroupsEnabled = false;
       defaultModelSelection = {
         instanceId = "codex";
         model = "gpt-6.3-astra";
@@ -170,7 +178,6 @@ in
         cursor = {
           driver = "cursor";
           enabled = true;
-          config.binaryPath = "cursor-agent";
         };
         opencode = {
           driver = "opencode";

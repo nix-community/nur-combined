@@ -1,6 +1,8 @@
 {
+  config,
   lib,
   hostConfig,
+  pkgs,
   ...
 }:
 
@@ -10,9 +12,16 @@ let
   host = hostConfig.device.hostname;
   isGoliath = host == "goliath";
   isArchimedes = host == "archimedes";
+  portal = config.wayland.windowManager.hyprland.finalPortalPackage;
 
   mod = "SUPER";
   mod1 = "ALT";
+
+  allowScreencopy = path: {
+    binary = lib.escapeRegex path;
+    type = "screencopy";
+    mode = "allow";
+  };
 
   # hl.bind(keys, dispatcher, flags)
   bind = keys: dispatcher: flags: {
@@ -27,6 +36,9 @@ let
   sh =
     keys: cmd: flags:
     bind keys ''hl.dsp.exec_cmd("${cmd}")'' flags;
+  rsh =
+    keys: cmd: flags:
+    sh keys cmd (flags // { repeating = true; });
   lsh =
     keys: cmd: flags:
     sh keys cmd (flags // { locked = true; });
@@ -80,6 +92,10 @@ let
     // extras;
 in
 {
+  wayland.systemd.target = "hyprland-session.target";
+  services.hyprpolkitagent.enable = true;
+  systemd.user.services.hyprpolkitagent.Service.Restart = "on-failure";
+
   wayland.windowManager.hyprland = {
     enable = true;
     configType = "lua";
@@ -93,24 +109,21 @@ in
       explorer._var = "pcmanfm";
       codeEditor._var = "cursor";
       screenshot._var = "grim - | wl-copy";
-      screenshotSelective._var = "grim -g \"$(slurp)\" - | wl-copy";
+      screenshotSelective._var = ''region=$(slurp) && grim -g "$region" - | wl-copy'';
       colorPicker._var = "hyprpicker -a";
 
-      ### AUTOSTART ###
-
-      on = {
-        _args = [
-          "hyprland.start"
-          (mkLuaInline ''
-            function()
-              hl.exec_cmd("systemctl --user start hyprpolkitagent")
-            end'')
-        ];
-      };
+      # Meeting apps share through the portal's picker
+      permission = map allowScreencopy [
+        (lib.getExe pkgs.grim)
+        (lib.getExe pkgs.hyprpicker)
+        "${portal}/libexec/.xdg-desktop-portal-hyprland-wrapped"
+      ];
 
       ### ENVIRONMENT VARIABLES ###
 
       env = [
+        # Home Manager starts the session target after importing the Wayland environment
+        (env "HYPRLAND_NO_SD_TARGET" "1")
         (env "HYPRCURSOR_SIZE" "24")
         (env "XCURSOR_SIZE" "24")
       ]
@@ -120,7 +133,8 @@ in
       ### SECTIONS (hl.config) ###
 
       config = {
-        debug.vfr = true;
+        # debug.vfr = true; # Redraw on demand (default)
+        ecosystem.enforce_permissions = true;
 
         xwayland.force_zero_scaling = true;
 
@@ -140,7 +154,6 @@ in
             inactive_border = lib.mkForce "rgba(595959aa)";
           };
 
-          resize_on_border = false;
           allow_tearing = false;
           layout = "dwindle";
         };
@@ -152,17 +165,13 @@ in
         };
 
         dwindle.preserve_split = true;
-        master.new_status = "master";
-
         misc = {
-          force_default_wallpaper = 0;
           disable_hyprland_logo = true;
           middle_click_paste = false;
         };
 
         input = {
           kb_layout = "latam";
-          follow_mouse = 1;
           sensitivity = 0.8; # -1.0 - 1.0, 0 means no modification.
           touchpad.natural_scroll = true;
         };
@@ -206,10 +215,6 @@ in
 
       device = [
         {
-          name = "epic-mouse-v1";
-          sensitivity = -0.5;
-        }
-        {
           name = "tpps/2-elan-trackpoint";
           sensitivity = 0.5;
         }
@@ -225,6 +230,7 @@ in
         (run "${mod} + SHIFT + C" "colorPicker" { description = "open color picker"; })
         (run "Print" "screenshot" { description = "screenshot"; })
         (run "XF86SelectiveScreenshot" "screenshotSelective" { description = "selective screenshot"; })
+        (run "${mod} + SHIFT + P" "screenshotSelective" { description = "selective screenshot"; })
         (sh "${mod} + I" "hyprsysteminfo" { description = "show system info"; })
 
         (sh "${mod} + R" "rofi -show drun" { description = "open app menu"; })
@@ -240,7 +246,7 @@ in
 
         (bind "${mod} + SHIFT + W" "hl.dsp.window.close()" { description = "close active window"; })
         (bind "${mod} + M" "hl.dsp.exit()" { description = "exit session"; })
-        (sh "${mod} + L" "loginctl lock-session" { description = "lock session"; })
+        (sh "${mod} + L" "hyprlock" { description = "lock session"; })
 
         (bind "${mod} + V" ''hl.dsp.window.float({ action = "toggle" })'' {
           description = "toggle floating window";
@@ -287,10 +293,10 @@ in
         (rlsh "XF86AudioLowerVolume" "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && audio.sh" {
           description = "decrease volume";
         })
-        (rlsh "${mod} + XF86AudioMicMute" "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%+ && audio.sh mic" {
+        (rsh "${mod} + XF86AudioMicMute" "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%+ && audio.sh mic" {
           description = "increase microphone volume";
         })
-        (rlsh "${mod} + SHIFT + XF86AudioMicMute"
+        (rsh "${mod} + SHIFT + XF86AudioMicMute"
           "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%- && audio.sh mic"
           {
             description = "decrease microphone volume";
@@ -315,7 +321,7 @@ in
         (lsh "XF86AudioMute" "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && audio.sh" {
           description = "toggle audio mute";
         })
-        (lsh "XF86AudioMicMute" "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && audio.sh mic" {
+        (sh "XF86AudioMicMute" "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && audio.sh mic" {
           description = "toggle microphone mute";
         })
 

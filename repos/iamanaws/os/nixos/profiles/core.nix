@@ -1,6 +1,5 @@
 {
   inputs,
-  outputs,
   lib,
   pkgs,
   nixosModules,

@@ -47,12 +47,9 @@
     ++ lib.optionals hostConfig.hyprland [
       grim
       slurp
-      hyprpaper
       hyprpicker
       hyprsysteminfo
-      # hyprlock
       hyprsunset
-      hyprpolkitagent
       wl-clipboard
     ];
 

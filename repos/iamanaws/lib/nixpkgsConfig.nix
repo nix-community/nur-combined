@@ -9,7 +9,6 @@ let
     "claude-code"
     "cursor"
     "cursor-with-keyring"
-    "cursor-cli"
     "jetbrains-toolbox"
     "mongodb-compass"
     "ngrok"

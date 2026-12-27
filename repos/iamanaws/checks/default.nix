@@ -55,9 +55,6 @@ let
     );
 in
 lib.listToAttrs (map checkHost hosts)
-// {
-  home-cursor-agent = import ./cursor-agent.nix { inherit inputs lib pkgs; };
-}
 // lib.optionalAttrs (launchers != { }) {
   # Evaluate the actual launchers, once on each supported host platform.
   vm-launchers =

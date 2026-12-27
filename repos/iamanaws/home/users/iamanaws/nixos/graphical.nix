@@ -75,15 +75,10 @@ lib.optionalAttrs (hostConfig.isGraphical && hostConfig.isLinux) {
   xdg = {
     portal = {
       enable = true;
-      extraPortals =
-        with pkgs;
-        [
-          gnome-keyring
-          xdg-desktop-portal-gtk
-        ]
-        ++ lib.optionals hostConfig.hyprland [
-          xdg-desktop-portal-hyprland
-        ];
+      extraPortals = with pkgs; [
+        gnome-keyring
+        xdg-desktop-portal-gtk
+      ];
 
       config = {
         common = {
