@@ -21,7 +21,7 @@ let
   sources = (callPackage ../../_sources/generated.nix { }).spec-kit;
 in
 buildPythonApplication {
-  pname = "spec-kit";
+  pname = "specify-cli";
   version = lib.removePrefix "v" sources.version;
   pyproject = true;
 
