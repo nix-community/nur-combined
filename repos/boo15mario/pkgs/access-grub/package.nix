@@ -7,8 +7,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "Boo15mario";
     repo = "access-grub";
-    rev = "main";
-    sha256 = "1y6yvkvvak6s22iiyqrbyg60z8r2xh7nqnq83qhfas7y0x7k7ank";
+    rev = "fb0719ddf27c2f374a5f6c04f359e6c8a7dfe4c3";
+    hash = "sha256-06ozTwf+aOUgHghbbA/sIqMPzPMrYx+jENpMtffc3vg=";
   };
 
   installPhase = ''

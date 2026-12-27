@@ -7,16 +7,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "access-os-installer";
-  version = "0.1.0";
+  version = "1.0.0";
 
   src = fetchFromGitHub {
     owner = "Boo15mario";
     repo = "access-os-installer";
-    rev = "main";
-    sha256 = "0ndvddw5s0qjcrzlccyj99a2c53j7iaf7iy8jdbkhn3lv5lg2m0s";
+    rev = "b67951d86b6517c97b5d461cba595565e4e771dd";
+    hash = "sha256-8NMsil7KDkwuTPWcPBr8ga8Szl2cWP2pattThaIQ+MM=";
   };
 
-  cargoHash = "sha256-f3wQYppd/rNAhnv2cvEUvd5vmzGXPkJSebRLnAX++/k=";
+  cargoHash = "sha256-VRjMOgLqqEM4vqCh+Yj0zRggVwAE+ULZYLNjHzhhCXY=";
 
   nativeBuildInputs = [
     pkg-config
