@@ -24,6 +24,22 @@
       "datasource": "github-releases"
     },
     {
+      "kind": "source",
+      "ref": "github:anomalyco/bloodshot",
+      "depName": "anomalyco/bloodshot",
+      "packageName": "https://github.com/anomalyco/bloodshot",
+      "currentValue": "dev",
+      "currentDigest": "a913ceb3b1b9ba2f5138aa68262e0d5816c2a1fe",
+      "datasource": "git-refs"
+    },
+    {
+      "kind": "tool",
+      "ref": "github:anomalyco/bloodshot",
+      "depName": "anomalyco/bloodshot",
+      "currentValue": "v0.1.1",
+      "datasource": "github-releases"
+    },
+    {
       "kind": "tool",
       "ref": "github:anomalyco/opencode",
       "depName": "anomalyco/opencode",

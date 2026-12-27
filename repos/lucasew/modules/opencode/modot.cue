@@ -34,7 +34,7 @@ file: home: {
 			values: {
 				"$schema": "https://opencode.ai/config.json"
 				theme:     "modot"
-				model: "aperture/deepseek_coding_flash"
+				model: "opencode/deepseek-v4.1-flash-free"
 				plugin: ["opencode-gemini-auth"]
 				// V2 plugin: pulls the aperture model list at runtime (see plugins/).
 				plugins: ["./plugins/aperture-models"]

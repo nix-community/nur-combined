@@ -252,6 +252,8 @@ modules: {
 	opencode: {input: "self:modules/opencode", enable: true}
 	aichat: {input: "self:modules/aichat", enable: true}
 	user_services: {input: "self:modules/user-services", enable: true}
+	bloodshot: {input: "self:modules/bloodshot", enable: true}
+	skills: {input: "self:modules/skills", enable: true}
 }
 
 options: fontconfig: {
@@ -584,29 +586,25 @@ backup: {
 
 // ========== Agent skills
 
-#skills: {
-	if #should_have_skills {
-		lewtec: {
-			from: "github:lewtec/skills"
-			version: "c6414cf76c9bf058b4263b5873e68ba5e473c9ac"
+options: skills: {
+	items: {
+		bloodshot: {
+			from: "github:anomalyco/bloodshot"
+		}
+		if #should_have_skills {
+			lew_skills: {
+				from:    "github:lewtec/skills"
+				version: "c6414cf76c9bf058b4263b5873e68ba5e473c9ac"
+			}
+		}
+		modot: {
+			from: "github:lewtec/modot"
+		}
+		// Local skills come straight from the workspace tree.
+		local_skills: {
+			from: "self:skills"
 		}
 	}
-	modot: {
-		from: "github:lewtec/modot"
-	}
-	// Local skills come straight from the workspace tree.
-	// We reference the built-in "self" input directly below instead of
-	// creating a pointless named alias like "skills_local_skills".
-	local_skills: {
-		from: "self:skills"
-	}
-}
-
-#skills: [string]: {
-	from: string
-	version: string | *"HEAD"
-	origin: string | *"skills"
-	destination: string | *""
 }
 
 // ========== Agent definitions
@@ -616,8 +614,8 @@ backup: {
 #agents: {
 	if #should_have_skills {
 		lewtec: {
-			from:    #skills.lewtec.from
-			version: #skills.lewtec.version
+			from:    "github:lewtec/skills"
+			version: "c6414cf76c9bf058b4263b5873e68ba5e473c9ac"
 			origin:  "agents"
 		}
 	}
@@ -633,15 +631,6 @@ backup: {
 // One description per tree. The place field name is the target.
 // Remote inputs are locked. self: is used directly. source maps merge.
 #trees: {
-	skills: {
-		root:  ".agents/skills"
-		input: "skills"
-		items: #skills
-		steps: "10_require": {
-			op: "require"
-			patterns: skill: "SKILL.md"
-		}
-	}
 	agents: {
 		root:  ".grok/agents"
 		input: "agents"
