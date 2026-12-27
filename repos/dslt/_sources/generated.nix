@@ -142,32 +142,32 @@
   };
   pixivbiu = {
     pname = "pixivbiu";
-    version = "v3.2.3";
+    version = "v3.3.0";
     src = fetchFromGitHub {
       owner = "txperl";
       repo = "PixivBiu";
-      rev = "v3.2.3";
+      rev = "v3.3.0";
       fetchSubmodules = false;
-      sha256 = "sha256-ZdYPdrqDAHHNPI6meoXrEfrnj0+0Kw2LGgY7OgXnUDg=";
+      sha256 = "sha256-V8d+Wiwe4gPnUn+gjX8Vqe8NUKUqLWE3jTAwbwnUeTw=";
     };
     extract = {
-      "frontend/bun.lock" = ./. + "/sha256-ZdYPdrqDAHHNPI6meoXrEfrnj0+0Kw2LGgY7OgXnUDg=/frontend/bun.lock";
+      "frontend/bun.lock" = ./. + "/sha256-V8d+Wiwe4gPnUn+gjX8Vqe8NUKUqLWE3jTAwbwnUeTw=/frontend/bun.lock";
     };
   };
   pixivbiu-bin-aarch64 = {
     pname = "pixivbiu-bin-aarch64";
-    version = "3.2.3";
+    version = "3.3.0";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.3/PixivBiu_3.2.3_linux_arm64.tar.gz";
-      sha256 = "sha256-VctJdXDNsc3we41pUC5aP4YEI0oveTQkQZMCyVVSXq4=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.3.0/PixivBiu_3.3.0_linux_arm64.tar.gz";
+      sha256 = "sha256-VVGcehlC7IB0HM5dr0iHlv+JpDn3fqiI7jOTvUIeoaA=";
     };
   };
   pixivbiu-bin-x86_64 = {
     pname = "pixivbiu-bin-x86_64";
-    version = "3.2.3";
+    version = "3.3.0";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.3/PixivBiu_3.2.3_linux_amd64.tar.gz";
-      sha256 = "sha256-pB6193b3Jbya+247kK4hK5DQgNMArTU5GHkhlrj2scs=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.3.0/PixivBiu_3.3.0_linux_amd64.tar.gz";
+      sha256 = "sha256-htksVIFedFEamrvS18DAczQ9Za680E+/YTLOtXhJB3c=";
     };
   };
   qq-aarch64 = {
@@ -180,15 +180,15 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "bcdad1966a3f910bf520aa3f24a8fde75845f211";
+    version = "c26d0ad8a6c02d3bc356858fc848da65ab91e54f";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "bcdad1966a3f910bf520aa3f24a8fde75845f211";
+      rev = "c26d0ad8a6c02d3bc356858fc848da65ab91e54f";
       fetchSubmodules = false;
-      sha256 = "sha256-qYdQPttzrS7LeatyavTWwOkditZX9iOA6/CnUpCjUgo=";
+      sha256 = "sha256-p0QxejBdFZJCK8KtKAD4FIG3m7p+n5GRcTWljF4KRBs=";
     };
-    date = "2026-12-26";
+    date = "2026-12-27";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
