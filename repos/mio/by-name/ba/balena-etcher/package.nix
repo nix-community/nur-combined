@@ -24,6 +24,7 @@ buildNpmPackage (finalAttrs: {
     hash = "sha256-86s+kmlshUWxtA78OrEX2PosECWMFPxcap84FUyrLas=";
   };
 
+  nodejs = nodejs_24;
   npmDepsHash = "sha256-yTwXWZxmZ0r5KnHoon59p4ckkNxoFVe9xd+P3yQapGs=";
   makeCacheWritable = true;
   npmInstallFlags = [ "--ignore-scripts" ];
