@@ -52,7 +52,7 @@ nix.settings = {
 | `Unfree` | `sam-toki-mouse-cursors` | [sam-toki-mouse-cursors](https://github.com/SamToki/Sam-Toki-Mouse-Cursors) | 10.01 | Sam Toki's mouse cursor themes for XCursor and Hyprcursor |
 |  | `star-rail-grub-theme-firefly-cn` | [star-rail-grub-theme-firefly-cn](https://github.com/voidlhf/StarRailGrubThemes) | 20261121-044459 | Honkai: Star Rail Firefly (CN) GRUB2 theme |
 |  | `tiny-dlna` | [tiny-dlna](https://github.com/mitnk/tiny-dlna) | 0-unstable-2026-11-30 | Tiny DLNA sender and receiver |
-|  | `winc` | [winc](https://github.com/DEEIX-AI/Winc) | 0.3.1030 | Desktop code and text editor built with Rust and its own rendering engine |
+|  | `winc` | [winc](https://github.com/DEEIX-AI/Winc) | 0.4.0 | Desktop code and text editor built with Rust and its own rendering engine |
 | `Unfree` | `wpsoffice-365` | [wpsoffice-365](https://365.wps.cn) | 12.1.2.30327 | WPS 365 Office Suite (Writer, Presentation, Spreadsheets, and PDF) |
 </details>
 
@@ -64,7 +64,7 @@ nix.settings = {
 | `Unfree` | `qrzAi.ast-grep-skills` | [ast-grep-skills](https://github.com/ast-grep/agent-skill) | 0-unstable-2026-12-10 | Agent skills for ast-grep |
 |  | `qrzAi.burpsuite-mcp-proxy` | [burpsuite-mcp-proxy](https://github.com/PortSwigger/mcp-proxy) | 1.0.0-unstable-2026-11-03 | Burp MCP SSE-to-stdio proxy |
 | `Unfree` | `qrzAi.ida-no-mcp` | [ida-no-mcp](https://github.com/P4nda0s/IDA-NO-MCP) | 0-unstable-2026-07-26 | IDA Pro export plugin and AI reverse-engineering instructions without MCP |
-|  | `qrzAi.mattpocock-skills` | [mattpocock-skills](https://github.com/mattpocock/skills) | 1.3.2-unstable-2026-12-23 | Matt Pocock's agent skills collection |
+|  | `qrzAi.mattpocock-skills` | [mattpocock-skills](https://github.com/mattpocock/skills) | 1.3.2-unstable-2026-12-27 | Matt Pocock's agent skills collection |
 |  | `qrzAi.ponytail-skills` | [ponytail-skills](https://github.com/DietrichGebert/ponytail) | 5.4.0-unstable-2026-12-14 | Ponytail lazy senior dev agent skills |
 | `Unfree` | `qrzAi.reverse-skills` | [reverse-skills](https://github.com/P4nda0s/reverse-skills) | 0-unstable-2026-05-06 | Reverse engineering agent skills collection |
 |  | `qrzAi.vmware-mcp` | [vmware-mcp](https://github.com/ZacharyZcR/vmware-mcp) | 0-unstable-2026-01-15 | MCP server for controlling VMware Workstation Pro |
