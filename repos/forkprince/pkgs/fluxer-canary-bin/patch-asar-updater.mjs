@@ -5,9 +5,10 @@ const HEADER_FIELDS_OFFSET = 4;
 const JSON_HEADER_OFFSET = 16;
 const PAYLOAD_RELATIVE_OFFSET = 8;
 
-const NEEDLE = Buffer.from('updateCheckDisabled:O()');
-const REPLACEMENT = Buffer.from('updateCheckDisabled:!0 ');
-if (NEEDLE.length !== REPLACEMENT.length) throw new Error('updater patch changes bundle length');
+// Force the FLUXER_DISABLE_UPDATE_CHECK resolver to return true so the app
+// treats itself as package-managed and never runs its self-updater.
+const NEEDLE = /return [^;{}]*FLUXER_DISABLE_UPDATE_CHECK[^;{}]*/;
+const REPLACEMENT = 'return!0';
 
 function* walkFiles(files, parent = '') {
   for (const [name, entry] of Object.entries(files)) {
@@ -40,16 +41,19 @@ function patch(path) {
     const size = Number(entry.size);
 
     const content = data.subarray(offset, offset + size);
-    if (content.includes(NEEDLE)) matches.push({ filePath, entry, offset, content });
+    const found = NEEDLE.exec(content.toString('latin1'));
+    if (found) matches.push({ filePath, entry, offset, content, found });
   }
 
   if (matches.length !== 1) throw new Error(`expected exactly one file containing the updater check, found ${matches.length}`);
 
-  const { filePath, entry, offset, content } = matches[0];
+  const { filePath, entry, offset, content, found } = matches[0];
+
+  if (REPLACEMENT.length > found[0].length) throw new Error('updater patch changes bundle length');
 
   const patched = Buffer.from(content);
 
-  REPLACEMENT.copy(patched, patched.indexOf(NEEDLE));
+  Buffer.from(REPLACEMENT.padEnd(found[0].length, ' '), 'latin1').copy(patched, found.index);
 
   if (!entry.integrity) throw new Error(`no integrity data for ${filePath}`);
 

@@ -68,6 +68,7 @@
     equicord = lib.callPackage ./pkgs/equicord {};
     sm64plus = lib.callPackage ./pkgs/sm64plus {};
     freebuff = lib.callPackage ./pkgs/freebuff {};
+    fluxdown = lib.callPackage ./pkgs/fluxdown {};
     horizon = lib.callPackage ./pkgs/horizon {};
     orbolay = lib.callPackage ./pkgs/orbolay {};
     wg-nord = lib.callPackage ./pkgs/wg-nord {};

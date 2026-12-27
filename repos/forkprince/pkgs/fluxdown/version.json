@@ -1,0 +1,20 @@
+{
+  "name": "FluxDown",
+  "source": {
+    "type": "github-release",
+    "repo": "zerx-lab/FluxDown",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.6.14",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "FluxDown-{version}-macos-arm64.dmg",
+      "hash": "sha256-jlOqipqljSHBTPG9wDNwIlF4SmBOO8FBaK9P/Es12LQ="
+    },
+    "x86_64-linux": {
+      "file": "FluxDown-{version}-linux-x64.AppImage",
+      "hash": "sha256-4zH0X8mSfbASbxrD8oaRjjXwd9P7TB4bMKI9fqtIs/M="
+    }
+  }
+}
