@@ -3,7 +3,7 @@
   stdenv,
   runCommand,
   fetchFromGitHub,
-  python312,
+  python313,
   rustPlatform,
   cmake,
   makeWrapper,
@@ -13,10 +13,10 @@
 }:
 
 let
-  version = "1.11.6-unstable-2026-12-22";
-  sourceTag = "v1.11.6-beta.dev.776";
+  version = "1.11.6-unstable-2026-12-27";
+  sourceTag = "v1.11.6-beta.dev.780";
 
-  python = python312.withPackages (
+  python = python313.withPackages (
     ps: with ps; [
       numpy
       pillow
@@ -31,7 +31,7 @@ let
     owner = "TecnaGamer";
     repo = "BeamNG.Earth";
     tag = sourceTag;
-    hash = "sha256-vEsy2ZPzEg3sriOgcwnkeu34t3S7qiQ62xGMAZH+7vw=";
+    hash = "sha256-xKezFS175kVKy4RtwDCiyKW0pn9FJyZtdocr43cMff0=";
   };
 
   # The world server's geometry kernels (native/earthfast): a pyo3 abi3
@@ -47,9 +47,9 @@ let
     # turbojpeg-sys builds its bundled libjpeg-turbo with CMake.
     nativeBuildInputs = [
       cmake
-      python312
+      python313
     ];
-    env.PYO3_PYTHON = "${python312.interpreter}";
+    env.PYO3_PYTHON = "${python313.interpreter}";
 
     doCheck = false;
 

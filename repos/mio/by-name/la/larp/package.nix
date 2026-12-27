@@ -7,6 +7,8 @@
   curl,
   directx-shader-compiler,
   fetchgit,
+  git,
+  gnugrep,
   gnused,
   makeDesktopItem,
   nix,
@@ -62,11 +64,23 @@ let
           updateScript = writeShellApplication {
             name = "update-larp";
             runtimeInputs = [
+              coreutils
+              gnugrep
+              gnused
+              git
               nix
               nix-update
             ];
             text = ''
-              nix-update --flake --url https://git.larpcity.xyz/larpcity/larp --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
+              # nix-update cannot list tags for this self-hosted Gitea host, so
+              # resolve the newest stable tag here and pass it explicitly.
+              version=$(
+                git ls-remote --tags --refs https://git.larpcity.xyz/larpcity/larp.git \
+                  | sed 's#.*refs/tags/##' \
+                  | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+                  | sort -V | tail -n 1
+              )
+              nix-update --flake --url https://git.larpcity.xyz/larpcity/larp --version "''${version#v}" --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
             '';
           };
         };
@@ -83,17 +97,17 @@ let
     );
 
   # Upstream's stable Windows source tag.
-  windows = buildLarp {
-    version = "1.3.1";
+  windows = buildLarp (rec {
+    version = "1.4.0";
 
     src = fetchgit {
       url = "https://git.larpcity.xyz/larpcity/larp.git";
-      tag = "v1.3.1";
-      hash = "sha256-FwokTs0YoLkbTzbmQBhdpHolqcwh7wb6xXSmo0w6bzk=";
+      tag = "v${version}";
+      hash = "sha256-O6l6zH4WQmcSAUy3OvkvqYKxlUsI9dkKHthsTQvnmTI=";
     };
 
-    cargoHash = "sha256-NH+nF77MaR+ru1trBQvPRyuY5jjm222OpEIKi6p51dg=";
-  };
+    cargoHash = "sha256-oKIfdzevGqZYJByB7OP+KC1jUnK22OvMX7a5jfQD/Ko=";
+  });
 
   protonBuild = buildLarp {
     # Upstream's tagged Linux/Proton source, which carries the Linux scripts

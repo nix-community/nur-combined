@@ -22,7 +22,7 @@ let
   myLib = import ../../../lib { inherit pkgs; };
   inherit (myLib) mkWindowsAppNoCC;
 
-  version = "0.8.7";
+  version = "0.8.8";
 
   # Upstream ships MSVC/clang-cl Windows x64 player builds only (D3D12). A
   # MinGW cross-compile of the host would need the Windows SDK and the same
@@ -30,7 +30,7 @@ let
   # vkd3d-proton/DXVK stack (same approach as longroad).
   src = fetchurl {
     url = "https://github.com/mathewdouglas/Project-Tourline-5/releases/download/v${version}/project-tourline-5-v${version}-windows-x64.zip";
-    hash = "sha256-URdU/fYSX6xrlIOewJpdk9ny5QhPx+9AEbaM2gUwK6w=";
+    hash = "sha256-uouxT54l4LGUJKaSPORv2QJdo5wuvhJex8Qn11Eq1eo=";
   };
 
   # Proton's Direct3D translation DLLs only (~12 MB of PE), not the full Proton

@@ -1,5 +1,5 @@
 Nix: the package tree is in the read-only store and the server's requirements
-(Python 3.12, numpy, Pillow, duckdb, fsspec) come from the derivation's Python,
+(Python 3.13, numpy, Pillow, duckdb, fsspec) come from the derivation's Python,
 so keep install.py's state in the user's state directory, make the mod copy
 writable (a read-only source's modes are otherwise preserved), and skip the pip
 venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
@@ -22,24 +22,23 @@ venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
  REQ_STAMP = os.path.join(VENV, ".requirements.sha256")
  STEAM_APP_ID = "284160"
  MIN_PY = (3, 10)
-@@ -338,6 +342,7 @@
-             full = os.path.join(dest, *rel.split("/"))
-             st = os.stat(full)
-             old_times[os.path.relpath(full, dest)] = (st.st_atime, st.st_mtime)
+@@ -334,5 +334,6 @@
+         # the textures made before that would be made the same now stay (an update encodes only the changed ones)
+         keep = modtextures.reusable(dest, todo)
 +        _make_writable(dest)
-         _clear_tree(dest, keep)
+         _sync_tree_in_place(MOD_SRC, dest, keep | set(GENERATED))
          status = "updated"
      elif dry_run:
-@@ -348,6 +353,9 @@
-     os.makedirs(os.path.dirname(dest), exist_ok=True)
-     shutil.copytree(MOD_SRC, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
-                     dirs_exist_ok=True)
+@@ -342,6 +343,9 @@
+         status = "installed"
+         os.makedirs(os.path.dirname(dest), exist_ok=True)
+         shutil.copytree(MOD_SRC, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
+                         dirs_exist_ok=True)
 +    # A Nix store source is read-only, and copytree keeps those modes: the
-+    # texture encoder (and _clear_tree on the next update) must write here.
++    # texture encoder (and a later update) must write here.
 +    _make_writable(dest)
      if len(keep) < len(todo):
          say(f"Mod: making its textures ({len(todo) - len(keep)} of {len(todo)}; once per update) ...")
-     try:
 @@ -378,6 +386,14 @@
                  os.rmdir(full)
  

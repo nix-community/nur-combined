@@ -76,6 +76,22 @@ diff -ruN a/libs/video/rsx_commands.c b/libs/video/rsx_commands.c
  #include "rsx_replay_cap.h"
  #include "../../include/ps3emu/geotrace.h"
  #include "../../include/ps3emu/framerec.h"   /* GT5P_FRAMEREC drain-point counts */
+diff -ruN a/runtime/memory/vm_pages.h b/runtime/memory/vm_pages.h
+--- a/runtime/memory/vm_pages.h
++++ b/runtime/memory/vm_pages.h
+@@ -115,6 +115,12 @@
+     if (vm_pages_commit(base, lo, hi - lo)) return 1;
+     return hi - lo > 1u && vm_pages_commit(base, page, 1u);
+ }
++#else
++static inline int vm_page_make(uint8_t* base, uint32_t page)
++{
++    (void)base; (void)page;
++    return 1;
++}
+ #endif
+ /* Before Windows itself writes to or reads from [ea, ea + size) for us. */
+ static inline void vm_pages_ready(uint8_t* base, uint32_t ea, uint64_t size)
 diff -ruN a/runtime/platform/win32_compat.c b/runtime/platform/win32_compat.c
 --- a/runtime/platform/win32_compat.c
 +++ b/runtime/platform/win32_compat.c
@@ -188,26 +204,6 @@ diff -ruN a/runtime/ppu/ppu_loader.cpp b/runtime/ppu/ppu_loader.cpp
  #include "../platform/win32_backtrace.h"   /* RtlCaptureStackBackTrace / GetModuleHandleA on POSIX */
  #ifndef _WIN32
  #include <sys/mman.h>   /* the guest-pointer trap reserves the low 4 GB */
-diff -ruN a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
---- a/runtime/ppu/ppu_sysprx.cpp	2026-12-16 19:40:17.564594252 +1100
-+++ b/runtime/ppu/ppu_sysprx.cpp	2026-12-16 19:51:20.577167988 +1100
-@@ -529,12 +529,16 @@
-     uint32_t rc = lwm_recur(lwm);
-     if (rc > 1) {                       /* recursive hold: count down, keep the lock */
-         lwm_stamp(lwm, lwm_owner(lwm), rc - 1);
-+#ifdef _WIN32
-         lwm_order(lwm, LWM_SELF(ctx), "recursive-release");
-+#endif
-         ctx->gpr[3] = 0;
-         return;
-     }
-     lwm_stamp(lwm, 0, 0);
-+#ifdef _WIN32
-     lwm_order(lwm, LWM_SELF(ctx), "release");
-+#endif
- #ifdef _WIN32
-     if (lwm_check()) lwm_chk_leave(lwm, LWM_SELF(ctx));
-     if (lwm_trace()) { struct LwmSlot* sl = lwm_find(lwm);
 diff -ruN a/runtime/spu/spurs_job.c b/runtime/spu/spurs_job.c
 --- a/runtime/spu/spurs_job.c	2026-12-16 19:40:17.573594217 +1100
 +++ b/runtime/spu/spurs_job.c	2026-12-16 19:41:50.338232650 +1100
@@ -230,10 +226,10 @@ diff -ruN a/runtime/spu/spurs_policy.c b/runtime/spu/spurs_policy.c
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
-@@ -364,7 +365,6 @@
-     static int s_endlog = -2;
-     if (s_endlog == -2) { const char* e = getenv("SPURS_PM_ENDLOG"); s_endlog = e ? atoi(e) : -1; }
-     extern volatile unsigned g_spu_putllc_count; extern uint8_t* vm_base;
+@@ -392,7 +393,6 @@ int spu_run_policy_module(spu_lifted_entry_fn entry, int image_id,
+         if (s_endlog >= 0 || getenv("SPU_PUTLLC_COUNT")) g_spu_putllc_count_on = 1;
+     }
+     extern _Thread_local unsigned g_spu_putllc_count; extern uint8_t* vm_base;
 -    extern unsigned long long __stdcall GetTickCount64(void);
      unsigned el_putllc = g_spu_putllc_count;
      unsigned long long el_t0 = (s_endlog == (int)wid) ? GetTickCount64() : 0;

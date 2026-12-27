@@ -77,17 +77,17 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  # ---------------------------------------------------------------------------
  # Compiler-specific flags
  # ---------------------------------------------------------------------------
-@@ -1136,6 +1164,10 @@
-     target_compile_options(${PROJECT_NAME} PRIVATE
-         -Wall -Wextra -Wno-unused-parameter
-         -fno-strict-aliasing
-+        # The port's sources use the MSVC spellings clang accepts elsewhere:
-+        # __declspec(selectany) and the Win32 header set the POSIX shim below
-+        # supplies. -fms-extensions also enables the __try / __except forms.
-+        -fdeclspec
-         # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
-         # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
-         -fwrapv
+@@ -1284,6 +1315,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+         target_compile_options(${_gt6_cf_t} PRIVATE
+             -Wall -Wextra -Wno-unused-parameter
+             -fno-strict-aliasing
++            # The port's sources use the MSVC spellings clang accepts elsewhere:
++            # __declspec(selectany) and the Win32 header set the POSIX shim below
++            # supplies. -fms-extensions also enables the __try / __except forms.
++            -fdeclspec
+             # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
+             # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
+             -fwrapv
 @@ -1178,7 +1210,14 @@
  set(_gt6_tuned_targets ${PROJECT_NAME} ps3recomp_runtime)
  if(GT6_PPU_ARCH STREQUAL "V3" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -138,7 +138,7 @@ new file mode 100644
 index 0000000..2f34e32
 --- /dev/null
 +++ b/src/gt6_linux_menu_stubs.cpp
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,27 @@
 +/*
 + * GT6 native port -- the in-game menu on Linux.
 + *
@@ -164,6 +164,8 @@ index 0000000..2f34e32
 +
 +extern "C" void gt6_menu_install(void) { }
 +extern "C" void gt6_menu_bank_book(uint32_t plain, uint32_t size) { (void)plain; (void)size; }
++
++extern "C" const char* gt6_offline_driver_name(void) { return nullptr; }
 diff --git a/src/gt6_posix_compat.h b/src/gt6_posix_compat.h
 new file mode 100644
 index 0000000..4d26afe

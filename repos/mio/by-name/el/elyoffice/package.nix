@@ -55,13 +55,13 @@ let
     rustc = rustPackages_1_100.rustc;
   };
 
-  version = "0.1.22";
+  version = "0.1.23";
 
   src = fetchFromGitHub {
     owner = "ELY-Open-Source";
     repo = "ElyOffice";
     tag = "v${version}";
-    hash = "sha256-RF5BNIK6VSRobxSZRIdrADHWPoIkIyrLHStbBilcuC8=";
+    hash = "sha256-3HMPDCzjLpVrf3EJzDzwLKXyXDyUUvDfMKnJT70cCOU=";
   };
 
   # ely-pdf-worker's build script links a static libcrypto beside MuPDF's own
@@ -151,7 +151,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ElyOffice-${version}-arm64.pkg";
-          hash = "sha256-ElRz4QeECBmSSRqnJgit9dEqdB0LSgJ+5NS81rsZd2U=";
+          hash = "sha256-idRYe8r5yHKWcnTryc2rNIkKaNwtVtPNV1d82yXSyN0=";
         };
 
         nativeBuildInputs = [
@@ -195,7 +195,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ely-office-${version}-1-x86_64.pkg.tar.zst";
-          hash = "sha256-hPY8E7KUX+GDOjUyt/Q7DBqz7twiKgxejOrvrwWB53Y=";
+          hash = "sha256-Wp9iTYh5RTb45okolxlCL5yA6hFt2Zo0I9hJzU7leBI=";
         };
 
         nativeBuildInputs = [ zstd ];
@@ -355,14 +355,14 @@ rustPlatform.buildRustPackage {
         "ely-settings-0.2.0"
         "ely-terminal-0.2.0"
         "ely-tooling-0.2.0"
-      ] (_: "sha256-62Yh9c+TakJ36ZVavy+/EJOTKc/jlthiTZnD8SVr4Qg=")
+      ] (_: "sha256-JnlOi0e7fY90CgQertp44vIhBpGf/QL6r+gs+Batpjw=")
       // lib.genAttrs [
         "gpui-0.3.0"
         "gpui_platform_linux-0.3.0"
         "gpui_platform_macos-0.3.0"
         "gpui_platform_windows-0.3.0"
         "gpui_renderer_d3d11-0.3.0"
-      ] (_: "sha256-z6TpTSKSh/7ijRULcAO5UOvHkcmaP/vf66TWV7llyDM=");
+      ] (_: "sha256-iN98rsfpfmfXU4vF/6YZnxs57UxAyHNR6HRJXHUl/u4=");
   };
 
   # The worker's build script includes engines/mupdf-src/include, which

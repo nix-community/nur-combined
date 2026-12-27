@@ -89,7 +89,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  
  # Report identity only belongs to the export TU; never invalidate lifted code.
  # The release is named by the project version, with the commit beside it:
-@@ -840,7 +876,73 @@
+@@ -840,7 +876,74 @@
              COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dll}" "$<TARGET_FILE_DIR:gt5p>/${dll_name}")
      endforeach()
  else()
@@ -119,7 +119,8 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +        src/gt5p_mouse.cpp
 +        src/gt5p_garage_repair.cpp
 +        src/gt5p_glyphs.cpp
-+        src/gt5p_debug_export.cpp)
++        src/gt5p_debug_export.cpp
++        src/gt5p_picture.cpp)
 +    # CHECK_ONLY: also drop SPU-native / diagnostic TUs (stubs answer main.cpp).
 +    # Full lifts keep natives; linux_compat + runtime/spu includes cover them.
 +    if(GT5P_CHECK_ONLY)
@@ -302,7 +303,7 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 --- a/src/gt5p_linux_ui_stubs.cpp
 +++ b/src/gt5p_linux_ui_stubs.cpp
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,64 @@
 +/*
 + * Linux port stubs for Win32 GDI / D3D12 / WIC / shellapi overlay UI always
 + * dropped from the Vulkan build.
@@ -349,10 +350,28 @@ diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 +    return 0;
 +}
 +void gt5p_heap_summary(FILE* f) { (void)f; }
++
++extern "C" void gt5p_picture_take(void) {}
++
++/* Inert replacements for D3D12 live-renderer symbols the runner still names. */
++extern "C" double rsx_d3d12_monitor_cap(void) { return 0.0; }
++extern "C" int rsx_d3d12_finer_than_game(void) { return 0; }
++extern "C" volatile int g_gt5p_keep_small = 0;
++extern "C" volatile long long g_rsx_frame_period_ns = 0;
++extern "C" void rsx_d3d12_set_present_hurry(int on) { (void)on; }
++extern "C" volatile long g_rsx_in_race = 0;
++extern "C" void rsx_d3d12_scene_step(double ms) { (void)ms; }
++extern "C" volatile long g_rsx_rt_takes = 0;
++extern "C" int rsx_d3d12_backend_slow_pipelines(void) { return 0; }
++extern "C" unsigned long long rsx_d3d12_backend_disc_gpu(void) { return 0; }
++extern "C" void rsx_d3d12_backend_pipeline_probe(void) {}
++extern "C" void rsx_d3d12_backend_disc_pair(unsigned long long vs, unsigned long long ps_plain,
++    unsigned long long ps_mv, int is_track, unsigned kind, int level, long* done)
++{ (void)vs; (void)ps_plain; (void)ps_mv; (void)is_track; (void)kind; (void)level; (void)done; }
 diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 --- a/src/gt5p_posix_compat.h
 +++ b/src/gt5p_posix_compat.h
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,515 @@
 +/*
 + * Project Tourline 5 -- Linux port: Win32 names beyond ps3recomp's win32_compat.h.
 + */
@@ -844,6 +863,28 @@ diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 +}
 +#define CloseHandle gt5p_close_handle
 +
++#ifndef ALL_PROCESSOR_GROUPS
++#  define ALL_PROCESSOR_GROUPS 0xffff
++#endif
++static inline BOOL QueryProcessCycleTime(HANDLE h, ULONG64* cycles)
++{
++    (void)h;
++    if (cycles) *cycles = 0;
++    return FALSE;
++}
++static inline BOOL GetDiskFreeSpaceExA(LPCSTR dir, ULARGE_INTEGER* free_avail,
++                                      ULARGE_INTEGER* total, ULARGE_INTEGER* total_free)
++{
++    (void)dir; (void)free_avail; (void)total; (void)total_free;
++    return FALSE;
++}
++static inline DWORD GetActiveProcessorCount(WORD group)
++{
++    (void)group;
++    long n = sysconf(_SC_NPROCESSORS_ONLN);
++    return n > 0 ? (DWORD)n : 1u;
++}
++
 +#endif /* !_WIN32 */
 +#endif /* GT5P_POSIX_COMPAT_H */
 diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
@@ -902,29 +943,35 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
          }
      }
      /* GT5P_PEEK=<ea>[,<ea>...] (hex): with each dump, follow the pointer
-@@ -171,6 +180,22 @@
- unsigned long long rsx_d3d12_backend_present_count(void);
- int rsx_d3d12_backend_present_suspended(void);
- int  rsx_d3d12_backend_pump_messages(void);
-+
+@@ -198,6 +207,28 @@ uint32_t cellGcmResolveIO(uint32_t offset);
+ uint32_t cellGcmGetCurrentDisplayBufferId(void);
+ }
+ 
 +#if !defined(_WIN32)
 +/* Linux: Vulkan RSX backend under the D3D12 names the rest of this file uses. */
 +extern "C" int  rsx_vulkan_backend_init(unsigned width, unsigned height, const char* title);
 +extern "C" void rsx_vulkan_backend_present(void);
 +extern "C" int  rsx_vulkan_backend_pump_messages(void);
-+#define rsx_d3d12_backend_init          rsx_vulkan_backend_init
-+#define rsx_d3d12_backend_present       rsx_vulkan_backend_present
-+#define rsx_d3d12_backend_pump_messages rsx_vulkan_backend_pump_messages
-+static inline unsigned rsx_d3d12_backend_failure(void) { return 0; }
-+static inline unsigned long long rsx_d3d12_backend_present_count(void) { return 0; }
-+static inline int rsx_d3d12_backend_present_suspended(void) { return 0; }
-+static inline void rsx_d3d12_backend_prewarm(void) {}
-+static inline void rsx_d3d12_backend_prepare_library(void) {}
-+static inline void rsx_d3d12_debug_dump_to(FILE*) {}
++#define rsx_d3d12_backend_init            rsx_vulkan_backend_init
++#define rsx_d3d12_backend_present         rsx_vulkan_backend_present
++#define rsx_d3d12_backend_pump_messages   rsx_vulkan_backend_pump_messages
++#define rsx_d3d12_backend_failure         rsx_linux_backend_failure
++#define rsx_d3d12_backend_present_count   rsx_linux_backend_present_count
++#define rsx_d3d12_backend_present_suspended rsx_linux_backend_present_suspended
++#define rsx_d3d12_backend_prewarm         rsx_linux_backend_prewarm
++#define rsx_d3d12_backend_prepare_library rsx_linux_backend_prepare_library
++#define rsx_d3d12_debug_dump_to           rsx_linux_backend_debug_dump_to
++static inline unsigned rsx_linux_backend_failure(void) { return 0; }
++static inline unsigned long long rsx_linux_backend_present_count(void) { return 0; }
++static inline int rsx_linux_backend_present_suspended(void) { return 0; }
++static inline void rsx_linux_backend_prewarm(void) {}
++static inline void rsx_linux_backend_prepare_library(void) {}
++static inline void rsx_linux_backend_debug_dump_to(FILE*) {}
 +#endif
- void cellGcmTickVBlank(void);
- void cellGcmTickFlip(void);
- void cellGcm_rsx_process_fifo(void);
++
+ /* RSX_LIVE_DRAW=1: draw through the live engine instead of rsx_d3d12_backend.
+  *
+  * The D3D12 backend presents a batch only when one of its draws targets a
 @@ -777,7 +802,9 @@
  extern "C" void cellSpurs_debug_dump_to(FILE*);
  extern "C" void cellGcm_debug_dump_to(FILE*);
@@ -998,6 +1045,21 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  }
  extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
  extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
+@@ -967,12 +1014,14 @@ static void stall_dump_check(unsigned long long presents_total, bool suspended =
+         stall_print_stack(tag, tid);
+     }
+     /* The game's frame thread and its simulation thread: where they are. The registers above can be old. */
++#ifdef _WIN32
+     for (int i = 0; i < PPU_THREAD_MAX; i++) {
+         const ppu_thread_info* t = &g_ppu_threads[i];
+         if (t->state != PPU_THREAD_STATE_RUNNING || !t->host_tid || (strcmp(t->name, "gFKsE") && strcmp(t->name, "9qstY"))) continue;
+         char tag[96]; snprintf(tag, sizeof tag, "ppu-stack %s", t->name);
+         stall_print_stack(tag, t->host_tid, true);
+     }
++#endif
+     /* The SPU lock-line lock's holder (Phase 32: every lane of a frozen race
+      * waits on it). Its thread id matches a [THREAD] hosttid above. */
+     { unsigned long long held = 0;
 @@ -973,8 +1014,10 @@
  extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
  extern "C" volatile long g_rsx_gpu_n;
@@ -1024,39 +1086,26 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
 diff --git a/src/gt5p_settings.cpp b/src/gt5p_settings.cpp
 --- a/src/gt5p_settings.cpp
 +++ b/src/gt5p_settings.cpp
-@@ -14,10 +14,8 @@
+@@ -14,9 +14,9 @@
  #include <string_view>
  #include <system_error>
  
 -#ifdef _WIN32
  #define WIN32_LEAN_AND_MEAN
  #include <windows.h>
--#endif
- 
- /* toml++ reports parse errors through its result type instead of throwing,
-  * so a broken file can never take the game down with it. */
++#ifdef _WIN32
+ #include <d3d12.h>
+ #include <dxgi1_6.h>
+ #endif
 diff --git a/src/linux_compat/intrin.h b/src/linux_compat/intrin.h
 --- a/src/linux_compat/intrin.h
 +++ b/src/linux_compat/intrin.h
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,5 @@
 +#pragma once
-+/* Tourline host TUs include MSVC <intrin.h>; map to GCC/Clang x86 intrinsics. */
++/* Tourline host TUs include MSVC <intrin.h>; map to GCC/Clang x86 intrinsics.
++ * ps3recomp's win32_compat.h provides the Interlocked* helpers now. */
 +#include <x86intrin.h>
 +#include <stdint.h>
-+static inline long _InterlockedExchange(volatile long* t, long v)
-+{ return __atomic_exchange_n(t, v, __ATOMIC_SEQ_CST); }
-+static inline long _InterlockedCompareExchange(volatile long* d, long e, long c)
-+{ __atomic_compare_exchange_n(d, &c, e, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); return c; }
-+static inline long _InterlockedIncrement(volatile long* t)
-+{ return __atomic_add_fetch(t, 1, __ATOMIC_SEQ_CST); }
-+static inline long _InterlockedDecrement(volatile long* t)
-+{ return __atomic_sub_fetch(t, 1, __ATOMIC_SEQ_CST); }
-+static inline long _InterlockedOr(volatile long* t, long v)
-+{ return __atomic_fetch_or(t, v, __ATOMIC_SEQ_CST); }
-+static inline long _InterlockedAnd(volatile long* t, long v)
-+{ return __atomic_fetch_and(t, v, __ATOMIC_SEQ_CST); }
-+static inline long long _InterlockedExchange64(volatile long long* t, long long v)
-+{ return __atomic_exchange_n(t, v, __ATOMIC_SEQ_CST); }
 diff --git a/src/linux_compat/io.h b/src/linux_compat/io.h
 --- a/src/linux_compat/io.h
 +++ b/src/linux_compat/io.h
@@ -1115,3 +1164,44 @@ diff --git a/src/linux_compat/tlhelp32.h b/src/linux_compat/tlhelp32.h
 @@ -0,0 +1,2 @@
 +#pragma once
 +/* CreateToolhelp32Snapshot / THREADENTRY32 live in win32_compat.h (via windows.h). */
+diff --git a/src/linux_compat/winsock2.h b/src/linux_compat/winsock2.h
+--- a/src/linux_compat/winsock2.h
++++ b/src/linux_compat/winsock2.h
+@@ -0,0 +1,31 @@
++#pragma once
++/* Project Tourline 5 Linux port: minimal Winsock2 shim over POSIX sockets. */
++#include <sys/types.h>
++#include <sys/socket.h>
++#include <sys/ioctl.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <errno.h>
++typedef int SOCKET;
++#ifndef INVALID_SOCKET
++#  define INVALID_SOCKET (-1)
++#endif
++#ifndef SOCKET_ERROR
++#  define SOCKET_ERROR (-1)
++#endif
++#ifndef FIONBIO
++#  define FIONBIO 0x5421
++#endif
++#ifndef MAKEWORD
++#  define MAKEWORD(a, b) ((unsigned short)(((a) & 0xff) | (((b) & 0xff) << 8)))
++#endif
++typedef struct { int dummy; } WSADATA;
++static inline int WSAStartup(unsigned short version, WSADATA* data)
++{ (void)version; (void)data; return 0; }
++static inline int WSACleanup(void) { return 0; }
++static inline int closesocket(SOCKET s) { return close(s); }
++static inline int ioctlsocket(SOCKET s, long cmd, unsigned long* argp)
++{ return ioctl(s, (unsigned long)cmd, argp); }
++static inline int WSAGetLastError(void) { return errno; }
+diff --git a/src/linux_compat/ws2tcpip.h b/src/linux_compat/ws2tcpip.h
+--- a/src/linux_compat/ws2tcpip.h
++++ b/src/linux_compat/ws2tcpip.h
+@@ -0,0 +1,2 @@
++#pragma once
++#include "winsock2.h"

@@ -94,20 +94,20 @@ rustPlatform.buildRustPackage (
   finalAttrs:
   {
     pname = "oxigram";
-    version = "0.5.1";
+    version = "0.5.5";
 
     src = fetchFromGitHub {
       owner = "Timon2306";
       repo = "oxigram";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-Cv4kS/kBL7MynSna+66uCJvOZ1OVCrT3UTkeZBsDJUQ=";
+      hash = "sha256-s9OIHj/zU4SqRORHEjDJiGigMhqh6WQARfNPTeeUkHo=";
     };
 
     patches = [
       ./default-api-keys.patch
     ];
 
-    cargoHash = "sha256-SYX8IyXmnD1RL4mnnO16fxIBInL3hDlRN6uQ007grok=";
+    cargoHash = "sha256-Wn53BXKkTuXR9ZE58YjlLcF3f5vFLkqow6W1yhNrWPc=";
 
     env = {
       OXIGRAM_API_ID = resolvedApiId;

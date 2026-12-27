@@ -9,13 +9,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "spr-recomp";
-  version = "0.3.1";
+  version = "0.4.0";
 
   src = fetchFromGitHub {
     owner = "Elie-0066";
     repo = "SPR-Recomp-Project";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Fz4HOOz+kbRHgh/QuRVx5afqYPVPvoCKhpaRSh8I6EY=";
+    hash = "sha256-g9/HiT99jvBSRnb4uc8WltAV2ULZ6ZaCgje0SisG7AM=";
   };
 
   nativeBuildInputs = [ makeWrapper ];

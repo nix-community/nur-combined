@@ -18,13 +18,13 @@
 
 let
   pname = "pcl-me";
-  version = "1.0.2";
+  version = "1.0.3";
 
   src = fetchFromGitHub {
     owner = "TheUnknownThing";
     repo = "PCL-ME";
     tag = "v${version}";
-    hash = "sha256-6VAFe8okbQnZJ5SoylGUVRADrMpe1GwIZhNn1c4CCDs=";
+    hash = "sha256-s/2vc8wc8dpx1mArbhSJgYSMedOQnixnwLDcx5SBA1A=";
   };
 
   runtimeLibraries = [

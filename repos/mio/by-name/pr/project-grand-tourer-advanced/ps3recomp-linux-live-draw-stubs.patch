@@ -6,7 +6,7 @@ on every host, but rsx_live_draw.c defines them only on Windows. On Linux the
 Vulkan backend draws, so these stay inert.
 --- a/libs/video/rsx_live_draw.c	2026-12-14 13:59:31.712252909 +1100
 +++ b/libs/video/rsx_live_draw.c	2026-12-14 13:57:39.728643027 +1100
-@@ -28,6 +28,26 @@
+@@ -28,6 +28,29 @@
  #if !defined(_WIN32)
  
  /* Non-Windows: the whole path is a no-op (D3D12 is Windows-only). */
@@ -25,6 +25,9 @@ Vulkan backend draws, so these stay inert.
 +int g_ld_wwsub_ab;
 +void rsx_ww_note_write(u32 ea, u32 bytes) { (void)ea; (void)bytes; }
 +void rsx_live_draw_picture_log(const char* fmt, ...) { (void)fmt; }
++int  rsx_live_draw_upscale_wants_camera_0220(void) { return 0; }
++void rsx_live_draw_upscale_set_camera_prio_0220(const float* view_col, const float* proj_col, int prio)
++{ (void)view_col; (void)proj_col; (void)prio; }
 +int  rsx_live_draw_depth_resolve_blit(u32 src_loc, u32 src_abs, u32 src_pitch, u32 ds, u32 dt,
 +                                     u32 dst_loc, u32 dst_abs, u32 dst_pitch,
 +                                     u32 out_x, u32 out_y, u32 out_w, u32 out_h)
