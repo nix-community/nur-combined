@@ -1,0 +1,18 @@
+Apple's <endian.h> defines BYTE_ORDER but not the htobe*/be*toh
+conversion functions. CMake finds endian.h on macOS, so HAVE_ENDIAN_H is
+set and the build fails with "use of undeclared identifier 'be16toh'".
+Use the generic byte-swapping implementation on Apple.
+
+--- a/src/util/serialize.h
++++ b/src/util/serialize.h
+@@ -73,8 +73,10 @@
+ 
+ extern FloatType g_serialize_f32_type;
+ 
+-#if HAVE_ENDIAN_H
++// Apple's <endian.h> has the BYTE_ORDER macros but not htobe*/be*toh,
++// so the generic byte-swapping code below must be used there.
++#if HAVE_ENDIAN_H && !(defined(__MACH__) && defined(__APPLE__))
+ // use machine native byte swapping routines
+ // Note: memcpy below is optimized out by modern compilers
+ 

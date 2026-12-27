@@ -115,6 +115,10 @@ stdenv.mkDerivation (finalAttrs: {
     prometheus-cpp
   ];
 
+  patches = lib.optionals stdenv.hostPlatform.isDarwin [
+    ./darwin-serialize-endian.patch
+  ];
+
   postPatch = ''
     substituteInPlace src/filesys.cpp \
       --replace-fail "/bin/rm" "${coreutils}/bin/rm"
@@ -133,6 +137,24 @@ stdenv.mkDerivation (finalAttrs: {
     '';
 
   doCheck = true;
+
+  # TestSerialization covers the byte-order helpers that use the generic
+  # implementation on Apple (see darwin-serialize-endian.patch). Run it through
+  # the installed binary, which is the real entry point.
+  doInstallCheck = stdenv.hostPlatform.isDarwin;
+
+  installCheckPhase = ''
+    runHook preInstallCheck
+    export HOME=$TMPDIR
+    exe=${
+      if buildClient then
+        "$out/Applications/minetest.app/Contents/MacOS/minetest"
+      else
+        "$out/bin/minetestserver"
+    }
+    "$exe" --run-unittests --test-module TestSerialization
+    runHook postInstallCheck
+  '';
 
   passthru.updateScript = gitUpdater {
     allowedVersions = "\\.";
