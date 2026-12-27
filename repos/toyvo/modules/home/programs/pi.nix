@@ -40,8 +40,22 @@ in
     programs.pi-coding-agent = {
       package = inputs.pi.packages.${system}.pi;
       # Shared NixOS lookup server, mirroring programs.opencode.settings.mcp.nixos.
+      # Built via callPackage with a fixed python scope: mcp-nixos'
+      # fastmcp dep has failing/flaky tests at current nixpkgs HEAD,
+      # and HM pkgs overlay plumbing doesn't reliably reach it.
       mcpServers.nixos = {
-        command = lib.getExe pkgs.mcp-nixos;
+        command = lib.getExe (
+          pkgs.callPackage "${pkgs.path}/pkgs/by-name/mc/mcp-nixos/package.nix" {
+            python3Packages = pkgs.python3Packages.overrideScope (
+              pyfinal: pyprev: {
+                fastmcp = pyprev.fastmcp.overrideAttrs (_: {
+                  doCheck = false;
+                  doInstallCheck = false;
+                });
+              }
+            );
+          }
+        );
       };
 
       settings = {

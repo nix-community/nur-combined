@@ -27,7 +27,21 @@
 
       mcp = {
         nixos = {
-          command = [ (lib.getExe pkgs.mcp-nixos) ];
+          # Built via callPackage with fastmcp checks skipped (see pi.nix).
+          command = [
+            (lib.getExe (
+              pkgs.callPackage "${pkgs.path}/pkgs/by-name/mc/mcp-nixos/package.nix" {
+                python3Packages = pkgs.python3Packages.overrideScope (
+                  pyfinal: pyprev: {
+                    fastmcp = pyprev.fastmcp.overrideAttrs (_: {
+                      doCheck = false;
+                      doInstallCheck = false;
+                    });
+                  }
+                );
+              }
+            ))
+          ];
           enabled = true;
           type = "local";
         };

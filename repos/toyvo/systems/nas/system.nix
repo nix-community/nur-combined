@@ -13,6 +13,7 @@ let
   unstablePkgs = import inputs.nixos-unstable {
     inherit system;
     config.allowUnfree = true;
+    overlays = [ (import ../../overlays/python-metadata-check-fix.nix) ];
   };
 in
 inputs.nixos-unstable.lib.nixosSystem {

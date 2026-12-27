@@ -104,6 +104,16 @@ in
       '';
       beets = {
         enable = pkgs.stdenv.hostPlatform.isLinux;
+        # discogs-client (beets dep) fails the new python metadata
+        # check upstream; pin beets from a scope with the check off
+        # for it (HM pkgs overlays don't reliably reach this drv).
+        package = (pkgs.python3Packages.overrideScope (
+          pyfinal: pyprev: {
+            discogs-client = pyprev.discogs-client.overrideAttrs (_: {
+              dontCheckPythonMetadata = true;
+            });
+          }
+        )).beets;
         settings = {
           plugins = [
             "fetchart"
