@@ -2,7 +2,9 @@
   lib,
   stdenv,
   buildPackages,
+  fetchurl,
   fetchzip,
+  runCommand,
   cmake,
   ninja,
   pkg-config,
@@ -86,6 +88,18 @@
   ggmlSrc = fetchPinnedSubmodule pins.ggml;
   frontendSrc = fetchPinnedSubmodule pins.frontend;
   cutlassSrc = fetchPinnedSubmodule pins.cutlass;
+
+  shadercArchives = lib.mapAttrs (_: archive: fetchurl archive) pins.shaderc;
+  shadercSources = runCommand "ggml-vulkan-shaderc-sources" {} ''
+    unpack() {
+      mkdir -p "$2"
+      tar -xzf "$1" --strip-components=1 -C "$2"
+    }
+    unpack ${shadercArchives.shaderc} "$out"
+    unpack ${shadercArchives.glslang} "$out/third_party/glslang"
+    unpack ${shadercArchives.spirv-tools} "$out/third_party/spirv-tools"
+    unpack ${shadercArchives.spirv-headers} "$out/third_party/spirv-headers"
+  '';
 
   # Cross-platform pnpm store hash refreshed by update-hashes
   pnpmDepsHash = "sha256-TvM5BQKjmEcqd4ixxD+F6jSfhPGZt1h7qep3Zt9L3DI=";
@@ -209,10 +223,11 @@ in
           cudaPackages.cuda_nvcc
           autoAddDriverRunpath
         ]
+        # sd.cpp compiles its own Vulkan shaders with glslc, while ggml-vulkan's shaderc subbuild requires Python
         ++ optionals vulkanSupport [
           shaderc
         ]
-        ++ optionals openclSupport [
+        ++ optionals (vulkanSupport || openclSupport) [
           python3
         ]
         ++ optionals webuiSupport [
@@ -353,6 +368,9 @@ in
           (cmakeBool "SD_OPUS" opusSupport)
           (cmakeBool "SD_USE_SYSTEM_OPUS" opusSupport)
           (cmakeBool "SD_SERVER_BUILD_FRONTEND" webuiSupport)
+        ]
+        ++ optionals vulkanSupport [
+          (cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" "${shadercSources}")
         ]
         ++ optionals useGgmlBlas [
           (cmakeFeature "GGML_BLAS_VENDOR" effectiveBlasVendor)
