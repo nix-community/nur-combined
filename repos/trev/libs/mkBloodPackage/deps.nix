@@ -91,7 +91,7 @@ let
       lib.escapeShellArgs (
         [
           kind
-          "blood.pkg.${domain}.v1"
+          "blood.pkg.${domain}"
           contents
         ]
         ++ strings
@@ -107,7 +107,7 @@ let
       lib.concatMapStrings
         (
           rev:
-          receipt "git" "git" [
+          receipt "git" "git.v2" [
             dep.url
             rev
             dep.path
@@ -121,7 +121,7 @@ let
           ]
         )
     + lib.optionalString (lib.hasPrefix "refs/tags/" dep.ref) (
-      receipt "tag" "tag" [
+      receipt "tag" "tag.v1" [
         dep.url
         dep.ref
         dep.commit
@@ -137,7 +137,7 @@ let
           ) deps
         )
         (
-          receipt "ws" "ws-member" [
+          receipt "ws" "ws-member.v2" [
             dep.url
             dep.commit
             dep.name

@@ -198,7 +198,10 @@ lib.extendMkDerivation {
         export HOME=$(mktemp -d)
         export BLOOD_JOBS="''${BLOOD_JOBS:-$NIX_BUILD_CORES}"
         if [ -n "''${bloodDeps-}" ]; then
-          export BLOOD_PKG_CACHE="$bloodDeps"
+          # blood only uses a cache owned by the user that runs it
+          export BLOOD_PKG_CACHE="$HOME/blood-deps"
+          cp -r "$bloodDeps" "$BLOOD_PKG_CACHE"
+          chmod -R u+w "$BLOOD_PKG_CACHE"
         fi
       ''
       # the wrapped lld, blood's doesn't add the libraries in buildInputs to the

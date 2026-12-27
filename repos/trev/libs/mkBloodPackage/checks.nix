@@ -83,7 +83,7 @@ let
   staticAarch64 = mkWorkspace testPkgs.pkgsCross.aarch64-multiplatform-musl.pkgsStatic;
   windows = mkWorkspace testPkgs.pkgsCross.mingw-msvcrt-x86_64;
 
-  bloodDepsHash = "sha256-h8aNesY+vrP3WYwPIdu9umHFnGxka+SU7odHOCf8v6A=";
+  bloodDepsHash = "sha256-leXLPUHV0uWJgEmyg+NxW2/7bCGFZ7yX0OlCiKWcjT8=";
 
   # fetched with `blood pkg fetch`
   hashed = mkFixture { inherit bloodDepsHash; };
