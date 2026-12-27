@@ -15,10 +15,11 @@ ryubing.overrideAttrs (old: {
   preFixup =
     (old.preFixup or "")
     + lib.optionalString stdenv.hostPlatform.isDarwin ''
-      mkdir -p $out/share/applications $out/share/icons/hicolor/scalable/apps
-      cp ${old.src}/distribution/linux/Ryujinx.desktop $out/share/applications/Ryujinx.desktop
-      substituteInPlace $out/share/applications/Ryujinx.desktop \
+      install -D ${old.src}/distribution/linux/app.ryujinx.Ryujinx.desktop \
+        $out/share/applications/app.ryujinx.Ryujinx.desktop
+      substituteInPlace $out/share/applications/app.ryujinx.Ryujinx.desktop \
         --replace-warn "Exec=Ryujinx.sh %f" "Exec=Ryujinx"
-      cp ${old.src}/distribution/misc/Logo.svg $out/share/icons/hicolor/scalable/apps/Ryujinx.svg
+      install -D ${old.src}/distribution/misc/Logo.png \
+        $out/share/icons/hicolor/256x256/apps/app.ryujinx.Ryujinx.png
     '';
 })
