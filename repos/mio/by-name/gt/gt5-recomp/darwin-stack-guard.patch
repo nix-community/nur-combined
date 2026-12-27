@@ -1,6 +1,6 @@
 --- a/runtime/ppu/tests/boot_main.cpp
 +++ b/runtime/ppu/tests/boot_main.cpp
-@@ -109,9 +109,11 @@ void     ps3_load_prx_modules(void) {}
+@@ -109,9 +109,11 @@
  #if defined(__linux__)   /* Android and desktop Linux */
  #include <sys/mman.h>   /* the guest's 4 GB, see main() */
  #include <ucontext.h>
@@ -13,22 +13,29 @@
  extern "C" uint8_t* vm_base;
  static int text_guard_note(uint32_t ga, void* rip);        /* text_guard.inc */
  #include "vm_fault.inc"
-@@ -1974,6 +1976,12 @@ int main(int argc, char** argv)
+@@ -1971,6 +1973,19 @@
+         }
+     }
+     ppu_vm_size = 0;
++#elif defined(__APPLE__)
++    /* The same full 4 GB guest space as Linux: VM_LEAD bytes in front hold
++     * the store flags of the rewritten lifted code, and VM_TAIL behind covers
++     * loads at the very end. An access to a closed page (a thread stack's
++     * guard, or the title's code) opens its 64 KB block in the handler, as
++     * Linux does; Darwin reports the guard as SIGBUS. */
++    {
++        void* p = mmap(NULL, VM_LEAD + 0x100000000ull + VM_TAIL, PROT_READ | PROT_WRITE,
++                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
++        vm_base = (p == MAP_FAILED) ? NULL : (uint8_t*)p + VM_LEAD;
++        if (vm_base) { vm_commit_sig_install(); ppu_st_flags_start(); }
++    }
++    ppu_vm_size = 0;
  #else
      vm_base = (uint8_t*)calloc(1, 0xE0000000u);
      ppu_vm_size = 0xE0000000u;
-+#if defined(__APPLE__)
-+    /* GT5's MtiFn thread runs a little past its small guest stack; open the
-+     * guard page on macOS as the Linux handler above does, instead of dying
-+     * with SIGBUS (the guard is PROT_NONE and Darwin reports that as SIGBUS). */
-+    if (vm_base) vm_commit_sig_install();
-+#endif
- #endif
-     if (!vm_base) { printf("vm alloc failed\n"); return 1; }
-     ppu_fast_check();   /* the rewritten lifted code, if that is what was built in */
 --- a/runtime/ppu/tests/vm_fault.inc
 +++ b/runtime/ppu/tests/vm_fault.inc
-@@ -30,7 +30,11 @@ static int vm_fault_curable(uintptr_t fault, uintptr_t rip)
+@@ -30,7 +30,11 @@
  static void vm_commit_sig(int sig, siginfo_t* si, void* uc)
  {
      const uintptr_t fault = (uintptr_t)si->si_addr, base = (uintptr_t)vm_base;
