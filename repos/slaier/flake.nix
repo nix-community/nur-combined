@@ -41,7 +41,15 @@
 
       lib = nixpkgs.lib;
       mylib = import ./lib { inherit lib; };
-      overlayList = mylib.recursiveValuesToList overlays;
+      overlayList =
+        mylib.recursiveValuesToList (
+          mylib.fromDirectoryRecursive {
+            directory = ./modules;
+            filename = "overlay.nix";
+            transformer = import;
+          }
+        )
+        ++ mylib.recursiveValuesToList packageOverlays;
       pkgs = import nixpkgs {
         inherit system;
         overlays = overlayList;
@@ -79,15 +87,9 @@
             "${name}" = final.callPackage pkg { };
           };
       };
-      overlays =
-        (mylib.fromDirectoryRecursive {
-          directory = ./modules;
-          filename = "overlay.nix";
-          transformer = import;
-        })
-        // packageOverlays;
     in
     {
+      overlays.default = lib.composeManyExtensions overlayList;
       packages.${system} = mylib.flattenAttrset packages;
       formatter.${system} = pkgs.nixfmt-tree;
       nixosConfigurations.${hostname} = lib.nixosSystem {

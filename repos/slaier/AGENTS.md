@@ -4,7 +4,7 @@ Compact guidance for OpenCode sessions in this NixOS flake repo. Covers only the
 
 ## Commands
 
-- `just check` — fast, no-sudo validation: evaluates the `local` config and prints what would be built (`nix build .#nixosConfigurations.local.config.system.build.toplevel --dry-run`). **Use this to verify changes instead of `just`** — it needs no password and doesn't activate the system. Requires new/untracked files to be `git add`ed first (Nix can't see untracked paths; the dry-run names the offending path).
+- `just check` — fast, no-sudo validation: evaluates the `local` config and prints what would be built (`nix build .#nixosConfigurations.local.config.system.build.toplevel --dry-run`). **Use this to verify changes instead of `just`** — it needs no password and doesn't activate the system. New/untracked files must be `git add`ed once before Nix can see them (Nix only reads tracked paths; the dry-run names the offending path). Subsequent edits to already-added files need no re-`git add` — Nix picks them up directly. Note: git is read-only inside the sandbox, so run `git add` outside it (escalate).
 - `just build` — build the `local` system closure to `./result` without activating (no sudo).
 - `just` — build & activate the `local` config (`sudo nixos-rebuild test --flake .#local`). Only needed when you actually want to apply the config; otherwise prefer `just check`. sudo is passwordless for `nixos-rebuild` (`security.sudo.extraRules` in `modules/users/default.nix`).
 - `just local switch` / `just local boot` / `just rollback` — activate / set next-boot / revert.

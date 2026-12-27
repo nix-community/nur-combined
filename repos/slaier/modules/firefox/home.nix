@@ -61,6 +61,28 @@ with lib;
             platforms = platforms.all;
           };
         })
+        (buildFirefoxXpiAddon {
+          pname = "better-sidebar-for-gemini-more";
+          version = "2.15.1";
+          addonId = "better-sidebar@zhangyu91101313.gmail.com";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5425946/better_sidebar_for_gemini_more-2.15.1.xpi";
+          sha256 = "9ab819856cc8ec1d1b42ae2f39c7ed5cad5fe7467f7da9cbe9c7ea9696720149";
+          meta = with lib; {
+            description = "Organize Gemini &amp; AI Studio chats with folders, tags, full-text search, prompts, export, Drive sync, AI tools &amp; more";
+            license = licenses.mpl20;
+            mozPermissions = [
+              "unlimitedStorage"
+              "storage"
+              "alarms"
+              "scripting"
+              "offscreen"
+              "identity"
+              "https://aistudio.google.com/*"
+              "https://gemini.google.com/*"
+            ];
+            platforms = platforms.all;
+          };
+        })
       ];
       bookmarks = {
         force = true;

@@ -100,8 +100,10 @@
     neovim
     nix-tree
     nixpkgs-fmt
+    opencc
     p7zip
     pciutils
+    pgsrip
     python3
     qrencode
     ripgrep

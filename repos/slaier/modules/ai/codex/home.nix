@@ -2,18 +2,21 @@
 {
   home.packages = with pkgs; [
     bubblewrap
+    ccusage
+    herdr
     nur.repos.natsukium.playwright-cli
     rtk
   ];
   sops.secrets.github_mcp_pat = { };
-  sops.secrets.spark_api_key = { };
   sops.templates."codex.env" = {
     content = ''
       GITHUB_PAT_TOKEN=${config.sops.placeholder.github_mcp_pat}
-      SPARK_API_KEY=${config.sops.placeholder.spark_api_key}
     '';
     path = "${config.xdg.configHome}/codex/.env";
   };
+  systemd.user.tmpfiles.rules = [
+    "d /tmp/codex-runtime-${config.home.username} 0700 - - -"
+  ];
   programs.codex = {
     enable = true;
     hooks = {
@@ -28,6 +31,16 @@
           ];
         }
       ];
+      SessionStart = [
+        {
+          hooks = [
+            {
+              type = "command";
+              command = "bash ${pkgs.herdr}/share/herdr/integrations/codex/herdr-agent-state.sh session";
+            }
+          ];
+        }
+      ];
     };
     skills = {
       grilling = pkgs.agent-skills.github.mattpocock.skills.grilling;
@@ -36,16 +49,19 @@
       ponytail-review = pkgs.agent-skills.github.dietrichgebert.ponytail.ponytail-review;
     };
     settings = {
-      model = "spark-x2.6";
-      model_provider = "spark";
+      model_reasoning_effort = "max";
+      plan_mode_reasoning_effort = "max";
+      show_raw_agent_reasoning = true;
+      model_provider = "litellm";
       forced_login_method = "api";
-      model_reasoning_effort = "high";
-      model_providers.spark = {
-        name = "Spark X2.5";
-        base_url = "https://maas-api.cn-huabei-1.xf-yun.com/v1";
+      model_providers.litellm = {
+        name = "Lite LLM";
+        base_url = "http://localhost:4000/v1";
+        model_catalog_url = "http://localhost:4000/v1/models";
         wire_api = "responses";
-        env_key = "SPARK_API_KEY";
-        env_key_instructions = "Set APIKEY to the iFlytek platform API key";
+        stream_idle_timeout_ms = 7200000;
+        stream_max_retries = 5;
+        request_max_retries = 4;
       };
       mcp_servers = {
         github = {
@@ -75,12 +91,16 @@
         };
       };
       default_permissions = "project-edit";
-      features.network_proxy = true;
+      features = {
+        api_key_model_discovery = true;
+        hooks = true;
+        network_proxy = true;
+      };
       permissions.project-edit = {
         extends = ":workspace";
         filesystem = {
           "${config.xdg.cacheHome}/nix" = "write";
-          "${config.xdg.stateHome}/nix" = "write";
+          "${config.xdg.cacheHome}/treefmt" = "write";
         };
         network = {
           enabled = true;
@@ -88,6 +108,9 @@
           domains."*" = "allow";
           dangerously_allow_all_unix_sockets = true;
         };
+      };
+      shell_environment_policy.set = {
+        XDG_RUNTIME_DIR = "/tmp/codex-runtime-${config.home.username}";
       };
       tui = {
         screen_reader_detection_done = true;

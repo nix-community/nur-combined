@@ -28,6 +28,9 @@ in
   };
 
   users.users.root.openssh.authorizedKeys.keys = [ publicKey ];
+  users.users.nixos.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOvD3ynvKY1inXkx1uSV5qqhzUlb2zCSzdz1tZuUELR/ herdr-mobile:nixos"
+  ];
   programs.ssh.knownHosts."local.lan".publicKey = publicKey;
 
   # Passwordless rebuild: whole nixos-rebuild runs via sudo without a

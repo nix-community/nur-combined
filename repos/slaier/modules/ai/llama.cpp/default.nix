@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   ...
 }:
@@ -8,7 +9,6 @@ let
     [*]
     np = 4
     no-warmup = true
-    sleep-idle-seconds = 1800
     n-gpu-layers = 99
     flash-attn = on
     kv-unified = true
@@ -25,6 +25,16 @@ let
     min-p = 0
     ot = blk\.[0-9]+\.ffn_.*exps.*=CPU
     ctx-size = 262144
+
+    [Qwen/Qwen4-35B-A3B]
+    hf = unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M
+    temperature = 1.0
+    top-p = 0.95
+    top-k = 20
+    min-p = 0
+    lazy-mode = on
+    ot = blk\.[0-9]+\.ffn_.*exps.*=CPU
+    ctx-size = 131072
 
     [tencent/Hy-MT2-7B]
     hf = alexwkleung/Hy-MT2-7B-Abliterated-GGUF:Q4_K_M
@@ -50,7 +60,7 @@ in
   };
   systemd.services.llama-cpp.serviceConfig.Environment = [
     "HOME=/var/cache/llama-cpp"
-    "HF_ENDPOINT=https://hf-mirror.com"
+    "HTTPS_PROXY=${config.networking.proxy.default}"
   ];
   environment.systemPackages = [
     llama-cpp
