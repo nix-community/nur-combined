@@ -7,6 +7,10 @@ let
   stableVersion = src: lib.removePrefix "v" src.version;
   unstableVersion = src: ver: "${toString ver}-unstable-${src.date}";
   modules = import ../modules/module-list.nix;
+
+  customStdenv = lib.pipe pkgs.clangStdenv [
+    pkgs.stdenvAdapters.useMoldLinker
+  ];
 in
 lib.makeScope pkgs.newScope (
   self:
@@ -176,15 +180,11 @@ lib.makeScope pkgs.newScope (
       sources = fetchedSrc.splayer-next-dev;
     };
 
-    svt-av1-essential = self.callPackage ./svt-av1-essential rec {
-      sources = fetchedSrc.svt-av1-essential;
-      version = stableVersion sources;
-    };
+    svt-av1-5fish = self.callPackage ./svt-av1-5fish/package.nix { stdenv = customStdenv; };
 
-    svt-av1-hdr = self.callPackage ./svt-av1-shared rec {
-      sources = fetchedSrc.svt-av1-hdr;
-      version = stableVersion sources;
-    };
+    svt-av1-essential = self.callPackage ./svt-av1-essential/package.nix { stdenv = customStdenv; };
+
+    svt-av1-hdr = self.callPackage ./svt-av1-hdr/package.nix { stdenv = customStdenv; };
 
     udfclient = self.callPackage ./udfclient/package.nix { };
 

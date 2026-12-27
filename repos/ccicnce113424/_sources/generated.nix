@@ -298,28 +298,6 @@
     };
     date = "2026-12-25";
   };
-  svt-av1-essential = {
-    pname = "svt-av1-essential";
-    version = "v4.3.1-fgs_hotfix-Essential";
-    src = fetchFromGitHub {
-      owner = "nekotrix";
-      repo = "SVT-AV1-Essential";
-      rev = "v4.3.1-fgs_hotfix-Essential";
-      fetchSubmodules = false;
-      sha256 = "sha256-INiyAFBtPIcrE8uIIlYNkgc51WEUw7RrB2otlBWNhME=";
-    };
-  };
-  svt-av1-hdr = {
-    pname = "svt-av1-hdr";
-    version = "v4.3.2";
-    src = fetchFromGitHub {
-      owner = "juliobbv-p";
-      repo = "svt-av1-hdr";
-      rev = "v4.3.2";
-      fetchSubmodules = false;
-      sha256 = "sha256-0lGlUFHb8k1KAr8V9jIipn6m63o5x5DSoa2CmCTfEYo=";
-    };
-  };
   uosc-danmaku-git = {
     pname = "uosc-danmaku-git";
     version = "b1d98d3de600c9e1ecbad5c50d9b4aaa82afa203";
