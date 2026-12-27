@@ -1,7 +1,7 @@
 {
   "stable": {
-    "version": "0.22.0",
-    "hash": "sha256-76VVdfGuPdgNfb9aznvxAwPuOxoQAa3ooCySWKLCIvg="
+    "version": "0.23.0",
+    "hash": "sha256-xWLsiLf3Rd6QDEImcgd2jGbgJmzbbHNX6soIj71sAP0="
   },
   "beta": {
     "version": "0.23.0-beta.159",
