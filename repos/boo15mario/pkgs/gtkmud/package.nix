@@ -10,7 +10,11 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "gtkmud";
-  version = "0.1.0-unstable";
+  # Upstream has no tags; pyproject.toml at the pinned rev declares 0.1.0.
+  # nixpkgs pythonMetadataCheckPhase requires a valid PEP 440 version here
+  # that matches the built metadata, so no "-unstable" suffix. The exact
+  # snapshot is pinned by the rev below (413fcd0, 2026-01-12).
+  version = "0.1.0";
   pyproject = true;
 
   src = fetchFromGitHub {
