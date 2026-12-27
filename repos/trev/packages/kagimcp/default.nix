@@ -18,9 +18,15 @@
 }:
 let
   # fastmcp is broken with mcp 2.x
-  fastmcp' = fastmcp.override {
-    fastmcp-slim = fastmcp-slim.override { mcp = mcp_1; };
-  };
+  fastmcp' =
+    (fastmcp.override {
+      fastmcp-slim = fastmcp-slim.override { mcp = mcp_1; };
+    }).overridePythonAttrs
+      {
+        # the tests compare exact snapshots of mcp's models, which break on mcp
+        # updates, and pull in heavy test-only dependencies such as anthropic
+        doCheck = false;
+      };
 in
 buildPythonPackage (final: {
   pname = "kagimcp";
