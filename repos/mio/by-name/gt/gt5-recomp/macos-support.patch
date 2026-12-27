@@ -1,18 +1,32 @@
 # Support the macOS build: project name, platform checks, and Metal settings.
 --- a/GT5/linux/CMakeLists.txt
 +++ b/GT5/linux/CMakeLists.txt
-@@ -16 +16 @@ cmake_minimum_required(VERSION 3.20)
+@@ -13,17 +13,17 @@
+ #         -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+ #   cmake --build GT5/build-linux
+ cmake_minimum_required(VERSION 3.20)
 -project(gt5_linux LANGUAGES C CXX)
 +project(gt5_native LANGUAGES C CXX)
-@@ -18,2 +18,2 @@ project(gt5_linux LANGUAGES C CXX)
+ 
 -if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
 -    message(FATAL_ERROR "GT5/linux is the Linux build. Windows: GT5/CMakeLists.txt (setup.ps1). Android: GT5/android.")
 +if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$" OR ANDROID)
 +    message(FATAL_ERROR "GT5 native build supports Linux and macOS. Windows: GT5/CMakeLists.txt (setup.ps1). Android: GT5/android.")
-@@ -26 +26 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+ endif()
+ if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+     message(FATAL_ERROR "The game code needs Clang (the SPU code's tail calls are a Clang feature). "
+         "Install clang and configure with -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ (setup.sh does).")
+ endif()
+ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
 -    message(FATAL_ERROR "Only x86-64 Linux is supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
 +    message(FATAL_ERROR "Only x86-64 hosts are supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
-@@ -51 +51,7 @@ find_package(SDL2 REQUIRED)
+ endif()
+ if(NOT CMAKE_BUILD_TYPE)
+     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+@@ -99,12 +99,19 @@
+ 
+ # The renderer: Vulkan. libvulkan is loaded at run time, so only the headers are needed here
+ # (Debian/Ubuntu: libvulkan-dev). glslang turns the game's shaders into SPIR-V (glslang-dev).
 -set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
 +if(APPLE)
 +    # ps3recomp has a native Metal backend.
@@ -21,18 +35,43 @@
 +    set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
 +endif()
 +if(NOT APPLE)
-@@ -56,0 +63 @@ endif()
+ find_package(glslang CONFIG QUIET)
+ if(NOT glslang_FOUND)
+     message(FATAL_ERROR "glslang not found: it turns the game's shaders into Vulkan's. "
+         "Debian/Ubuntu/Mint: sudo apt install glslang-dev glslang-tools. Fedora: glslang-devel. Arch: glslang.")
+ endif()
 +endif()
-@@ -132 +138,0 @@ add_executable(gt5
+ 
+ # FFmpeg (movies, and the ATRAC3plus music some loading screens wait for), loaded at run time from
+ # the system's libavcodec. Its headers decide which libavcodec.so.N the game opens. 6.1 or newer.
+@@ -260,7 +267,6 @@
+     "${GT5_DIR}/src/gt5_glyph_art.c"
+     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
+     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
 -    "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c"
-@@ -137,0 +144,3 @@ add_executable(gt5
+     # the program's code on 2 MB pages (GT5_HUGE_CODE)
+     "${CMAKE_CURRENT_SOURCE_DIR}/huge_code.c"
+     ${PS3RECOMP_SCAFFOLD}
+@@ -268,6 +274,9 @@
+     ${RECOMP_SOURCES}
+     ${SPU_SOURCES}
+ )
 +if(NOT APPLE)
 +    target_sources(gt5 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c")
 +endif()
-@@ -435 +444,5 @@ endif()
+ file(GLOB GT5_MOD_SOURCES CONFIGURE_DEPENDS "${GT5_DIR}/src/gen/mods.cpp")
+ if(GT5_MOD_SOURCES AND NOT GT5_CHECK_ONLY)
+     target_sources(gt5 PRIVATE ${GT5_MOD_SOURCES})
+@@ -789,7 +798,11 @@
+     endif()
+ endif()
+ 
 -target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} m pthread)
 +find_package(Threads REQUIRED)
 +target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} Threads::Threads)
 +if(NOT APPLE)
 +    target_link_libraries(gt5 PRIVATE m)
 +endif()
+ # thread_stack.c's pthread_create has to be in the program's dynamic symbols so that SDL's calls reach it. The
+ # linker puts it there anyway because libSDL2 uses pthread_create; this says so outright where the linker can.
+ include(CheckLinkerFlag)

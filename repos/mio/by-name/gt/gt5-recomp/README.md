@@ -63,15 +63,11 @@ Silicon the build is a native arm64 binary and runs without Rosetta.
 The build turns on upstream's `GT5_LINUX_FULL` flags (`GT5_PPU_NATIVE` and
 `GT5_LINUX_DETAIL`) so Windows-parity race/detail hooks work on Linux.
 
-Code patches (not just env) bring more Windows opts across:
+Upstream now builds `gt5_ticks` + `gt5_governor` for `GT5_AUTO_DETAIL` on
+Linux/macOS, defaults the Vulkan knobs (`VK_IMAGE_POOL`, `VK_RB_ASYNC`,
+`VK_PIPELINE_PREBUILD`, `VK_CONST_DIRECT`) on unless `=0`, and makes the Linux
+Vulkan window resizable. This package carries these code patches:
 
-- `linux-auto-detail.patch` — builds `gt5_ticks` + `gt5_governor` and wires
-  telemetry so `GT5_AUTO_DETAIL` works on Linux/macOS.
-- `vulkan-win-defaults.patch` — makes `VK_IMAGE_POOL`, `VK_RB_ASYNC`,
-  `VK_PIPELINE_PREBUILD`, and `VK_CONST_DIRECT` default on (unless `=0`),
-  matching Windows. (`VK_VCACHE` stays Windows-only: Linux has no unprivileged
-  per-range equivalent to `GetWriteWatch` without process-wide `clear_refs`
-  TLB shootdowns.)
 - `metal-blend-constant.patch` — adds the blend constant factors
   (`0x8001`..`0x8004`) and `set_blend_color` to the Metal backend, matching
   Vulkan. Without it the macOS menu text does not draw.

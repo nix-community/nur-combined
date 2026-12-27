@@ -117,7 +117,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       inherit (finalAttrs) version src;
 
       outputHashMode = "recursive";
-      outputHash = "sha256-KEZAfX/roJcYqatiYCTqcI/3MdIpcY4asuiHv73V344=";
+      outputHash = "sha256-BNO4xyAMRaxiYWjtK0VGplbDwHeth2OhlOujcJ3uvmc=";
 
       nativeBuildInputs = [
         writableTmpDirAsHomeHook

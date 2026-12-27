@@ -13,7 +13,7 @@
  endif()
  if(NOT CMAKE_BUILD_TYPE)
      set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
-@@ -265,13 +265,21 @@
+@@ -390,13 +390,21 @@
  # generation Core). Same game code and results at every level; a lower level runs slower.
  set(GT5_CPU "avx2" CACHE STRING "Processor level of the game code: avx2 (default), avx-fma, avx, sse42")
  set_property(CACHE GT5_CPU PROPERTY STRINGS avx2 avx-fma avx sse42)
@@ -36,7 +36,16 @@
      set(GT5_CPU_SPU_FLAGS "-mavx2;-mfma")
      set(GT5_CPU_PPU_FLAGS "-mavx2;-mfma;-mbmi;-mbmi2;-mmovbe;-mlzcnt;-mpopcnt")
  elseif(GT5_CPU STREQUAL "avx-fma")
-@@ -297,8 +305,10 @@
+@@ -409,7 +417,7 @@
+     set(GT5_CPU_SPU_FLAGS "-msse4.2;-mpopcnt;${GT5_FMA_FIX}")
+     set(GT5_CPU_PPU_FLAGS "-msse4.2;-mpopcnt;${GT5_FMA_FIX}")
+ else()
+-    message(FATAL_ERROR "GT5_CPU=${GT5_CPU}: it is avx2, avx-fma, avx or sse42.")
++    message(FATAL_ERROR "GT5_CPU=${GT5_CPU}: it is arm64, avx2, avx-fma, avx or sse42.")
+ endif()
+ message(STATUS "Processor level: ${GT5_CPU}")
+ # The SPU interpreter (the runtime's one file with guest fused multiply-adds: spu__dfmx) gets the same fix.
+@@ -422,8 +430,10 @@
  # code (a .CRT$XIY initializer on Windows, constructor priority 101 on Linux), so it is built with the target's own
  # flags -- the baseline, never the level's; only the level's number reaches it (sse42 0, avx 1, avx-fma 2, avx2 3).
  list(FIND GT5_CPU_LEVELS_ALL "${GT5_CPU}" GT5_CPU_LEVEL_N)
@@ -46,10 +55,10 @@
 +    target_sources(gt5 PRIVATE "${GT5_DIR}/src/gt5_cpuguard.c")
 +    set_source_files_properties("${GT5_DIR}/src/gt5_cpuguard.c" PROPERTIES COMPILE_DEFINITIONS "GT5_CPU_LEVEL=${GT5_CPU_LEVEL_N}")
 +endif()
+ # Right after it, as early: does another game of this install still run (src/gt5_onegame.c, exit code 23)?
+ target_sources(gt5 PRIVATE "${GT5_DIR}/src/gt5_onegame.c")
  
- # The same code generation as the Windows build, so both run the game the same way: the lifted PPU
- # code at -O2 with the instructions every AVX2 CPU has (MOVBE folds the byte swap of each big-endian
-@@ -348,11 +358,11 @@
+@@ -481,7 +491,7 @@
  option(GT5_SPU_DIRECT_BI "direct branches in the lifted SPU job images" ON)
  set(_dbi_args "")
  set(_dbi_deps "")
@@ -58,12 +67,16 @@
      set(_dbi_args --direct-bi "${GT5_DIR}/src/gen/spu_jobs.c")
      set(_dbi_deps "${GT5_DIR}/src/gen/spu_jobs.c")
  endif()
+@@ -500,7 +510,7 @@
+     list(APPEND _dbi_args --return-stores "${GT5_DIR}/src/native/spu_jumps.txt" "${GT5_DIR}/analysis/spu_wws")
+     list(APPEND _dbi_deps "${GT5_DIR}/src/native/spu_jumps.txt")
+ endif()
 -if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
 +if(NOT GT5_CPU STREQUAL "arm64" AND EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
      find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
      set(_nat_list "${GT5_NATIVE_DIR}/natives.txt")
      if(NOT GT5_CPU STREQUAL "avx2")
-@@ -503,12 +513,12 @@
+@@ -720,12 +730,12 @@
      set_property(SOURCE "${GT5_NATIVE_DIR}/wgen_w018CAD00.c" APPEND PROPERTY COMPILE_OPTIONS "${_cad00_opt}")
      message(STATUS "Native SPU:      wgen_w018CAD00.c at ${_cad00_opt} (GT5_WGEN_CAD00_OPT, #97)")
  endif()
@@ -78,7 +91,7 @@
      find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
      if(GT5_PYTHON)
          # The images with native functions got theirs in the natives patch above; every other job image is
-@@ -598,7 +608,12 @@
+@@ -815,7 +825,12 @@
  if(GT5_CHECK_ONLY)
      # The link reports every name it can't find as a warning instead of stopping at the first, and check_build.sh
      # sorts them: names only the lifted game code supplies (GT5/linux/check_lifted_symbols.txt) pass, any other fails.

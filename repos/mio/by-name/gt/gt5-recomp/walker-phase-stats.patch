@@ -1,9 +1,9 @@
 # Add phase timing for the draw engine, 2D transfers, and walk.
 --- a/libs/video/cellGcmSys.c
 +++ b/libs/video/cellGcmSys.c
-@@ -2783,6 +2783,22 @@
-     return now > t0 ? (unsigned)(now - t0 > 0xFFFFFFFFull ? 0xFFFFFFFFull : now - t0) : 0;
- }
+@@ -3009,6 +3009,22 @@
+ /* When the pass that runs now began (ps3_ft_now), 0 between two: gt5_timeline.cpp's recording ends in the middle of one. */
+ volatile uint64_t g_gcm_pass_since;
  
 +/* GCM_PHASE_STATS=1: how much of the walk's time each engine takes. The walk is
 + * most of a frame in a full race and the word counts alone do not say whether it
@@ -24,7 +24,7 @@
  void cellGcm_rsx_process_fifo(void)
  {
      wprof_note_walker();
-@@ -2815,6 +2831,11 @@
+@@ -3042,6 +3058,11 @@
                fprintf(stderr, "[drain] per second: passes %.0f (parked %.0f, get==put %.0f), walking %.0f ms, waiting %.0f ms, method words %.0f\n",
                        s_ds_pass / sec, s_ds_park / sec, s_ds_dry / sec, s_ds_pass_us / 1000.0 / sec, s_ds_wait_us / 1000.0 / sec,
                        (double)s_fifo_words / sec);
@@ -36,7 +36,7 @@
                s_ds_pass = s_ds_park = s_ds_dry = s_ds_wait_us = s_ds_pass_us = 0;
                s_fifo_words = 0;
                s_ds_t0 = t1;
-@@ -3471,14 +3492,19 @@
+@@ -3832,14 +3853,19 @@
                                      if (type != 0) break;      /* one method: none of its words */
                                      continue;
                                  }
@@ -59,25 +59,27 @@
                      } else if (legacy_state_live) {
                          if (!(type == 0 && rsx_process_vp_run(&s_state, method, vm_base + dea, count)))
                              for (u32 i = 0; i < count; i++)
-@@ -3616,7 +3642,9 @@
-                  * same reason the live engine does, and masks them itself. */
-                 if (wdiag) { static int eng = -1;
-                   if (eng < 0) eng = rsx_draw_engine_enabled();
--                  if (eng) rsx_draw_engine_method((subch << 13) | m, vm_read32(dea)); }
-+                  if (eng) { const unsigned long long ph = gcm_ph_start();
-+                             rsx_draw_engine_method((subch << 13) | m, vm_read32(dea));
-+                             gcm_ph_add(0, ph); } }
+@@ -4040,8 +4066,10 @@
+                 if (wdiag) { static int eng = -1, all;
+                   if (eng < 0) { const char* e = getenv("GCM_2D_TO_3D"); all = e && atoi(e) != 0;
+                                  eng = rsx_draw_engine_enabled(); }
+-                  if (eng && (to_3d || all || ((subch << 13) | m) >= 0xE000u))
+-                      rsx_draw_engine_method((subch << 13) | m, vm_read32(dea)); }
++                  if (eng && (to_3d || all || ((subch << 13) | m) >= 0xE000u)) {
++                      const unsigned long long ph = gcm_ph_start();
++                      rsx_draw_engine_method((subch << 13) | m, vm_read32(dea));
++                      gcm_ph_add(0, ph); } }
  
                  /* RSX_LIVE_FEED_DBG=1: what the FIFO actually carries. Counted
                   * for any run, live engine or not, so the method stream and the
-@@ -3646,11 +3674,18 @@
-                         fprintf(stderr, "[fliproute] method 0x%04X data=0x%08X count=%u%c", mfull, vm_read32(dea), count, 10); }
+@@ -4074,11 +4102,18 @@
+                     gcm_picture_end(s_fifo_getoff + 4 + count * 4, 1);
                      cellGcmSetFlipCommand(vm_read32(dea) & 7u);
-                 } else if (subch == 1 && !s1_2d && gcm_subch1_is_m2mf(m, vm_read32(dea), method, count, type)) {
+                 } else if (to_m2mf) {
 +                    const unsigned long long ph = gcm_ph_start();
                      nv0039_method(m, vm_read32(dea));
 +                    gcm_ph_add(2, ph);
-                 } else if (subch == 0 || (subch == 1 && !s1_2d)) {
+                 } else if (to_3d) {
 +                    const unsigned long long ph = gcm_ph_start();
                      gcm_3d_method(&s_state, m, vm_read32(dea), legacy_state_live);
 -                } else

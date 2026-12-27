@@ -28,13 +28,12 @@
   rcodesign,
   python3,
   nix,
-  nix-update,
   git,
   writeShellApplication,
 }:
 
 let
-  version = "0.1.35.1-unstable-2026-12-26";
+  version = "0.1.35.1-beta";
 
   # LYNX applies a large compatibility patch set to JUCE 8.0.4's sources.
   juceVersion = "8.0.4";
@@ -84,8 +83,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Ka1-S";
     repo = "LYNX-SHARE";
-    rev = "d14e54c1fd139763a15e3cfe666a0bd23cd5f42d";
-    hash = "sha256-LkshGv7eOYCUsMbvUiQmLfjNWWImbs+TvKBYkvAHF3M=";
+    tag = "v${version}";
+    hash = "sha256-la+Gk4Yi7jWnG+sJL6byk+Hr6k1cNXkO9plfG0a0B9k=";
   };
 
   nativeBuildInputs = [
@@ -198,7 +197,6 @@ stdenv.mkDerivation (finalAttrs: {
     runtimeInputs = [
       python3
       nix
-      nix-update
       git
     ];
     text = ''
@@ -217,7 +215,7 @@ stdenv.mkDerivation (finalAttrs: {
     '';
     homepage = "https://lynx-share.com";
     downloadPage = "https://github.com/Ka1-S/LYNX-SHARE/releases";
-    changelog = "https://github.com/Ka1-S/LYNX-SHARE/blob/${finalAttrs.src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/Ka1-S/LYNX-SHARE/blob/v${version}/CHANGELOG.md";
     license = lib.licenses.agpl3Plus;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     platforms = [

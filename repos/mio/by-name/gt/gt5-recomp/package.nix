@@ -29,12 +29,12 @@
 }:
 
 let
-  version = "0.1.272";
+  version = "1.4.1";
   src = fetchFromGitHub {
     owner = "MormonFTP-hub";
     repo = "gt5-recomp";
-    rev = "44658644434f8ef532e84ed0cd081a43f8dff96c";
-    hash = "sha256-QAAEZKvKsbkH/AHUwRbSOPVvZRRXavJHSA7lto+LpOg=";
+    rev = "d3bc482247ff099ff64d6c3f752ca90cdf737045";
+    hash = "sha256-kzb6WAKv/q0BpMa7861c04d3/CTgRJOaH+7lgJFvGTY=";
   };
   ps3recomp = fetchFromGitHub {
     owner = "sp00nznet";
@@ -75,7 +75,6 @@ stdenv.mkDerivation {
   patches = [
     ./macos-support.patch
     ./aarch64-darwin.patch
-    ./linux-auto-detail.patch
   ];
   patchFlags = [
     "-p1"
@@ -115,16 +114,11 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./rotqbyi-microstep.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-phase-stats.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
-    patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}
-    patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-blend-constant.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-stencil-depth-color.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-present-region.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-color-region.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-readback-async.patch}
-    ${lib.optionalString stdenv.hostPlatform.isLinux ''
-      patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
-    ''}
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
       patch --directory=ps3recomp --strip=1 < ${./ps3recomp-aarch64.patch}
     ''}
@@ -248,7 +242,7 @@ stdenv.mkDerivation {
     #   - no rear-view / bumper mirror pass: PS3_NO_MIRROR
     #   - fewer AI cars: PS3_RACE_CARS=6
     #   - no cockpit interiors: PS3_NO_INTERIOR
-    #   - auto detail governor: GT5_AUTO_DETAIL (ported via linux-auto-detail.patch)
+    #   - auto detail governor: GT5_AUTO_DETAIL (upstream in GT5_LINUX_DETAIL)
     cat > "$out/bin/gt5-recomp" <<'LAUNCHER'
     #!${stdenv.shell}
     set -eu
@@ -278,8 +272,8 @@ stdenv.mkDerivation {
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
       export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
-      # Vulkan opts default on in code now (vulkan-win-defaults.patch); keep the
-      # same knobs overridable here. Set =0 to turn one off.
+      # Vulkan opts default on in code now (upstream); keep the same knobs
+      # overridable here. Set =0 to turn one off.
       #   VK_IMAGE_POOL: reuse released images (~900 create/free per race sec);
       #     one Linux report saw brief glitches with it on
       #   VK_RB_ASYNC / VK_PIPELINE_PREBUILD / VK_CONST_DIRECT: Windows defaults
