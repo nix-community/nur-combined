@@ -15,6 +15,7 @@ Only scripts with supportedFeatures = ["commit"] have stdout captured
 """
 
 import argparse
+import atexit
 import datetime
 import hashlib
 import json
@@ -218,6 +219,7 @@ class NixEvaluator:
         body = r"""
 let
   packageAttrPath = builtins.concatStringsSep "." packageSegments;
+  flakeSource = flake.outPath;
 
   updateScript =
     if packageAttrs ? updateScript
@@ -354,7 +356,7 @@ let
 
 in
 {
-  inherit name pname version updateArgs updateArgsDerivations srcGitRepoUrl;
+  inherit name pname version updateArgs updateArgsDerivations srcGitRepoUrl flakeSource;
   autoUpdate = rawAutoUpdate;
   hasUpdateScript = updateScript != null;
   updateScript = normalizedUpdateScript;
@@ -617,14 +619,78 @@ def make_update_environment(pkg_name, package_data, script):
 
 def rewrite_repo_path(argument, execution_root):
     argument = str(argument)
-    old = str(REPO_ROOT.resolve())
-    new = str(Path(execution_root).resolve())
-    if argument == old:
-        return new
-    prefix = old + os.sep
-    if argument.startswith(prefix):
-        return new + argument[len(old) :]
+    roots = [(REPO_ROOT.resolve(), Path(execution_root).resolve())]
+    for old, new in roots:
+        if argument == str(old):
+            return str(new)
+        prefix = str(old) + os.sep
+        if argument.startswith(prefix):
+            return str(new) + argument[len(str(old)) :]
     return argument
+
+
+def rewrite_command_paths(command, execution_root):
+    return [rewrite_repo_path(arg, execution_root) for arg in command]
+
+
+class FlakeSourceMapper:
+    """builtins.getFlake makes repo files read-only store paths; redirect writes to execution_root."""
+
+    def __init__(self, execution_root, flake_source):
+        self.execution_root = str(Path(execution_root).resolve())
+        self.flake_source = str(Path(flake_source).resolve()) if flake_source else None
+        self.output_map = {}
+
+    def rewrite(self, argument, execution_root):
+        argument = rewrite_repo_path(argument, execution_root)
+        for old, new in self.output_map.items():
+            argument = argument.replace(old, new)
+        if self.flake_source:
+            argument = argument.replace(self.flake_source, self.execution_root)
+        return argument
+
+    def rewrite_command(self, command, execution_root):
+        return [self.rewrite(arg, execution_root) for arg in command]
+
+    def map_outputs(self, outputs):
+        if not self.flake_source:
+            return
+        source_bytes = self.flake_source.encode()
+        target_bytes = self.execution_root.encode()
+        temp_root = None
+
+        for output in outputs:
+            output = Path(output)
+            if not output.is_dir():
+                continue
+            embedded = []
+            for root, _, files in os.walk(output):
+                for name in files:
+                    path = Path(root) / name
+                    if path.is_symlink() or not path.is_file():
+                        continue
+                    try:
+                        if source_bytes in path.read_bytes():
+                            embedded.append(path)
+                    except OSError:
+                        continue
+            if not embedded:
+                continue
+
+            if temp_root is None:
+                temp_root = Path(tempfile.mkdtemp(prefix="update-nix-outputs-"))
+                atexit.register(shutil.rmtree, temp_root, ignore_errors=True)
+            dest = temp_root / str(len(self.output_map))
+            shutil.copytree(output, dest, symlinks=True)
+            for path in embedded:
+                copied = dest / path.relative_to(output)
+                mode = copied.stat().st_mode
+                copied.chmod(mode | stat.S_IWUSR)
+                copied.write_bytes(
+                    copied.read_bytes().replace(source_bytes, target_bytes)
+                )
+                copied.chmod(mode)
+            self.output_map[str(output)] = str(dest)
 
 
 def patch_updater_url(command, package_data):
@@ -744,7 +810,7 @@ class UpdateExecutor:
             returncode=result.returncode,
         )
 
-    def _realise_referenced_derivations(self, script, package_data, pkg_name):
+    def _realise_referenced_derivations(self, script, package_data, pkg_name, mapper):
         paths = []
         if isinstance(script, dict):
             paths.extend(script.get("commandDerivations") or [])
@@ -776,6 +842,9 @@ class UpdateExecutor:
                 f"stdout:\n{result.stdout}\n"
                 f"stderr:\n{result.stderr}"
             )
+
+        outputs = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        mapper.map_outputs(outputs)
 
     def _looks_like_command_plus_args(self, step_list, package_dir):
         """Heuristic for [executable, arg, ...] vs sequential independent scripts.
@@ -846,15 +915,17 @@ class UpdateExecutor:
         )
 
     def _execute_command_descriptor(
-        self, plan, script, execution_root, *, capture_output
+        self, plan, script, execution_root, *, capture_output, mapper
     ):
         pkg_name = plan.package
-        self._realise_referenced_derivations(script, plan.package_data, pkg_name)
+        self._realise_referenced_derivations(
+            script, plan.package_data, pkg_name, mapper
+        )
 
         command = [str(arg) for arg in (script.get("command") or [])]
         command.extend(str(arg) for arg in plan.arguments)
         command = patch_nix_update_command(command, plan.package_data)
-        command = [rewrite_repo_path(arg, execution_root) for arg in command]
+        command = mapper.rewrite_command(command, execution_root)
 
         env = make_nix_update_environment(pkg_name, plan.package_data, script)
         cwd = package_working_directory(
@@ -891,6 +962,7 @@ class UpdateExecutor:
         stdout_parts,
         stderr_parts,
         capture_output,
+        mapper,
     ):
         pkg_name = plan.package
 
@@ -917,6 +989,7 @@ class UpdateExecutor:
                     stdout_parts=stdout_parts,
                     stderr_parts=stderr_parts,
                     capture_output=capture_output,
+                    mapper=mapper,
                 )
                 return
 
@@ -931,17 +1004,20 @@ class UpdateExecutor:
                     stdout_parts=stdout_parts,
                     stderr_parts=stderr_parts,
                     capture_output=capture_output,
+                    mapper=mapper,
                 )
             return
 
         if isinstance(step, dict):
             kind = step.get("__kind")
             if kind == "command-step" or "command" in step:
-                self._realise_referenced_derivations(step, plan.package_data, pkg_name)
+                self._realise_referenced_derivations(
+                    step, plan.package_data, pkg_name, mapper
+                )
                 command = [str(arg) for arg in (step.get("command") or [])]
                 command.extend(str(arg) for arg in plan.arguments)
                 command = patch_nix_update_command(command, plan.package_data)
-                command = [rewrite_repo_path(arg, execution_root) for arg in command]
+                command = mapper.rewrite_command(command, execution_root)
                 cwd = package_working_directory(
                     package_dir, command, step, execution_root
                 )
@@ -969,6 +1045,7 @@ class UpdateExecutor:
                     *[str(arg) for arg in plan.arguments],
                 ]
                 command = patch_nix_update_command(command, plan.package_data)
+                command = mapper.rewrite_command(command, execution_root)
                 cwd = package_working_directory(
                     package_dir, command, {"kind": "legacy"}, execution_root
                 )
@@ -976,6 +1053,7 @@ class UpdateExecutor:
                 update_file = Path(step)
                 if not update_file.is_absolute():
                     update_file = package_dir / update_file
+                update_file = Path(mapper.rewrite(update_file, execution_root))
                 if not update_file.exists():
                     raise RuntimeError(
                         f"{pkg_name}: updateScript file does not exist: {update_file}"
@@ -1010,9 +1088,11 @@ class UpdateExecutor:
         if result.stderr:
             stderr_parts.append(result.stderr)
 
-    def _execute_legacy(self, plan, execution_root, *, capture_output):
+    def _execute_legacy(self, plan, execution_root, *, capture_output, mapper):
         script = plan.script
-        self._realise_referenced_derivations(script, plan.package_data, plan.package)
+        self._realise_referenced_derivations(
+            script, plan.package_data, plan.package, mapper
+        )
         package_dir = package_directory(execution_root, plan.package)
         env = make_nix_update_environment(plan.package, plan.package_data, script)
         commands, stdout_parts, stderr_parts = [], [], []
@@ -1027,6 +1107,7 @@ class UpdateExecutor:
             stdout_parts=stdout_parts,
             stderr_parts=stderr_parts,
             capture_output=capture_output,
+            mapper=mapper,
         )
         return UpdateExecution(
             commands=commands,
@@ -1047,6 +1128,7 @@ class UpdateExecutor:
         capture_output = FEATURE_COMMIT in features
         silent = FEATURE_SILENT in features
 
+        mapper = FlakeSourceMapper(execution_root, plan.package_data.get("flakeSource"))
         kind = script.get("kind")
         if kind == "derivation":
             execution = self._run_derivation(
@@ -1054,11 +1136,15 @@ class UpdateExecutor:
             )
         elif kind == "command":
             execution = self._execute_command_descriptor(
-                plan, script, execution_root, capture_output=capture_output
+                plan,
+                script,
+                execution_root,
+                capture_output=capture_output,
+                mapper=mapper,
             )
         elif kind == "legacy":
             execution = self._execute_legacy(
-                plan, execution_root, capture_output=capture_output
+                plan, execution_root, capture_output=capture_output, mapper=mapper
             )
         else:
             raise RuntimeError(f"{plan.package}: unknown updateScript kind: {kind!r}")

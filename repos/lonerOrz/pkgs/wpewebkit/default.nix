@@ -15,6 +15,7 @@
   gnutls,
   libgcrypt,
   libgpg-error,
+  openssl,
   cairo,
   wayland,
   wayland-protocols,
@@ -68,11 +69,11 @@
 }:
 clangStdenv.mkDerivation (finalAttrs: {
   pname = "wpewebkit";
-  version = "2.54.5";
+  version = "2.55.2";
 
   src = fetchurl {
     url = "https://wpewebkit.org/releases/wpewebkit-${finalAttrs.version}.tar.xz";
-    hash = "sha256-+bi60Z0oc6WkM7LWmHcxmtHZEMsQ/OfTXirorEL293w=";
+    hash = "sha256-ck6GmV/tQMexBlrH8gmjUQOvfSN7AK/w2nGtq59eaeM=";
   };
 
   # Bind Nix store and host GPU driver paths inside the bubblewrap sandbox,
@@ -111,6 +112,7 @@ clangStdenv.mkDerivation (finalAttrs: {
     libepoxy
     libgcrypt
     libgpg-error
+    openssl
     libinput
     libjxl
     lcms2
@@ -182,6 +184,8 @@ clangStdenv.mkDerivation (finalAttrs: {
   doCheck = false;
 
   requiredSystemFeatures = [ "big-parallel" ];
+
+  passthru.updateScript = ./update.sh;
 
   meta = {
     description = "Embeddable web content engine (WPE port)";
