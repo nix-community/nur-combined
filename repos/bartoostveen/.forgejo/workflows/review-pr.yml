@@ -11,7 +11,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-home@e950d3581f34e9d361ee89522c9beea530d19bca # v1.2.0
-      - uses: actions/fj-nix-auto-review@9751db53682fb27f33ba6acfbff768bda21d76bb # v1.0.0
+      - uses: actions/fj-nix-auto-review@e849db9de0437b88ef62a888ea6cf26fd32b6539 # v1.0.2
         with:
           api_key: ${{ secrets.AUTO_REVIEW_API_KEY }}
       - name: Remove Auto-review label
