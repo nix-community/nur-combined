@@ -73,6 +73,7 @@ rec {
   ### gtk2 (drop-in: same SONAME/version; gtk2-ng still gets security fixes).
   bizhawk-gtk2ng = callPackage ./tools/bizhawk { gtk2-x11 = gtk2-ng; };
   mcp-bizhawk = callPackage ./tools/mcp-bizhawk { };
+  bigpemu = callPackage ./tools/bigpemu { };
 
   ### dev set
   dev = rec {
