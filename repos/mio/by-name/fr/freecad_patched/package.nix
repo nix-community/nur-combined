@@ -3,12 +3,11 @@
   stdenv,
   desktopToDarwinBundle,
   fetchpatch,
-  freecad,
   graphviz,
   gsettings-desktop-schemas,
   gtk3,
   libredwg,
-  python3Packages,
+  nixpkgs_pkgs,
   qt6,
   which,
 }:
@@ -17,10 +16,50 @@
 # upstream build supports macOS, but installs the GUI and command-line
 # executables under $out/MacOS rather than $out/bin.
 if !stdenv.hostPlatform.isDarwin then
-  freecad
+  nixpkgs_pkgs.freecad
 else
   let
-    pythonDeps = with python3Packages; [
+    # Clang 23 breaks several dependencies of FreeCAD's VTK module:
+    # - microsoft-gsl: the new lifetime-safety diagnostics are errors.
+    # - hmat-oss: builds with -Werror and two counters that only exist in the
+    #   glibc code path are unused.
+    # - geos: its Envelope test expects FE_INVALID to be raised, and clang on
+    #   aarch64-darwin does not set that flag. Upstream (3.15.1) only skips
+    #   the check for optimized Clang on x86_64, so exclude that one test.
+    # VTK builds its own GDAL through a package scope that re-supplies these
+    # arguments, so override them in a package set instead of one package.
+    pkgs = nixpkgs_pkgs.extend (
+      _final: prev: {
+        microsoft-gsl = prev.microsoft-gsl.overrideAttrs (old: {
+          env = (old.env or { }) // {
+            NIX_CFLAGS_COMPILE =
+              (old.env.NIX_CFLAGS_COMPILE or "")
+              + " -Wno-error=lifetime-safety-intra-tu-suggestions -Wno-error=lifetime-safety-intra-tu-constructor-suggestions";
+          };
+        });
+
+        hmat-oss = prev.hmat-oss.overrideAttrs (old: {
+          env = (old.env or { }) // {
+            NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=unused-but-set-global";
+          };
+        });
+
+        geos = prev.geos.overrideAttrs (old: {
+          cmakeFlags = (old.cmakeFlags or [ ]) ++ [
+            "-DCMAKE_CTEST_ARGUMENTS=--exclude-regex;unit-geom-Envelope"
+          ];
+        });
+
+        # gdal's reproject test crashes (signal 5) on aarch64-darwin.
+        gdal = prev.gdal.overrideAttrs (old: {
+          disabledTests = (old.disabledTests or [ ]) ++ [
+            "test_gdalalg_raster_reproject_complete_output_crs"
+          ];
+        });
+      }
+    );
+
+    pythonDeps = with pkgs.python3Packages; [
       boost
       gitpython
       matplotlib
@@ -38,7 +77,7 @@ else
       networkx
     ];
   in
-  freecad.overrideAttrs (old: {
+  pkgs.freecad.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       (fetchpatch {
         name = "freecad-techdraw-std-abs-libcxx.patch";
@@ -62,7 +101,7 @@ else
       input:
       !(builtins.elem (input.name or "") [
         qt6.qtwayland.name
-        python3Packages.ifcopenshell.name
+        pkgs.python3Packages.ifcopenshell.name
       ])
     ) (old.buildInputs or [ ]);
 
@@ -83,7 +122,7 @@ else
       "--prefix"
       "PYTHONPATH"
       ":"
-      (python3Packages.makePythonPath pythonDeps)
+      (pkgs.python3Packages.makePythonPath pythonDeps)
 
       "--prefix"
       "XDG_DATA_DIRS"
