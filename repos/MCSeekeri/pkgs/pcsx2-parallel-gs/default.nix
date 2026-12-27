@@ -15,23 +15,23 @@ let
 
   granite = fetchgit {
     url = "https://github.com/Themaister/Granite";
-    rev = "3bd953fbc67a40198d5616b846f718d67a90c1a1";
+    rev = "efc0d336c24ddeb344cf916e663d174a79d8e38c";
     fetchSubmodules = false;
-    hash = "sha256-T1bEpxQVB6h9GwJMo4+hINqF45llnOEdFmza5VlT12I=";
+    hash = "sha256-5U5QdEDcsZWIdCCO47ueRV635IredrDQoE3UinJX9E4=";
   };
 
   volk = fetchgit {
     url = "https://github.com/zeux/volk";
-    rev = "74227e5643a11e91c2c804c1fb06bbd3ce8b7ebe";
+    rev = "d1d31f1adb443dcfcc11123e54e093d9b612fc29";
     fetchSubmodules = false;
-    hash = "sha256-tWOw11QyxRaFzSixGMVTrrnibwFf86caFBy93RMFstU=";
+    hash = "sha256-S3u6Ym8CmQtitI1wo/5NI98mQ5cg0MsEtKUWmxXEbUw=";
   };
 
   vulkanHeaders = fetchgit {
     url = "https://github.com/KhronosGroup/Vulkan-Headers";
-    rev = "27673755cc88467e5d201001df7152475275a97f";
+    rev = "b32b336a4e540ca06c830c48deee337b6f5bca20";
     fetchSubmodules = false;
-    hash = "sha256-BZpQc54/S0fggVLk0MkmitzpgbYHWSCOZ3OHDOPB6JE=";
+    hash = "sha256-UNo7AX29f10d9tMX+02M5oh2BZzrwrHKGRnmBbVDjf0=";
   };
 in
 pcsx2.overrideAttrs (old: {

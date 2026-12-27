@@ -55,7 +55,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "alma";
-  version = "0.4.2950";
+  version = "0.4.3134";
 
   src = fetchurl {
     url = "https://github.com/yetone/alma-releases/releases/download/v${finalAttrs.version}/alma-${finalAttrs.version}-linux-${
@@ -63,9 +63,9 @@ stdenv.mkDerivation (finalAttrs: {
     }.deb";
     hash =
       if stdenv.hostPlatform.isAarch64 then
-        "sha256-/FZLalTm/AeE+Q2FtW2DIbjNjCaGDYlRTK4FpgIyzhM="
+        "sha256-rjZYep3UMGQIzjN4BJb1V4uahzhkC7j5nDkD/37GdRc="
       else
-        "sha256-a/6LDUeLUwGV3W1pLQazRfZ03uFf9+jBKgaP2YzZHi8=";
+        "sha256-j39B0jjPKFDVCQlhsmsKIotrWhjJivHQ388rdxI26LA=";
   };
 
   nativeBuildInputs = [
@@ -97,6 +97,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     mkdir -p $out/opt $out/bin $out/share
     cp -r build/opt/alma $out/opt/alma
+    rm -f $out/opt/alma/app-update.yml
 
     find $out/opt/alma -name '*.musl.node' -delete
 
@@ -144,7 +145,7 @@ stdenv.mkDerivation (finalAttrs: {
     '';
     homepage = "https://alma.now";
     changelog = "https://github.com/yetone/alma-releases/releases/tag/v${finalAttrs.version}";
-    license = lib.licenses.unfree;
+    license = lib.licenses.mit;
     mainProgram = "alma";
     platforms = [
       "x86_64-linux"
