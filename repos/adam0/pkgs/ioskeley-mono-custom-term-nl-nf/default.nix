@@ -11,6 +11,7 @@
   stdenvNoCC,
   # keep-sorted end
 }: let
+  inherit (builtins) replaceStrings;
   inherit (lib) escapeShellArg;
 
   # The Ioskeley Mono release whose build plan this font customises.
@@ -37,11 +38,20 @@
         | jsontoml -use-json-number > "$out"
     '';
 
-  customFont = iosevka.override {
-    inherit set;
-    # A store path, which iosevka copies in as private-build-plans.toml.
-    privateBuildPlan = "${buildPlan}";
-  };
+  customFont =
+    (iosevka.override {
+      inherit set;
+      # A store path, which iosevka copies in as private-build-plans.toml.
+      privateBuildPlan = "${buildPlan}";
+    }).overrideAttrs (old: {
+      # nixpkgs passed --targets to npm itself, which newer npm rejects as an
+      # unknown flag. A no-op once the channels carry NixOS/nixpkgs#607305.
+      buildPhase =
+        replaceStrings
+        [''--targets ttf::"$pname" --'']
+        [''-- ttf::"$pname"'']
+        old.buildPhase;
+    });
 
   nerdFont = stdenvNoCC.mkDerivation {
     pname = "ioskeley-mono-custom-term-nf";

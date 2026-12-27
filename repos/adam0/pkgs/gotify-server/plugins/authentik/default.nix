@@ -21,8 +21,8 @@ mkGotifyPlugin rec {
   vendorHash = "sha256-f+kFyu+BbRotZtpRsBB3RBwzbJrXpDECQXiL0aHrbsM=";
 
   meta = {
-    # dependencyHash covers go.mod capped to gotify-server 3.x; 2.x (nixos-26.05) caps differently.
-    broken = lib.versionOlder gotify-server.version "3";
+    # dependencyHash covers go.mod capped to gotify-server 3.2; 3.1 (nixos-26.11) caps differently.
+    broken = lib.versionOlder gotify-server.version "3.2";
     # keep-sorted start
     description = "Gotify plugin that enables receiving and processing webhooks from Authentik";
     homepage = "https://github.com/ckocyigit/gotify-authentik-plugin";
