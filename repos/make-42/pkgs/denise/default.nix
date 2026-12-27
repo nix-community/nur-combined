@@ -26,12 +26,12 @@ stdenv.mkDerivation rec {
     gtk3
     libxkbcommon
     libsysprof-capture
-    xorg.libXdmcp
-    xorg.libX11
-    xorg.libXfixes
-    xorg.libXext
-    xorg.xcbutil
-    xorg.libXtst
+    libxdmcp
+    libx11
+    libxfixes
+    libxext
+    libxcb-util
+    libxtst
     systemd.dev
     openal
     pcre2.dev

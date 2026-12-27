@@ -38,11 +38,11 @@ stdenv.mkDerivation rec {
     glfw
     glm
 
-    xorg.libxcb
-    xorg.libX11.out
-    xorg.libX11.dev
-    xorg.libX11
-    xorg.libXinerama
+    libxcb
+    libx11.out
+    libx11.dev
+    libx11
+    libxinerama
     libxkbcommon
   ];
 
@@ -86,11 +86,11 @@ stdenv.mkDerivation rec {
       glfw
       glm
 
-      xorg.libxcb
-      xorg.libX11.out
-      xorg.libX11.dev
-      xorg.libX11
-      xorg.libXinerama
+      libxcb
+      libx11.out
+      libx11.dev
+      libx11
+      libxinerama
       libxkbcommon
     ]);
   in ''

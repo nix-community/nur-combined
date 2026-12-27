@@ -18,12 +18,12 @@ buildGoModule rec {
     go
     pkg-config
     xorg_sys_opengl.out
-    xorg.libX11.dev
-    xorg.libXrandr.dev
-    xorg.libXcursor.dev
-    xorg.libXinerama.dev
-    xorg.libXi.dev
-    xorg.libXxf86vm.dev
+    libx11.dev
+    libxrandr.dev
+    libxcursor.dev
+    libxinerama.dev
+    libxi.dev
+    libxxf86vm.dev
     libglvnd
     libxkbcommon
   ];
@@ -57,12 +57,12 @@ buildGoModule rec {
       gtk3
       glfw
       xorg_sys_opengl.out
-      xorg.libX11.dev
-      xorg.libXrandr.dev
-      xorg.libXcursor.dev
-      xorg.libXinerama.dev
-      xorg.libXi.dev
-      xorg.libXxf86vm.dev
+      libx11.dev
+      libxrandr.dev
+      libxcursor.dev
+      libxinerama.dev
+      libxi.dev
+      libxxf86vm.dev
       libglvnd
       libxkbcommon
     ]}
