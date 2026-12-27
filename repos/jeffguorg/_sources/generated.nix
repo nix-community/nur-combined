@@ -198,10 +198,10 @@
   };
   dsh-tui = {
     pname = "dsh-tui";
-    version = "0.21.4";
+    version = "0.22.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.4.tgz";
-      sha256 = "sha256-AYeKO6ZXp30MgFIgqmWfa3a+zwDAvm7Yr6lwQY3RQMs=";
+      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.22.0.tgz";
+      sha256 = "sha256-JCkDygsjdx6N6kxXXK0X/RGx+6qGmIhthSeJvFJl5nI=";
     };
   };
   garble = {
@@ -249,10 +249,10 @@
   };
   kimi-code = {
     pname = "kimi-code";
-    version = "2.11.0";
+    version = "2.11.1";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.11.0.tgz";
-      sha256 = "sha256-31l8vt2uo6G07jcN2y9awLkD1exBnpPMglmnkQonQ30=";
+      url = "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.11.1.tgz";
+      sha256 = "sha256-fKK7fmlKAVZXBSFdvEc4N92Hl4DU14iZ8tYfXlkEVGU=";
     };
   };
   kwok = {

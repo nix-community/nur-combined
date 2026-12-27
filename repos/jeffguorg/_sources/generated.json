@@ -335,11 +335,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-AYeKO6ZXp30MgFIgqmWfa3a+zwDAvm7Yr6lwQY3RQMs=",
+            "sha256": "sha256-JCkDygsjdx6N6kxXXK0X/RGx+6qGmIhthSeJvFJl5nI=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.4.tgz"
+            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.22.0.tgz"
         },
-        "version": "0.21.4"
+        "version": "0.22.0"
     },
     "garble": {
         "cargoLock": null,
@@ -431,11 +431,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-31l8vt2uo6G07jcN2y9awLkD1exBnpPMglmnkQonQ30=",
+            "sha256": "sha256-fKK7fmlKAVZXBSFdvEc4N92Hl4DU14iZ8tYfXlkEVGU=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.11.0.tgz"
+            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.11.1.tgz"
         },
-        "version": "2.11.0"
+        "version": "2.11.1"
     },
     "kwok": {
         "cargoLock": null,
