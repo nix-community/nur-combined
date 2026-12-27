@@ -12,6 +12,7 @@ rec {
   bop = pkgs.callPackage ./pkgs/bop { };
   cursor = pkgs.callPackage ./pkgs/cursor { };
   ffsubsync = pkgs.callPackage ./pkgs/ffsubsync { inherit auditok pysubs2; };
+  locale-en-xx = pkgs.callPackage ./pkgs/locale-en-xx { };
   musescore = pkgs.callPackage ./pkgs/musescore { };
   my-bookmarks-pl = pkgs.callPackage ./pkgs/my-bookmarks-pl { };
   neocities-deploy = pkgs.callPackage ./pkgs/neocities-deploy { };

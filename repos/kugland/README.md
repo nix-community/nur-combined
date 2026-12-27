@@ -21,6 +21,8 @@
   miscellaneous digital musical applications.
 - [cursor](./pkgs/cursor/): AI-first code editor built on VS Code (unfree).
 - [ffsubsync](./pkgs/ffsubsync/): Automagically synchronize subtitles with video.
+- [locale-en-xx](./pkgs/locale-en-xx/): Source of Xyne's `en_XX` locale: English with ISO and POSIX
+  formats. See the [module](./modules/locale-en-xx/) of the same name.
 - [musescore](./pkgs/musescore/): Free and open-source music notation software for creating,
   playing and printing sheet music (packaged from the upstream AppImage).
 - [my-bookmarks-pl](./pkgs/my-bookmarks-pl/): Simple script to manage bookmarks in a text file and
@@ -56,6 +58,8 @@ Each module's directory has a README with its options and more details.
   single root-protected TOTP secret.
 - [issue](./modules/issue/) (`console.issue`): Generates a colorful `/etc/issue` that shows the IP
   addresses of chosen network interfaces.
+- [locale-en-xx](./modules/locale-en-xx/) (`i18n.locale-en-xx`): Adds Xyne's `en_XX.UTF-8@POSIX`
+  locale: English with ISO 8601 dates and 24-hour time.
 - [upnp](./modules/upnp/) (`networking.upnp`): Forwards TCP/UDP ports on your router via UPnP,
   refreshed on a timer.
 
