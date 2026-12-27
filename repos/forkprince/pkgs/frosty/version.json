@@ -6,9 +6,9 @@
     "version_path": "[0].tag_name",
     "url_path": "[0].assets.find(a => a.name.endsWith('.tar.gz')).browser_download_url"
   },
-  "version": "build-94-3f1c70c",
+  "version": "build-96-da6cb55",
   "asset": {
-    "url": "https://github.com/ForkPrince/frosty/releases/download/build-94-3f1c70c/frosty-linux-5.2.0%2B94.3f1c70c.tar.gz",
-    "hash": "sha256-vT1feWQFQk80EBXMmjt0oC6KoTZUvNiVXw9g5gZvsn0="
+    "url": "https://github.com/ForkPrince/frosty/releases/download/build-96-da6cb55/frosty-linux-5.2.0%2B96.da6cb55.tar.gz",
+    "hash": "sha256-fkw6oKQFGKmce2uUKk0CZfajHOqVvklW7MtA5l4vCfQ="
   }
 }
