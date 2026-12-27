@@ -6,13 +6,17 @@
   SDL2,
   libGL,
   alsa-lib,
-  libx11,
-  libxext,
-  libxi,
-  libxrandr,
-  libxcursor,
-  libxfixes,
-  libxscrnsaver,
+  ### X11 libraries: top-level names preferred, xorg.* defaults for older
+  ### channels (CI still evaluates nixos-24.05, which lacks the top-level
+  ### libx* names) — same pattern as pkgs/tools/bizhawk.
+  xorg,
+  libx11 ? xorg.libX11,
+  libxext ? xorg.libXext,
+  libxi ? xorg.libXi,
+  libxrandr ? xorg.libXrandr,
+  libxcursor ? xorg.libXcursor,
+  libxfixes ? xorg.libXfixes,
+  libxscrnsaver ? xorg.libXScrnSaver,
   wayland,
   libxkbcommon,
 }:
