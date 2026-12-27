@@ -1,0 +1,22 @@
+--- a/gpu/renderer/video_core/renderer_vulkan/vk_instance.cpp
++++ b/gpu/renderer/video_core/renderer_vulkan/vk_instance.cpp
+@@ -518,7 +518,7 @@
+             vk::StructureChain<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceFragmentShadingRatePropertiesKHR> props;
+             physical_device.getProperties2(&props.get<vk::PhysicalDeviceProperties2>());
+             const auto& p = props.get<vk::PhysicalDeviceFragmentShadingRatePropertiesKHR>();
+-            shading_texel = {std::clamp(16u, p.minFragmentShadingRateAttachmentTexelSize.width,
++            shading_texel = vk::Extent2D{std::clamp(16u, p.minFragmentShadingRateAttachmentTexelSize.width,
+                                         p.maxFragmentShadingRateAttachmentTexelSize.width),
+                              std::clamp(16u, p.minFragmentShadingRateAttachmentTexelSize.height,
+                                         p.maxFragmentShadingRateAttachmentTexelSize.height)};
+--- a/gpu/renderer/video_core/renderer_vulkan/vr/vr_foveation.cpp
++++ b/gpu/renderer/video_core/renderer_vulkan/vr/vr_foveation.cpp
+@@ -51,7 +51,7 @@
+ 
+ void OnDevice(bool supported, u32 texel_width, u32 texel_height) {
+     g_supported = supported;
+-    g_texel = {std::max(texel_width, 1u), std::max(texel_height, 1u)};
++    g_texel = vk::Extent2D{std::max(texel_width, 1u), std::max(texel_height, 1u)};
+     if (Wanted()) {
+         std::printf("VR: foveated rendering %s (one rate per %ux%u pixels)\n",
+                     supported ? "on" : "asked for, but the graphics card has no attachment shading rate", g_texel.width,

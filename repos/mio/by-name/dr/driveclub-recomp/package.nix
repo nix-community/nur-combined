@@ -84,6 +84,7 @@ stdenv.mkDerivation {
   patches = [
     ./nix-store-prep-launcher.patch
     ./nix-store-prep-apprun.patch
+    ./vulkan-extent2d-ambiguous.patch
   ];
 
   nativeBuildInputs = [
@@ -148,7 +149,7 @@ stdenv.mkDerivation {
 
     install -m755 out/driveclub-probe out/driveclub-prepare out/driveclub-launcher \
       out/driveclub-cpu-selftest "$app/bin"
-    install -m755 out/gpu/libbbgpu.so "$app/lib/driveclub-recomp/gpu/libbbgpu.so"
+    install -m755 out/gpu/libdcgpu.so "$app/lib/driveclub-recomp/gpu/libdcgpu.so"
 
     install -m644 launcher/assets/fonts/001futura-webfont.ttf "$share/fonts/"
     install -m644 packaging/release/trophies.tsv "$share/"
@@ -247,7 +248,7 @@ stdenv.mkDerivation {
     libs="${lib.makeLibraryPath (map lib.getLib runtimeLibs)}:${stdenv.cc.cc.lib}/lib"
     rpath="$out/usr/lib/driveclub-recomp/gpu:$libs"
     patchelf --set-rpath "$rpath" "$out/usr/bin/driveclub-probe"
-    patchelf --set-rpath "$rpath" "$out/usr/lib/driveclub-recomp/gpu/libbbgpu.so"
+    patchelf --set-rpath "$rpath" "$out/usr/lib/driveclub-recomp/gpu/libdcgpu.so"
     patchelf --set-rpath "$libs" \
       "$out/usr/bin/driveclub-launcher" "$out/usr/bin/driveclub-prepare" \
       "$out/usr/bin/driveclub-cpu-selftest"
@@ -291,7 +292,7 @@ stdenv.mkDerivation {
       exit 1
     fi
     for binary in "$out"/usr/bin/driveclub-probe "$out"/usr/bin/driveclub-prepare \
-      "$out"/usr/bin/driveclub-launcher "$out"/usr/lib/driveclub-recomp/gpu/libbbgpu.so; do
+      "$out"/usr/bin/driveclub-launcher "$out"/usr/lib/driveclub-recomp/gpu/libdcgpu.so; do
       if ldd "$binary" | grep -q 'not found'; then
         echo "unresolved shared library in $binary" >&2
         ldd "$binary" | grep 'not found' >&2

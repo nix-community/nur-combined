@@ -1,5 +1,5 @@
---- a/tools/launcher_linux.cpp
-+++ b/tools/launcher_linux.cpp
+--- a/launcher/linux/launcher_linux.cpp
++++ b/launcher/linux/launcher_linux.cpp
 @@ -75,7 +75,7 @@
  // paths and state
  // ------------------------------------------------------------------------------------------
