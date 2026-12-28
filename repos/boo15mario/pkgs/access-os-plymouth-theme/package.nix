@@ -7,8 +7,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "boo15mario";
     repo = "access-os-plymouth-theme";
-    rev = "72adad3cd8cc76f19d270dad222038f2cb4fe6ce";
-    hash = "sha256-f3NfQXP4xR0/Nz2SS8nK+ZxXhGrkCtVhIYTPCE5ijWg=";
+    rev = "a4fe1b2e7c1439f24958ea18bd8d30a927a0ea75";
+    hash = "sha256-zE3RmJ3UzYiaZYlEUPDiOJkq3C5jleuvGA0pnq0BvhA=";
   };
 
   installPhase = ''
