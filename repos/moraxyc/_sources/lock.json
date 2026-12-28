@@ -108,19 +108,19 @@
       "fingerprint": "sha256-qWFUgISmjkFrlqhtzY5Qe/mu4uGcgzPYGAjhhpuC5W0="
     },
     "arcmd": {
-      "version": "0.9.5",
-      "rawVersion": "v0.9.5",
-      "date": "2026-12-20",
+      "version": "1.0.1",
+      "rawVersion": "v1.0.1",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "github",
         "owner": "Ciao1019",
         "repo": "ArcMD",
-        "rev": "v0.9.5",
-        "hash": "sha256-sjqk+x67eUabw97823ulYbz+nSFyiNPrJyBJ8vw78hc="
+        "rev": "v1.0.1",
+        "hash": "sha256-uutdPZl2JOrYHjxhlw1okZ4YgZUEcJHz6igC7wvQIGU="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-MN4THKy29f21LejJadBJtBHO3utaKirAgKC6yBKqklg="
+          "hash": "sha256-+KvABOdk8KSBYjOyNEpLecIK0n11azCz7kBS8wo/l4A="
         }
       },
       "fingerprint": "sha256-gV7IaWQjGQ/IrUWA9oUmyi1sBVR49iGA7bR8KYsnLqg="
@@ -216,15 +216,15 @@
       "fingerprint": "sha256-K/ydfckMqAkWgBYRA3GmlYgjn9xFu5HwlWPJImUnu9Q="
     },
     "cliproxyapi": {
-      "version": "8.1.38",
-      "rawVersion": "v8.1.38",
-      "date": "2026-12-25",
+      "version": "8.1.39",
+      "rawVersion": "v8.1.39",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "router-for-me",
         "repo": "cliproxyapi",
-        "rev": "v8.1.38",
-        "hash": "sha256-MBkQfBwHJ5MmLQLuYFmP23AVGlqMd6p7nAfcQVIwWOo="
+        "rev": "v8.1.39",
+        "hash": "sha256-84smC19nJyt5rvFID8JclId+72/XskwQq9yA5+BIj6g="
       },
       "derived": {
         "vendorHash": {
@@ -255,14 +255,14 @@
       "fingerprint": "sha256-xSLLK/ha2+ceWlF5vsfalIpNRJ5YDpp+J67e6QK4AhI="
     },
     "cpa-usage-keeper": {
-      "version": "2.2.3-unstable-2026-12-26",
-      "rawVersion": "bfca7772c7db673215f1b3d04b3d2f06db4d4160",
-      "date": "2026-12-26",
+      "version": "2.3.0-unstable-2026-12-28",
+      "rawVersion": "dfb9e2b3dc9d3999a37d307ee403cb8789a8225a",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/Willxup/cpa-usage-keeper.git",
-        "rev": "bfca7772c7db673215f1b3d04b3d2f06db4d4160",
-        "hash": "sha256-z+iijN73Ktt3hEB50Vqx0HwjwYItgpl0ttIA1sWjP3s="
+        "rev": "dfb9e2b3dc9d3999a37d307ee403cb8789a8225a",
+        "hash": "sha256-whTJ8BDE9tm5ROVA4P1T7XaSV6b/roaLUcoRR7gIXdM="
       },
       "derived": {
         "npmDeps": {
@@ -275,14 +275,14 @@
       "fingerprint": "sha256-klw1I8Gyyya7pGDq2zSPFRJN6KsZkHFPtsiYx0SS/YE="
     },
     "crossdesk": {
-      "version": "1.7.13-4-20261221-unstable-2026-12-27",
-      "rawVersion": "f8443110e2cd05e10b8c59a7bf40c9ab00738f19",
-      "date": "2026-12-27",
+      "version": "1.7.14-1-20261228-unstable-2026-12-28",
+      "rawVersion": "2336b2b15b83d1fac138b19b13c80a9049e5d33d",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/kunkundi/crossdesk.git",
-        "rev": "f8443110e2cd05e10b8c59a7bf40c9ab00738f19",
-        "hash": "sha256-76mdC/2e65hBtNjLsJHoxp3RnUEjwy2hlyv3wURAeYg=",
+        "rev": "2336b2b15b83d1fac138b19b13c80a9049e5d33d",
+        "hash": "sha256-viKERU/gXYtS3Mx15vLVkBVjS0v0kYmX+huKE0RaC8E=",
         "fetchSubmodules": true
       },
       "derived": {
@@ -411,14 +411,14 @@
       "fingerprint": "sha256-30OsBkMRA0jMQKYo3jIET9P4D5xWLMEblIxAU7j2p2k="
     },
     "gaze": {
-      "version": "0.7.0-unstable-2026-12-26",
-      "rawVersion": "a495af9117f6c0e6232078271823c8d149f80c18",
-      "date": "2026-12-26",
+      "version": "0.7.0-unstable-2026-12-27",
+      "rawVersion": "097e2819d3b7a338f401899520c491b78927441c",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/GunduLabs/gaze.git",
-        "rev": "a495af9117f6c0e6232078271823c8d149f80c18",
-        "hash": "sha256-z4+gC7HKnRBCYoMGko+3QrDT/R1DjrLuekjQbnAMoBw="
+        "rev": "097e2819d3b7a338f401899520c491b78927441c",
+        "hash": "sha256-t0vrPBl6c5SRC5127ut17dvd+zJqjnqOZLqukO+mEqU="
       },
       "derived": {
         "cargoLock": {
@@ -428,32 +428,32 @@
       "fingerprint": "sha256-towcatrM+06L5DicpsZfVGQtyJY6jfzlWnl5JtIKcs4="
     },
     "geolite2-asn": {
-      "version": "2026.12.25",
-      "rawVersion": "2026.12.25",
+      "version": "2026.12.28",
+      "rawVersion": "2026.12.28",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.25/GeoLite2-ASN.mmdb",
-        "hash": "sha256-QHHSTuWyByuJSFTsKhzaP+hT7jGNQMby0dQMHtkViL0="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.28/GeoLite2-ASN.mmdb",
+        "hash": "sha256-aIvo7DdW3N6+FDBCAFLNpvJt6N7k7u7kokMvTUuxjUw="
       },
       "fingerprint": "sha256-0ToZa+2Em+tnyn9CPCmAPlp6lIcX7/Merx+CDKFXW1M="
     },
     "geolite2-city": {
-      "version": "2026.12.25",
-      "rawVersion": "2026.12.25",
+      "version": "2026.12.28",
+      "rawVersion": "2026.12.28",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.25/GeoLite2-City.mmdb",
-        "hash": "sha256-gYpmBtvoqt7PX71GDlmJvWJuM64G3h44f+XMx2sE3Ko="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.28/GeoLite2-City.mmdb",
+        "hash": "sha256-2BC5fzsmcVRnWGg8dcOGDoTH10MNYOqkRZe2ho/rbe0="
       },
       "fingerprint": "sha256-463eu1xFZXCx4oz8SRSvBA0hvpJyFhic5DHxAO5Hvus="
     },
     "geolite2-country": {
-      "version": "2026.12.25",
-      "rawVersion": "2026.12.25",
+      "version": "2026.12.28",
+      "rawVersion": "2026.12.28",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.25/GeoLite2-Country.mmdb",
-        "hash": "sha256-aTwp2jP35DlZPDT30K14YmRQN5kFwBSZfm1Fk5+aRgM="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.28/GeoLite2-Country.mmdb",
+        "hash": "sha256-jpKkYSytiBRfEt9urTJ+kSRLHONvzwQfgvRk/06tbhA="
       },
       "fingerprint": "sha256-J85WDuNyYNUaddQZHQiF6elxX2H2Ai5xb/pLo1lio2E="
     },
@@ -599,14 +599,14 @@
       "fingerprint": "sha256-t9FqOeVHAGjQkgvnjnqYpKMvf9KM/sj0vdA2JRAu/Ts="
     },
     "lm-detector": {
-      "version": "0-unstable-2026-12-27",
-      "rawVersion": "10d6bf291a03424066f7e6fa6854f51d58600371",
-      "date": "2026-12-27",
+      "version": "0-unstable-2026-12-28",
+      "rawVersion": "faad7e4c3a79715b81864e075ca0a0aa17c3681a",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/Ikaleio/lm-detector.git",
-        "rev": "10d6bf291a03424066f7e6fa6854f51d58600371",
-        "hash": "sha256-jeJyPNT2X0uKXuCON7SjwYt33q1KKOubuVegJsgmdTs="
+        "rev": "faad7e4c3a79715b81864e075ca0a0aa17c3681a",
+        "hash": "sha256-7T2isMVniLqY8nofdb228hkJqnGSMudIagkHDZV791U="
       },
       "artifacts": {
         "fix-workspace.patch": "lm-detector/fix-workspace.patch",
@@ -627,15 +627,15 @@
       "fingerprint": "sha256-hx96JJO1209o6FzcJOvJLwehW78iolaRc0KDGJFxbgo="
     },
     "magic-context": {
-      "version": "0.49.178",
-      "rawVersion": "0.49.178",
+      "version": "0.49.181",
+      "rawVersion": "0.49.181",
       "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "cortexkit",
         "repo": "magic-context",
-        "rev": "v0.49.178",
-        "hash": "sha256-8k0/bxR79OLO3Mrsy327JLCLWXqf84anWFKuD7rhHwg="
+        "rev": "v0.49.181",
+        "hash": "sha256-ZDJTQ81F3SebdP0NKshdUyxb3YMQ3CsClXeXnbRG3F0="
       },
       "derived": {
         "npmDeps": {
@@ -697,14 +697,14 @@
       "fingerprint": "sha256-vR7sJIoluiLgop9ZZHZKD6Or/5XOXg5rf4u3QaTDtco="
     },
     "meta-rules-dat": {
-      "version": "0-unstable-2026-12-27",
-      "rawVersion": "4f81db400b04d08fc61fe1c525f1cc432fc00fb7",
-      "date": "2026-12-27",
+      "version": "0-unstable-2026-12-28",
+      "rawVersion": "5c441ce8182db57b8b7ae07faf36e5a95505a419",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/MetaCubeX/meta-rules-dat.git",
-        "rev": "4f81db400b04d08fc61fe1c525f1cc432fc00fb7",
-        "hash": "sha256-mDbWsIloQGnG6oOBu39kQUfDupYhDkhNUVJhEzPQMzA="
+        "rev": "5c441ce8182db57b8b7ae07faf36e5a95505a419",
+        "hash": "sha256-vQv22Mr8mwcc1E9v5D2pcGo8u/7dB+2t16puJVoDPFU="
       },
       "fingerprint": "sha256-wX3xYgeMbiaHcGTwYkJLKkmGHaWP1yW5YbKKukaREX0="
     },
@@ -743,14 +743,14 @@
       "fingerprint": "sha256-o44sQxfLt/yYWgS+L/FJ97QIKdi7SKFXsj0fi43x4M4="
     },
     "mpv-danmaku": {
-      "version": "1.9.0-unstable-2026-12-19",
-      "rawVersion": "427b54c14da24108f397edc378eccc99ea46453a",
-      "date": "2026-12-19",
+      "version": "1.9.0-unstable-2026-12-28",
+      "rawVersion": "e8fd436b9999dbc25c02bb16dff9a8e0a9df9ba2",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/moraxyc/mpv-danmaku.git",
-        "rev": "427b54c14da24108f397edc378eccc99ea46453a",
-        "hash": "sha256-9/V1qWQLSue2O0/uJJJYowVbllP0mHElz6i6SoETd8g="
+        "rev": "e8fd436b9999dbc25c02bb16dff9a8e0a9df9ba2",
+        "hash": "sha256-nxeecyCqNA81PqAwpKmbBgSs96BQrdVxCUIpiQVtpYQ="
       },
       "derived": {
         "cargoLock": {
@@ -893,15 +893,15 @@
       "fingerprint": "sha256-WGmfJFbGw9W5lvzrKu4NQ6W6PZD4mJsd7TFKiLbc9/Q="
     },
     "opencode-telegram-bot": {
-      "version": "0.32.0",
-      "rawVersion": "v0.32.0",
-      "date": "2026-12-25",
+      "version": "0.32.1",
+      "rawVersion": "v0.32.1",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "grinev",
         "repo": "opencode-telegram-bot",
-        "rev": "v0.32.0",
-        "hash": "sha256-BKprn4GK5ZE3+J5U4WqcrBVBqYyxXlbil9pqtdegU9c="
+        "rev": "v0.32.1",
+        "hash": "sha256-XEi7ggIEK4cUJoCgUfJwwXNEhgmglh3BwaSqLTI7O5E="
       },
       "derived": {
         "npmDeps": {
@@ -1007,15 +1007,15 @@
       "fingerprint": "sha256-7TRVGFd6Vejr3d7TS2AQwKEx+1vUVrILPsvHNd3hqkk="
     },
     "pi-cc-extensions": {
-      "version": "1.0.27",
-      "rawVersion": "v1.0.27",
-      "date": "2026-12-15",
+      "version": "1.0.28",
+      "rawVersion": "v1.0.28",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "minuque",
         "repo": "pi-cc-extensions",
-        "rev": "v1.0.27",
-        "hash": "sha256-AnFV05CxYHJ6MR4WkLagJTT/h552pDMYCoizr1r8nMs="
+        "rev": "v1.0.28",
+        "hash": "sha256-lAWnWQOi2379KQgDCi8wcqHE5vpCyoLkggOZ32CEpLU="
       },
       "derived": {
         "npmDeps": {
@@ -1025,15 +1025,15 @@
       "fingerprint": "sha256-gzlQiwTata8e/xFKRglvKcc6pe9Qo/UXCwdMnZRnbhY="
     },
     "pi-cc-tools": {
-      "version": "1.0.118-unstable-2026-12-22",
-      "rawVersion": "0917a7035ba1f27c6a24c9b1bd185ceb0389df41",
-      "date": "2026-12-22",
+      "version": "1.0.119-unstable-2026-12-27",
+      "rawVersion": "ac47056c18338aefa07c125caf32a4e0d508462e",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "FammasMaz",
         "repo": "pi-cc-tools",
-        "rev": "0917a7035ba1f27c6a24c9b1bd185ceb0389df41",
-        "hash": "sha256-NcBWuGS54gqkhuo6Sw8yWPptFplRBlvBDAA6/9daw0U="
+        "rev": "ac47056c18338aefa07c125caf32a4e0d508462e",
+        "hash": "sha256-0AvCwU78rCgUNy5UXUYiw6HuWPUHwemKnkEmAmt1dsg="
       },
       "derived": {
         "npmDeps": {
@@ -1108,12 +1108,12 @@
       "fingerprint": "sha256-4Ecvhw7Pt+v0Oj0csNO+uHmuIv+ckIaaoYjlDpnrEvA="
     },
     "pi-fast-resume": {
-      "version": "1.4.21",
-      "rawVersion": "1.4.21",
+      "version": "1.4.22",
+      "rawVersion": "1.4.22",
       "src": {
         "fetcher": "tarball",
-        "url": "https://registry.npmjs.org/pi-fast-resume/-/pi-fast-resume-1.4.21.tgz",
-        "hash": "sha256-wHrVI4tkM4YKq2S8Vfbm49JNKzbJqmT37Qt7mCXVfk0="
+        "url": "https://registry.npmjs.org/pi-fast-resume/-/pi-fast-resume-1.4.22.tgz",
+        "hash": "sha256-YA7RGMJZEsH2kCx5hF58Yt8RbMHfOBrv1rNjawmrVJM="
       },
       "fingerprint": "sha256-xc8SIZrG+OX4SmJOKqd31LTm12XcHc1WBwbeMzeHc2M="
     },
@@ -1402,66 +1402,66 @@
       "fingerprint": "sha256-0jBQDZwHN42A/9uLQDOE0djRGrQUuI3xdQ5+9NlzAn0="
     },
     "sable-next": {
-      "version": "26.12.3",
-      "rawVersion": "26.12.3",
-      "date": "2026-12-05",
+      "version": "26.12.5",
+      "rawVersion": "26.12.5",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "git",
         "url": "https://git.sable.moe/SableClient/sable-next.git",
-        "tag": "v26.12.3",
-        "hash": "sha256-J88f+frvZQB99vqD3DnMjZ+6In4iaTA2F1mB2VFLhSA="
+        "tag": "v26.12.5",
+        "hash": "sha256-9qEcsiv+XrFTKssCX/hfrazA+1W+hIyLRD8CZ6NDjag="
       },
       "derived": {
         "cargoLock": {
           "lockfile": "sable-next/src/Cargo.lock",
           "outputHashes": {
-            "matrix-sdk-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-base-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-common-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-crypto-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-indexeddb-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-qrcode-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-sqlite-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-store-encryption-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-test-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-test-macros-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-test-utils-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "matrix-sdk-ui-0.20.0": "sha256-zWfiG88BfzpoyInqtuqE8rx63VU0FsfjEA+HCdX1j9k=",
-            "ruma-0.18.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-appservice-api-0.18.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-client-api-0.26.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-common-0.21.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-events-0.36.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-federation-api-0.17.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-html-0.10.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-identifiers-validation-0.14.1": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-macros-0.20.3": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "ruma-signatures-0.23.0": "sha256-2kx8P/27iz8gF2tGfkeBJAJdqYdCwW69v+tt30nNXHo=",
-            "sable-link-preview-0.1.0": "sha256-9hYplMo3osP1oIzL+0rhQ0baGwOv9HrUDwGDAiDE2EU=",
+            "audiofox-1.1.0": "sha256-8WLeT8TIsGwDWbDtALgezmaHWBf+6WCamZ9UQshhm58=",
+            "matrix-sdk-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-base-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-common-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-crypto-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-indexeddb-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-qrcode-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-sqlite-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-store-encryption-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-test-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-test-macros-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "matrix-sdk-ui-0.21.0": "sha256-3eHFgHtG9IMYS/fzMc+T54+m37CdTxeXQ+0CU01tI7c=",
+            "ruma-0.18.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-appservice-api-0.18.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-client-api-0.26.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-common-0.21.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-events-0.36.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-federation-api-0.17.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-html-0.10.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-identifiers-validation-0.14.1": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-macros-0.20.3": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "ruma-signatures-0.23.0": "sha256-/b8h8U95SmN8XypJ8nMeaYsyDu9733AiZFE0KFf1XR4=",
+            "sable-link-preview-0.1.0": "sha256-J6Fyz7XeGQ36cwLO3AkOl7slIGc1yBsHnMFtoOWy/wo=",
             "tauri-plugin-app-icon-0.1.0": "sha256-LFVRZmNry4PN4B058pTG6UYTQcg1j2Otv9EkEU+rAEc=",
             "tauri-plugin-auth-session-0.2.2": "sha256-hXJkjX0hDSFw6M4iQXRvGD9fnMR0aN7rU5IBNh0kChQ=",
             "tauri-plugin-edge-to-edge-0.3.3": "sha256-ttcVPLCkcChkSnNE5jkpS0zz7sflzPD9rhOVOqosTeA=",
-            "tauri-plugin-livekit-mobile-0.2.0": "sha256-Rv3rPCQw0j8Qssi7zTSPpqQ3vjCetkeQbzkO40p0RpU=",
+            "tauri-plugin-livekit-mobile-0.2.0": "sha256-KJuCDqUqlS3/ZKkijrRtZGgRsGSMIKWGaeVmHlU7DbQ=",
             "tauri-plugin-native-audio-1.0.5": "sha256-yUwseWTYx+5l1WqIwBUokw0faPH/smbN5sn+EnNF4qs=",
             "tauri-plugin-notifications-0.5.0": "sha256-xB+9Zvqbp5RMoF6mC+3YvTnpG+uG0/PgYzyaRKSR9h0="
           }
         },
         "pnpmDepsHash": {
-          "hash": "sha256-mV3YgEw6ZD417a/a97Q7GF42gMkSCnRPAt46m9FWjyQ="
+          "hash": "sha256-dLJ+4yEkTPn09LxP3A/oV1f8ecrriq2UVSTA3G4qco4="
         }
       },
       "fingerprint": "sha256-2YVZK9SaKstbB8g+Fzhd3oIQeuoEzz5l9AUGzESdLWE="
     },
     "self-cliproxy-antigravity": {
-      "version": "0.17.0-unstable-2026-12-24",
-      "rawVersion": "397a09aa40be6940a5c246f695a6da95d6770c16",
-      "date": "2026-12-24",
+      "version": "0.17.0-unstable-2026-12-27",
+      "rawVersion": "ec8360f7c7e5f5a7062855936ea74e7df24b4625",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cliproxy-antigravity",
-        "rev": "397a09aa40be6940a5c246f695a6da95d6770c16",
-        "hash": "sha256-0hXXFG5ttvtbgUTF0YRWSPlVYSTj+la2kuEEQ6Sv+VQ="
+        "rev": "ec8360f7c7e5f5a7062855936ea74e7df24b4625",
+        "hash": "sha256-ntCZ+h8TfNcac/HX6S3ppCkBTL5EoTYx6kIIpBAnJPk="
       },
       "derived": {
         "vendorHash": {
@@ -1605,26 +1605,26 @@
       "fingerprint": "sha256-imgtibGyweQKSt73wcN8RnflrzCvxGnXE2OOGS5lLSs="
     },
     "v2ray-rules-dat": {
-      "version": "0-unstable-2026-12-26",
-      "rawVersion": "2d0ede0d6453165c2813113e7a76a12d59ff4bbc",
-      "date": "2026-12-26",
+      "version": "0-unstable-2026-12-27",
+      "rawVersion": "fd12d895947a03aabf20211a8f76f2e4cf5b903f",
+      "date": "2026-12-27",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/Loyalsoldier/v2ray-rules-dat.git",
-        "rev": "2d0ede0d6453165c2813113e7a76a12d59ff4bbc",
-        "hash": "sha256-dg0f7xEqI2g4no/uBl7BAG0bxDwwcWfpNIiPBmEk0Gg="
+        "rev": "fd12d895947a03aabf20211a8f76f2e4cf5b903f",
+        "hash": "sha256-7fkTlbHr5KH7phNGAysjYgM5V/ubSiZ4q0z1ztGB+tQ="
       },
       "fingerprint": "sha256-VCqt6bExRQnJkTY51zmxmoGSt/p7RbF3g/HsGQUjUqs="
     },
     "whois42d-ng": {
-      "version": "2.2.1-unstable-2026-12-21",
-      "rawVersion": "627e7679d2ebe5fbf617ac37a1e2009f45541409",
-      "date": "2026-12-21",
+      "version": "2.2.1-unstable-2026-12-28",
+      "rawVersion": "c3298ff9531afafff436d4385d346944d2549631",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/moraxyc/whois42d-ng.git",
-        "rev": "627e7679d2ebe5fbf617ac37a1e2009f45541409",
-        "hash": "sha256-LiKYj6P8ucUc7JcF718YMD6emi/e4ZnynU35mPu7vOQ="
+        "rev": "c3298ff9531afafff436d4385d346944d2549631",
+        "hash": "sha256-cqb2scumHII9GErm1Lkv/sU61xtS7l4tmRFdx59RhHg="
       },
       "derived": {
         "cargoLock": {
