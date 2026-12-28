@@ -146,8 +146,8 @@
             "url": "https://github.com/LuisChDev/nur-packages"
         },
         "MCSeekeri": {
-            "rev": "00000863623793942b5427531473af67afd05240",
-            "sha256": "1kim1adnac101w5cjr2xxpdzp9yd9bhi015fxfnrkayxvnja8ip1",
+            "rev": "00000873b7604e97f2b98dec2cc19865a3c6ce9a",
+            "sha256": "01flvg75wib4m634bgwhkc1ivlw2l6akncyfrhnw99zx5vm1gi6b",
             "url": "https://github.com/MCSeekeri/NUR"
         },
         "MH0386": {
@@ -1255,8 +1255,8 @@
             "url": "https://github.com/hexadecimalDinosaur/nur"
         },
         "hhr2020": {
-            "rev": "5048d5ab465accf4fa5d50e393b5ada2852095b8",
-            "sha256": "0fl31az8f0xzwp2g15klmffly373qj9bj5fpiyqcqlpkhwd0yzsw",
+            "rev": "5a7ae67d09e4b20305c8884af47b85d369723d98",
+            "sha256": "0s8cz04hqxjbsijj2v8kddi5nlkhfhrmh8g2kr7dk8kjkmbyjghk",
             "url": "https://github.com/hhr2020/nur-packages"
         },
         "hol1kgmg": {
@@ -1732,8 +1732,8 @@
             "url": "https://github.com/liyangau/nur-packages"
         },
         "lmdevv": {
-            "rev": "ea55db3beee04601be9fbdc2530e2c17acd6423c",
-            "sha256": "02g4l2vqf8a01ai7gc6s2rq7524vimg458bp4fbj7xrjnqip9a79",
+            "rev": "bf639bc5b41448882951bcd7f0e9f61493ce1579",
+            "sha256": "0dkr1qn02s0f408dd2bcviamkm9ry21rwd3gj23i8jbjw87w66wz",
             "url": "https://github.com/lmdevv/nur-packages"
         },
         "lonerOrz": {
@@ -1923,8 +1923,8 @@
             "url": "https://github.com/minion3665/nurpkgs"
         },
         "mio": {
-            "rev": "f25e39fd2b45810e9b5b6697b691e9b4c8569fce",
-            "sha256": "0qcn237pmgnwkcn0mk3kj13sj2fg0vrnqbdk0mq82fflxjrnbkf7",
+            "rev": "b421bb322b788af596a17d9fd2dd3bce53312f40",
+            "sha256": "1p1c6b0656001kgci1gjy70n2az966n2c0cdlh9xcnhc967hb41a",
             "url": "https://github.com/mio-aotearoa/nurpkgs"
         },
         "mirdukkkkk": {
@@ -1973,8 +1973,8 @@
             "url": "https://github.com/moosingin3space/nur-packages"
         },
         "moraxyc": {
-            "rev": "23a33a0eb2544df6dbfc8c93d18a355d3627758f",
-            "sha256": "0gb5122s8ywygpghy4hb12k252jk9b139zl562nnqql5g7aycmqz",
+            "rev": "9b6d2e35380b2bedae25019dfd4c2f6f573f1a40",
+            "sha256": "06vc2vcq52ndzjhz2hd0hkvp2rhla5q9d5k75154yyl2xz0plwk4",
             "url": "https://github.com/moraxyc/nur-packages"
         },
         "moredhel": {
@@ -2640,8 +2640,8 @@
             "url": "https://github.com/sikmir/nur-packages"
         },
         "silicalet": {
-            "rev": "c1778b274d773f57727d061fd2e34c2b439bcebf",
-            "sha256": "0r7aj7sjbbknrcjf11yljl8ph6gix41hlnjwfjfv1cmkwszwdcb0",
+            "rev": "0bce3d640578fb0924db0b8fd7fce7bcc1fd88fd",
+            "sha256": "1mwrchydk6f31kxp041fskrlnm1gzq338kgj9zjjhpvncg01l1xm",
             "url": "https://github.com/silicalet/nur-packages-silicalet"
         },
         "skerrixx": {
@@ -2872,8 +2872,8 @@
             "url": "https://github.com/ToyVo/nixcfg"
         },
         "trev": {
-            "rev": "d24f7f5c57b98cab318ee0c33dc226f1060d188a",
-            "sha256": "0y6pqbaivs3yxw33wm5v1ws7jg9szxanzssbyg9gygc72r27ql8d",
+            "rev": "d6beea7769788ff7ffdb3bc95af5b0345f89783c",
+            "sha256": "0vigswijr37972rf6bd11fiivn03jw59w6wd3dqkgbywcbsk5mqv",
             "url": "https://github.com/spotdemo4/nur"
         },
         "trevorriles": {
