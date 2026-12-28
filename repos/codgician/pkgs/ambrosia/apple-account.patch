@@ -56,7 +56,7 @@ index b30e7e1..71f921d 100644
                  f,
                  "config.plist: {key}: Find must not be empty, and Replace must be as long as Find"
 diff --git a/crates/ambrosia/src/boot.rs b/crates/ambrosia/src/boot.rs
-index 0745740..c76dc9b 100644
+index 2b15b7b..7ecbf0d 100644
 --- a/crates/ambrosia/src/boot.rs
 +++ b/crates/ambrosia/src/boot.rs
 @@ -162,6 +162,8 @@ pub enum Error {
@@ -93,9 +93,9 @@ index 0745740..c76dc9b 100644
      // Measure the device tree, now that the handover's nodes are known, from a
      // copy filled with placeholder addresses: its byte length is what the real
      // fill must fit, and the kernel's boot arguments follow it in memory. The
-@@ -1023,6 +1036,16 @@ pub fn prepare(
-         Err(e) => log(format_args!("Swift's clock left at 24 MHz: {e}")),
-     }
+@@ -1013,6 +1026,16 @@ pub fn prepare(
+     pac_pass(kc, &c, &h, log)?;
+     reset_keys(kc, &c, &h, &pac_keys(seed), log)?;
  
 +    // The processes that kern.hv_vmm_present answers 0 to (Kernel > VmmHide).
 +    if let Some(done) =
@@ -110,7 +110,7 @@ index 0745740..c76dc9b 100644
      // The configuration's patches, each over the segments of the entry it
      // names, but the __LINKEDIT they all share.
      for p in &config.patches {
-@@ -1510,7 +1533,14 @@ mod tests {
+@@ -1500,7 +1523,14 @@ mod tests {
              timebase_hz: 0,
              ecid: 1,
              rnd: 0x6a5a_78a3,
@@ -442,7 +442,7 @@ index 0000000..98e73b1
 +    }
 +}
 diff --git a/crates/ambrosia/src/lib.rs b/crates/ambrosia/src/lib.rs
-index 043e544..e686112 100644
+index ad3c017..9b048cf 100644
 --- a/crates/ambrosia/src/lib.rs
 +++ b/crates/ambrosia/src/lib.rs
 @@ -26,6 +26,7 @@ pub mod elf;
@@ -453,7 +453,7 @@ index 043e544..e686112 100644
  pub mod im4m;
  pub mod img4;
  pub mod kext;
-@@ -42,6 +43,7 @@ pub mod swift_clock;
+@@ -41,6 +42,7 @@ pub mod sha384;
  #[cfg(test)]
  mod synthetic;
  pub mod tree;

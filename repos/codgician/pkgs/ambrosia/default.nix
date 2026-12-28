@@ -43,8 +43,8 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   patches = [
-    ./swift-clock.patch
     ./apple-account.patch
+    ./timer-rate.patch
   ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {

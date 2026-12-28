@@ -55,6 +55,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   patches = [
     ./vmapple-bdif-drives.patch
+    ./vmapple-timer-rate.patch
     ./vmapple-virtio-serial.patch
   ];
 

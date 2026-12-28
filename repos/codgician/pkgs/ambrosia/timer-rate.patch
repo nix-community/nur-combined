@@ -1,0 +1,311 @@
+Let a guest's virtual timer count at another rate than the host's.
+
+A host can have the virtual timer of a guest count at the 24 MHz that macOS
+takes for granted, but it cannot change CNTFRQ_EL0. QEMU gives the rate in a
+field of vmapple's config block. The firmware puts it into the device tree,
+and has the kernel tell programs to read their clock from CNTVCTSS_EL0, the
+one register from which they get the timer's own count.
+
+diff --git a/crates/ambrosia/src/boot.rs b/crates/ambrosia/src/boot.rs
+index 7ecbf0d..63528ce 100644
+--- a/crates/ambrosia/src/boot.rs
++++ b/crates/ambrosia/src/boot.rs
+@@ -162,6 +162,9 @@ pub enum Error {
+     /// The page of the kernel's entry point, at this link address, doesn't
+     /// start with the reset vector Ambrosia knows.
+     ResetVector(u64),
++    /// The machine scales its virtual timer, and the kernel names the clock
++    /// that user space reads in this many places, not one.
++    UserClock(usize),
+     /// Installing the per-process `kern.hv_vmm_present` filter failed.
+     VmmHide(crate::vmm_hide::Error),
+ }
+@@ -218,6 +221,11 @@ impl fmt::Display for Error {
+                 "RAM starts at {at:#x}, which is not on a 32 MiB boundary, so its first 32 MiB \
+                  are not one of the blocks the kernel maps itself in"
+             ),
++            Error::UserClock(places) => write!(
++                f,
++                "the machine scales its virtual timer, and the kernel names the clock that \
++                 user space reads in {places} places, not one"
++            ),
+             Error::ResetVector(entry) => write!(
+                 f,
+                 "the page of the kernel's entry point, {entry:#x}, doesn't start with the \
+@@ -628,6 +636,29 @@ fn reset_keys(
+     Ok(())
+ }
+ 
++/// Has user space read the clock from the register that counts at the timer's
++/// own rate, on a machine that scales it.
++fn user_clock(
++    kc: &mut [u8],
++    c: &Collection,
++    h: &Header,
++    m: &Machine,
++    log: &mut dyn FnMut(fmt::Arguments<'_>),
++) -> Result<(), Error> {
++    if !m.scaled_timer {
++        return Ok(());
++    }
++    let mut done = 0;
++    for s in h.segments.iter().filter(|s| s.initprot & 4 != 0) {
++        done += crate::user_clock::use_cntvctss(segment_bytes(kc, c.lo, s, None)?);
++    }
++    if done != 1 {
++        return Err(Error::UserClock(done));
++    }
++    log(format_args!("user space reads its clock from CNTVCTSS_EL0"));
++    Ok(())
++}
++
+ /// The collection's entry and its parts, as the memory map gives them:
+ /// read-only from its start up to the first writable segment, writable up to
+ /// `__LINKEDIT`, then `__LINKEDIT`.
+@@ -1025,6 +1056,7 @@ pub fn prepare(
+ 
+     pac_pass(kc, &c, &h, log)?;
+     reset_keys(kc, &c, &h, &pac_keys(seed), log)?;
++    user_clock(kc, &c, &h, m, log)?;
+ 
+     // The processes that kern.hv_vmm_present answers 0 to (Kernel > VmmHide).
+     if let Some(done) =
+@@ -1289,6 +1321,7 @@ pub fn prepare_restore(
+     // other CPUs start at its reset vector, as in the installed system's.
+     pac_pass(kc, &c, &h, log)?;
+     reset_keys(kc, &c, &h, &pac_keys(seed), log)?;
++    user_clock(kc, &c, &h, m, log)?;
+     let parts = Parts::new(&c, &h)?;
+     let dt_at = sepfw_at + PAGE;
+ 
+@@ -1521,6 +1554,7 @@ mod tests {
+             pcie_window: (0x5000_0000, 0x1fff_0000),
+             cpus: 4,
+             timebase_hz: 0,
++            scaled_timer: false,
+             ecid: 1,
+             rnd: 0x6a5a_78a3,
+             mac_en0: [0; 6],
+diff --git a/crates/ambrosia/src/lib.rs b/crates/ambrosia/src/lib.rs
+index 9b048cf..541c39f 100644
+--- a/crates/ambrosia/src/lib.rs
++++ b/crates/ambrosia/src/lib.rs
+@@ -42,6 +42,7 @@ pub mod sha384;
+ #[cfg(test)]
+ mod synthetic;
+ pub mod tree;
++pub mod user_clock;
+ pub mod vmm_hide;
+ pub mod vtdisc;
+ 
+diff --git a/crates/ambrosia/src/synthetic.rs b/crates/ambrosia/src/synthetic.rs
+index 835f430..23f34b1 100644
+--- a/crates/ambrosia/src/synthetic.rs
++++ b/crates/ambrosia/src/synthetic.rs
+@@ -374,6 +374,7 @@ fn machine() -> Machine {
+         pcie_window: (0x5000_0000, 0x1fff_0000),
+         cpus: 2,
+         timebase_hz: 0,
++        scaled_timer: false,
+         ecid: 0x0123_4567,
+         rnd: 0x6a5a_78a3,
+         mac_en0: [0; 6],
+diff --git a/crates/ambrosia/src/tree.rs b/crates/ambrosia/src/tree.rs
+index 32a8508..6fe23f4 100644
+--- a/crates/ambrosia/src/tree.rs
++++ b/crates/ambrosia/src/tree.rs
+@@ -28,9 +28,11 @@ pub struct Machine {
+     pub pcie_window: (u64, u64),
+     /// How many CPUs the machine has.
+     pub cpus: u32,
+-    /// The generic timer's frequency in Hz, as `CNTFRQ_EL0` gives it in 32
+-    /// bits, or 0 if nothing has set that register.
++    /// The virtual timer's frequency in Hz, or 0 if nothing gives it.
+     pub timebase_hz: u32,
++    /// Whether that isn't the frequency in `CNTFRQ_EL0`: see
++    /// [`crate::user_clock`].
++    pub scaled_timer: bool,
+     /// The VM's ECID, its unique chip ID.
+     pub ecid: u64,
+     /// The random value the VMM draws for the VM.
+@@ -1108,6 +1110,7 @@ mod tests {
+             pcie_window: (0x5000_0000, 0x1fff_0000),
+             cpus: 2,
+             timebase_hz: 0,
++            scaled_timer: false,
+             ecid: 0x1234_5678_9abc_def0,
+             rnd: 0x6a5a_78a3,
+             mac_en0: [0; 6],
+diff --git a/crates/ambrosia/src/user_clock.rs b/crates/ambrosia/src/user_clock.rs
+new file mode 100644
+index 0000000..7e1d43b
+--- /dev/null
++++ b/crates/ambrosia/src/user_clock.rs
+@@ -0,0 +1,95 @@
++//! User space's clock on a machine whose virtual timer is scaled.
++//!
++//! macOS's libraries read the counter from the register that the kernel names
++//! in the commpage, at `_COMM_PAGE_USER_TIMEBASE`: 1 for `CNTVCT_EL0`, which
++//! this kernel always names, or 2 for `CNTVCTSS_EL0`. A machine can have the
++//! virtual timer count at another rate than the host's, but not change what
++//! `CNTFRQ_EL0` reads. So that programs which go by that register stay right,
++//! user space reads the host's count from `CNTVCT_EL0`, and the timer's own
++//! from `CNTVCTSS_EL0` alone.
++
++/// Whether `w` is where `commpage_populate` stores what
++/// `user_timebase_type()` gives: `mov wT, #1`, `strb wT, [xP, #0x90]`,
++/// `ldr xQ, [..]`, `cbz xQ, .+8`, `strb wT, [xQ, #0xfe1]`.
++fn stores_the_type(w: [u32; 5]) -> bool {
++    let (t, q) = (w[0] & 31, w[2] & 31);
++    w[0] == 0x5280_0020 | t
++        && w[1] & !(31 << 5) == 0x3902_4000 | t
++        && w[2] & 0xffc0_0000 == 0xf940_0000
++        && w[3] == 0xb400_0040 | q
++        && w[4] == 0x393f_8400 | q << 5 | t
++}
++
++/// Has the kernel name `CNTVCTSS_EL0` wherever `code`, an executable segment,
++/// names `CNTVCT_EL0`, and returns in how many places that is.
++pub fn use_cntvctss(code: &mut [u8]) -> usize {
++    let words = code.as_chunks_mut::<4>().0;
++    let mut done = 0;
++    for i in 4..words.len() {
++        let w = core::array::from_fn(|n| u32::from_le_bytes(words[i - 4 + n]));
++        if stores_the_type(w) {
++            words[i - 4] = (w[0] ^ (1 ^ 2) << 5).to_le_bytes();
++            done += 1;
++        }
++    }
++    done
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use alloc::vec::Vec;
++
++    fn bytes(words: &[u32]) -> Vec<u8> {
++        words.iter().flat_map(|w| w.to_le_bytes()).collect()
++    }
++
++    /// The code of macOS 27.3.1 and 15.6.1, each with what is around it.
++    #[test]
++    fn names_the_other_register() {
++        for (around, ldr) in [(0xf944_86c9, 0xf946_92a9), (0xf941_dec9, 0xf944_92a9)] {
++            let code = |mov| {
++                let store = [mov, 0x3902_4128, ldr, 0xb400_0049, 0x393f_8528];
++                bytes(&[&[0xb900_8528, around], &store[..], &[around]].concat())
++            };
++            let mut found = code(0x5280_0028);
++            assert_eq!(use_cntvctss(&mut found), 1);
++            assert_eq!(found, code(0x5280_0048));
++            assert_eq!(use_cntvctss(&mut found), 0);
++        }
++    }
++
++    /// 15.6.1 stores a 1 at 0x90 of another structure too. The others differ
++    /// from the code above in one register.
++    #[test]
++    fn leaves_other_stores() {
++        for code in [
++            [
++                0x5280_0029,
++                0x3902_4289,
++                0x3400_0168,
++                0xaa14_03e0,
++                0xa943_7bfd,
++            ],
++            [
++                0x5280_0028,
++                0x3902_4128,
++                0xf944_92a9,
++                0xb400_0049,
++                0x393f_8529,
++            ],
++            [
++                0x5280_0028,
++                0x3902_4128,
++                0xf944_92aa,
++                0xb400_0049,
++                0x393f_8528,
++            ],
++        ] {
++            let mut left = bytes(&code);
++            assert_eq!(use_cntvctss(&mut left), 0);
++            assert_eq!(left, bytes(&code));
++        }
++        assert_eq!(use_cntvctss(&mut [0; 7]), 0);
++    }
++}
+diff --git a/crates/ambrosia/tests/boot.rs b/crates/ambrosia/tests/boot.rs
+index c43de77..b76f9dc 100644
+--- a/crates/ambrosia/tests/boot.rs
++++ b/crates/ambrosia/tests/boot.rs
+@@ -50,6 +50,7 @@ fn prepares_a_guest() {
+         pcie_window: (0x5000_0000, 0x1fff_0000),
+         cpus: 4,
+         timebase_hz: 0,
++        scaled_timer: false,
+         ecid: 1,
+         rnd: 0x6a5a_78a3,
+         mac_en0: [0; 6],
+diff --git a/crates/ambrosia/tests/restore.rs b/crates/ambrosia/tests/restore.rs
+index 9e98db6..65fc606 100644
+--- a/crates/ambrosia/tests/restore.rs
++++ b/crates/ambrosia/tests/restore.rs
+@@ -42,6 +42,7 @@ fn machine() -> Machine {
+         pcie_window: (0x5000_0000, 0x1fff_0000),
+         cpus: 4,
+         timebase_hz: 0,
++        scaled_timer: false,
+         ecid: 0x1234_5678_9abc_def0,
+         rnd: 0x6a5a_78a3,
+         mac_en0: [0; 6],
+diff --git a/crates/firmware/src/main.rs b/crates/firmware/src/main.rs
+index 60a8c68..b8033fa 100644
+--- a/crates/firmware/src/main.rs
++++ b/crates/firmware/src/main.rs
+@@ -107,6 +107,11 @@ mod cfg {
+     pub fn rnd() -> u32 {
+         read(0x38)
+     }
++    /// The virtual timer's frequency in Hz, where it isn't the one in
++    /// `CNTFRQ_EL0`, or 0. The field is QEMU's, not Apple's.
++    pub fn timer_hz() -> u32 {
++        read(0x60)
++    }
+     /// The primary Ethernet interface's MAC address, all zeroes where the VMM gives none.
+     pub fn mac_en0() -> [u8; 6] {
+         read(0x40)
+@@ -164,9 +169,9 @@ fn timer() -> u64 {
+     t
+ }
+ 
+-/// The generic timer's frequency in Hz. `CNTFRQ_EL0` holds it in its low 32
++/// The host timer's frequency in Hz. `CNTFRQ_EL0` holds it in its low 32
+ /// bits; the rest are reserved.
+-fn timer_hz() -> u32 {
++fn host_timer_hz() -> u32 {
+     let hz: u64;
+     // SAFETY: reads the counter's frequency register.
+     unsafe { asm!("mrs {}, cntfrq_el0", out(reg) hz) };
+@@ -178,7 +183,10 @@ extern "C" fn main() -> ! {
+     log!("Ambrosia {}", env!("CARGO_PKG_VERSION"));
+     let plan = Plan::new(mmu::RAM_BASE, cfg::ram_size());
+     let (ram_base, ram_end) = plan.ram;
+-    let timebase_hz = timer_hz();
++    let (timebase_hz, scaled_timer) = match cfg::timer_hz() {
++        0 => (host_timer_hz(), false),
++        hz => (hz, true),
++    };
+     log!(
+         "{} CPUs, RAM {:#x}-{:#x}, ECID {:#x}, timebase {} Hz",
+         cfg::nr_cpus(),
+@@ -221,6 +229,7 @@ extern "C" fn main() -> ! {
+         pcie_window: PCIE_WINDOW,
+         cpus: cfg::nr_cpus(),
+         timebase_hz,
++        scaled_timer,
+         ecid: cfg::ecid(),
+         rnd: cfg::rnd(),
+         mac_en0: cfg::mac_en0(),
