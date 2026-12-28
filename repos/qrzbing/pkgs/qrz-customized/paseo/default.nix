@@ -23,7 +23,7 @@ buildNpmPackage {
   };
 
   inherit nodejs;
-  npmDepsHash = "sha256-VktyTfM9+Wu6ejQLkvzBq56d5Ax+EfNZyHQ+6i2Ajdk=";
+  npmDepsHash = "sha256-hj2xb3GsAMgqpOycXd9+dyQHrobE7HOYrQfcKRKRYmc=";
   npmInstallFlags = [ "--omit=dev" ];
   npmRebuildFlags = [ "--ignore-scripts" ];
   dontNpmBuild = true;
