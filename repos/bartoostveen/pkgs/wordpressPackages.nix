@@ -121,9 +121,9 @@ makeScope newScope (
     // mapAttrs (_: self.callPackage self.mkWpPlugin) {
       contact-form-7 = {
         pname = "wp-contact-form-7";
-        version = "6.2.6";
+        version = "6.2.7";
         id = "contact-form-7";
-        hash = "sha256-u6mNZwhe+PR4XGGAhrIvudTU5e8zbbYMn16NV8FC3FQ=";
+        hash = "sha256-GRmF4ZNfBmHF+hd7WQb9J4Ux13fPgoRZ4e7C8uQ8GUk=";
       };
       indexnow = {
         pname = "indexnow";
