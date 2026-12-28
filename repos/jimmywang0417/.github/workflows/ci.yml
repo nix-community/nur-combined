@@ -3,13 +3,18 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'verify/patch-repair-*']
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: cachix/install-nix-action@v31
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}

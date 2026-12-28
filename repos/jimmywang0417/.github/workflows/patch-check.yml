@@ -1,0 +1,128 @@
+name: Patch contracts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'
+  push:
+    branches: [main, 'verify/patch-repair-*']
+    paths: &patch_paths
+      - '.github/workflows/patch-check.yml'
+      - '.github/workflows/update.yml'
+      - 'scripts/patches/**'
+      - 'scripts/cc_pins.py'
+      - 'scripts/update*.py'
+      - 'updates.nix'
+      - 'pkgs/paseo-tray/**'
+      - 'pkgs/dsh-gtk/**'
+      - 'pkgs/cc-switch/**'
+      - 'pkgs/deveco-studio/**'
+      - 'flake.lock'
+  pull_request:
+    paths: *patch_paths
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned parsers
+        run: |
+          python -m venv "$RUNNER_TEMP/repair"
+          "$RUNNER_TEMP/repair/bin/python" -m pip install --only-binary=:all: --no-deps --require-hashes -r scripts/patches/requirements.txt
+          echo "$RUNNER_TEMP/repair/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/patch-report/sources.json
+          key: patch-sources-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: patch-sources-v1-
+      - run: python -m scripts.patches.watch
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/patch-report/sources.json
+          key: patch-sources-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: read-only-source-report
+          path: ${{ runner.temp }}/patch-report
+          retention-days: 30
+
+  probes:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned parsers
+        run: |
+          python -m venv "$RUNNER_TEMP/repair"
+          "$RUNNER_TEMP/repair/bin/python" -m pip install --only-binary=:all: --no-deps --require-hashes -r scripts/patches/requirements.txt
+          echo "$RUNNER_TEMP/repair/bin" >> "$GITHUB_PATH"
+      - run: python -m unittest discover -s scripts -p 'test_update_*.py' -v
+      - run: python -m unittest -v scripts.patches.test_engine scripts.patches.test_contracts
+      - name: Build GTK alternatives and public IDE layout
+        run: |
+          python - <<'PY'
+          from scripts.patches.runner import ROOT, migrate
+          for name in ("dsh-gtk", "deveco-studio"):
+              migrate(name, ROOT, ROOT)
+          PY
+
+  historical-tray:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned parsers
+        run: |
+          python -m venv "$RUNNER_TEMP/repair"
+          "$RUNNER_TEMP/repair/bin/python" -m pip install --only-binary=:all: --no-deps --require-hashes -r scripts/patches/requirements.txt
+          echo "$RUNNER_TEMP/repair/bin" >> "$GITHUB_PATH"
+      - run: python -m scripts.patches.replay
+
+  cc-persistence:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nix build -L --no-link --fallback --impure --file scripts/patches/cc-tests.nix

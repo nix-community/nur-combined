@@ -82,6 +82,12 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$HOME"
     "$out/bin/dsh-gtk" --version | grep -Fx "dsh-gtk ${finalAttrs.version}"
     "$out/bin/dsh-gtk" --help | grep -F -- '--toggle'
+    unset DISPLAY WAYLAND_DISPLAY
+    if "$out/bin/dsh-gtk" 2> "$TMPDIR/headless.log"; then
+      echo "unexpected headless startup" >&2
+      exit 1
+    fi
+    grep -F 'dsh-gtk: cannot open display' "$TMPDIR/headless.log"
     runHook postInstallCheck
   '';
 

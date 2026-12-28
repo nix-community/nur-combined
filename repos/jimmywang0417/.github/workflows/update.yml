@@ -11,7 +11,7 @@ on:
     - cron: "0 16 * * *"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: update-main
@@ -19,26 +19,77 @@ concurrency:
 
 jobs:
   update:
+    outputs:
+      base: ${{ steps.changes.outputs.base }}
+      bundle: ${{ steps.changes.outputs.bundle }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - uses: cachix/install-nix-action@v31
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned parsers
+        continue-on-error: true
+        run: |
+          python -m venv "$RUNNER_TEMP/repair"
+          "$RUNNER_TEMP/repair/bin/python" -m pip install --only-binary=:all: --no-deps --require-hashes -r scripts/patches/requirements.txt
+          echo "PATCH_PYTHON=$RUNNER_TEMP/repair/bin/python" >> "$GITHUB_ENV"
       - name: Update and validate each package
         env:
           UPDATE_KINDS: ${{ github.event.schedule == '0 16 * * *' && 'github-rev,http-version,github-version,daily' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 ./scripts/update_batch.py
-      - name: Commit and push to main
+      - name: Export only the staged changes
+        id: changes
         run: |
           git diff --exit-code
           if git diff --cached --quiet; then
             echo "no upstream changes"
             exit 0
           fi
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/update.diff"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "bundle=pins-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.bundle
+        with:
+          name: ${{ steps.changes.outputs.bundle }}
+          path: ${{ runner.temp }}/update.diff
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: update
+    if: needs.update.outputs.bundle && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.update.outputs.base }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.update.outputs.bundle }}
+          path: ${{ runner.temp }}/pins
+      - name: Commit and push the validated changes
+        run: |
+          git apply --index --whitespace=nowarn "$RUNNER_TEMP/pins/update.diff"
+          python3 - <<'PY'
+          import subprocess
+          paths = subprocess.check_output(
+              ["git", "diff", "--cached", "--no-renames", "--name-only", "-z"]
+          ).split(b"\0")[:-1]
+          if not paths or not all(p.startswith(b"pkgs/") for p in paths):
+              raise SystemExit("unexpected update paths")
+          PY
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "更新 updates.nix 里的上游包"
           git push origin HEAD:main

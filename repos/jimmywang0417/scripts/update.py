@@ -20,6 +20,9 @@ Inputs:
   the same tag for notices or resources. github-archive tracks only the
   flat GitHub source tarball, with no Cargo regeneration.
 
+  kind = "cc-switch":
+    stable vX.Y.Z source plus independently verified Cargo and pnpm fixed outputs.
+
   kind = "github-source":
     same version rule. The fetchFromGitHub hash is taken from
     `nix flake prefetch github:<owner>/<repo>/v<version>`.
@@ -310,6 +313,23 @@ def update_asset(item: dict) -> bool:
         if count != 1:
             raise SystemExit(f"{item['attribute']}: expected one {key}, found {count}")
     path.write_text(text)
+    return True
+
+
+def update_cc(item: dict) -> bool:
+    from cc_pins import pin
+
+    version = latest_version(item["owner"], item["repo"])
+    current = current_version((ROOT / item["file"]).read_text())
+    if current == version:
+        return False
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or (
+        tuple(map(int, version.split("."))) <= tuple(map(int, current.split(".")))
+    ):
+        raise SystemExit("unexpected CC Switch release")
+    print(f"cc-switch: {current} -> {version}", flush=True)
+    source = prefetch_github(item["owner"], item["repo"], version)
+    pin(ROOT, item, version, source)
     return True
 
 
@@ -635,6 +655,8 @@ def main() -> None:
             changed = tool_update or changed
         elif kind in ("github-asset", "github-archive"):
             changed = update_asset(item) or changed
+        elif kind == "cc-switch":
+            changed = update_cc(item) or changed
         elif kind == "github-source":
             changed = update_source(item) or changed
         elif kind == "typora-plugin":

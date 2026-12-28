@@ -25,6 +25,14 @@
     tagPrefix = "v";
   }
   {
+    attribute = "cc-switch";
+    file = "pkgs/cc-switch/default.nix";
+    owner = "farion1231";
+    repo = "cc-switch";
+    kind = "cc-switch";
+    asset = "";
+  }
+  {
     attribute = "dsh-gtk";
     file = "pkgs/dsh-gtk/default.nix";
     owner = "abcabc0330";

@@ -128,8 +128,40 @@ class BatchTests(unittest.TestCase):
             batch.main()
         self.assertEqual(batch.git("diff", "--cached"), "")
 
+    def test_patch_and_lock_are_atomic_even_on_timeout_and_late_build_failure(self):
+        self.checkout(rule("first"), rule("paseo-tray", "github-rev", cargoLock=True))
+        path = update.ROOT / "pkgs/paseo-tray/manual-daemon.patch"
+        path.write_text("original")
+        batch.git("add", str(path))
+        batch.git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "patch")
+
+        def step(command, limit, **kwargs):
+            if command[0] == "nix":
+                return int(fail == "build")
+            if "-m" in command:
+                self.assertFalse(kwargs.get("token"))
+                path.write_text("repaired")
+                return 124 if fail == "repair" else 0
+            folder = update.ROOT / "pkgs" / command[-1]
+            (folder / "default.nix").write_text("new")
+            if command[-1] == "paseo-tray":
+                (folder / "Cargo.lock").write_text("new lock")
+            return 0
+
+        self.step.side_effect = step
+        for fail in ("repair", "build", None):
+            with self.subTest(fail=fail):
+                batch.main()
+                self.assertFalse(batch.git("diff"))
+                staged = batch.git("diff", "--cached", "--name-only").splitlines()
+                self.assertIn("pkgs/first/default.nix", staged)
+                self.assertEqual(len(staged), 1 if fail else 4)
+                self.assertEqual(path.read_text(), "original" if fail else "repaired")
+                batch.git("restore", "--source=HEAD", "--worktree", "--staged", "--", "pkgs")
+
     def test_existing_validation_targets(self):
         self.assertEqual(batch.build_targets(rule("plain")), [])
+        self.assertEqual(batch.build_targets(rule("cc-switch", "cc-switch")), [".#cc-switch"])
         self.assertEqual(batch.build_targets(rule("tag", tagPrefix="")), [".#tag"])
         self.assertEqual(batch.build_targets(rule("sdk", "ohos-sdk")), [".#sdk"])
         for kind in ("deveco-cli", "deveco-hypium"):

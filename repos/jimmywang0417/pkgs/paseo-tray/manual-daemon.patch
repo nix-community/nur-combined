@@ -11,7 +11,7 @@
          }
 --- a/src/state.rs
 +++ b/src/state.rs
-@@ -672,6 +672,24 @@
+@@ -672,6 +672,29 @@
      }
 
 +    fn managed() -> Settings {
@@ -27,6 +27,11 @@
 +        let settings: Settings = toml::from_str("").unwrap();
 +        assert_eq!(settings, Settings::default());
 +        assert!(!settings.auto_start_daemon && !settings.auto_stop_daemon);
++        let (_, fx) = update(&state(settings.clone()), polled(Status::Stopped));
++        assert!(fx.is_empty(), "default must not start the daemon");
++        let (active, _) = update(&state(settings), polled(Status::Running));
++        let (_, fx) = update(&active, Event::Terminate);
++        assert_eq!(fx, [Effect::Exit], "default must leave a running daemon alone");
 +        let explicit: Settings =
 +            toml::from_str("auto_start_daemon=true\nauto_stop_daemon=true").unwrap();
 +        assert_eq!(explicit, managed());
@@ -37,63 +42,63 @@
 +        update(&state(managed()), polled(Status::Running)).0
      }
 
-@@ -764,5 +782,5 @@
+@@ -764,5 +787,5 @@
      #[test]
      fn first_poll_autostarts_a_stopped_daemon_once() {
 -        let (s, fx) = update(&state(Settings::default()), polled(Status::Stopped));
 +        let (s, fx) = update(&state(managed()), polled(Status::Stopped));
          assert_eq!(fx, [run(C::Start)]);
          assert_eq!(s.activity(), Some(MutationKind::Start));
-@@ -776,5 +794,5 @@
+@@ -776,5 +799,5 @@
      #[test]
      fn first_poll_leaves_running_daemon_alone_or_respects_setting() {
 -        let (_, fx) = update(&state(Settings::default()), polled(Status::Running));
 +        let (_, fx) = update(&state(managed()), polled(Status::Running));
          assert!(fx.is_empty());
          let off = Settings {
-@@ -791,5 +809,5 @@
+@@ -791,5 +814,5 @@
      fn autostart_waits_for_a_mutation_made_before_the_first_poll() {
          let (s, fx) = ask(
 -            &state(Settings::default()),
 +            &state(managed()),
              A,
              Mutation::SavePassword(password()),
-@@ -953,5 +971,5 @@
+@@ -953,5 +976,5 @@
      #[test]
      fn autostart_waits_for_a_target_switch_being_written() {
 -        let s = state(Settings::default());
 +        let s = state(managed());
          let (s, _) = ask_save(&s, elsewhere(&s, "/b"), LaunchAtLogin::Off);
          let (s, fx) = update(&s, polled(Status::Stopped));
-@@ -1204,5 +1222,5 @@
+@@ -1204,5 +1227,5 @@
      fn quit_before_the_first_poll_does_not_start_the_daemon() {
          use LaunchAtLogin::*;
 -        let s = AppState::new(Settings::default(), Some(User));
 +        let s = AppState::new(managed(), Some(User));
          let (s, _) = saved(&s, Admin);
          let (s, fx) = update(&s, Event::Terminate);
-@@ -1470,5 +1488,5 @@
+@@ -1470,5 +1493,5 @@
      #[test]
      fn quit_after_a_start_waits_for_a_fresh_poll_before_deciding() {
 -        let (s, fx) = update(&state(Settings::default()), polled(Status::Stopped));
 +        let (s, fx) = update(&state(managed()), polled(Status::Stopped));
          assert_eq!(fx, [run(C::Start)]);
          let (s, _) = done(&s, None);
-@@ -1484,5 +1502,5 @@
+@@ -1484,5 +1507,5 @@
      #[test]
      fn a_poll_begun_before_the_command_finished_does_not_count() {
 -        let (s, _) = update(&state(Settings::default()), polled(Status::Stopped));
 +        let (s, _) = update(&state(managed()), polled(Status::Stopped));
          let begun_before = s.polls;
          let (s, _) = done(&s, None);
-@@ -1544,5 +1562,5 @@
+@@ -1544,5 +1567,5 @@
          let stopped = Settings {
              auto_start_daemon: false,
 -            ..Settings::default()
 +            ..managed()
          };
          let (s, _) = update(&state(stopped), polled(Status::Stopped));
-@@ -1583,5 +1601,5 @@
+@@ -1583,5 +1606,5 @@
          // Lost before the first poll, it settles the start-up check the same way.
          let (s, fx) = update(
 -            &state(Settings::default()),

@@ -8,12 +8,19 @@ import sys
 import update
 
 
+# Keep ordinary updaters independent of optional parser dependencies.
+REPAIR = {"paseo-tray": "manual-daemon.patch", "dsh-gtk": "local-session.patch",
+          "cc-switch": "linux-quick-panel-toggle.patch"}
+
+
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=update.ROOT, text=True)
 
 
 def build_targets(item):
     target = ".#" + item["attribute"]
+    if item["attribute"] in REPAIR:
+        return [target]
     if item["kind"] == "typora-plugin":
         return [target, *(target + ".tests." + test for test in ("layout", "runtime", "gui"))]
     if item["kind"] in ("deveco-cli", "deveco-hypium"):
@@ -42,11 +49,20 @@ def update_package(item):
     # Keep each updater in its own process. A failed download, SystemExit or
     # partially written lock file must not prevent the next rule from running.
     phase = "update"
-    code = run_step([sys.executable, "scripts/update.py", name], "20m", token=True)
+    limit = "35m" if item["kind"] == "cc-switch" else "20m"
+    code = run_step([sys.executable, "scripts/update.py", name], limit, token=True)
     changed = set(git("diff", "--no-renames", "--name-only", "-z").split("\0")) - {""}
     if not changed <= allowed or any(not path.startswith("pkgs/") for path in changed):
         raise SystemExit(f"{name}: unexpected update paths: {sorted(changed)}")
     targets = build_targets(item)
+    if not code and changed and name in REPAIR:
+        phase = "patch validation"
+        allowed.add(f"pkgs/{name}/{REPAIR[name]}")
+        python = os.environ.get("PATCH_PYTHON", sys.executable)
+        code = run_step([python, "-m", "scripts.patches.runner", name], "95m")
+        changed = set(git("diff", "--no-renames", "--name-only", "-z").split("\0")) - {""}
+        if not changed <= allowed:
+            raise SystemExit(f"{name}: unexpected patch paths: {sorted(changed)}")
     if not code and changed and targets:
         phase = "build"
         code = run_step([

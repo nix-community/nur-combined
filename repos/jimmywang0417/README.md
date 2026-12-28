@@ -178,3 +178,5 @@ The [update workflow](.github/workflows/update.yml) checks every rule in [update
 CI processes each package separately. If an update or build fails, CI keeps the previous version, lists the failure in the Actions summary and continues with the next package. It pushes the accepted changes in one commit. If any package fails and there are no changes to push, the run fails. A clean check with no updates succeeds.
 
 Before committing changes, CI builds `ohos-sdk` and packages with `tagPrefix` or `cargoLock` when their inputs change. DevEco CLI and Hypium updates run tests that need no Huawei login. [Licensed ZIP updates](docs/接口.md#deveco-studio) require local archives and Huawei's SHA-256 checksums. Weekly Typora plugin changes also run layout, runtime and GUI tests.
+
+[Patch maintenance](docs/补丁维护.md) covers daily read-only AUR, GitHub and Nixpkgs comparisons, isolated repair builds for Paseo Tray, DSH GTK and CC Switch, and public DevEco layout checks. Ambiguous repairs keep the previous package. Only the final publishing job can write to the repository.
