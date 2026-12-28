@@ -31,7 +31,7 @@ in
 stdenv.mkDerivation rec {
   pname = "access-os-cli";
   # The CLI ships with access-os-config-wm (0.1.0, config
-  # Release 9 - the rev nix-config's access-os-config flake input
+  # Release 10 - the rev nix-config's access-os-config flake input
   # is pinned to, so the CLI's bundled share trees and the WM
   # module's seeded tree are the same source).
   version = "0.1.0";
@@ -39,8 +39,8 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "Boo15mario";
     repo = "access-os-config";
-    rev = "9e868a0de5a4bc71ef073d7d7c59ffa63af57f7e";
-    hash = "sha256-sZ1ZEqUU+0V6JQMNPxfiqZJdmyC4L0tur2vrodBKh5A=";
+    rev = "732567e79b4cd4802ced030aa16f2c913bd763c1";
+    hash = "sha256-ZuUX85NX6EeuYxTAf7zUSfBZDF2D8iUa4gpRMl8dUg4=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
