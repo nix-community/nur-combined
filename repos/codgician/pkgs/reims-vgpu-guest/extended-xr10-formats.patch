@@ -1,0 +1,162 @@
+Have an Apple GPU's 10-bit formats of extended range, XR10.
+
+On a Display P3 screen, such as High Performance Screen Sharing makes, Photos
+draws in one of them without asking for it, and CoreAnimation ends a process
+whose layer takes a format that the GPU lacks. The host has them already.
+
+- Answer that the GPU has them.
+- Name them to MPS, which ends the process at them too, as a format it knows.
+- Answer WindowServer as an Apple GPU does where it asks which formats of a layer
+  it can draw, or it leaves such a layer out.
+
+By the last answer WindowServer would do more as on an Apple GPU:
+
+- Draw 10-bit video through one texture over both planes. PanVK takes minutes to
+  compile the host's shaders for that, and the screen stands still until then.
+  Have it draw each plane by its own shaders, as before.
+- Draw packed 10-bit video, which it left out before. The host lacks its formats,
+  so make no texture of them.
+- Enlarge by a cubic filter, for which the host takes the nearest texel. Send the
+  linear one, which it used before.
+
+Tried with macOS 27.3.1. Should a new one ask in another way, Photos has an empty
+window on such a screen, and WindowServer logs "unsupported surface format: w30r"
+or "Failed to allocate MTLTexture from IOSurface".
+
+--- a/guest/bundle/src/RgfxMetalDevice.mm
++++ b/guest/bundle/src/RgfxMetalDevice.mm
+@@ -29,10 +29,12 @@
+ #include <algorithm>
+ #include <atomic>
+ #include <cstring>
++#include <dlfcn.h>
+ #include <mach/mach.h>
+ #include <mach/mach_vm.h>
+ #include <memory>
+ #include <mutex>
++#include <ptrauth.h>
+ #include <time.h>
+ #include <vector>
+ 
+@@ -1900,8 +1902,48 @@ RGFX_ANSWERS(BOOL, supportsPrimitiveMotionBlur,
+ RGFX_ANSWERS(BOOL, supportsPlacementSparse,
+              _caps.identityFlag(kRgfxIdentitySupportsPlacementSparse))
+ 
++#if defined(__arm64__)
++// Whether WindowServer asks for `family`, at `returnAddress`, to learn which formats of a layer it can
++// draw, as it draws one of BGR10_XR or BGRA10_XR, which the host reads, only by an Apple GPU's answers:
++// CoreAnimation asks for Apple2, and Metal's table of formats, whose function comes after
++// MTLPixelFormatGetInfoForDevice, for each family.
++static bool rgfxAsksOfLayerFormats(MTLGPUFamily family, const void *returnAddress)
++{
++	static const bool windowServer = std::strcmp(getprogname(), "WindowServer") == 0;
++	if (!windowServer)
++		return false;
++	// By those answers CoreAnimation draws 10-bit video through textures over both planes too, whose
++	// shaders PanVK compiles for minutes. Bit 30 has it read each plane for itself, as without them.
++	static const bool planesApart = [] {
++		const auto flags =
++		    reinterpret_cast<uint32_t (*)()>(dlsym(RTLD_DEFAULT, "CARenderGetGlobalFeatureFlags"));
++		const auto setFlags =
++		    reinterpret_cast<void (*)(uint32_t)>(dlsym(RTLD_DEFAULT, "CARenderSetGlobalFeatureFlags"));
++		if (flags == nullptr || setFlags == nullptr)
++			return false;
++		setFlags(flags() | 1u << 30);
++		return true;
++	}();
++	if (!planesApart)
++		return false;
++	static const void *const table =
++	    ptrauth_strip(dlsym(RTLD_DEFAULT, "MTLPixelFormatGetInfoForDevice"), ptrauth_key_function_pointer);
++	const void *const address = ptrauth_strip(returnAddress, ptrauth_key_return_address);
++	if (reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(table) < 0x10000)
++		return true;
++	Dl_info caller;
++	return family == MTLGPUFamilyApple2 && dladdr(address, &caller) != 0 &&
++	       std::strstr(caller.dli_fname, "/QuartzCore.framework/") != nullptr;
++}
++#endif
++
+ - (BOOL)supportsFamily:(MTLGPUFamily)gpuFamily
+ {
++#if defined(__arm64__)
++	if (gpuFamily >= MTLGPUFamilyApple1 && gpuFamily <= MTLGPUFamilyApple7 &&
++	    rgfxAsksOfLayerFormats(gpuFamily, __builtin_return_address(0)))
++		return YES;
++#endif
+ 	// By raw value: the blob lists every family of the host's SDK and -1009, the device-info
+ 	// bit the host reports among them; any other value names no family, and is no.
+ 	return _caps.supportsFamily(static_cast<int64_t>(gpuFamily));
+@@ -1911,6 +1953,10 @@ RGFX_ANSWERS(BOOL, supportsPlacementSparse,
+ // In an arm64 guest, Metal's rules are an Apple GPU's (RgfxAppleRulesDevice): textures, over a
+ // surface too, views, Shared heaps and linear alignments (rgfxAppleGPU; dgpu-oracle.md, Q34).
+ RGFX_ANSWERS(BOOL, rgfxAppleRules, YES)
++
++// Every Apple GPU answers YES, and the host makes these formats. CoreAnimation asks it before a
++// layer takes one, and Photos gives its layer one on a Display P3 screen without asking.
++RGFX_ANSWERS(BOOL, supportsExtendedXR10Formats, YES)
+ #endif
+ 
+ - (BOOL)supportsFeatureSet:(MTLFeatureSet)featureSet
+--- a/guest/bundle/src/RgfxSampler.mm
++++ b/guest/bundle/src/RgfxSampler.mm
+@@ -11,6 +11,8 @@
+ #include "RgfxSerializer.hpp" // RgfxSerializer, RgfxSamplerParams
+ #include "RgfxLog.hpp"
+ 
++#include <algorithm>
++
+ // Each enum is carried as its Metal raw value; the LOD clamps and bias travel as floats (the
+ // serialiser stores their bits); the three booleans pack into `flags`. lodBias and reductionMode
+ // are Metal's defaults, 0 and weighted average, where the descriptor has neither (before macOS 26).
+@@ -19,8 +21,9 @@ RgfxSamplerParams RgfxSamplerParamsOf(MTLSamplerDescriptor *d)
+ 	static const BOOL hasLodBias = [d respondsToSelector:@selector(lodBias)];
+ 	static const BOOL hasReduction = [d respondsToSelector:@selector(reductionMode)];
+ 	RgfxSamplerParams out = {};
+-	out.min_filter = static_cast<uint32_t>(d.minFilter);
+-	out.mag_filter = static_cast<uint32_t>(d.magFilter);
++	// Metal's undeclared cubic filter, 2, goes as the linear one: the host takes the nearest texel for it.
++	out.min_filter = std::min<uint32_t>(d.minFilter, MTLSamplerMinMagFilterLinear);
++	out.mag_filter = std::min<uint32_t>(d.magFilter, MTLSamplerMinMagFilterLinear);
+ 	out.mip_filter = static_cast<uint32_t>(d.mipFilter);
+ 	out.s_address_mode = static_cast<uint32_t>(d.sAddressMode);
+ 	out.t_address_mode = static_cast<uint32_t>(d.tAddressMode);
+--- a/guest/bundle/src/RgfxTexture.mm
++++ b/guest/bundle/src/RgfxTexture.mm
+@@ -19,6 +19,7 @@
+ #include <memory>
+ 
+ #include "RgfxManagedLayout.hpp"
++#include "RgfxMpsCaller.hpp"
+ #include "RgfxRegion.hpp"
+ #include "RgfxSerializer.hpp" // RgfxSerializer, RgfxTextureDescriptor (wire)
+ #include "../../kext/src/RgfxUserClientABI.hpp" // kRgfxKextFeatureSharedTextures
+@@ -1221,6 +1222,10 @@ bool rgfxSurfaceMakesNoTextureOf(MTLTextureDescriptor *descriptor, id<MTLDevice>
+ 	const uint64_t format = descriptor.pixelFormat;
+ 	if (rgfxBlockCompressedFormat(format, device))
+ 		return true;
++	// The host makes none of packed 10-bit codes, YCBCR10_444_1P and YCBCR10_*_2P_PACKED. CoreAnimation
++	// leaves out a layer at nil, where a texture that the host refuses fails the whole frame.
++	if (format == 504 || (format >= 508 && format <= 510))
++		return true;
+ 	const bool odd = (descriptor.width % 2) != 0 || (descriptor.height % 2) != 0;
+ 	const bool written =
+ 	    (descriptor.usage & (MTLTextureUsageRenderTarget | MTLTextureUsageShaderWrite)) != 0;
+@@ -1851,7 +1856,16 @@ IOSurfaceRef rgfxNewShareToken(id<MTLDevice> device)
+ // --- MTLTexture shape (from the stored descriptor) ---------------------------
+ 
+ RGFX_ANSWERS(MTLTextureType, textureType, static_cast<MTLTextureType>(_desc.texture_type))
+-RGFX_ANSWERS(MTLPixelFormat, pixelFormat, static_cast<MTLPixelFormat>(_desc.pixel_format))
++// Metal's table of formats has BGRA10_XR and BGR10_XR for Apple GPU families alone, which the device
++// does not answer, so MPS would end the process at such a texture. MPS alone gets a format that it
++// can use as these: it reads and writes the texture through the GPU, which converts the values.
++- (MTLPixelFormat)pixelFormat
++{
++	if ((_desc.pixel_format == MTLPixelFormatBGRA10_XR || _desc.pixel_format == MTLPixelFormatBGR10_XR) &&
++	    rgfxCalledByMps(__builtin_return_address(0)))
++		return MTLPixelFormatRGBA16Float;
++	return static_cast<MTLPixelFormat>(_desc.pixel_format);
++}
+ RGFX_ANSWERS(NSUInteger, width, _desc.width)
+ RGFX_ANSWERS(NSUInteger, height, _desc.height)
+ RGFX_ANSWERS(NSUInteger, depth, _desc.depth)

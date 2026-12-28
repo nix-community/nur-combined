@@ -3,7 +3,6 @@
   rustPlatform,
   fetchFromGitHub,
   applyPatches,
-  ambrosia,
   cmake,
   dbus,
   libdecor,
@@ -20,24 +19,21 @@
   libxrandr,
   libxscrnsaver,
   libxtst,
-  llvmPackages,
   patchelf,
   pkg-config,
-  python3,
   systemdLibs,
   vulkan-loader,
   wayland,
   wayland-protocols,
   wayland-scanner,
-  writers,
 }:
 
 let
   metal2vulkanRev = "028336e4ee8080a80cea4189b1b8688861f57958";
 in
 # The host library of the GPU that QEMU's reims-graphics-pci device gives macOS
-# guests, and what an arm64 guest loads at boot to use it.
-rustPlatform.buildRustPackage (finalAttrs: {
+# guests. An arm64 guest boots with the drivers of reims-vgpu-guest.
+rustPlatform.buildRustPackage {
   pname = "reims-vgpu";
   version = "0-unstable-2026-12-24";
 
@@ -77,11 +73,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [
     cmake
-    llvmPackages.clang-unwrapped
-    llvmPackages.lld
     patchelf
     pkg-config
-    python3
     wayland-scanner
   ];
 
@@ -109,80 +102,23 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   dontUseCmakeConfigure = true;
 
+  # This installs the library as well.
   buildPhase = ''
     runHook preBuild
     cargo run --offline --package xtask -- dist --out "$out"
-    make -C firmware/ambrosia CC=clang LD=ld.lld
     runHook postBuild
   '';
 
   # The tests need a GPU.
   doCheck = false;
 
-  installPhase = ''
-    runHook preInstall
-
-    # An arm64 guest's kexts, graphics driver and configuration, as Ambrosia's
-    # bundle holds them. kvm.plist adds what a guest needs under KVM.
-    (
-      cd firmware/ambrosia
-      python3 -I -B tools/stage-config.py --patches kvm.plist \
-        "$out/share/reims-vgpu/ambrosia" config.plist build/ReimsGraphics.elf \
-        ../../guest/prebuilt-arm64e/{Graft-arm64e,ReimsGraphics,RgfxGate}.kext
-    )
-
-    runHook postInstall
-  '';
+  dontCargoInstall = true;
+  dontInstall = true;
 
   # The Vulkan loader is opened at run time.
   postFixup = ''
     patchelf --add-rpath ${lib.makeLibraryPath [ vulkan-loader ]} "$out/bin/reims-vgpu-compile"
   '';
-
-  # Writes the bundle that Ambrosia boots an arm64 guest with: this package's
-  # kexts and driver, with the settings of each CONFIG, a config.plist or a
-  # bundle that holds one. Arrays are added to those before them.
-  passthru.makeAmbrosiaBundle =
-    writers.writePython3Bin "make-ambrosia-bundle" { flakeIgnore = [ "E501" ]; }
-      ''
-        # usage: make-ambrosia-bundle OUTPUT CONFIG...
-        import pathlib
-        import plistlib
-        import subprocess
-        import sys
-        import tempfile
-
-        GUEST = pathlib.Path("${finalAttrs.finalPackage}/share/reims-vgpu/ambrosia")
-
-
-        def settings(path):
-            data = pathlib.Path(path).read_bytes()
-            if data.startswith(b"070701"):  # a bundle, whose first file is config.plist
-                size, name = (int(data[at:at + 8], 16) for at in (54, 94))
-                start = (110 + name + 3) // 4 * 4
-                data = data[start:start + size]
-            return plistlib.loads(data)
-
-
-        def merge(a, b):
-            if isinstance(a, dict) and isinstance(b, dict):
-                return a | {k: merge(a[k], v) if k in a else v for k, v in b.items()}
-            return a + b if isinstance(a, list) and isinstance(b, list) else b
-
-
-        output, *configs = sys.argv[1:]
-        config = settings(GUEST / "config.plist")
-        for path in configs:
-            config = merge(config, settings(path))
-        with tempfile.NamedTemporaryFile(suffix=".plist") as file:
-            plistlib.dump(config, file, sort_keys=False)
-            file.flush()
-            command = ["${lib.getExe' ambrosia "ambrosia-bundle"}", "create", "--config", file.name, "--output", output]
-            command += ["--driver", GUEST / "Drivers/ReimsGraphics.elf"]
-            for kext in sorted((GUEST / "Kexts").iterdir()):
-                command += ["--kext", kext]
-            subprocess.run(command, check=True)
-      '';
 
   # No updateScript on purpose: metal2vulkan, qemu-reims-vgpu and this package
   # move together, and a new set has to be tried on a guest first.
@@ -193,11 +129,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       gpl2Plus
       lgpl3Plus
     ];
-    sourceProvenance = with lib.sourceTypes; [
-      fromSource
-      binaryNativeCode # the guest's kexts, which only a Mac can build
-    ];
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
     platforms = [ "aarch64-linux" ];
     maintainers = with lib.maintainers; [ codgician ];
   };
-})
+}

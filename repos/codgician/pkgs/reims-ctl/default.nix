@@ -116,7 +116,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
   meta = {
     description = "Create, run and manage macOS guests with the reims-vgpu GPU";
     homepage = "https://github.com/steelbrain/reims-vgpu";
-    inherit (reims-vgpu.meta) license sourceProvenance platforms;
+    inherit (reims-vgpu.meta) license platforms;
+    sourceProvenance = with lib.sourceTypes; [
+      fromSource
+      binaryNativeCode # the guests' drivers, as upstream built them
+    ];
     maintainers = with lib.maintainers; [ codgician ];
     mainProgram = "reims-ctl";
   };
