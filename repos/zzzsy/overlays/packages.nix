@@ -10,6 +10,5 @@ in
   # zen-browser-unwrapped = inputs.zen-bonsai.packages.${system}.zen-bonsai-browser-unwrapped;
   mark-shot = inputs.mark-shot.packages.${system}.default;
   noctalia-shell = inputs.noctalia.packages.${system}.default;
-  fcitx5-vinput = inputs.fcitx5-vinput.packages."${system}".default;
   inherit my;
 }

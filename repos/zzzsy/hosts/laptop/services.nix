@@ -7,9 +7,13 @@
 {
   services = {
     # scx scheduler
-    scx.enable = true;
-    scx.scheduler = "scx_lavd";
-    scx.extraArgs = [ "--autopower" ];
+    scx-loader = {
+      enable = true;
+      config = {
+        default_sched = lib.mkForce "scx_lavd";
+        scheds.scx_lavd.auto_mode = [ "--autopower" ];
+      };
+    };
 
     upower.enable = true;
 

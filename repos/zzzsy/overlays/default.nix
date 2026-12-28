@@ -5,25 +5,18 @@ infuse prev {
   #   ../patches/1.patch
   # ];
 
-  sing-box.__output = {
-    version.__assign = "1.15.0-alpha.12";
-    src.__assign = final.fetchFromGitHub {
+  sing-box.__output = finalAttrs: _: {
+    version = "1.15.0-beta.6";
+    src = final.fetchFromGitHub {
       owner = "SagerNet";
       repo = "sing-box";
-      tag = "v1.15.0-alpha.12";
-      hash = "sha256-Xu2lsqcGdKdRTEcWwIX6EFuEd87ImnWGI4Vp10aO37Y=";
+      tag = "v${finalAttrs.version}";
+      hash = "sha256-Ip5U1YA9iCdkSCNmJDlhc6LooNEf0C2hUcZ+Wi4S5Po=";
     };
-    vendorHash.__assign = "sha256-O18+Y7wlcSUFRo54jC4Ogb8AtnPuLG7rPhzIDCC6sjU=";
-    # Patch the vendored library after buildGoModule has populated vendor/.
-    postConfigure.__append = ''
-      chmod -R u+w vendor/github.com/sagernet/sing-openvpn
-      patch -d vendor/github.com/sagernet/sing-openvpn -p1 < ${
-        final.fetchurl {
-          # https://github.com/SagerNet/sing-openvpn/pull/6
-          url = "https://github.com/SagerNet/sing-openvpn/commit/dcdfbabd94b96401d2ac0ed68b7450c363af3c09.patch";
-          hash = "sha256-KU8OB2v7uyBp+3lnfrvo/bb5X4R1ufRpXznxvQaRGqY=";
-        }
-      }
+    vendorHash = "sha256-oKdWdaGDSC57JXlOAqc7kHuy/hK4239iKqJHIUpgq4s=";
+    # 1.15 assumes root. Keep the non-root units and DNS policies for NixOS's sing-box user.
+    preInstall = ''
+      install -m644 ${prev.sing-box.src}/release/config/sing-box{.service,@.service,.rules,-split-dns.xml} release/config/
     '';
   };
 

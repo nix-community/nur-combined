@@ -82,7 +82,7 @@
 
   nixpkgs.config.allowUnfree = true;
   nixpkgs.config.permittedInsecurePackages = [
-    "ventoy-gtk3-1.1.17"
+    "ventoy-gtk3-1.1.18"
     "wechat-4.1.0.13"
   ];
 

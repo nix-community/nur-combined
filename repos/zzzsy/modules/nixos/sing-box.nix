@@ -52,6 +52,52 @@ let
       ) cfg.settings
     )
   );
+  tailscaleConfig = pkgs.writeText "sing-box-tailscale.json" (
+    builtins.toJSON (
+      lib.optionalAttrs cfg.tailscale.enable {
+        endpoints = [
+          {
+            type = "tailscale";
+            tag = "ts-ep";
+            hostname = cfg.tailscale.hostname;
+            state_directory = "${stateDirectory}/tailscale";
+            accept_routes = cfg.tailscale.acceptRoutes;
+            # Resolve the control plane without depending on MagicDNS or the subscription.
+            domain_resolver = "ts-bootstrap";
+          }
+        ];
+        route.rules = [
+          {
+            preferred_by = "ts-ep";
+            action = "route";
+            outbound = "ts-ep";
+          }
+        ];
+        dns = {
+          servers = [
+            {
+              type = "local";
+              tag = "ts-bootstrap";
+            }
+            {
+              type = "tailscale";
+              tag = "ts-dns";
+              endpoint = "ts-ep";
+              accept_default_resolvers = false;
+              accept_search_domain = true;
+            }
+          ];
+          rules = [
+            {
+              preferred_by = "ts-dns";
+              action = "route";
+              server = "ts-dns";
+            }
+          ];
+        };
+      }
+    )
+  );
   # systemd reads root-owned vaultix secrets before dropping privileges.
   credentials =
     lib.optional (cfg.subscription.secret != null)
@@ -85,6 +131,7 @@ let
     trap '${pkgs.coreutils}/bin/rm -f "$tmp"' EXIT
     ${pkgs.jq}/bin/jq --exit-status --argjson ovpn "$enabled" \
       --slurpfile local ${localConfig} \
+      --slurpfile tailscale ${tailscaleConfig} \
       ${
         if cfg.ovpn.enable then
           ''--slurpfile vpn "$CREDENTIALS_DIRECTORY/${ovpnCredential}"''
@@ -190,7 +237,7 @@ let
 in
 {
   options.mods.sing-box = {
-    enable = lib.mkEnableOption "sing-box with a cached subscription and optional OpenVPN overlay";
+    enable = lib.mkEnableOption "sing-box with a cached subscription and optional VPN overlays";
     package = lib.mkPackageOption pkgs "sing-box" { };
     subscription = {
       secret = lib.mkOption {
@@ -226,6 +273,20 @@ in
         description = "Initial VPN state when no persistent state exists.";
       };
     };
+    tailscale = {
+      enable = lib.mkEnableOption "the Tailscale endpoint and MagicDNS overlay";
+      hostname = lib.mkOption {
+        type = lib.types.nonEmptyStr;
+        default = "${config.networking.hostName}-singbox";
+        defaultText = lib.literalExpression ''"''${config.networking.hostName}-singbox"'';
+        description = "Node name in the tailnet. Authenticate through the dashboard or logged login URL.";
+      };
+      acceptRoutes = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Accept subnet routes advertised by other Tailscale nodes.";
+      };
+    };
     tun = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -250,7 +311,7 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Enable the loopback API and dashboard for OpenVPN SAML login.";
+        description = "Enable the loopback API and dashboard for VPN endpoint authentication.";
       };
       port = lib.mkOption {
         type = lib.types.port;
@@ -269,7 +330,8 @@ in
       description = ''
         Non-secret JSON settings merged recursively over the module defaults and
         subscription. Arrays replace their subscription counterparts, except
-        services which merge by tag. The optional OpenVPN overlay is applied last.
+        services which merge by tag. Optional VPN overlays are merged afterwards;
+        Tailscale takes precedence over OpenVPN for matching routes and DNS.
       '';
     };
   };

@@ -4,6 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable-small";
 
+    iets.url = "github:numtide/iets";
+
     niri.url = "github:niri-wm/niri/main";
     niri.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -23,7 +25,6 @@
     vaultix.url = "github:milieuim/vaultix";
     mark-shot.url = "github:jswysnemc/mark-shot";
     mark-shot.inputs.nixpkgs.follows = "nixpkgs";
-    fcitx5-vinput.url = "github:xifan2333/fcitx5-vinput";
     gaze.url = "github:GunduLabs/gaze";
     delta.url = "github:zed-industries/delta-nix";
     delta.inputs.nixpkgs.follows = "nixpkgs";

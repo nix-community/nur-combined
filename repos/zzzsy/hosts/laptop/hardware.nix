@@ -36,7 +36,6 @@ in
     "amdgpu"
     "tpm_crb"
   ];
-  boot.initrd.systemd.enable = true; # for perservation
   boot.kernelModules = [
     "squashfs"
     "kvm-amd"

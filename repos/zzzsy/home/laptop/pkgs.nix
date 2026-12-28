@@ -52,6 +52,7 @@ let
     hyfetch
     yazi
     mosh
+    # zmx
 
     uutils-coreutils-noprefix
 
@@ -89,18 +90,18 @@ let
   ];
 
   office = with pkgs; [
-    libreoffice-fresh
+    libreoffice-stable
     #calibre
     #octave
     typst
     foliate
     typora
     # todesk
-    texlive.combined.scheme-full
+    texliveFull
     #asciidoc-full
     # ghex
     # ida-free
-    megasync
+    # megasync
     feishu
     xournalpp
     remmina
@@ -139,12 +140,13 @@ let
     # antigravity
     llm-agents.codex
     #llm-agents.claude-code
+    llm-agents.orca
     llm-agents.pi
-    my.workbuddy
+    # my.workbuddy
     qq
     #ghostty
 
-    deluge-gtk
+    # deluge-gtk
 
     # vmware-workstation
     adw-gtk3

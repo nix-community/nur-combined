@@ -2,6 +2,7 @@
   perSystem =
     {
       config,
+      inputs',
       pkgs,
       ...
     }:
@@ -12,11 +13,13 @@
         '';
         packages = with pkgs; [
           just
+          inputs'.iets.packages.default
           nix-output-monitor
           dix
           nixfmt-rs
           nixd
           nix-update
+          rom
         ];
       };
       pre-commit.settings.hooks = {

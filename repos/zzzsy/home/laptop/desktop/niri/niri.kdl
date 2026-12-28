@@ -186,6 +186,8 @@ window-rule {
 
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
+    // Mod+Shift+A {spawn "sh" "/home/zzzsy/Documents/Code/niri_opt/tools/niri-codex-screenshot.sh";}
+    // Mod+Shift+Z {spawn "sh" "/home/zzzsy/Documents/Code/niri_opt/tools/niri-move-floating-to-workspace-down.sh";}
     Mod+Shift+Space  { spawn "niri" "output" "eDP-1" "off"; }
     Mod+Space {spawn "niri" "output" "eDP-1" "on";}
     Mod+Return repeat=false { spawn "kitty"; }

@@ -57,7 +57,7 @@
     enable = true;
     silent = true;
     nix-direnv.enable = true;
-    enableFishIntegration = false;
+    enableFishIntegration = true;
   };
 
   programs.zoxide = {

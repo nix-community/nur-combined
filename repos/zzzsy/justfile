@@ -3,6 +3,7 @@ default:
 
 alias u := update
 alias s := switch
+alias sl := switch-lix
 alias m := metadata
 alias gd := gitdiff
 alias gdc := gitdiffcached
@@ -16,21 +17,43 @@ update:
     @nix flake update
 
 fmt:
-    nixpkgs-fmt ./
+    find . -type f -name '*.nix' -exec nixfmt {} +
 
-switch host="laptop":
+iets-build host="laptop": (_iets-build host "result-iets")
+    @dix diff /run/current-system result-iets
+
+switch host="laptop": (_iets-build host "result") _apply
+
+switch-lix host="laptop": (_lix-build host) _apply
+
+_iets-build host link:
+    #!/usr/bin/env bash
+    set -eo pipefail
+    runner=(iets)
+    if ! command -v iets >/dev/null; then
+        runner=(nix run --no-write-lock-file --inputs-from . iets --)
+    fi
+    "${runner[@]}" build --impure --builder daemon --log-format internal-json \
+        -f default.nix -A nixosConfigurations.{{quote(host)}}.config.system.build.toplevel \
+        -o {{quote(link)}} |& nom --json
+
+_lix-build host:
     #!/usr/bin/env bash
     set -eo pipefail
     nix build --option substituters https://mirrors.ustc.edu.cn/nix-channels/store \
         --option download-attempts 3 --option max-connect-timeout 5 \
-        --log-format internal-json -v -f default.nix nixosConfigurations.{{ host }}.config.system.build.toplevel |& nom --json
-    dix /run/current-system result
+        --log-format internal-json -v -f default.nix nixosConfigurations.{{quote(host)}}.config.system.build.toplevel |& nom --json
+
+_apply:
+    #!/usr/bin/env bash
+    set -eo pipefail
+    dix diff /run/current-system result
     read -p "Apply and switch? (y/N): " -n 1 -r confirm
     echo
 
     if [[ "$confirm" =~ ^[Yy]$ ]]; then
         echo "🔄 Switching..."
-        sudo nix-env -p /nix/var/nix/profiles/system --set $(readlink result)
+        sudo nix-env -p /nix/var/nix/profiles/system --set "$(readlink result)"
         sudo ./result/bin/switch-to-configuration switch
         unlink result
         echo "✅ Successfully switched."

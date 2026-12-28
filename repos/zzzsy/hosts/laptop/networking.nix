@@ -10,7 +10,30 @@
       enable = true;
       secret = "ovpn";
     };
+    tailscale = {
+      enable = true;
+      acceptRoutes = true;
+    };
     dashboard.port = 9090;
+    settings.inbounds = [
+      {
+        type = "tun";
+        tag = "tun-in";
+        interface_name = "sing-box";
+        address = [
+          "172.19.0.1/30"
+          "fdfe:dcba:9876::1/126"
+        ];
+        auto_route = true;
+        auto_redirect = true;
+      }
+      {
+        type = "mixed";
+        tag = "lan-in";
+        listen = "0.0.0.0";
+        listen_port = 8721;
+      }
+    ];
   };
 
   vaultix.secrets.wg = { };
