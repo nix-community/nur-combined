@@ -19,14 +19,14 @@ gh run list --repo xddxdd/nur-packages --workflow auto-update.yml --limit 20 \
 对结论不是 `success` 的 run：
 
 ```bash
-mkdir -p .scratch
-gh run view <id> --repo xddxdd/nur-packages --log-failed > .scratch/run-<id>.log
+mkdir -p ~/.cache/ai-agent
+gh run view <id> --repo xddxdd/nur-packages --log-failed > ~/.cache/ai-agent/run-<id>.log
 gh run view <id> --repo xddxdd/nur-packages --json jobs      # 哪些步骤执行、哪些 skipped
 ```
 
 - `--log-failed` 只给失败步骤，auto-update 的失败步骤固定是 `Update packages`，够用；要看失败前的上下文才用 `--log`（几十万行，先落盘再反复 grep，别重复拉取）。
 - 日志每行是 `job<TAB>step<TAB>timestamp content`（`gh run view` 的 step 字段常是 `UNKNOWN STEP`），grep 时用 `cut -f3-` 去掉前缀。
-- 日志落 `.scratch/run-<id>.log`，不写 `/tmp`。
+- 日志落 `~/.cache/ai-agent/run-<id>.log`，不写 `/tmp`，也不写仓库内。
 - 不用 `api.github.com`（匿名限流 60 req/h）；`gh` 走已认证 API。
 
 ## 读日志的锚点

@@ -1,6 +1,6 @@
 --- a/app/globals.css
 +++ b/app/globals.css
-@@ -1194,7 +1194,7 @@
+@@ -1494,7 +1494,7 @@
    --font-ui-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
    /* The drawing faces come before the web font: its generated fallback is
       Arial, which would otherwise take the box drawing it lacks. */
@@ -17,12 +17,14 @@
  import { PwaRegistration } from "@/components/PwaRegistration";
  import { THEME_INIT_SCRIPT } from "@/lib/theme";
  import "katex/dist/katex.min.css";
-@@ -8,12 +7,6 @@
- import "./sidebar.css";
- import "./sidebar-menu.css";
+@@ -11,14 +10,6 @@
+ import "./system-panels.css";
+ import "./session-info.css";
  
 -const notoSansMono = Noto_Sans_Mono({
--  subsets: ["latin", "cyrillic"],
+-  // Only what every page preloads. The other subsets stay in the font's CSS by `unicode-range`:
+-  // the browser fetches one (Cyrillic, Greek) once a page shows its characters.
+-  subsets: ["latin"],
 -  variable: "--font-noto-mono",
 -  display: "swap",
 -});
@@ -30,7 +32,7 @@
  export const metadata: Metadata = {
    title: "Pi Web",
    description: "Pi Web interface for the pi coding agent",
-@@ -61,7 +54,7 @@
+@@ -66,7 +57,7 @@
    children: React.ReactNode;
  }) {
    return (
