@@ -7,6 +7,7 @@ tagged releases for Linux:
 | --- | --- | --- |
 | [`azzurro`](https://azzurro.blue/) | `0.4.1` | Open-source controller for BluOS players |
 | [`brb`](https://brb.plus/) | `0.5.0` | Independent, mountable, encrypted Blu-ray backup discs |
+| [`dcr-wim`](https://github.com/jzbz/dcr-wim) | `0.1.0` | Lightweight SPV compliance CLI for detecting Decred StakeShuffle CoinJoin deposits |
 | [`gflex`](https://github.com/jzbz/gflex) | `0.4.1` | Program Werewolf VFLEX USB-C PD adapters over USB-MIDI |
 | [`patina`](https://patina.video/) | `0.2.1` | Media player powered by mpv, with Jellyfin and YouTube clients |
 | [`rpgp`](https://rpgp.app/) | `0.1.7` | OpenPGP certificate manager built with Rust, Sequoia, and Slint |
@@ -23,6 +24,7 @@ Manager, or `~/.config/nixpkgs/config.nix`, packages are available under
 environment.systemPackages = with pkgs.nur.repos.jz; [
   azzurro
   brb
+  dcr-wim
   gflex
   patina
   rpgp

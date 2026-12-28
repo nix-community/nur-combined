@@ -1,5 +1,5 @@
 {
-  description = "NUR repository (jz) for Azzurro, Patina, rPGP, brb, and gflex";
+  description = "NUR repository (jz) for Azzurro, Patina, rPGP, brb, dcr-wim, and gflex";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
