@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.63.0",
-            "sha256": "sha256-cq60LFQj1oHanEZhde0FiHyVrRACG+Ic8sgg5qtc+DQ=",
+            "rev": "v1.64.0",
+            "sha256": "sha256-U4yQMsMGs8xAA8NkAWHQgBVpBjNZbmAbVqgfApPA1IA=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.63.0"
+        "version": "v1.64.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-3NVgve2mvVENW0w182VHRtnMXWLsaf6vAp3o3BoCNQI=",
+            "sha256": "sha256-2Db6teTyoTPB9PDlaOsfIeP5OjAx/XdfS9R7DxxjTNM=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-arm64"
         },
-        "version": "1.6.1425"
+        "version": "1.7.1448"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-5iYhHM3iVKWAmVoVkU4zDTjJdEPOmSZ72xSmpmnJhPg=",
+            "sha256": "sha256-QP628wyixIjBWCcYCNUFA1bkrpyWrjy/798ofGusU4c=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-x64"
         },
-        "version": "1.6.1425"
+        "version": "1.7.1448"
     },
     "nexus-media": {
         "cargoLock": null,
@@ -281,12 +281,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media",
-            "rev": "v5.15.5",
-            "sha256": "sha256-UJViVqKeOilt1w8nLZ645QZ04KXsmDkYTkWR+U+ui4U=",
+            "rev": "v5.15.6",
+            "sha256": "sha256-s1v3F9LNGKY1so8rZsBgjAaK8ThuWb6HGPWs9W2zT7k=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.5"
+        "version": "v5.15.6"
     },
     "nexus-media-web": {
         "cargoLock": null,
@@ -302,12 +302,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media-web",
-            "rev": "v5.15.5",
-            "sha256": "sha256-hgUDgRUvdQNbrKATPlNmR4WB8uVQKrG9NhvrHaiCN6w=",
+            "rev": "v5.15.6",
+            "sha256": "sha256-SyH8ntjuOy3naPdXsC66maxUPRSC7Ycl9a9KZ0mlVok=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.5"
+        "version": "v5.15.6"
     },
     "pinyin2hanzi": {
         "cargoLock": null,

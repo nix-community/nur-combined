@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.63.0";
+    version = "v1.64.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.63.0";
-      hash = "sha256-cq60LFQj1oHanEZhde0FiHyVrRACG+Ic8sgg5qtc+DQ=";
+      tag = "v1.64.0";
+      hash = "sha256-U4yQMsMGs8xAA8NkAWHQgBVpBjNZbmAbVqgfApPA1IA=";
     };
   };
   aioshutil = {
@@ -126,38 +126,38 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.6.1425";
+    version = "1.7.1448";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-arm64";
-      hash = "sha256-3NVgve2mvVENW0w182VHRtnMXWLsaf6vAp3o3BoCNQI=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-arm64";
+      hash = "sha256-2Db6teTyoTPB9PDlaOsfIeP5OjAx/XdfS9R7DxxjTNM=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.6.1425";
+    version = "1.7.1448";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.6.1425/nexttodo-linux-x64";
-      hash = "sha256-5iYhHM3iVKWAmVoVkU4zDTjJdEPOmSZ72xSmpmnJhPg=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-x64";
+      hash = "sha256-QP628wyixIjBWCcYCNUFA1bkrpyWrjy/798ofGusU4c=";
     };
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v5.15.5";
+    version = "v5.15.6";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v5.15.5";
-      hash = "sha256-UJViVqKeOilt1w8nLZ645QZ04KXsmDkYTkWR+U+ui4U=";
+      tag = "v5.15.6";
+      hash = "sha256-s1v3F9LNGKY1so8rZsBgjAaK8ThuWb6HGPWs9W2zT7k=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v5.15.5";
+    version = "v5.15.6";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v5.15.5";
-      hash = "sha256-hgUDgRUvdQNbrKATPlNmR4WB8uVQKrG9NhvrHaiCN6w=";
+      tag = "v5.15.6";
+      hash = "sha256-SyH8ntjuOy3naPdXsC66maxUPRSC7Ycl9a9KZ0mlVok=";
     };
   };
   pinyin2hanzi = {
