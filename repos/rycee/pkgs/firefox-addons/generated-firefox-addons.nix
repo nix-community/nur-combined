@@ -596,10 +596,10 @@
     };
     "audiocontext-suspender" = buildMozillaXpiAddon {
       pname = "audiocontext-suspender";
-      version = "1.5";
+      version = "1.5.1";
       addonId = "audiocontextsuspender@h43z";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5473358/audiocontext_suspender-1.5.xpi";
-      sha256 = "a0f2d75a1475c129bf6fd4dc2642a1ababd33034edb8b595969c40733fa94e78";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5480646/audiocontext_suspender-1.5.1.xpi";
+      sha256 = "8ac1f82f2c70553e3192e518978dfb3a48a9e69151978daf3a27df8f83a70ead";
       meta = with lib;
       {
         description = "Suspending AudioContext instances automatically";
@@ -3396,7 +3396,7 @@
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
-        description = "A customizable popup dictionary extension that supports double-click lookups in 20+ languages, 1000+ dictionaries, select any text to speech, flashcards creation and study,  text translation and export to Anki.";
+        description = "Build your vocabulary with a customizable popup dictionary extension that supports double-click lookups in 20+ languages, 1000+ dictionaries, text to speech, flashcards creation and study,  text translation and Anki export.";
         license = licenses.gpl2;
         mozPermissions = [
           "activeTab"
@@ -4068,10 +4068,10 @@
     };
     "enhancer-for-nebula" = buildMozillaXpiAddon {
       pname = "enhancer-for-nebula";
-      version = "1.8.1";
+      version = "1.8.2";
       addonId = "nebula-enhancer@piber.at";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5366759/enhancer_for_nebula-1.8.1.xpi";
-      sha256 = "65f1899c65d5e0f485bc9be0873e63daf97a1f4915e5b97d7ab328239c11ff85";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5481403/enhancer_for_nebula-1.8.2.xpi";
+      sha256 = "83ad760897e78a84b3a945a724b60a6062796e4961ca10a76ea2b3815759b96d";
       meta = with lib;
       {
         homepage = "https://github.com/cpiber/NebulaEnhance#readme";
@@ -11228,10 +11228,10 @@
     };
     "page-assist" = buildMozillaXpiAddon {
       pname = "page-assist";
-      version = "1.5.97";
+      version = "1.5.98";
       addonId = "page-assist@nazeem";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5438272/page_assist-1.5.97.xpi";
-      sha256 = "d5900b808cac4d74bc015cc543beb35dc6ead66f95e829be20366ace3fcc4478";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5479623/page_assist-1.5.98.xpi";
+      sha256 = "b97705cb4065ca1ac402f76eb530f9e1a29b95f43f75dec54cca081693d9fd43";
       meta = with lib;
       {
         homepage = "https://github.com/n4ze3m/page-assist";
@@ -13827,10 +13827,10 @@
     };
     "refined-github" = buildMozillaXpiAddon {
       pname = "refined-github";
-      version = "26.12.12";
+      version = "26.12.27";
       addonId = "{a4c4eda4-fb84-4a84-b4a1-f7c1cbf2a1ad}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5392743/refined_github-26.12.12.xpi";
-      sha256 = "3890808f28b1cef2dfe1c0f90434a4bdd0f97b4dd0023fb6b42b2689a4dcd2d5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5479839/refined_github-26.12.27.xpi";
+      sha256 = "e225cf56447f04756ea1815bdc01e87ae9929d43f43f5550ecd7be8be833a9d2";
       meta = with lib;
       {
         homepage = "https://github.com/refined-github/refined-github";
@@ -13867,10 +13867,10 @@
     };
     "remove-youtube-s-suggestions" = buildMozillaXpiAddon {
       pname = "remove-youtube-s-suggestions";
-      version = "4.7.6";
+      version = "4.7.8";
       addonId = "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5465995/remove_youtube_s_suggestions-4.7.6.xpi";
-      sha256 = "10ea1b88ea0b8307818d726782f2117edaff56f6f9f2dced91414eb20fd0b8c6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5477277/remove_youtube_s_suggestions-4.7.8.xpi";
+      sha256 = "35f82623700d2cd7a6534d6d50d4301c76cd65121f5b2ad6717a8c027809c742";
       meta = with lib;
       {
         homepage = "https://lawrencehook.com/rys/";
@@ -14675,10 +14675,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.49.0";
+      version = "1.50.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5474242/single_file-1.49.0.xpi";
-      sha256 = "7b278d860a329c97658b73e55bff196704635458129c918ee3b308ebfe4a7a01";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5479077/single_file-1.50.0.xpi";
+      sha256 = "2a1daa86218d10f93ef8d248063d6d443b00efd9fcf18a5f6edabe9d271881cb";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -18825,10 +18825,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.32";
+      version = "18.12.34";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5475324/youtube_subscription_groups-18.12.32.xpi";
-      sha256 = "b59ddade46b371fbd41a91d65e843555f0a22f0fef9b7434f540a0b2228a8d62";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5482112/youtube_subscription_groups-18.12.34.xpi";
+      sha256 = "4093037b8987b8fccd34a1af8907fce14ab39960910655aca9e6c477477100b7";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
