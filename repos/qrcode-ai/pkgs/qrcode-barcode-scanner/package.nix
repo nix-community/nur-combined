@@ -9,11 +9,11 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "qrcode-barcode-scanner";
-  version = "0.15.0";
+  version = "0.16.0";
 
   src = fetchurl {
     url = "https://github.com/qrcode-ai-com/qrcode-barcode-scanner-rust/releases/download/v${version}/qrcode-barcode-scanner-cli-${version}-source.tar.gz";
-    hash = "sha256-zod8AJthX7PCnGLT5pdGr5Enfxv7aE7fPucQs98+FlU=";
+    hash = "sha256-6SUa6L5PvKzdVJ/40xCiMniLiQfl9c96IBtHyGytIJ0=";
   };
 
   cargoLock.lockFile = ./Cargo.lock;
