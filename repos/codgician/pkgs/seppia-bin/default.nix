@@ -12,11 +12,11 @@
 let
   variants = {
     cu134 = {
-      hash = "sha256-G69Q51XqrTziwT9iMniPhFuHBUIkwmcWpjs62L1Aa8c=";
+      hash = "sha256-DQPUExFd0nXLfshur0GChZp88xHgrbbgqISnxDf59zo=";
       minDriverVersion = "580";
     };
     cu128 = {
-      hash = "sha256-hTv3/h1P8TRcOkcGE4icfFevAAn86xx0WGDVhxarvJw=";
+      hash = "sha256-2jUwlzhoUQTdycI438Ll5OGqS9ReG6GiLVIFYJIzTfU=";
       minDriverVersion = "570";
     };
   };
@@ -31,7 +31,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "seppia-bin";
-  version = "0.8.5";
+  version = "0.8.6";
 
   src = fetchArchive cudaVariant variant.hash finalAttrs.version;
 
