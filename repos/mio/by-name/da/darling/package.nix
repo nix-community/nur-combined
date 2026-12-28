@@ -136,7 +136,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-27";
+  version = "0.1.20260608-unstable-2026-12-28";
 
   src = fetchgit {
     # The swift submodule stores its prebuilt libraries through Git LFS, and
@@ -145,10 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "d7b343ba62b26989e74c0ff607cf4dc176e7a201";
+    rev = "1924c013af948b881c04b815f6321697b683f07e";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-ZfQpGv0oz2rabFZcKeEB+S7cXTLT91FSIsJcqLxEfRA=";
+    hash = "sha256-g7lY1htkHtB/sIQvJrX+3u67iP1WiC4u0y0xYVeIFgk=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test

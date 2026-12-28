@@ -40,13 +40,13 @@
 }:
 
 let
-  version = "0.1.6";
+  version = "0.1.7";
 
   src = fetchFromGitHub {
     owner = "boykopovar";
     repo = "AnyPS5";
-    tag = "v0.1.6";
-    hash = "sha256-sZjws/1JWYbnIAov25es/hR1tq7wSOcbbhRW1K39hHA=";
+    tag = "v0.1.7";
+    hash = "sha256-O42NZIPHI8Lm5TA4rIeOfVCtmJnyncndOlc9Vz6s8ls=";
   };
 
   # Submodules, pinned by the superproject. The build reads each one straight

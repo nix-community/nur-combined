@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
+  aws-lc,
   gtk4,
   glib,
   cairo,
@@ -10,25 +11,27 @@
   gdk-pixbuf,
   graphene,
   libxkbcommon,
+  nix-update-script,
 }:
 
 rustPlatform.buildRustPackage {
   pname = "airgorah";
-  version = "0.9.0";
+  version = "0.9.0-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "martin-olivier";
     repo = "airgorah";
-    rev = "beb5b57a411d4de73cb126afbd7629b765b2cfdf";
-    hash = "sha256-+1DRjWux/eXuh52RZy7YIVoLlrck6cFK5catBLtxFNw=";
+    rev = "000f3a2bde40560183219a4fe5388235333ace5b";
+    hash = "sha256-ADw3RYWvnmCE+c0EX01/1eUiKrYbCD34cv0JTJJuonU=";
   };
 
-  cargoHash = "sha256-6X8PpN1PkXU+F7X11wd1JmK3zVm4dBkipxYRqK6H9GM=";
+  cargoHash = "sha256-vykf7F0cWUIEBMFw495H/t0qHiBmtl+moY8wTV8q2+A=";
 
   nativeBuildInputs = [
     pkg-config
   ];
   buildInputs = [
+    aws-lc
     gtk4
     glib
     cairo
@@ -37,6 +40,8 @@ rustPlatform.buildRustPackage {
     graphene
     libxkbcommon
   ];
+
+  env.AWS_LC_SYS_USE_SYSTEM = true;
 
   buildAndTestSubdir = ".";
 
@@ -49,6 +54,10 @@ rustPlatform.buildRustPackage {
     substituteInPlace $out/share/polkit-1/actions/org.freedesktop.policykit.exec.airgorah-agent.policy \
       --replace-fail /usr/bin/airgorah-agent $out/bin/airgorah-agent
   '';
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "WiFi security auditing software";

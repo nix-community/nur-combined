@@ -1,6 +1,6 @@
 --- a/lib/notifications/notification_controller.dart	2026-12-08 13:37:47.130564283 +1100
 +++ b/lib/notifications/notification_controller.dart	2026-12-08 13:37:47.166564209 +1100
-@@ -190,9 +190,16 @@
+@@ -219,9 +219,16 @@
            appUserModelId: 'Iebb.Mithka.Desktop',
            guid: '19a46b98-1781-4d9e-92ed-bd0576e48e2d',
          ),
@@ -17,8 +17,8 @@
 +    });
  
      if (defaultTargetPlatform == TargetPlatform.iOS) {
-       _notificationTapChannel.setMethodCallHandler(_handleNativeTap);
-@@ -205,7 +212,14 @@
+       _activeSlotSub = _client.subscribeActiveSlotChanges().listen((_) {
+@@ -238,7 +245,14 @@
        }
      }
  

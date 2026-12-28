@@ -3,6 +3,7 @@
   fetchFromGitHub,
   python3Packages,
   fetchPypi,
+  nix-update-script,
 }:
 let
   inherit (python3Packages) buildPythonPackage;
@@ -61,18 +62,21 @@ let
 in
 buildPythonPackage rec {
   pname = "Mathics3";
-  version = "10.0.1";
+  version = "10.0.1-unstable-2026-12-28";
   pyproject = true;
+
+  # setuptools rejects Nix's "-unstable-" version suffix; use a PEP 440 local version.
+  realVersion = builtins.replaceStrings [ "-unstable-" ] [ ".post0+unstable." ] version;
 
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "mathics-core";
-    rev = "43fd9bd70c1c884c2d21b9dd61e256b31d79f4fc";
-    hash = "sha256-AiX/EctRtKZjrLkqY1z1sUazL5MdbcyPFnFSqBppI3k=";
+    rev = "5759809a02a9431ba75e98e43a149bac2b8c9f76";
+    hash = "sha256-uhp/g2O5UqGn0lVz5uw6U3pKR3oGBBH0FFgbRxzdGGc=";
   };
 
   postPatch = ''
-    substituteInPlace mathics/version.py --replace-fail "10.0.2dev0" "${version}"
+    substituteInPlace mathics/version.py --replace-fail "10.0.2dev0" "${realVersion}"
   '';
 
   build-system = with python3Packages; [
@@ -103,7 +107,12 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "mathics" ];
 
-  passthru.mathics3Scanner = scanner;
+  passthru = {
+    mathics3Scanner = scanner;
+    updateScript = nix-update-script {
+      extraArgs = [ "--version=branch" ];
+    };
+  };
 
   meta = {
     description = "An open-source Mathematica compatible computer algebra system";

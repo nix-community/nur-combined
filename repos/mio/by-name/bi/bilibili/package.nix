@@ -26,13 +26,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bilibili";
-  version = "1.21.2-1";
+  version = "1.21.2-2";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "bilibili-linux";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-m3w2mtTn6SQBPyP8qVjPrVKdnS8QKqH3vTNYijFFBPk=";
+    hash = "sha256-Fxgb/XSCLbOO8jT+TJgvoggRFCfjsKhYyIPHhjqHjw0=";
   };
 
   bilibiliInstaller = fetchurl {

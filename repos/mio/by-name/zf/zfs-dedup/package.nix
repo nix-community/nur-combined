@@ -13,16 +13,16 @@
 
 rustPlatform.buildRustPackage {
   pname = "zfs-dedup";
-  version = "0.1.0-unstable-2026-12-01";
+  version = "0.1.0-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "Mic92";
     repo = "zfs-dedup";
-    rev = "5bd801b12d90efe750442ea476e702c1e511f8d5";
-    hash = "sha256-HzGSIiEqDAr5Lt7/0dEFGzpVijJrBGOcea9BQWI0FGc=";
+    rev = "0e92be8b2e5aed33c2f7ed1b70c73711233d74a7";
+    hash = "sha256-0do0g2C+XRp0xsY7h104HEoZVPp/4KDU+Cw/MQ5go50=";
   };
 
-  cargoHash = "sha256-W47czR1201q263CFPLl9A8PcyjwCbxvpv0qwfNoNRlI=";
+  cargoHash = "sha256-F+oqdOVrq1P0JEKZmDZgWEPO7s5i/rbvQProJonrQUI=";
 
   nativeBuildInputs = [ makeWrapper ];
 

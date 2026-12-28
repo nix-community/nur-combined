@@ -210,7 +210,7 @@ let
       inherit (src) passthru;
 
       postPatch = ''
-        substituteInPlace packages/cineplay_codecs/hook/build.dart \
+        substituteInPlace hook/build.dart \
           --replace-fail "'https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz'" "'file://${cineplayCodecsArchives.ffmpeg}'" \
           --replace-fail "'https://downloads.videolan.org/pub/videolan/dav1d/1.5.2/dav1d-1.5.2.tar.xz'" "'file://${cineplayCodecsArchives.dav1d}'" \
           --replace-fail "'https://raw.githubusercontent.com/mackron/miniaudio/0.11.23/miniaudio.h'" "'file://${cineplayCodecsArchives.miniaudio}'" \
@@ -275,13 +275,13 @@ lib.overrideDerivation
     in
     {
       pname = "mithka";
-      version = "1.16.11";
+      version = "1.17.6";
 
       src = fetchFromGitHub {
         owner = "iebb";
         repo = "mithka";
         tag = "v${finalAttrs.version}";
-        hash = "sha256-rUMqNHjs7liUBZOJ73Cf9U9ISI14XyRqT0OmSWltIgY=";
+        hash = "sha256-NljMuwa7l+nz+oPjzBuzYQmTQfvt0unSg648LjjE2r8=";
       };
 
       patches = [
