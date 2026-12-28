@@ -29,13 +29,13 @@ in
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "honk-core";
-  version = "0.1.0-beta.7";
+  version = "0.1.0-beta.8";
 
   src = fetchFromGitHub {
     owner = "daeuniverse";
     repo = "honk";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-SDrsnFTFgwAVh1s7NpBQ0cLngQBdb0mZg2eNpMTf0oA=";
+    hash = "sha256-JEaJnjV4dro6gBapDr7Nq71KUaIDQ3zDpdTO5LvB6t4=";
   };
 
   # crates/honk-ebpf is excluded from the workspace and pins its own toolchain
@@ -54,7 +54,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     cargoRoot = "crates/honk-ebpf";
     cargoDeps = rustPlatform.fetchCargoVendor {
       inherit (finalAttrs') pname version src cargoRoot;
-      hash = "sha256-IQl1dBhyjAJ5a+ehuid4uJxoxKgrsQx3TtZ9wSYhr7o=";
+      hash = "sha256-1LXe/083TMQlmdyS8gIKzrCdbHEolvGOdI6EWSOwVhY=";
     };
 
     nativeBuildInputs = [
@@ -119,7 +119,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     '';
   });
 
-  cargoHash = "sha256-DzVEg+CUkbfq0i5oidq5VNc1InPC6Gf/Vqee2TJ2Um8=";
+  cargoHash = "sha256-LFdWmwWBvBlq3RrqCp/R4qTNNVhezofB0cGT3cudzwA=";
 
   __structuredAttrs = true;
   strictDeps = true;
