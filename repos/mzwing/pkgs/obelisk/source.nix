@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "0.5.0";
+  version = "1.0.0-rc.1";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://registry.npmjs.org/@obelisk-apps/cli/-/cli-0.5.0.tgz";
-    hash = "sha256-gaw/8WlEIx+UN5Cw9T3wihKNR9ZMUQ72fBiUHwuh6B0=";
+    url = "https://registry.npmjs.org/@obelisk-apps/cli/-/cli-1.0.0-rc.1.tgz";
+    hash = "sha256-qtZixqmsqWrpyj8/SKWJ1wbGXRpXjV5COKiPq4IaRKg=";
   };
 in
 {

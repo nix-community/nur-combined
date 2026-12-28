@@ -5,14 +5,14 @@
     "hash": "sha256-teziPNA9csYvhkG5t2ht8W8x5+1YGGbHm8VKx4JoxgI="
   },
   "frontend": {
-    "rev": "0a1780f215c4539807c8586264e3f085582d9948",
-    "url": "https://codeload.github.com/leejet/sdcpp-webui/tar.gz/0a1780f215c4539807c8586264e3f085582d9948",
-    "hash": "sha256-xUMBibZYcqP5r0QCwjaZkA6ZDZ4qG/Tfy2LjPBV6mzc="
+    "rev": "9e1a84d48956296d3e6241ce2ab9a1fe274c40e1",
+    "url": "https://codeload.github.com/leejet/sdcpp-webui/tar.gz/9e1a84d48956296d3e6241ce2ab9a1fe274c40e1",
+    "hash": "sha256-5+EJHp8kgniRbKISQsPLTcefmZzkMVIB5Xk1NKUO7wA="
   },
   "ggml": {
-    "rev": "b9f0f9d86200025a4118a83cf6e8174c7a43b8cf",
-    "url": "https://codeload.github.com/leejet/ggml/tar.gz/b9f0f9d86200025a4118a83cf6e8174c7a43b8cf",
-    "hash": "sha256-RZAZNhxXvpVo3+N0U0ih344ZBVG6LGlje4HYDzauPZs="
+    "rev": "1b15aef807daf06dd5b1818970f53a1f1855fc73",
+    "url": "https://codeload.github.com/leejet/ggml/tar.gz/1b15aef807daf06dd5b1818970f53a1f1855fc73",
+    "hash": "sha256-hH2ca6QD8MeVSDPLpx/E834KCZmUB0IWIyk6vWAKdys="
   },
   "shaderc": {
     "shaderc": {

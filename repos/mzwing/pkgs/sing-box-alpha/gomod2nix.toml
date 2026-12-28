@@ -162,10 +162,6 @@ go = '1.26.11'
     version = 'v1.1.0'
     hash = 'sha256-itsKgKghuX26czU79cK6C2n+lc27jm5Dw1XbIRgwZJY='
 
-  [mod.'github.com/google/gopacket']
-    version = 'v1.1.19'
-    hash = 'sha256-EueA6b+c7SWJjII3HiFnMMKj3mIbAdzboJo6HBZnkkc='
-
   [mod.'github.com/google/uuid']
     version = 'v1.6.0'
     hash = 'sha256-VWl9sqUzdOuhW0KzQlv0gwwUQClYkmZwSydHG2sALYw='
@@ -178,10 +174,6 @@ go = '1.26.11'
     version = 'v0.2.0'
     hash = 'sha256-KTbeKMOT/HCJjDHqyciQjJPPgpNk6H0VyQCCbeGgs7Y='
 
-  [mod.'github.com/huin/goupnp']
-    version = 'v1.3.0'
-    hash = 'sha256-/VTfjUhHLGuXymYBC1vQJv1N8O1AjYwC/xTGd6h3Uw0='
-
   [mod.'github.com/inconshreveable/mousetrap']
     version = 'v1.1.0'
     hash = 'sha256-XWlYH0c8IcxAwQTnIi6WYqq44nOKUylSWxWO/vi+8pE='
@@ -189,10 +181,6 @@ go = '1.26.11'
   [mod.'github.com/insomniacslk/dhcp']
     version = 'v0.0.0-20260901064844-234b97448fae'
     hash = 'sha256-HH/+ZZA9mx+I++Px8OfqWHKEBU0E2mXIkKQB6/3ZsV8='
-
-  [mod.'github.com/jackpal/go-nat-pmp']
-    version = 'v1.0.2'
-    hash = 'sha256-L1D4Yoxnzihs795GZ+Q3AZsFP5c4iqyjTeyrudzPXtw='
 
   [mod.'github.com/jsimonetti/rtnetlink']
     version = 'v1.4.2'
@@ -205,10 +193,6 @@ go = '1.26.11'
   [mod.'github.com/klauspost/cpuid/v2']
     version = 'v2.3.0'
     hash = 'sha256-50JhbQyT67BK38HIdJihPtjV7orYp96HknI2VP7A9Yc='
-
-  [mod.'github.com/koron/go-ssdp']
-    version = 'v0.0.4'
-    hash = 'sha256-jjh1CnkjEgFju//kJwAFrsIX9sGS667N5A/azenv/yk='
 
   [mod.'github.com/kr/fs']
     version = 'v0.1.0'
@@ -233,14 +217,6 @@ go = '1.26.11'
   [mod.'github.com/libdns/libdns']
     version = 'v1.1.1'
     hash = 'sha256-U0RoxuE9xDkhbOCNUkep8JPuL15GolBzHR+ITaajSKU='
-
-  [mod.'github.com/libp2p/go-nat']
-    version = 'v1.0.1-0.20250821073202-01afc089f138'
-    hash = 'sha256-KUcsx7+sxtOFdWChOC1sUoyGNpLFhDwJpDwk2Suk0Lg='
-
-  [mod.'github.com/libp2p/go-netroute']
-    version = 'v0.2.1'
-    hash = 'sha256-D4mSx3t5l7Cg3Xddrss4u7aqp73iu+CecLY0N4xE5ho='
 
   [mod.'github.com/logrusorgru/aurora']
     version = 'v2.0.3+incompatible'
@@ -459,44 +435,48 @@ go = '1.26.11'
     hash = 'sha256-cEFnvO7xIDuA6zd/wZitE9vj8dIOgtE8ll9YkZhs/IA='
 
   [mod.'github.com/sagernet/quic-go']
-    version = 'v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1'
-    hash = 'sha256-NpU3j07Sp3hMPPxfKuQbR6SCdFd7Hjuo3OML9gysBYU='
+    version = 'v0.66.0-sing-box-mod.1.0.20261224143104-80da2e178c54'
+    hash = 'sha256-/tUremaEa3IO7sfnEazgdPZCLC2qR5mt7JDJXexYiW0='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261221092956-36ef201ba833'
-    hash = 'sha256-9DwBQ4xfVhK52aNmmxLWoGByMVbUSXsV8M1MyX2kI9o='
+    version = 'v0.9.7-0.20261228055619-d56611d3a94d'
+    hash = 'sha256-FYg9MLRKo0A2qLlNhR4NVPgHNao/OfcOx5avPz8ZKto='
 
   [mod.'github.com/sagernet/sing-anytls']
     version = 'v0.0.0-20261130041010-3d7db6ab4eb1'
     hash = 'sha256-pcvf7CnQ6ukS4rDC6fVTZD2nMGO3s6zoseXfOVA5Hz4='
 
   [mod.'github.com/sagernet/sing-cloudflared']
-    version = 'v0.1.4-0.20261222102955-90d26f53df6a'
-    hash = 'sha256-hsFc2dcsCMx5tbrn7F52IRbg9SubuKdpluajoGXDVVU='
+    version = 'v0.1.4-0.20261228133244-51adfce56aec'
+    hash = 'sha256-VeC8m9iCkJvWtmTlB3yVvHTeattJMcyv03vnrFcMd8E='
 
   [mod.'github.com/sagernet/sing-ffi']
-    version = 'v0.1.0-beta.6'
-    hash = 'sha256-SkHskm9LS4FqCXmZPxvq2eYQ0T4074IirhL/4EfsMwg='
+    version = 'v0.1.0-beta.9'
+    hash = 'sha256-M0E0qpSIz9KQXUTCCv6JXs9+DQU5j/5wllyMIUYow2c='
 
   [mod.'github.com/sagernet/sing-ikev2']
-    version = 'v0.0.0-20261222092754-9048c43ef92e'
-    hash = 'sha256-6WVAr6RIaFGXTQU4oEJgzOozwAPT35/O6VOC3ZPXbNk='
+    version = 'v0.0.0-20261228091829-f5e460948da9'
+    hash = 'sha256-EoMXpaRyt5Kj+xL6rvBPQKbvyMGim9q5w+PXtrbzpM0='
 
   [mod.'github.com/sagernet/sing-mux']
     version = 'v0.3.10-0.20261223024355-29cb9368ad34'
     hash = 'sha256-pwxZEkNk6+/fTViHqyTKm5Tl7Hn7teMqaSUaR+qqhKk='
 
+  [mod.'github.com/sagernet/sing-netbird']
+    version = 'v0.0.0-20261228130444-6569766d03f4'
+    hash = 'sha256-4QpsZLCIPA8rap17xgatpKJpxCFsS+O+u+8DdfrRsKo='
+
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261220134724-1a09e4663452'
-    hash = 'sha256-LHewowOV3sHM5u+l9NYMjiAqEQQ6wLHy7wrhnSxX4YE='
+    version = 'v0.1.1-0.20261228091728-e3b3a9a14116'
+    hash = 'sha256-ssWGQZDyFVHVpAT7tbkcSs1blsNHGlLnj2HACTBEdnI='
 
   [mod.'github.com/sagernet/sing-openvpn']
-    version = 'v0.1.1-0.20261217042010-ab47cee6201b'
-    hash = 'sha256-f8vdbw/kI5q5EhI/jXoEJsu4oTl/K7HE1OeGijRs6VQ='
+    version = 'v0.1.1-0.20261228091758-432bb65cebc1'
+    hash = 'sha256-vCDnJAOgbeEUknjEj+1nil7yWRF/v03MRSq4N1VfcIo='
 
   [mod.'github.com/sagernet/sing-quic']
-    version = 'v0.7.2-0.20261223024356-8f876198ea59'
-    hash = 'sha256-BoWhOOncjmB+Pv0wlgmiOY/bbEIuCNCHgdyGOsiUZcg='
+    version = 'v0.7.2-0.20261228055929-c0505a53b223'
+    hash = 'sha256-h4GDn8p4Er9GvfkwM+XiRQnHDIhIbYKlylsZ+4WcPUo='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
     version = 'v0.2.9-0.20261222105445-c2a6315dad87'
@@ -515,16 +495,16 @@ go = '1.26.11'
     hash = 'sha256-73Ij3OittT2UgIkvc+RDQaMRnDqVdpqQaVApBZOG2Vk='
 
   [mod.'github.com/sagernet/sing-sstp']
-    version = 'v0.0.0-20261222094048-e0309992b8c5'
-    hash = 'sha256-ESpALvwom3IhsSwuhmahlOmV6VK5/VMtXBAwI2ElHLE='
+    version = 'v0.0.0-20261228091910-f006d98ef71e'
+    hash = 'sha256-RgWXnMII9BfHgnUR8E6TtjhPZEEpArwLA5FM60wNZRU='
 
   [mod.'github.com/sagernet/sing-tailscale']
-    version = 'v0.0.0-20261224083223-aa4777dd2074'
-    hash = 'sha256-rcmFr0jWScBAV8V8j66inUOIfwqWh+benVuY5JQuTTk='
+    version = 'v0.0.0-20261228112447-612e413d9fa9'
+    hash = 'sha256-2N79FHewdmwPraTzlBaVdgk+bbENkdJ2B0ga91dk7TU='
 
   [mod.'github.com/sagernet/sing-tun']
-    version = 'v0.9.7-0.20261222125858-302c4921e72c'
-    hash = 'sha256-abxWTvNp1yjZRhRo+6Ncwhiaaou2P9obs7VQ881+IdQ='
+    version = 'v0.9.7-0.20261228091243-a487cbded42e'
+    hash = 'sha256-6xuXqUjXGv+rH600Ku12l2JOF/kmfKViiCjZLSGBuos='
 
   [mod.'github.com/sagernet/sing-usbip']
     version = 'v0.0.0-20261221003954-546702904739'
@@ -535,8 +515,8 @@ go = '1.26.11'
     hash = 'sha256-pC7yJHFmbQ/3D+C4a2t4ie8F0xaULG8lwQ++Cc8MdRg='
 
   [mod.'github.com/sagernet/sing-wireguard']
-    version = 'v0.0.0-20261222081551-31c33b456d95'
-    hash = 'sha256-PLRlJXcuRKIhIewVLRVvLNq7mNYL7ApAQ0NXZWHyXyI='
+    version = 'v0.0.0-20261228091408-f65efc98dbd8'
+    hash = 'sha256-JWBn3vVqwZJ3Up5D6n9+YH0F5N3+anIqikkBoPJPmM4='
 
   [mod.'github.com/sagernet/smux']
     version = 'v1.5.50-sing-box-mod.1'
@@ -896,28 +876,9 @@ go = '1.26.11'
       'github.com/google/go-querystring/query'
     ]
 
-  [cacheModules.'github.com/google/gopacket']
-    packages = [
-      'github.com/google/gopacket/routing'
-    ]
-
   [cacheModules.'github.com/hashicorp/yamux']
     packages = [
       'github.com/hashicorp/yamux'
-    ]
-
-  [cacheModules.'github.com/huin/goupnp']
-    packages = [
-      'github.com/huin/goupnp',
-      'github.com/huin/goupnp/dcps/internetgateway1',
-      'github.com/huin/goupnp/dcps/internetgateway2',
-      'github.com/huin/goupnp/httpu',
-      'github.com/huin/goupnp/scpd',
-      'github.com/huin/goupnp/soap',
-      'github.com/huin/goupnp/ssdp'
-    ]
-    deps = [
-      'golang.org/x/sync'
     ]
 
   [cacheModules.'github.com/insomniacslk/dhcp']
@@ -931,11 +892,6 @@ go = '1.26.11'
     deps = [
       'github.com/u-root/uio',
       'golang.org/x/sys'
-    ]
-
-  [cacheModules.'github.com/jackpal/go-nat-pmp']
-    packages = [
-      'github.com/jackpal/go-nat-pmp'
     ]
 
   [cacheModules.'github.com/jsimonetti/rtnetlink']
@@ -960,33 +916,9 @@ go = '1.26.11'
       'github.com/klauspost/cpuid/v2'
     ]
 
-  [cacheModules.'github.com/koron/go-ssdp']
-    packages = [
-      'github.com/koron/go-ssdp'
-    ]
-
   [cacheModules.'github.com/libdns/libdns']
     packages = [
       'github.com/libdns/libdns'
-    ]
-
-  [cacheModules.'github.com/libp2p/go-nat']
-    packages = [
-      'github.com/libp2p/go-nat'
-    ]
-    deps = [
-      'github.com/huin/goupnp',
-      'github.com/jackpal/go-nat-pmp',
-      'github.com/koron/go-ssdp',
-      'github.com/libp2p/go-netroute'
-    ]
-
-  [cacheModules.'github.com/libp2p/go-netroute']
-    packages = [
-      'github.com/libp2p/go-netroute'
-    ]
-    deps = [
-      'github.com/google/gopacket'
     ]
 
   [cacheModules.'github.com/logrusorgru/aurora']
@@ -1218,6 +1150,7 @@ go = '1.26.11'
       'github.com/sagernet/sing/common/ntp',
       'github.com/sagernet/sing/common/observable',
       'github.com/sagernet/sing/common/pipe',
+      'github.com/sagernet/sing/common/portmap',
       'github.com/sagernet/sing/common/random',
       'github.com/sagernet/sing/common/ranges',
       'github.com/sagernet/sing/common/replay',
@@ -1339,7 +1272,6 @@ go = '1.26.11'
     ]
     deps = [
       'github.com/gofrs/uuid/v5',
-      'github.com/libp2p/go-nat',
       'github.com/sagernet/quic-go',
       'github.com/sagernet/sing',
       'golang.org/x/crypto',
@@ -1670,18 +1602,6 @@ go = '1.26.11'
       'golang.org/x/text/unicode/norm'
     ]
 
-  [cacheModules.'golang.org/x/tools']
-    packages = [
-      'golang.org/x/tools/go/ast/edge',
-      'golang.org/x/tools/go/ast/inspector',
-      'golang.org/x/tools/go/gcexportdata',
-      'golang.org/x/tools/go/packages',
-      'golang.org/x/tools/go/types/objectpath'
-    ]
-    deps = [
-      'golang.org/x/sync'
-    ]
-
   [cacheModules.'golang.zx2c4.com/wireguard/wgctrl']
     packages = [
       'golang.zx2c4.com/wireguard/wgctrl/wgtypes'
@@ -1734,7 +1654,8 @@ go = '1.26.11'
       'google.golang.org/grpc/serviceconfig',
       'google.golang.org/grpc/stats',
       'google.golang.org/grpc/status',
-      'google.golang.org/grpc/tap'
+      'google.golang.org/grpc/tap',
+      'google.golang.org/grpc/test/bufconn'
     ]
     deps = [
       'golang.org/x/net',
