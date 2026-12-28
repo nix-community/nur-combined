@@ -1,7 +1,7 @@
 {
-  "version": "0.6.1-nightly.20261224T203650Z.202",
-  "rev": "16b38d8a196dcd406b155fccb7ea182bf3d2f8ab",
-  "hash": "sha256-1N/4IGV/RWzPu0XA0T1twm4pQjOhpWjl5KmCqU++fHw=",
+  "version": "0.6.1-nightly.20261228T135535Z.204",
+  "rev": "98aa075852df95a2e02dfa508cf8321a017b56d9",
+  "hash": "sha256-tFGBHj4ziKQkO8PP11rdQSAxfafdOYhrJxW0J6gLEmc=",
   "license": "GPL-3.0-or-later",
   "cliBins": [
     "nixbox-cli",
