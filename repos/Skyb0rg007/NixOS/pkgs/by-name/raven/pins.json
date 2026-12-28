@@ -42,6 +42,13 @@
         "https://github.com/google/wuffs/archive/refs/tags/v0.4.0-alpha.12.tar.gz"
       ],
       "hash": "sha256-DByEqpP8rtpSPtUXhIsVVecuZ5w3eAqqLbjX5bj/ePE="
+    },
+    {
+      "name": "litehtml-0.10-source.tar.gz",
+      "urls": [
+        "https://github.com/litehtml/litehtml/archive/refs/tags/v0.10.tar.gz"
+      ],
+      "hash": "sha256-dwDs7ZKEfTStmEaxOM8ZWpyXS1Gb5w3lh5eICunaZJ4="
     }
   ],
   "sqlite": {

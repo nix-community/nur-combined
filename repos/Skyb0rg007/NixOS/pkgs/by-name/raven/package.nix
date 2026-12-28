@@ -52,13 +52,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "raven";
-  version = "0-unstable-2026-12-20";
+  version = "0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "8eedc2c4790cffc69ce62e3d0803abf6fd5c1628";
-    hash = "sha256-mp3/aRlCViYmr2IPxZLpMRMU3JVbqcAANkeb/EtUkxA=";
+    rev = "2bf4a1b1953407d7454af2733de893419fbe5682";
+    hash = "sha256-pZmu/mwDmEoQgtc2nJd1BqXzNm1b+wLBe+J8nGQULwo=";
   };
 
   # The waits on kernel objects are a Rust static library, built by cargo from CMake
@@ -85,6 +85,12 @@ stdenv.mkDerivation (finalAttrs: {
     # Raven pins Ubuntu's build of the fonts; nixpkgs builds them from source
     substituteInPlace native/CMakeLists.txt \
       --replace-fail 'if(NOT ACTUAL_FONT_HASH STREQUAL FONT_HASH)' 'if(FALSE)'
+    # The ACM codecs have rules of their own, and Ninja rejects outputs with more than one rule
+    substituteInPlace native/CMakeLists.txt \
+      --replace-fail 'add_custom_command(OUTPUT ''${media_components}' \
+        'set(media_outputs ''${media_components})
+        list(REMOVE_ITEM media_outputs ''${acm_codecs})
+        add_custom_command(OUTPUT ''${media_outputs}'
   '';
 
   cmakeFlags =
