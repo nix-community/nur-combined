@@ -23,6 +23,8 @@ buildNpmPackage (finalAttrs: {
     substituteInPlace package.json --replace-fail '"name": "n8n-openai-bridge"' '"name": "n8n-openai-bridge", "version": "${finalAttrs.version}"'
   '';
 
+  npmFlags = [ "--omit=dev" ];
+
   dontNpmBuild = true;
 
   postInstall = ''

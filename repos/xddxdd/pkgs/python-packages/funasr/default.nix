@@ -33,6 +33,12 @@
   umap-learn,
   websockets,
 }:
+let
+  jamo' = jamo.overridePythonAttrs (old: {
+    version = "0.4.2";
+    inherit (old) src;
+  });
+in
 buildPythonPackage (finalAttrs: {
   pname = "funasr";
   version = "1.5.0-unstable-2026-12-28";
@@ -50,7 +56,7 @@ buildPythonPackage (finalAttrs: {
     editdistance
     hydra-core
     jaconv
-    jamo
+    jamo'
     jieba
     kaldiio
     librosa

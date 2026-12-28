@@ -31,7 +31,7 @@ buildGo127Module (finalAttrs: {
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/sipeed/picoclaw/pkg/config.Version=${finalAttrs.version}"
+    "-X github.com/afjcjsbx/picoclaw/pkg/config.Version=${finalAttrs.version}"
   ];
 
   nativeInstallCheckInputs = [ versionCheckHook ];

@@ -44,6 +44,12 @@
   num2words,
   spacy,
 }:
+let
+  jamo' = jamo.overridePythonAttrs (old: {
+    version = "0.4.2";
+    inherit (old) src;
+  });
+in
 buildPythonPackage (finalAttrs: {
   pname = "coqui-tts";
   version = "0.22.0";
@@ -107,7 +113,7 @@ buildPythonPackage (finalAttrs: {
     gruut
 
     # deps for korean
-    jamo
+    jamo'
     nltk
     g2pkk
 

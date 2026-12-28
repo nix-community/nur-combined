@@ -5,7 +5,7 @@
   python3Packages,
 }:
 python3Packages.buildPythonApplication (finalAttrs: {
-  pname = "mlat-client";
+  pname = "mlatclient";
   version = "0.4.2";
   pyproject = true;
 
