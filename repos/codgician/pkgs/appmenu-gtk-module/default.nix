@@ -17,13 +17,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "appmenu-gtk-module";
-  version = "26.11.1";
+  version = "26.12";
 
   src = fetchFromGitLab {
     owner = "vala-panel-project";
     repo = "vala-panel-appmenu";
     tag = finalAttrs.version;
-    hash = "sha256-MdWog0c+XeZPtFY9Y1jJ4/TDWLApj7RQ9yjYv5fNImU=";
+    hash = "sha256-540wdELiJHg/M4V2IeGv7P8KfBW5AvOm+yHaMOq7ebQ=";
   };
 
   sourceRoot = "source/subprojects/appmenu-gtk-module";
@@ -58,9 +58,12 @@ stdenv.mkDerivation (finalAttrs: {
     gdk-pixbuf
   ];
 
-  # Upstream meson installs the gschema XML but never compiles it.
+  # Some releases install a gschema XML but do not compile it; newer releases
+  # may not ship schemas at all.
   postInstall = ''
-    glib-compile-schemas "$out/share/glib-2.0/schemas"
+    if [ -d "$out/share/glib-2.0/schemas" ]; then
+      glib-compile-schemas "$out/share/glib-2.0/schemas"
+    fi
   '';
 
   passthru.updateScript = nix-update-script { };
