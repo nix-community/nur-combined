@@ -26,26 +26,33 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "nattypetester";
-  version = "10.0.10";
+  version = "11.0.0";
 
   src = fetchFromGitHub {
     owner = "HMBSbige";
     repo = "NatTypeTester";
     tag = finalAttrs.version;
-    hash = "sha256-a7KQI0lojoKWQN6F4rD4yFHmURf19ifWhAkr0Yn2TFE=";
+    hash = "sha256-w5d40Fz+u97hHRILBt0MmZFc338lcJolEd1o6f8uARE=";
   };
 
   projectFile = "src/NatTypeTester.Desktop/NatTypeTester.Desktop.csproj";
 
   nugetDeps = ./deps.json;
 
-  dotnet-sdk = dotnetCorePackages.sdk_10_0;
+  # The desktop app targets .NET 11, while src/Stun.props still targets .NET 10.
+  dotnet-sdk =
+    with dotnetCorePackages;
+    combinePackages [
+      sdk_11_0
+      sdk_10_0
+    ];
 
   dotnetFlags = [
     "-p:MinVerVersionOverride=${finalAttrs.version}"
   ];
 
   selfContainedBuild = true;
+  dotnet-runtime = null;
 
   executables = [ "NatTypeTester" ];
 
@@ -76,10 +83,6 @@ buildDotnetModule (finalAttrs: {
     libxrandr
     zlib
   ];
-
-  # NuGet's signing certificate for the pinned ReactiveUI/Splat packages was
-  # revoked. Nix still verifies every downloaded nupkg against deps.json.
-  env.DOTNET_NUGET_SIGNATURE_VERIFICATION = "false";
 
   postInstall = ''
     for entry in 16:5 24:10 32:15 48:20 64:25 256:30; do

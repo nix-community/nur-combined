@@ -1,10 +1,10 @@
 {
   copyDesktopItems,
   fetchFromGitHub,
-  fetchpatch,
   imagemagick,
   lib,
   makeDesktopItem,
+  nix-update-script,
   pandoc,
   pkg-config,
   qt6,
@@ -13,21 +13,14 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "q5go";
-  version = "2.1.3-unstable-2023-05-01";
+  version = "2.1.3-unstable-2026-08-09";
 
   src = fetchFromGitHub {
     owner = "bernds";
     repo = finalAttrs.pname;
-    rev = "e5a003daabae58e18a1705757be25a7a086a591b";
-    hash = "sha256-MsXi0rI+U7xfLZjcctIODEVqfii63fZpmW9iuSJHbBw=";
+    rev = "b312a59ec849cef5906fe4e243d01ca59800d235";
+    hash = "sha256-okxhEo/MhlhaD214UvK9BjyXK+qpryr28qxY9nWc9p8=";
   };
-
-  patches = [
-    (fetchpatch {
-      url = "https://github.com/bernds/q5Go/commit/db74074e025685ed8c56d0420ae7602e6fc22ff7.patch";
-      hash = "sha256-GWOa4HFMhvgyDUtLhTyAjOv+wp+uJCFJS268paFXaas=";
-    })
-  ];
 
   buildInputs = builtins.attrValues {
     inherit (qt6)
@@ -80,6 +73,14 @@ stdenv.mkDerivation (finalAttrs: {
     magick ../src/images/Bowl.ico -transparent black ../src/images/Bowl.png
     install -D ../src/images/Bowl.png $out/share/icons/hicolor/32x32/apps/q5go.png
   '';
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version=branch"
+      "--version-regex"
+      "(?:q5go-)?(.*)"
+    ];
+  };
 
   meta = {
     description = "A tool for Go players";

@@ -14,8 +14,7 @@
       treefmt-nix,
     }:
     let
-      systems = nixpkgs.lib.systems.flakeExposed;
-      forAllSystems = f: nixpkgs.lib.genAttrs systems f;
+      forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
       treefmtEval = forAllSystems (
         system: treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} ./treefmt.nix
       );
@@ -24,7 +23,7 @@
       legacyPackages = forAllSystems (
         system:
         import ./default.nix {
-          pkgs = import nixpkgs { inherit system; };
+          pkgs = nixpkgs.legacyPackages.${system};
         }
       );
       packages = forAllSystems (

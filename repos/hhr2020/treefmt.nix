@@ -1,4 +1,3 @@
-{ pkgs, ... }:
 {
   projectRootFile = "treefmt.nix";
   settings.global.excludes = [
@@ -7,9 +6,6 @@
   ];
 
   programs.deadnix.enable = true;
-  programs.mdsh.enable = true;
   programs.nixfmt.enable = true;
-  programs.shellcheck.enable = pkgs.stdenv.hostPlatform.system != "riscv64-linux";
-  programs.shfmt.enable = pkgs.stdenv.hostPlatform.system != "riscv64-linux";
   programs.yamlfmt.enable = true;
 }

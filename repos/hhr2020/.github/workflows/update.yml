@@ -1,0 +1,70 @@
+name: Update packages
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update-packages
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+      - id: list
+        run: |
+          packages=$(nix-instantiate --eval --strict --json ci.nix -A updatePackages)
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+  update:
+    needs: discover
+    if: needs.discover.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        package: ${{ fromJSON(needs.discover.outputs.packages) }}
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+        with:
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Update and build changed packages
+        id: update
+        run: |
+          old=$(nix eval --raw -f . "$PACKAGE.version")
+          nix shell -f '<nixpkgs>' nix-update -c nix-update --use-update-script "$PACKAGE"
+          new=$(nix eval --raw -f . "$PACKAGE.version")
+          if git diff --quiet -- "pkgs/$PACKAGE"; then
+            exit 0
+          fi
+          nix-build --no-out-link -A "$PACKAGE"
+          title="$PACKAGE: $old -> $new"
+          if [[ $old == "$new" ]]; then
+            title="$PACKAGE: update $new"
+          fi
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v8
+        if: steps.update.outputs.title != ''
+        with:
+          branch: auto-update/${{ matrix.package }}
+          title: ${{ steps.update.outputs.title }}
+          commit-message: ${{ steps.update.outputs.title }}
+          add-paths: pkgs/${{ matrix.package }}/**
+          body: Updated with nix-update and built on x86_64-linux.
