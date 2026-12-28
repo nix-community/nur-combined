@@ -1,7 +1,8 @@
 { pkgs ? import <nixpkgs> { } }:
 {
-  shutter-encoder = pkgs.callPackage ./pkgs/shutter-encoder { };
+  lap = pkgs.callPackage ./pkgs/lap { };
   aeri = pkgs.callPackage ./pkgs/aeri { };
   audio-relay = pkgs.callPackage ./pkgs/audio-relay { };
-  lap = pkgs.callPackage ./pkgs/lap { };
+  synkopa = pkgs.callPackage ./pkgs/synkopa { };
+  shutter-encoder = pkgs.callPackage ./pkgs/shutter-encoder { };
 }
