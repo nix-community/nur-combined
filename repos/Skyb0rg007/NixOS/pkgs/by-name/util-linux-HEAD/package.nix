@@ -17,13 +17,13 @@
 (util-linux.override { translateManpages = false; }).overrideAttrs (
   finalAttrs: prevAttrs: {
     pname = "util-linux-HEAD";
-    version = "2.43-devel-unstable-2026-12-15";
+    version = "2.43-devel-unstable-2026-12-22";
 
     src = fetchFromGitHub {
       owner = "util-linux";
       repo = "util-linux";
-      rev = "a9ddc8be6bb4a4da6c5fa47d717526c3cdf3c9fa";
-      hash = "sha256-x6Xsrt+m9vendrJ/hNBQ46n03OohqpviVjWiEuVDf+k=";
+      rev = "1bd40cb3c9d873903adf1181b6e40036e0f9eed4";
+      hash = "sha256-RimmGsccWNRPXnOB+YOGzLDliTqoqQ3e6oHKCdhQW+U=";
     };
 
     # nixpkgs' copy of this patch no longer applies to master

@@ -3,6 +3,7 @@
   fetchFromGitHub,
   rustPlatform,
   pkg-config,
+  curl,
   openssl,
   nix-update-script,
   versionCheckHook,
@@ -10,17 +11,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tpm2sh";
-  version = "1.8.3";
+  version = "1.9.18";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "jarkkojs";
     repo = "tpm2-library";
     tag = finalAttrs.version;
-    hash = "sha256-lV4WKAgUfZ/JWSvcm2N1BIXW4+DubM8h3c9hnXJ4YxI=";
+    hash = "sha256-liIxyoo5kVTGq9i09E0YOXYd9t1EhurfmPy8vU3UziE=";
   };
 
-  cargoHash = "sha256-LD6afCYKxHnRuW1BolqVSnR7lWJj1NQd50B8AhrGU08=";
+  cargoHash = "sha256-lnyP44f+CaGqhY4R5y0CrVh+OhAwZ/YneIMJFrDydzM=";
 
   nativeBuildInputs = [
     pkg-config
@@ -28,15 +29,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   buildInputs = [
+    curl
     openssl
   ];
 
-  buildFlags = [
-    "--package=sh"
+  cargoBuildFlags = [
+    "--package=tpm2sh"
   ];
 
   postInstall = ''
-    installManPage man/man1/tpm2sh.1
+    installManPage packages/tpm2sh/man/man1/tpm2sh.1
   '';
 
   nativeInstallCheckInputs = [ versionCheckHook ];
@@ -51,7 +53,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     description = "CLI for accessing TPM 2.0 chips on Linux.";
     homepage = "https://github.com/jarkkojs/tpm2-library";
     mainProgram = "tpm2sh";
-    license = lib.licenses.gpl3Plus;
+    license = lib.licenses.gpl2Plus;
     maintainers = [ lib.maintainers.skyesoss ];
     platforms = lib.platforms.linux;
   };

@@ -10,18 +10,18 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "sphn";
-  version = "0.2.1";
+  version = "0.2.2";
   pyproject = true;
 
   # The git repository has no Cargo.lock; the sdist does.
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-Oxmx/s5n2XnYQIBFi+1UXR9V3cWrrGyl3q4mcqGEx/4=";
+    hash = "sha256-LW8nOmJE2ZpXhTyhWPdFafZOZovPIc8x37V75dk9XPw=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-Cqt5d6rQRFPcCWkgsVgxJytXogeY4K8GCbDWuZrKD9I=";
+    hash = "sha256-Y/0ZmrOrdrazX0//zzTFeYa9AFx0m9fJ7ZDB5duNcks=";
   };
 
   nativeBuildInputs = [
