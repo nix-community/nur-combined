@@ -28,6 +28,18 @@ in {
   cargo-hawk = callPackage ./pkgs/cargo-hawk;
   cargo-unused-allow = callPackage ./pkgs/cargo-unused-allow;
   cargo-workspace-unused-pub = callPackage ./pkgs/cargo-workspace-unused-pub;
+  # Pi Roam's daemon for Linux SSH hosts, static so it runs on any distribution.
+  # A Roam server on another system finds it through PI_ROAM_PI_ENV_DAEMONS.
+  pi-env-daemon = (pkgs.pkgsStatic.callPackage ./pkgs/pi-roam {inherit lib;}).daemon.overrideAttrs {
+    meta = {
+      description = "Pi's remote execution daemon, which Pi Roam runs on SSH hosts";
+      homepage = "https://pi.dev/roam";
+      license = lib.licenses.mit;
+      maintainers = [lib.maintainers.akshatagarwl];
+      mainProgram = "pi-env";
+      platforms = ["aarch64-linux" "x86_64-linux"];
+    };
+  };
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
   rexboard = callPackage ./pkgs/rexboard;
