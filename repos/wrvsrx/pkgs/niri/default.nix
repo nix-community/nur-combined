@@ -1,7 +1,14 @@
-{ niri, fetchFromGitHub }:
+{
+  lib,
+  niri,
+  fetchFromGitHub,
+}:
 let
   rev = "5a7453fa5d334cfc322852a55d39155f28be3204";
 in
+assert lib.assertMsg (
+  niri.version == "26.04"
+) "Upstream niri is now ${niri.version}; rebase wrvsrx/niri onto the new release.";
 niri.overrideAttrs (
   final: old: {
     version = "26.04-unstable-2026-11-28";

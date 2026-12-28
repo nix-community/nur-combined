@@ -4,6 +4,8 @@
   fetchFromGitHub,
 }:
 
+assert lib.assertMsg (neovim-unwrapped.version == "0.13.0")
+  "Upstream neovim-unwrapped is now ${neovim-unwrapped.version}; rebase wrvsrx/neovim onto the new release.";
 neovim-unwrapped.overrideAttrs (
   finalAttrs: oldAttrs:
   let

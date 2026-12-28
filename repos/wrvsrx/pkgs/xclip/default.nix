@@ -1,5 +1,11 @@
-{ xclip, fetchFromGitHub }:
+{
+  lib,
+  xclip,
+  fetchFromGitHub,
+}:
 # To fix https://github.com/astrand/xclip/issues/131
+assert lib.assertMsg (xclip.version == "0.13")
+  "Upstream xclip is now ${xclip.version}; check if astrand/xclip#131 is fixed upstream and drop this override.";
 xclip.overrideAttrs (old: {
   version = old.version + "-unstable-2022-01-29";
 
