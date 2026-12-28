@@ -4186,6 +4186,13 @@
           "packageId": "walkdir"
         }
       ],
+      "benches": [
+        {
+          "name": "parse",
+          "path": "benches/parse.rs",
+          "harness": false
+        }
+      ],
       "libCrateTypes": [
         "lib"
       ],
