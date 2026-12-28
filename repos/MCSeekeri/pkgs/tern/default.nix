@@ -6,10 +6,12 @@
   autoAddDriverRunpath,
   copyDesktopItems,
   makeDesktopItem,
+  makeWrapper,
   nix-update-script,
   versionCheckHook,
   alsa-lib,
   fontconfig,
+  glib-networking,
   libglvnd,
   libpulseaudio,
   libx11,
@@ -46,6 +48,7 @@ let
   runtimeLibs = [
     alsa-lib
     fontconfig.lib
+    glib-networking
     libglvnd
     libpulseaudio
     libx11
@@ -192,7 +195,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "tern";
-  version = "1.0.5";
+  version = "1.0.6";
 
   src = fetchurl {
     url = "https://github.com/stencil-hq/tern/releases/download/v${finalAttrs.version}/Tern-${finalAttrs.version}-linux-${
@@ -200,15 +203,16 @@ stdenv.mkDerivation (finalAttrs: {
     }.tar.gz";
     hash =
       if stdenv.hostPlatform.isAarch64 then
-        "sha256-9XOQCBBlkloVH41ljAndGmovKpsGyPyWme9fj8c2Sig="
+        "sha256-HNh6Zi6EsqPaIFR/8qndx6199c4/DrvV2hl5KvnNhXY="
       else
-        "sha256-zBrw+cvUHt/EuBSereYA0ppk0WxKFvBOwCDF0vp1Kqg=";
+        "sha256-f8yho0RAT8ktccT6MmWPC/2yqGMHGTrukiwvLpYdKvs=";
   };
 
   nativeBuildInputs = [
     autoPatchelfHook
     autoAddDriverRunpath
     copyDesktopItems
+    makeWrapper
     versionCheckHook
   ];
 
@@ -223,7 +227,9 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 tern "$out/bin/tern"
+    install -Dm755 tern "$out/libexec/tern"
+    makeWrapper "$out/libexec/tern" "$out/bin/tern" \
+      --prefix GIO_EXTRA_MODULES : "${glib-networking}/lib/gio/modules"
 
     install -Dm644 LICENSE "$out/share/licenses/tern/LICENSE"
     install -Dm644 THIRD-PARTY-NOTICES.txt "$out/share/licenses/tern/THIRD-PARTY-NOTICES.txt"
