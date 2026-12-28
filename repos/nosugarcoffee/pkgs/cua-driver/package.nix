@@ -134,11 +134,10 @@ stdenvNoCC.mkDerivation {
       ''
         runHook preInstall
         mkdir -p "$out/libexec/cua-driver" "$out/bin"
-        # cua-cursor-theme stays beside the binary: the driver looks for
-        # that compiler next to itself. ImageMagick's import is on PATH
-        # because X11 window capture shells out to it. The SDK, Node addon,
-        # and Wayland helper from the same archive are left unpacked.
-        install -m 755 cua-driver cua-cursor-theme "$out/libexec/cua-driver/"
+        # ImageMagick's import is on PATH because X11 window capture shells
+        # out to it. The SDK, Node addon, and Wayland helper from the same
+        # archive are left unpacked.
+        install -m 755 cua-driver "$out/libexec/cua-driver/"
         makeWrapper "$out/libexec/cua-driver/cua-driver" "$out/bin/cua-driver" \
           --prefix PATH : "$out/libexec/cua-driver:${lib.makeBinPath [ imagemagick ]}"
         ${notices}
