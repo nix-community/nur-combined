@@ -5,33 +5,33 @@
     "url": "{0}",
     "version_path": ".version"
   },
-  "version": "1.2.9",
+  "version": "1.2.10",
   "platforms": {
     "x86_64-linux": {
       "url_path": ".files[\"{1}\"].url",
-      "url": "https://static.blip.net/linux/blip-1.2.9-linux-amd64.tar.gz",
+      "url": "https://static.blip.net/linux/blip-1.2.10-linux-amd64.tar.gz",
       "substitutions": [
         "https://static.blip.net/linux/latest.json",
         "linux-amd64"
       ],
-      "hash": "sha256-kwm5qLwl9HDrJvizvGLR4XgFIbRR1vUOS0x7aSOpGx8="
+      "hash": "sha256-z/0VL6g1ukgi6jCVCRGUzusVKkvAcTQfB5KKd8JeeSI="
     },
     "aarch64-linux": {
       "url_path": ".files[\"{1}\"].url",
-      "url": "https://static.blip.net/linux/blip-1.2.9-linux-aarch64.tar.gz",
+      "url": "https://static.blip.net/linux/blip-1.2.10-linux-aarch64.tar.gz",
       "substitutions": [
         "https://static.blip.net/linux/latest.json",
         "linux-aarch64"
       ],
-      "hash": "sha256-sRme9XZYq+E2GsjCekYEDNAopj85/7hHgjm1xE6ZjKc="
+      "hash": "sha256-Znr8O3ct43KyGoLcWOnncxuZxVPI2wRrBM0S4fvceHA="
     },
     "aarch64-darwin": {
       "url_path": ".url",
-      "url": "https://f000.backblazeb2.com/file/push-mac/Blip-20261203141723.zip",
+      "url": "https://f000.backblazeb2.com/file/push-mac/Blip-20261225144557.zip",
       "substitutions": [
         "https://formulae.brew.sh/api/cask/blip.json"
       ],
-      "hash": "sha256-2p6plaYh8K7sOMmeOI7rh/QXfjNe1MAU1atJ2/mHptM="
+      "hash": "sha256-yqFXvoSjLVvsGkP+zHDPFuQmqwgrY/OfezrC0ZzmwaQ="
     }
   }
 }

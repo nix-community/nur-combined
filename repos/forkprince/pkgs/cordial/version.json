@@ -6,16 +6,16 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.37.5",
+  "version": "0.37.6",
   "platforms": {
     "x86_64-linux": {
       "file": "cordial_{version}-1_amd64.deb",
-      "hash": "sha256-axSPL9IfgJFjPht8WBdyEvoxq7gxvLFSGnlhdmuiTQs=",
+      "hash": "sha256-HIvWos2AA9jd7CPaI5j6LejFpNoeUPWgJLV06DNti6o=",
       "unpack": false
     },
     "aarch64-linux": {
       "file": "cordial_{version}-1_arm64.deb",
-      "hash": "sha256-DcBMaxBKu4Ug5aLk9X5re5uugwgRMKqA2wquCdrnDok=",
+      "hash": "sha256-LJXxq84SjwmXlcvl8OXcAtENXmAQZkDLwYSQgRC2emg=",
       "unpack": false
     }
   }

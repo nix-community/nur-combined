@@ -66,6 +66,7 @@ This repository contains three types of packages:
 | [`filmcraft`](pkgs/filmcraft/default.nix) | [filmcraft](https://getartcraft.com/apps/filmcraft), deprecated, use filmcraft from nixpkgs 26.11 or unstable instead |
 | [`finetune`](pkgs/finetune/default.nix) | [finetune](https://github.com/ronitsingh10/FineTune), deprecated, use finetune from nixpkgs 26.11 or unstable instead |
 | [`flux-markdown`](pkgs/flux-markdown/default.nix) | [flux-markdown](https://github.com/xykong/flux-markdown), markdown Preview Enhanced for macOS QuickLook |
+| [`fluxdown`](pkgs/fluxdown/default.nix) | [fluxdown](https://fluxdown.zerx.dev/), gPU-rendered download manager with a Rust engine |
 | [`fluxer-canary-bin`](pkgs/fluxer-canary-bin/default.nix) | [fluxer-canary-bin](https://fluxer.app), fluxer desktop client (canary) |
 | [`fluxer-stable-bin`](pkgs/fluxer-stable-bin/default.nix) | [fluxer-stable-bin](https://fluxer.app), fluxer desktop client |
 | [`folder-preview-pro`](pkgs/folder-preview-pro/default.nix) | [folder-preview-pro](https://anybox.ltd/folder-preview-pro), quick Look extension for folders |

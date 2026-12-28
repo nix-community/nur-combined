@@ -5,10 +5,10 @@
     "repo": "CatPieLeaf/Stud",
     "skip_prerelease": true
   },
-  "version": "2.1.4",
+  "version": "2.1.5",
   "asset": {
     "file": "stud_{version}_amd64.deb",
-    "hash": "sha256-AACE4Sna4Dry9Xp0wDVTuAtwuUF7CHdzDpkvvWgQZ2s=",
+    "hash": "sha256-jRe9+XZYP56kCb/iPg3dlBdU8t3rZQqPJcljwW65CVU=",
     "unpack": false
   }
 }
