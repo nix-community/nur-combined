@@ -305,6 +305,16 @@
     "hash": "sha256-XwbUn5cgtbIE+0NyosBulaOIRchBnpoSA8tNkxrzgGc="
   },
   {
+    "pname": "Spectre.Console",
+    "version": "0.57.2",
+    "hash": "sha256-ORLa6NVkaski0XYP4Mg+BtxO7kuIZNOOGFG1uJHrwww="
+  },
+  {
+    "pname": "Spectre.Console.Ansi",
+    "version": "0.57.2",
+    "hash": "sha256-pL8hSDbW0Cy9jpr9HKsfUPzY1WvWP7l0VndwpxHWjCw="
+  },
+  {
     "pname": "Splat",
     "version": "22.0.1",
     "hash": "sha256-ZPx8h8EobkY1k2sLx6R4lkvG2jnfBdrmwMlp8tMum5s="
@@ -328,6 +338,11 @@
     "pname": "Splat.Microsoft.Extensions.DependencyInjection",
     "version": "22.0.1",
     "hash": "sha256-lIgIp3dc77Dt0bnVfjX4MeV53ZR4mvvepHgMSB5b6a4="
+  },
+  {
+    "pname": "System.CommandLine",
+    "version": "3.0.1",
+    "hash": "sha256-O/DNl5gkACrwPJuBeGy2fxyw0mNgmU4NsVWRD9lDj2I="
   },
   {
     "pname": "System.Diagnostics.DiagnosticSource",

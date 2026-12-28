@@ -8,9 +8,10 @@
   copyDesktopItems,
   makeDesktopItem,
   autoPatchelfHook,
+  versionCheckHook,
   clang,
   lld,
-  icoutils,
+  iconConvTools,
   fontconfig,
   glew,
   libGL,
@@ -35,11 +36,14 @@ buildDotnetModule (finalAttrs: {
     hash = "sha256-w5d40Fz+u97hHRILBt0MmZFc338lcJolEd1o6f8uARE=";
   };
 
-  projectFile = "src/NatTypeTester.Desktop/NatTypeTester.Desktop.csproj";
+  projectFile = [
+    "src/NatTypeTester.Desktop/NatTypeTester.Desktop.csproj"
+    "src/NatTypeTester.Console/NatTypeTester.Console.csproj"
+  ];
 
   nugetDeps = ./deps.json;
 
-  # The desktop app targets .NET 11, while src/Stun.props still targets .NET 10.
+  # Both apps target .NET 11, while src/Stun.props still targets .NET 10.
   dotnet-sdk =
     with dotnetCorePackages;
     combinePackages [
@@ -49,26 +53,39 @@ buildDotnetModule (finalAttrs: {
 
   dotnetFlags = [
     "-p:MinVerVersionOverride=${finalAttrs.version}"
+    # PublishSingleFile installs apphosts that expect missing DLLs instead of the NativeAOT binaries.
+    "-p:PublishSingleFile=false"
   ];
 
   selfContainedBuild = true;
   dotnet-runtime = null;
 
-  executables = [ "NatTypeTester" ];
+  executables = [
+    "NatTypeTester"
+    "NatTypeTester.Console"
+  ];
 
   nativeBuildInputs = [
     autoPatchelfHook
     clang
     lld
     copyDesktopItems
-    icoutils
+    iconConvTools
   ];
 
   buildInputs = [
     (lib.getLib stdenv.cc.cc)
     fontconfig
     zlib
-  ];
+  ]
+  # NativeAOT can link against a newer libunwind ABI than nixpkgs defaults to.
+  ++ lib.filter (
+    dep:
+    builtins.elem (lib.getName dep) [
+      "libunwind"
+      "zstd"
+    ]
+  ) dotnetCorePackages.dotnet_11.vmr.buildInputs;
 
   runtimeDeps = [
     fontconfig
@@ -85,15 +102,7 @@ buildDotnetModule (finalAttrs: {
   ];
 
   postInstall = ''
-    for entry in 16:5 24:10 32:15 48:20 64:25 256:30; do
-      size=''${entry%%:*}
-      index=''${entry##*:}
-      iconDir="$out/share/icons/hicolor/''${size}x''${size}/apps"
-      mkdir -p "$iconDir"
-      icotool --icon --extract --index "$index" \
-        --output "$iconDir/nattypetester.png" \
-        src/NatTypeTester.Views/Assets/icon.ico
-    done
+    icoFileToHiColorTheme src/NatTypeTester.Views/Assets/icon.ico nattypetester "$out"
   '';
 
   desktopItems = [
@@ -108,6 +117,10 @@ buildDotnetModule (finalAttrs: {
       terminal = false;
     })
   ];
+
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgram = "${placeholder "out"}/bin/NatTypeTester.Console";
 
   passthru.updateScript = nix-update-script { };
 
