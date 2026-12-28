@@ -7,19 +7,19 @@
 # commands such as:
 #     nix-build -A mypackage
 {
-  pkgs ? import <nixpkgs> { },
-}:
-{
+  pkgs ? import <nixpkgs> {},
+}: {
   # The `lib`, `overlays`, `nixosModules`, `homeModules`,
   # `darwinModules` and `flakeModules` names are special
-  lib = import ./lib { inherit pkgs; }; # functions
+  lib = import ./lib {inherit pkgs;}; # functions
   nixosModules = import ./nixos-modules; # NixOS modules
   # homeModules = { }; # Home Manager modules
   # darwinModules = { }; # nix-darwin modules
   # flakeModules = { }; # flake-parts modules
   overlays = import ./overlays; # nixpkgs overlays
 
-  crdl = pkgs.callPackage ./pkgs/crdl { };
-  waifufetch = pkgs.callPackage ./pkgs/waifufetch { };
-  nix-reaper = pkgs.callPackage ./pkgs/nix-reaper { };
+  crdl = pkgs.callPackage ./pkgs/crdl {};
+  waifufetch = pkgs.callPackage ./pkgs/waifufetch {};
+  nix-reaper = pkgs.callPackage ./pkgs/nix-reaper {};
+  snix = pkgs.callPackage ./pkgs/snix {};
 }
