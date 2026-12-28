@@ -30,6 +30,9 @@ in
     {
       vacuBuildDerivations = (builtins.mapAttrs (_: fn: callPackage fn { }) scriptFiles) // rec {
         dns-update = callPackage /${vacuRoot}/scripts/dns-update/package.nix { inherit (common) dnsEval; };
+        dns-ns-check = callPackage /${vacuRoot}/scripts/dns-ns-check/package.nix {
+          inherit (common) dnsEval;
+        };
         dns-zones = dns-update.dnsZones;
         dns-check = dns-update.dnsCheck;
       };
