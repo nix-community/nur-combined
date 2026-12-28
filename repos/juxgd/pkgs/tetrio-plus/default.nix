@@ -14,10 +14,15 @@
 }:
 
 let
-  version = "0.28.0";
-  tag = "electron-v${version}-tetrio-v${tetrio-desktop.version}";
+  version = "0.28.5";
+  tag = "electron-${version}-tetrio-v${tetrio-desktop.version}";
 
-  src = ./src;
+  src = fetchFromGitLab {
+    owner = "UniQMG";
+    repo = "tetrio-plus";
+    inherit tag;
+    hash = "sha256-syyKrIF7mnSBgo0TWZqA1L6HqATZwwKD9kLGuZXk/jk=";
+  };
 
   offlineCache = fetchYarnDeps {
     yarnLock = "${src}/resources/desktop-ci/yarn.lock";
@@ -67,7 +72,7 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r $src out/tetrioplus
     chmod -R u+w out/tetrioplus
     # Install tpsecore
-    cp ${tpsecore}/{tpsecore_bg.wasm,tpsecore.js} out/tetrioplus/source/lib/
+    cp ${tpsecore}/{tpsecore.wasm,tpsecore.js} out/tetrioplus/source/lib/
 
     # Disable useless uninstall button in the tetrio-plus popup
     substituteInPlace out/tetrioplus/desktop-manifest.js \
@@ -102,6 +107,6 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     maintainers = with lib.maintainers; [ huantian maintainers-list.JuxGD ];
     platforms = lib.platforms.linux;
-    broken = false; # not yet updated for tetrio-desktop v10
+    broken = false;
   };
 })
