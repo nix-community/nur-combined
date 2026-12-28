@@ -4,16 +4,15 @@
   steamacSrc,
   libkrunVersion,
   libkrunSrc,
-  libkrunSysroot,
   libepoxy,
   virglrenderer,
   rustc,
   cargo,
   rustPlatform,
   pkg-config,
-  dtc,
-  xz,
-  lld,
+  applyPatches,
+  fetchurl,
+  runCommand,
 }:
 
 let
@@ -23,13 +22,28 @@ let
     builtins.filter (p: lib.hasSuffix ".patch" p) (lib.filesystem.listFilesRecursive patchDir)
   );
 
-  # The Steamac patch series bumps crates (e.g. imago to 0.2.6), so vendor
-  # from the patched tree rather than from the pristine Cargo.lock.
+  # Upstream extracts this checksum-verified crate into src/rutabaga_gfx and
+  # patches it before building libkrun.
+  rutabagaVersion = "0.1.90";
+  rutabagaSrc = fetchurl {
+    url = "https://static.crates.io/crates/rutabaga_gfx/rutabaga_gfx-${rutabagaVersion}.crate";
+    hash = "sha256-cMt9SP2aa2EjBIJhMN+h13f0wxqVbULxpARdJMfdFy8=";
+  };
+
+  patchedSrc = applyPatches {
+    src = runCommand "libkrun-steamac-${libkrunVersion}-src" { } ''
+      cp -R ${libkrunSrc} $out
+      chmod -R u+w $out
+      mkdir -p $out/src/rutabaga_gfx
+      tar xf ${rutabagaSrc} -C $out/src/rutabaga_gfx --strip-components=1
+    '';
+    inherit patches;
+  };
+
   cargoDeps = rustPlatform.fetchCargoVendor {
     name = "libkrun-cargo-deps";
-    src = libkrunSrc;
-    inherit patches;
-    hash = "sha256-FrHkBeTO1RL/hRT0H6okuGdbGiGNljwUOepBsQvrEug=";
+    src = patchedSrc;
+    hash = "sha256-7SOPm8YgBX3t8ET7vDwqtRPj6H+N0+Nei49DobwaYlE=";
   };
 in
 
@@ -37,17 +51,12 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "libkrun-steamac";
   version = libkrunVersion;
 
-  src = libkrunSrc;
-
-  inherit patches;
+  src = patchedSrc;
 
   nativeBuildInputs = [
     cargo
     rustc
     pkg-config
-    dtc
-    xz
-    lld
     rustPlatform.bindgenHook
   ];
 
@@ -58,16 +67,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   dontConfigure = true;
 
-  postPatch = ''
-    # With no variant selected, KRUN_BASE_Darwin is plain libkrun.dylib, so
-    # the recipe's `mv libkrun.dylib libkrun.dylib` fails on a same-file move.
-    substituteInPlace Makefile --replace-fail \
-      'mv target/release/libkrun.dylib target/release/$(KRUN_BASE_$(OS))' \
-      'test "target/release/libkrun.dylib" -ef "target/release/$(KRUN_BASE_$(OS))" || mv target/release/libkrun.dylib target/release/$(KRUN_BASE_$(OS))'
-  '';
-
-  # The Makefile compiles the Linux init blob with /usr/bin/clang and Xcode's
-  # headers, outside the Nix store.
+  # codesign and install_name_tool come from the host Xcode command line tools.
   __noChroot = true;
 
   preBuild = ''
@@ -83,7 +83,6 @@ stdenv.mkDerivation (finalAttrs: {
     # Do not fall back to Homebrew/global pkg-config paths.
     export PKG_CONFIG_PATH="${virglrenderer}/lib/pkgconfig:${libepoxy}/lib/pkgconfig"
     export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH"
-    export SYSROOT_LINUX=${libkrunSysroot}/sysroot
     export MACOSX_DEPLOYMENT_TARGET=15.0
     # No rustc strip: its llvm-objcopy debuginfo strip leaves
     # LC_SYMTAB.stroff 4-byte aligned, which dyld rejects for macOS 27 SDK
@@ -93,23 +92,28 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildPhase = ''
     runHook preBuild
-    # No .git in the Nix source, so the Makefile cannot derive its version
-    # from `git describe`.
-    make GPU=1 BLK=1 NET=1 INPUT=1 SND=1 VERSION=${libkrunVersion}
+    cargo build --release --locked -p libkrun \
+      --features blk,net,gpu-virglrenderer,input,snd,ffi
+    make PREFIX="$out" libkrun.pc
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
     export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-    make PREFIX="$out" VERSION=${libkrunVersion} install
-
-    install_name_tool -id @rpath/libkrun.1.dylib "$out/lib/libkrun.${libkrunVersion}.dylib"
-    codesign --force -s - "$out/lib/libkrun.${libkrunVersion}.dylib"
+    mkdir -p "$out/lib/pkgconfig" "$out/include"
+    cp target/release/libkrun.dylib "$out/lib/libkrun.2.dylib"
+    install_name_tool -id @rpath/libkrun.2.dylib "$out/lib/libkrun.2.dylib"
+    codesign --force -s - "$out/lib/libkrun.2.dylib"
+    ln -sf libkrun.2.dylib "$out/lib/libkrun.dylib"
+    cp libkrun.pc "$out/lib/pkgconfig/"
+    cp include/libkrun.h include/libkrun_steamac_gpu.h "$out/include/"
     runHook postInstall
   '';
 
   dontFixup = true;
+
+  passthru.cargoDeps = cargoDeps;
 
   meta = {
     description = "Lightweight VMM library used by the Steamac launcher";

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -12,6 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = Path("by-name/st/steamac/package.nix")
+LIBKRUN_PKG = Path("by-name/st/steamac/libkrun.nix")
 RELEASE_FEED = "https://github.com/fxgl/steamac/releases.atom"
 SOURCE_URL = "https://github.com/fxgl/steamac/archive/refs/tags/v{version}.tar.gz"
 RELEASE_DMG_URL = (
@@ -53,12 +55,33 @@ def latest_version() -> str:
     return match.group(1)
 
 
-def sri_hash(url: str, root: Path, *, unpack: bool = False) -> str:
+def prefetch_file(url: str, root: Path, *, unpack: bool = False) -> dict[str, str]:
     args = ["nix", "store", "prefetch-file", "--json", "--hash-type", "sha256"]
     if unpack:
         args.append("--unpack")
     args.append(url)
-    return json.loads(run(args, root))["hash"]
+    return json.loads(run(args, root))
+
+
+def sri_hash(url: str, root: Path, *, unpack: bool = False) -> str:
+    return prefetch_file(url, root, unpack=unpack)["hash"]
+
+
+def sri_from_hex(hash_value: str) -> str:
+    digest = bytes.fromhex(hash_value)
+    return "sha256-" + base64.b64encode(digest).decode("ascii")
+
+
+def set_string(text: str, name: str, value: str) -> str:
+    updated, count = re.subn(
+        rf'(?m)^(  {re.escape(name)} = )"[^"]+";',
+        lambda match: f'{match.group(1)}"{value}";',
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit(f"error: could not update {name}")
+    return updated
 
 
 def set_version(text: str, version: str) -> str:
@@ -144,18 +167,51 @@ def main() -> int:
     version = args.version or latest_version()
 
     text = set_version(original, version)
-    source_hash = sri_hash(SOURCE_URL.format(version=version), root, unpack=True)
+    source = prefetch_file(SOURCE_URL.format(version=version), root, unpack=True)
+    source_hash = source["hash"]
+    source_path = Path(source["storePath"])
     text = set_block_hash(text, "src", source_hash)
     dmg_hash = sri_hash(RELEASE_DMG_URL.format(version=version), root)
     text = set_block_hash(text, "releaseDmg", dmg_hash)
 
+    # The launcher build pins libkrun and the patched rutabaga_gfx crate inside
+    # the steamac source. Keep those pins and the vendored Cargo hash in step.
+    build_sh = (source_path / "host/libkrun/build.sh").read_text(encoding="utf-8")
+
+    def build_var(name: str) -> str:
+        match = re.search(rf"(?m)^{re.escape(name)}=([^\s]+)", build_sh)
+        if match is None:
+            raise SystemExit(f"error: could not find {name} in host/libkrun/build.sh")
+        return match.group(1)
+
+    libkrun_version = build_var("TAG").removeprefix("v")
+    libkrun_hash = sri_hash(
+        f"https://github.com/libkrun/libkrun/archive/refs/tags/v{libkrun_version}.tar.gz",
+        root,
+        unpack=True,
+    )
+    text = set_string(text, "libkrunVersion", libkrun_version)
+    text = set_block_hash(text, "libkrunSrc", libkrun_hash)
+
+    rutabaga_version = build_var("RUTABAGA_VERSION")
+    rutabaga_hash = sri_from_hex(build_var("RUTABAGA_SHA256"))
+    libkrun_path = root / LIBKRUN_PKG
+    libkrun_text = libkrun_path.read_text(encoding="utf-8")
+    libkrun_text = set_string(libkrun_text, "rutabagaVersion", rutabaga_version)
+    libkrun_text = set_block_hash(libkrun_text, "rutabagaSrc", rutabaga_hash)
+    libkrun_path.write_text(libkrun_text, encoding="utf-8")
+
     if text != original:
         package.write_text(text, encoding="utf-8")
     refresh_fod_hash(root, "virglrendererSrc", Path("by-name/st/steamac/virglrenderer-src.nix"))
+    refresh_fod_hash(root, "libkrun.cargoDeps", LIBKRUN_PKG)
     refresh_fod_hash(root, "swiftpmDeps", Path("by-name/st/steamac/swiftpm-deps.nix"))
     print(f"steamac: {version}")
     print(f"source: {source_hash}")
     print(f"release DMG: {dmg_hash}")
+    print(f"libkrun: {libkrun_version}")
+    print(f"libkrun source: {libkrun_hash}")
+    print(f"rutabaga_gfx: {rutabaga_version} {rutabaga_hash}")
     return 0
 
 

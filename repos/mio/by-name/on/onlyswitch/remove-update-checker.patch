@@ -5,10 +5,10 @@
              .currentAppearance
      }
 -    private lazy var updateCheckScheduler = UpdateCheckScheduler.live()
-     private var desktopPetController: DesktopPetController?
+     private(set) var desktopPetController: DesktopPetController?
+     var screenGuideCoordinator: ScreenGuideCoordinator?
      private var desktopPetSkinTask: Task<Void, Never>?
-     private var desktopPetPomodoroRefreshTask: Task<Void, Never>?
-@@ -138,8 +137,6 @@
+@@ -147,8 +146,6 @@
              }
          }
  
@@ -17,7 +17,7 @@
          // Workaround for issue [#147](https://github.com/jacklandrin/OnlySwitch/issues/147)
          NSApp.setActivationPolicy(.accessory)
  
-@@ -364,10 +361,6 @@
+@@ -387,10 +384,6 @@
          controller.setPomodoroState(state)
      }
  
@@ -30,7 +30,7 @@
          KeyboardShortcuts.onKeyDown(for: .invokePopoverShortcutsName) {
 --- a/Modules/Sources/AppFeature/Features/Settings/General/GeneralVM.swift
 +++ b/Modules/Sources/AppFeature/Features/Settings/General/GeneralVM.swift
-@@ -179,28 +179,6 @@
+@@ -184,28 +184,6 @@
          formatter.countStyle = .file
          guard let byteCount = formatter.string(for: wallpaperCacheSize + backNoisesCacheSize) else { return }
          model.cacheSize = byteCount
@@ -61,7 +61,7 @@
  
 --- a/Modules/Sources/AppFeature/Features/Settings/General/GeneralView.swift
 +++ b/Modules/Sources/AppFeature/Features/Settings/General/GeneralView.swift
-@@ -106,36 +106,6 @@
+@@ -117,36 +117,6 @@
                  Text("Menu".localized())
              }
              
@@ -100,7 +100,7 @@
                  VStack(alignment: .leading, spacing: 8) {
 --- a/Modules/Sources/AppFeature/Model/Preferences.swift
 +++ b/Modules/Sources/AppFeature/Model/Preferences.swift
-@@ -331,6 +331,6 @@
+@@ -324,6 +324,6 @@
      @UserDefaultValue(key: UserDefaults.Key.keyLightBrightness, defaultValue: 1.0)
      var keyLightBrightness: Float
  
@@ -110,7 +110,7 @@
  }
 --- a/Modules/Sources/AppFeature/OnlySwitchApp.swift
 +++ b/Modules/Sources/AppFeature/OnlySwitchApp.swift
-@@ -113,13 +113,6 @@
+@@ -116,13 +116,6 @@
                  })
              }
              SidebarCommands()
@@ -262,7 +262,7 @@
 -}
 --- a/OnlySwitch/Info.plist
 +++ b/OnlySwitch/Info.plist
-@@ -40,12 +40,6 @@
+@@ -42,12 +42,6 @@
  	</array>
  	<key>NSUserNotificationsUsageDescription</key>
  	<string>Only Switch requests Notifications usage to show radio status</string>

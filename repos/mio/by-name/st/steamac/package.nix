@@ -7,12 +7,12 @@
 }:
 
 let
-  version = "1.11.1";
+  version = "1.12.1";
   src = fetchFromGitHub {
     owner = "fxgl";
     repo = "steamac";
     rev = "v${version}";
-    hash = "sha256-Om8PrK1g7nlRMDsPXHB4c+PpAQjVWuPUMY7g5autCWg=";
+    hash = "sha256-+x1PjMDlFDuTu4vGVT0726jNNK6bepspoladAQoc0UI=";
   };
 
   libepoxy = callPackage ./libepoxy.nix { };
@@ -57,23 +57,20 @@ let
     };
   };
 
-  libkrunVersion = "1.19.8";
+  libkrunVersion = "2.0.0";
 
   libkrunSrc = fetchFromGitHub {
     owner = "libkrun";
     repo = "libkrun";
     rev = "v${libkrunVersion}";
-    hash = "sha256-JcMkgtoNlY2cK32ZjlyGCne2gIWXTSqQSEiOadUSd4E=";
+    hash = "sha256-FRimfe5jmcxnawFmyelEmt7CYiCvuEkj/vyrFiGjwbs=";
   };
-
-  libkrunSysroot = callPackage ./libkrun-sysroot.nix { inherit libkrunSrc; };
 
   libkrun = callPackage ./libkrun.nix {
     steamacSrc = src;
     inherit
       libkrunVersion
       libkrunSrc
-      libkrunSysroot
       libepoxy
       virglrenderer
       ;
@@ -85,7 +82,7 @@ let
   # The signed release supplies the Linux guest images (see guest-images.nix).
   releaseDmg = fetchurl {
     url = "https://github.com/fxgl/steamac/releases/download/v${version}/FX-Steam-Launcher-${version}.dmg";
-    hash = "sha256-tN+tiWjBCW0t6FBmc0rc+SHYB6gdzB4xq9v9Xq+cvA4=";
+    hash = "sha256-NjQmwECehIUpQWGDGksru2q0e/efACHs9BrY4gbELVA=";
   };
 
   guestImages = callPackage ./guest-images.nix { inherit version releaseDmg; };

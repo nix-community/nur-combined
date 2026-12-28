@@ -168,6 +168,7 @@ stdenv.mkDerivation (finalAttrs: {
   passthru.moltenvk = moltenvk;
   passthru.virglrendererSrc = virglrendererSrc;
   passthru.swiftpmDeps = swiftpmDeps;
+  passthru.libkrun = libkrun;
 
   passthru.updateScript = writeShellApplication {
     name = "update-steamac";
