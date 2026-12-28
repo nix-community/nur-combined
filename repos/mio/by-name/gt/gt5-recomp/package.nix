@@ -120,6 +120,8 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./metal-present-region.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-color-region.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-readback-async.patch}
+    patch --directory=ps3recomp --strip=1 < ${./metal-texture-room.patch}
+    patch --directory=ps3recomp --strip=1 < ${./readback-steady.patch}
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
       patch --directory=ps3recomp --strip=1 < ${./ps3recomp-aarch64.patch}
     ''}

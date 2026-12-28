@@ -91,6 +91,14 @@ Vulkan window resizable. This package carries these code patches:
   buffer in command order and land when the GPU is done, instead of stopping
   the walker with a full GPU wait on every read. Adds
   `libs/video/tests/test_metal_readback_async.m` to cover it.
+- `metal-texture-room.patch` — reports the Metal device's working set left
+  through `texture_room_mb`, so the draw engine's texture cache grows past 1024
+  while room remains instead of evicting hundreds of textures during a race.
+  Raises the draw engine's object table to hold the larger cache. Adds
+  `libs/video/tests/test_metal_texture_room.m` to cover it.
+- `readback-steady.patch` — keeps a steady large readback async when the same
+  copy appears twice in one picture, instead of resetting its run and falling
+  back to blocking waits. Extends `test_rsx_draw_engine.c` to cover it.
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard

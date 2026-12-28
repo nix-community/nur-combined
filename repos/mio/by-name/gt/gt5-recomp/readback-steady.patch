@@ -1,0 +1,122 @@
+--- a/libs/video/rsx_draw_engine.c
++++ b/libs/video/rsx_draw_engine.c
+@@ -1871,10 +1871,18 @@
+     }
+     if (k < 0) {
+         k = old;
+-        t[k].loc = loc; t[k].off = off; t[k].w = w; t[k].h = h; t[k].run = 0;
+-    } else if (t[k].frame + 1u != g.frames || t[k].dst != dst) t[k].run = 0;
+-    t[k].frame = g.frames; t[k].dst = dst;
+-    return ++t[k].run > 12u && dst;
++        t[k].loc = loc; t[k].off = off; t[k].w = w; t[k].h = h; t[k].run = 1;
++        t[k].frame = g.frames; t[k].dst = dst;
++    } else if (t[k].dst != dst) {
++        t[k].dst = dst; t[k].run = 1; t[k].frame = g.frames;
++    } else if (t[k].frame != g.frames) {
++        /* A second copy of the same rectangle to the same place in one picture
++         * is still the same steady stream; only a new picture extends the run,
++         * and a gap starts it again. */
++        t[k].run = t[k].frame + 1u == g.frames ? t[k].run + 1u : 1u;
++        t[k].frame = g.frames;
++    }
++    return t[k].run > 12u && dst;
+ }
+ /* A larger read that comes again and again is named in the log, once as taken without a wait and once at its 100th wait. */
+ static void eng_rb_say(u32 location, u32 offset, u32 w, u32 h, const eng_surface* s, u32 x, u32 y, u32 dst, int waits)
+--- a/libs/video/tests/test_rsx_draw_engine.c
++++ b/libs/video/tests/test_rsx_draw_engine.c
+@@ -98,6 +98,7 @@
+     u32 last_released;
+     float last_clear_depth;
+     int n_depth_readback;
++    int n_submit, n_readback, n_readback_async;
+     u32 color_w, color_h;         /* size of the last colour surface created */
+     float vp_xf[8];               /* viewport epilogue after the VS constants */
+ } StubState;
+@@ -114,7 +115,20 @@
+ 
+ static int stub_init(void* u, u32 w, u32 h) { (void)u; (void)w; (void)h; return 0; }
+ static void stub_shutdown(void* u) { (void)u; }
+-static void stub_submit(void* u, u32 reason) { (void)u; (void)reason; }
++static void stub_submit(void* u, u32 reason) { (void)u; (void)reason; stub.n_submit++; }
++
++static int stub_readback_async(void* u, u32 surface, u32 x, u32 y, u32 w, u32 h,
++                               void (*done)(void* ctx, u8* rows), void* ctx)
++{
++    (void)u; (void)surface; (void)x; (void)y;
++    u8* rows = (u8*)calloc((size_t)w * 4u * h, 1);
++    if (!rows) return 0;
++    stub.n_readback_async++;
++    if (stub.n_readback_async == 1) stub.n_submit++;
++    if (done) done(ctx, rows);
++    free(rows);
++    return 1;
++}
+ 
+ static u32 stub_texture_create(void* u, rsx_be_format f, u32 w, u32 h, u32 mips,
+                                u32 faces, u32 remap, u32 rsx_fmt)
+@@ -284,6 +298,7 @@
+                           void* out, u32 pitch)
+ {
+     (void)u; (void)s; (void)x; (void)y;
++    stub.n_readback++;
+     const u32 bpp = pitch >= w * 8u ? 8u : 4u;
+     for (u32 r = 0; r < h; r++)
+         for (u32 c = 0; c < w; c++) {
+@@ -356,6 +371,7 @@
+     .clear_depth_stencil = stub_clear_ds,
+     .present = stub_present,
+     .readback = stub_readback,
++    .readback_async = stub_readback_async,
+     .depth_readback = stub_depth_readback,
+ };
+ 
+@@ -1446,6 +1462,40 @@
+     return vm_base + ea;
+ }
+ 
++/* A large copy repeated to the same place must not restart its steady run
++ * when it appears twice in one picture, or it falls back to blocking waits. */
++static void test_async_readback_steady(void)
++{
++    printf("-- async readback: steady large copy with repeated calls in a frame\n");
++    engine_up();
++    m(M_COLOR_A_PITCH, 1024u);
++    m(M_CLEAR_BUFFERS, 0xF0u);
++    for (int f = 0; f < 15; f++) {
++        rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                                   256u, 256u, 0x50000u);
++        rsx_draw_engine_present();
++    }
++    const int async_before = stub.n_readback_async;
++    const int read_before = stub.n_readback;
++    CHECK(async_before > 0, "the steady copy is taken without a wait (%d async)", async_before);
++    rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                               256u, 256u, 0x50000u);
++    rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                               256u, 256u, 0x50000u);
++    rsx_draw_engine_present();
++    CHECK(stub.n_readback_async == async_before + 2 &&
++          stub.n_readback == read_before,
++          "a second copy in one picture keeps the steady stream async (%d -> %d, waits %d)",
++          async_before, stub.n_readback_async, stub.n_readback - read_before);
++    rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                               256u, 256u, 0x50000u);
++    rsx_draw_engine_present();
++    CHECK(stub.n_readback_async == async_before + 3 &&
++          stub.n_readback == read_before,
++          "the next picture continues without a wait");
++    engine_down();
++}
++
+ static void test_custom_guest_mapping(void)
+ {
+     engine_up();
+@@ -3090,6 +3140,7 @@
+     test_indexed_draws();
+     test_scissor();
+     test_readback();
++    test_async_readback_steady();
+     test_custom_guest_mapping();
+     test_polygon_offset();
+     test_queued_flip_buffer();

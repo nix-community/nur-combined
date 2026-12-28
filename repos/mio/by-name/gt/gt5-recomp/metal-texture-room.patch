@@ -1,0 +1,101 @@
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -2482,7 +2482,7 @@
+ 
+ #include "rsx_draw_engine.h"
+ 
+-#define ENG_MAX_OBJECTS  4096
++#define ENG_MAX_OBJECTS  16384
+ #define ENG_MAX_PIPES    4096
+ #define ENG_MAX_RECORDS  8192
+ #define ENG_MAX_VIEWS    256
+@@ -4707,6 +4707,26 @@
+     eng_dump_frame(src);
+ }
+ 
++/* [texcap] MB of device memory left for the draw engine's textures: the
++ * Metal device's working set less what it has allocated. The engine's store
++ * grows by 512 entries while 1024 MB or more are left, instead of holding at
++ * 1024 and throwing out 478 textures in 350 frames of a GT5 race. -1: the
++ * device cannot say. */
++static int eng_texture_room_mb(void* user)
++{
++    (void)user;
++    if (!s_dev) return -1;
++    if (@available(macOS 10.13, iOS 11.0, *)) {
++        const uint64_t max = (uint64_t)[s_dev recommendedMaxWorkingSetSize];
++        const uint64_t used = (uint64_t)[s_dev currentAllocatedSize];
++        if (!max) return -1;
++        if (used >= max) return 0;
++        const uint64_t room = (max - used) >> 20;
++        return room > 0x7FFFFFFFu ? 0x7FFFFFFF : (int)room;
++    }
++    return -1;
++}
++
+ static int eng_readback_async(void* user, u32 surface, u32 x, u32 y, u32 w, u32 h,
+                               void (*done)(void* ctx, u8* rows), void* ctx)
+ {
+@@ -4858,6 +4878,7 @@
+     .present_frame        = eng_present_frame,
+     .readback             = eng_readback,
+     .readback_async       = eng_readback_async,
++    .texture_room_mb      = eng_texture_room_mb,
+ };
+ 
+ /* ---- public API ---------------------------------------------------------- */
+--- /dev/null
++++ b/libs/video/tests/test_metal_texture_room.m
+@@ -0,0 +1,52 @@
++/* Check the Metal backend's texture_room_mb through the draw engine's vtable:
++ * it reports the device working set left, so the engine's texture store can
++ * grow past 1024 instead of evicting textures every frame. Needs a Metal
++ * device. */
++#include "rsx_metal_backend.m"
++#include <assert.h>
++#include <stdio.h>
++
++float cellAvconfExt_display_gamma(void) { return 1.0f; }
++int rsx_hlsl_to_msl_available(void) { return 0; }
++int rsx_hlsl_to_msl(const char* hlsl, int stage, char* out, u32 out_size,
++                    char* log, u32 log_size)
++{
++    (void)hlsl; (void)stage; (void)out; (void)out_size; (void)log; (void)log_size;
++    return -1;
++}
++void rsx_texture_component_remap(u32 control1, u32 rsx_fmt, u8 out[4])
++{
++    (void)control1; (void)rsx_fmt;
++    out[0] = out[1] = out[2] = out[3] = 0;
++}
++
++int main(void)
++{
++    @autoreleasepool {
++        assert(s_engine_backend.texture_room_mb == eng_texture_room_mb);
++        s_dev = nil;
++        assert(s_engine_backend.texture_room_mb(NULL) < 0);
++
++        s_dev = MTLCreateSystemDefaultDevice();
++        if (!s_dev) { puts("no Metal device: skipped"); return 0; }
++        s_queue = [s_dev newCommandQueue];
++        assert(s_queue);
++        s_headless = 0;
++
++        const int room0 = s_engine_backend.texture_room_mb(NULL);
++        assert(room0 >= 0);
++
++        MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
++                                                                                    width:4096 height:4096 mipmapped:NO];
++        d.usage = MTLTextureUsageShaderRead;
++        d.storageMode = MTLStorageModePrivate;
++        id<MTLTexture> big = [s_dev newTextureWithDescriptor:d];
++        assert(big);
++        const int room1 = s_engine_backend.texture_room_mb(NULL);
++        assert(room1 >= 0 && room1 <= room0);
++
++        eng_shutdown(NULL);
++        puts("test_metal_texture_room: ok");
++    }
++    return 0;
++}
