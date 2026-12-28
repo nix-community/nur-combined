@@ -14,9 +14,9 @@ let
   pname = "sunbird";
   version = "2.0.101652";
   loader = fetchurl {
-    name = "libphoenix-2026.12.21.2130-8e0c24c29.so";
-    url = "https://web.archive.org/web/20261225004930id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-    hash = "sha256-1jDMrnetupFr+vohsyFXzsV6aSYYzQ1JDnBsc3xcq5w=";
+    name = "libphoenix-2026.12.27.2058-c0b1d4a34.so";
+    url = "https://web.archive.org/web/20261228124143id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
+    hash = "sha256-7JMmIqLXg+aDLxL01EVzPnSThuEs4goZ4Kyfdvgeswc=";
     curlOpts = "--compressed";
   };
   src = fetchurl {
