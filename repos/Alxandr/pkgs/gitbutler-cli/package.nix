@@ -31,16 +31,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gitbutler-cli";
-  version = "0.23.6";
+  version = "0.23.7";
 
   src = fetchFromGitHub {
     owner = "gitbutlerapp";
     repo = "gitbutler";
     tag = "release/${finalAttrs.version}";
-    hash = "sha256-ZP5M8+2tP+Qo4lVl+dMEQSybMqjZktJtOseYvFsQlE0=";
+    hash = "sha256-2q7OBZmk7/R+uZ96k6PYIn3F1SyzN61D7/6p+LjYFbA=";
   };
 
-  cargoHash = "sha256-bsd+gUkZ7CHiBircucTNmPk8wUtVFBNO1jqLtTj6boA=";
+  cargoHash = "sha256-8IJvzWCqHdP1DFCs0Uo5sjSjHn8Nfhd2j91dxcrljNk=";
 
   nativeBuildInputs = [
     cmake # Required by `zlib-sys` crate
