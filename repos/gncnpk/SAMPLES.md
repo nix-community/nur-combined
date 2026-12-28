@@ -1,23 +1,34 @@
 # IoCs
 
-Updated as new attempts are logged. Last updated Dec 23, 2026. Two sensors on one VPS: honeypot port 8081, plus Angie web server logs on ports 80/443.
+Updated as new attempts are logged. Last updated Dec 28, 2026. Two sensors on one VPS: honeypot port 8081, plus Angie web server logs on ports 80/443.
 
-Honeypot cumulative Dec 9-23, 2026: 1,572 likely attempts from 118 sources, through Dec 23, 2026 06:20 UTC. Web server log section below remains the Dec 9-13, 2026 backfill, 2,552 attempts from 64 sources, and is not refreshed in this update.
+Honeypot cumulative Dec 9-28, 2026: 2,291 likely attempts from 135 sources, through Dec 28, 2026 08:41 UTC. Web server log section below remains the Dec 9-13, 2026 backfill, 2,552 attempts from 64 sources, and is not refreshed in this update.
 
-Representative samples from both sensors: [logs.json](logs.json). One entry per source per sensor, 182 entries sorted by attempts descending (118 honeypot, 64 nginx), `source` field distinguishes `honeypot` from `nginx` web server logs, `attempts` counts that source on that sensor.
+Representative samples from both sensors: [logs.json](logs.json). One entry per source per sensor, 199 entries sorted by attempts descending (135 honeypot, 64 nginx), `source` field distinguishes `honeypot` from `nginx` web server logs, `attempts` counts that source on that sensor.
 
 ## CVE-2026-142748, NemesIIS
 
 ### Counts
-- Cumulative honeypot: 1,572 likely attempts, 118 sources, Dec 9, 2026 17:50 UTC to Dec 23, 2026 06:20 UTC
-- Latest window: 241 likely attempts, Dec 22, 2026 09:06 UTC to Dec 23, 2026 06:20 UTC, 6 new sources
-  - 161.35.84.228, 103 attempts, structural-fallback, Dec 22, 2026 11:17-11:18 UTC
-  - 219.79.115.121, 58 attempts, identity and write-literal, Dec 23, 2026 05:53 UTC
-  - 147.182.155.83, 58 attempts, identity and write-literal, Dec 23, 2026 05:57 UTC
-  - 58.151.88.135, 14 attempts, write-literal and unmatched fixture, Dec 22, 2026 11:39 UTC
-  - 104.28.248.88, 7 attempts, fake-vb, Dec 22, 2026 12:11-12:32 UTC
-  - 173.225.107.55, 1 attempt, loader, Dec 23, 2026 03:34 UTC
-- Top cumulative honeypot sources: 151.243.11.249 (294), 42.242.156.244 (158), 193.163.201.154 (108), 161.35.84.228 (103), 217.131.77.146 (94)
+- Cumulative honeypot: 2,291 likely attempts, 135 sources, Dec 9, 2026 17:50 UTC to Dec 28, 2026 08:41 UTC
+- Latest window: 719 likely attempts, Dec 23, 2026 06:20 UTC to Dec 28, 2026 08:41 UTC, 17 new sources
+  - 45.86.65.107, 139 attempts, marker, Dec 26, 2026 17:57-17:58 UTC
+  - 188.253.123.18, 101 attempts, marker and structural, Dec 26, 2026 09:49-11:10 UTC
+  - 113.253.148.177, 58 attempts, identity and write, Dec 23, 2026 07:25-07:26 UTC
+  - 95.214.181.8, 40 attempts, structural, Dec 27, 2026 09:36-09:36 UTC
+  - 37.143.161.80, 35 attempts, structural, Dec 23, 2026 13:35-13:35 UTC
+  - 64.224.17.21, 30 attempts, structural, Dec 28, 2026 06:22-07:24 UTC
+  - 208.65.106.195, 12 attempts, nemesiis, Dec 23, 2026 18:32-18:32 UTC
+  - 194.165.16.21, 7 attempts, marker and structural, Dec 28, 2026 07:00-08:41 UTC
+  - 93.152.211.14, 6 attempts, structural, Dec 24, 2026 21:26-21:32 UTC
+  - 107.155.15.187, 4 attempts, nemesiis, Dec 26, 2026 06:18-08:05 UTC
+  - 45.148.10.125, 4 attempts, marker and structural and config, Dec 27, 2026 03:12-03:12 UTC
+  - 104.234.53.197, 2 attempts, vb and structural, Dec 23, 2026 16:30-16:30 UTC
+  - 155.117.15.57, 2 attempts, marker, Dec 27, 2026 19:55 UTC to Dec 28, 2026 06:12 UTC
+  - 121.151.51.246, 1 attempt, marker, Dec 27, 2026 03:02 UTC
+  - 121.181.101.9, 1 attempt, marker, Dec 24, 2026 05:16 UTC
+  - 188.253.120.99, 1 attempt, marker, Dec 24, 2026 22:58 UTC
+  - 186.247.75.236, 1 attempt, marker, Dec 28, 2026 06:17 UTC
+- Top cumulative honeypot sources: 42.242.156.244 (352), 151.243.11.249 (294), 45.86.65.107 (139), 147.182.155.83 (116), 193.163.201.154 (108)
 
 Early source IPs were reported to AbuseIPDB and Spamhaus, and listed in the OTX pulse: https://otx.alienvault.com/pulse/6b1f45fad6dccbd3f5a13ec1
 
