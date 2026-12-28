@@ -1,0 +1,26 @@
+{
+  "owner": "lxl66566",
+  "version": "v0.1.0",
+  "hashes": {
+    "x86_64-linux": {
+      "gnu": {
+        "targetSystem": "x86_64-unknown-linux-gnu",
+        "sha256": "d57509a43e966fc99da0dd9af4dc109c6a0fe059f46735eb9de626cb54490ec2"
+      },
+      "musl": {
+        "targetSystem": "x86_64-unknown-linux-musl",
+        "sha256": "0e05395bf77594b6a2513cc1d8894f39783f29b801d5471cb42bbb6c6302ad2d"
+      }
+    },
+    "aarch64-linux": {
+      "gnu": {
+        "targetSystem": "aarch64-unknown-linux-gnu",
+        "sha256": "ba000afb650def52b9114f7323803c96345ebe8811448a8e51f3d91b2c193a5a"
+      },
+      "musl": {
+        "targetSystem": "aarch64-unknown-linux-musl",
+        "sha256": "089487cc6fd84b3c3ed532b635c79adac31cb800199a427b0b775c706ae4b933"
+      }
+    }
+  }
+}
