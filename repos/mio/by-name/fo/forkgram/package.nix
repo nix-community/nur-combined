@@ -265,11 +265,11 @@ let
   '';
   unwrapped = telegram-desktop.unwrapped.overrideAttrs (
     finalAttrs: previousAttrs: {
-      pname = "forkgram-desktop-unwrapped";
+      pname = "forkgram-unwrapped";
       version = "7.5.4";
 
       src = fetchFromGitHub {
-        name = "forkgram-desktop-source";
+        name = "forkgram-source";
         owner = "forkgram";
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
@@ -357,7 +357,7 @@ let
 
       passthru = (previousAttrs.passthru or { }) // {
         updateScript = writeShellApplication {
-          name = "update-forkgram-desktop";
+          name = "update-forkgram";
           runtimeInputs = [
             git
             python3
@@ -369,7 +369,7 @@ let
             nixfmt-rfc-style
           ];
           text = ''
-            export UPDATE_NIX_ATTR_PATH="forkgram-desktop.unwrapped"
+            export UPDATE_NIX_ATTR_PATH="forkgram.unwrapped"
             export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
             exec python3 ${./update.py} "$@"
           '';
@@ -397,6 +397,6 @@ let
   );
 in
 telegram-desktop.override {
-  pname = "forkgram-desktop";
+  pname = "forkgram";
   inherit unwrapped;
 }

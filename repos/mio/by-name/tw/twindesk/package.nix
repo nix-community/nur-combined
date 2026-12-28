@@ -65,6 +65,8 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     pname = "twindesk";
     inherit version src meta;
 
+    patches = [ ./remove-update-checker.patch ];
+
     # Upstream's mac/build-app.sh signs the bundle with the host codesign.
     __noChroot = true;
     dontFixup = true;
@@ -163,7 +165,8 @@ else
     system = pkgs.stdenv.hostPlatform.system;
     package = (upstream.packages.${system} or upstream.packages.x86_64-linux).twindesk;
   in
-  package.overrideAttrs {
+  package.overrideAttrs (old: {
     inherit version src;
+    patches = (old.patches or [ ]) ++ [ ./remove-update-checker.patch ];
     passthru.updateScript = updateScript;
-  }
+  })

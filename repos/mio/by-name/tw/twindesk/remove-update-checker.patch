@@ -1,0 +1,617 @@
+diff -ruN a/linux/app.html b/linux/app.html
+--- a/linux/app.html	2026-12-28 22:28:08
++++ b/linux/app.html	2026-12-28 22:30:22
+@@ -155,7 +155,6 @@
+   <script src="../shared/modload.js" data-src="../shared/ui-pfiles.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/ui-web.js"></script>
+   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+diff -ruN a/linux/main.js b/linux/main.js
+--- a/linux/main.js	2026-12-28 22:28:08
++++ b/linux/main.js	2026-12-28 22:30:22
+@@ -20,7 +20,6 @@
+ const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
+ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell } = require('electron');
+ require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
+-const { Updates } = require('../shared/updates.js');
+ const { aboutInfo } = require('../shared/about.js');
+ const { spawn } = require('child_process');
+ const crypto = require('crypto');
+@@ -191,7 +190,6 @@
+ let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
+ let wake = null;
+ let updates = null;
+-let updateNote = null; // the update notification, kept so it isn't collected before a click
+ let pairSync = null;
+ let terminal = null; // only while Terminal is on (loadTerminal)
+ let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
+@@ -518,19 +516,6 @@
+   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) displays.on(ev, sendScreens);
+   setupNet(guest);
+   helper.start();
+-  // New releases on GitHub: a notification once per version, the tray item and About › Updates.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'linux', prefer: process.env.APPIMAGE || !app.isPackaged ? 'appimage' : 'deb', getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
+-    onShowModal: showUpdateWindow,
+-    isBusy: () => !!(link && link.current), // Install automatically waits for no session
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      updateNote = new Notification({ title, body });
+-      updateNote.on('click', onClick);
+-      updateNote.show();
+-    },
+-  });
+-  updates.start();
+   // TwinDesk Web (web.js): an iPhone's (or any browser's) own pages here, beside the one session.
+   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
+     kvm: () => kvm, devctl: () => devctl, loadVcam });
+diff -ruN a/linux/mesh/app.html b/linux/mesh/app.html
+--- a/linux/mesh/app.html	2026-12-28 22:28:08
++++ b/linux/mesh/app.html	2026-12-28 22:30:22
+@@ -162,7 +162,6 @@
+   <script src="../shared/ui-explore.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/qr.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+   <script src="../shared/ui-adbqr.js"></script>
+diff -ruN a/linux/mesh/main.js b/linux/mesh/main.js
+--- a/linux/mesh/main.js	2026-12-28 22:28:08
++++ b/linux/mesh/main.js	2026-12-28 22:30:22
+@@ -14,7 +14,6 @@
+ const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
+ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell } = require('electron');
+ require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
+-const { Updates } = require('../../shared/updates.js');
+ const { aboutInfo } = require('../../shared/about.js');
+ const { spawn } = require('child_process');
+ const crypto = require('crypto');
+@@ -176,7 +175,6 @@
+ let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
+ let wake = null;
+ let updates = null;
+-let updateNote = null; // the update notification, kept so it isn't collected before a click
+ let pairSync = null;
+ let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
+ let consent = null; // each device's own two-way switches (shared/consent.js)
+@@ -702,19 +700,6 @@
+   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) displays.on(ev, sendScreens);
+   setupNet();
+   helper.start();
+-  // New releases on GitHub: a notification once per version, the tray item and About › Updates.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'linux', prefer: process.env.APPIMAGE || !app.isPackaged ? 'appimage' : 'deb', getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
+-    isBusy: () => !!(hub && hub.bus && hub.bus.connectedIds().length), // Install automatically waits until no device is connected
+-    onShowModal: showUpdateWindow,
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      updateNote = new Notification({ title, body });
+-      updateNote.on('click', onClick);
+-      updateNote.show();
+-    },
+-  });
+-  updates.start();
+   // TwinDesk Web (../web.js): the same server and pairings as the one-to-one app (one userData).
+   web = require('../web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
+     kvm: () => kvm, devctl: () => devctl });
+diff -ruN a/linux/ui-about.js b/linux/ui-about.js
+--- a/linux/ui-about.js	2026-12-28 22:28:08
++++ b/linux/ui-about.js	2026-12-28 22:30:22
+@@ -1,5 +1,5 @@
+ // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+-// About tab (same cards on all three apps): the app icon and version, update checks, the
++// About tab (same cards on all three apps): the app icon and version, the
+ // maker, this computer, the app's build and the licence. Facts come from shared/about.js.
+ 'use strict';
+ 
+@@ -10,7 +10,6 @@
+   color: 'linear-gradient(#64d2ff, #0a84ff)',
+   desc: '',
+   bottom: true,
+-  badge: (s) => (s.updates && s.updates.available && s.updates.remind !== false ? '1' : ''),
+   build(body) {
+     const { el, api } = UI;
+     const link = (label, key) => UI.button(label, () => api.openLink(key), 'small');
+@@ -38,19 +37,6 @@
+       el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk') }),
+     ]);
+ 
+-    // Updates: new releases of TwinDesk on GitHub.
+-    const updStatus = el('span', { class: 'value' });
+-    const updCheck = UI.button(I18n.t('Check now'), () => api.checkUpdates(), 'small');
+-    const updNotes = UI.button(I18n.t('What’s New'), () => window.UpdaterModal && window.UpdaterModal.show(), 'small');
+-    const updUnskip = UI.button(I18n.t('Don’t skip'), () => api.unskipUpdate && api.unskipUpdate(), 'small');
+-    const updGet = UI.button(I18n.t('Download'), () => api.openUpdate(), 'small primary'); // Install now where this copy updates in place
+-    const updWeb = UI.button(I18n.t('Download'), () => api.openLink('releases'), 'small'); // the release on GitHub, beside Install now
+-    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, updGet, updWeb, updCheck], { literal: true });
+-    const updAuto = UI.switch((v) => api.setUpdates({ auto: v }), { label: I18n.t('Check for updates automatically') });
+-    // Install updates by themselves (shared/selfupdate.js), where this copy can update in place.
+-    const updInstall = UI.switch((v) => api.setUpdates({ install: v }), { label: I18n.t('Install updates automatically') });
+-    const instRow = UI.row(I18n.t('Install automatically'), I18n.t('Downloads a new version and installs it while this computer is idle. Settings and permissions stay'), [updInstall]);
+-
+     const pc = facts(I18n.t('This computer'), ['Computer name', 'System', 'Kernel', 'Processor', 'Memory', 'Architecture']);
+     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
+     const thanksRow = UI.row(I18n.t('Thanks'), '');
+@@ -59,11 +45,6 @@
+ 
+     body.append(
+       hero,
+-      UI.card(I18n.t('Updates'), [
+-        updRow,
+-        UI.row(I18n.t('Check automatically'), I18n.t('Looks for new releases on GitHub every few hours'), [updAuto]),
+-        instRow,
+-      ], { cls: 'keep-on' }),
+       UI.card(I18n.t('Made by'), [
+         UI.row('Inuka Asith', 'inukaasith.com', [link(I18n.t('Portfolio'), 'portfolio')]),
+         UI.row(I18n.t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
+@@ -96,34 +77,6 @@
+         Architecture: a.pc.arch,
+       });
+       build.set({ Version: a.app.version, 'Built for': a.app.arch, Electron: a.app.electron, Chromium: a.app.chrome, 'Node.js': a.app.node });
+-      const u = s.updates;
+-      if (u) {
+-        updAuto.set(u.auto);
+-        updCheck.disabled = u.checking;
+-        updGet.hidden = !u.available;
+-        updNotes.hidden = !u.available;
+-        updUnskip.hidden = !u.available || !u.skipped;
+-        updStatus.textContent = u.checking ? I18n.t('Checking…')
+-          : u.available
+-            ? I18n.t(u.skipped ? '{version} is available (skipped)' : '{version} is available', { version: u.latest })
+-            : u.checkedAt ? I18n.t('Up to date') : '';
+-        updRow.setHint(u.error ? I18n.t('Couldn’t check: {error}', { error: I18n.t(u.error) })
+-          : u.available ? I18n.t('You have {version}. {action}', { version: u.current, action: u.download ? I18n.t('Download {file}', { file: u.download.name }) : I18n.t('Opens the release page') })
+-            : u.noReleases ? I18n.t('Version {version}. No releases published yet', { version: u.current })
+-              : I18n.t('Version {version}{checked}', { version: u.current, checked: u.checkedAt ? I18n.t(' · checked {time}', { time: new Date(u.checkedAt).toLocaleTimeString(I18n.locale, { hour: 'numeric', minute: '2-digit' }) }) : '' }));
+-        // In place: Update downloads and installs; the row says how far it is.
+-        const busy = u.stage === 'downloading' || u.stage === 'installing';
+-        updGet.textContent = !u.canInstall ? I18n.t('Download')
+-          : u.stage === 'downloading' ? I18n.t('Downloading… {percent}%', { percent: Math.round((u.progress || 0) * 100) })
+-            : u.stage === 'installing' ? I18n.t('Installing…')
+-              : I18n.t('Install now');
+-        updGet.disabled = busy;
+-        updWeb.hidden = !u.available || !u.canInstall;
+-        instRow.hidden = !u.canInstall;
+-        updInstall.set(!!u.install);
+-        if (u.installError) updRow.setHint(I18n.t('Couldn’t update: {error}', { error: u.installError }));
+-        else if (u.canInstall && u.available && !u.error) updRow.setHint(I18n.t('You have {version}. Updates in place: no reinstall, your settings and permissions stay', { version: u.current }));
+-      }
+     };
+   },
+ });
+diff -ruN a/mac/control.html b/mac/control.html
+--- a/mac/control.html	2026-12-28 22:28:07
++++ b/mac/control.html	2026-12-28 22:30:22
+@@ -171,7 +171,6 @@
+   <script src="../shared/modload.js" data-src="../shared/ui-pfiles.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/ui-web.js"></script>
+   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+diff -ruN a/mac/main.js b/mac/main.js
+--- a/mac/main.js	2026-12-28 22:28:07
++++ b/mac/main.js	2026-12-28 22:30:22
+@@ -107,7 +107,6 @@
+ const { Wired } = require('./wired');
+ const { PhoneViews } = require('./phoneview');
+ const { PhoneDrive } = require('./phonedrive');
+-const { Updates } = require('../shared/updates.js');
+ const { BleHost, BleLook } = require('../shared/blepipe.js');
+ const { BleAndroid } = require('./ble-android.js');
+ const { wifiQuiet } = require('../shared/blepolicy.js');
+@@ -1340,20 +1339,6 @@
+       : dir === 'rezume' ? actions.setRezume({ on })
+         : dir === 'res' ? actions.setStreamMaxHeight(on)
+         : ['gestures', 'ble', 'keyboard', 'speed', 'reverseScroll', 'syncPads'].includes(dir) ? actions.setKvm({ [dir]: on }) : actions.setSharingOpts({ [dir]: on })) });
+-  // New releases on GitHub: a notification once per version, the menu bar item and About › Updates.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'mac', getSettings: () => settings, getLanguage: () => i18n.locale,
+-    save: () => store.saveSettings(settings), onChange: pushState,
+-    onShowModal: showUpdateWindow,
+-    isBusy: () => !!(peer && peer.current), // Install automatically waits for no session
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      const n = new Notification({ title, body });
+-      n.on('click', onClick);
+-      n.show();
+-    },
+-  });
+-  updates.start();
+   Look.applyTheme(nativeTheme, settings.ui.theme);
+   nativeTheme.on('updated', () => pushState());
+   // The system accent colour changed (General › Appearance › System follows it).
+diff -ruN a/mac/mesh/control.html b/mac/mesh/control.html
+--- a/mac/mesh/control.html	2026-12-28 22:28:07
++++ b/mac/mesh/control.html	2026-12-28 22:30:22
+@@ -176,7 +176,6 @@
+   <script src="../shared/ui-explore.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/qr.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+   <script src="../shared/ui-adbqr.js"></script>
+diff -ruN a/mac/mesh/main.js b/mac/mesh/main.js
+--- a/mac/mesh/main.js	2026-12-28 22:28:07
++++ b/mac/mesh/main.js	2026-12-28 22:30:22
+@@ -86,7 +86,6 @@
+ const { Wired } = require('./wired');
+ const { PhoneViews } = require('../phoneview');
+ const { PhoneDrive } = require('../phonedrive');
+-const { Updates } = require('../../shared/updates.js');
+ const { BleHost, BleLook } = require('../../shared/blepipe.js');
+ const { wifiQuiet } = require('../../shared/blepolicy.js');
+ const { NetLink } = require('../../shared/netlink.js');
+@@ -1506,20 +1505,6 @@
+       name: (pid) => (pid ? ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).name || '') : id.macName),
+     });
+   }
+-  // New releases on GitHub: a notification once per version, the menu bar item and About › Updates.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'mac', getSettings: () => settings, getLanguage: () => i18n.locale,
+-    isBusy: () => !!(hub && hub.bus && hub.bus.connectedIds().length), // Install automatically waits until no device is connected
+-    save: () => store.saveSettings(settings), onChange: pushState,
+-    onShowModal: showUpdateWindow,
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      const n = new Notification({ title, body });
+-      n.on('click', onClick);
+-      n.show();
+-    },
+-  });
+-  updates.start();
+   Look.applyTheme(nativeTheme, settings.ui.theme);
+   nativeTheme.on('updated', () => pushState());
+   setupWeb();
+diff -ruN a/mac/ui-about.js b/mac/ui-about.js
+--- a/mac/ui-about.js	2026-12-28 22:28:07
++++ b/mac/ui-about.js	2026-12-28 22:30:22
+@@ -1,5 +1,5 @@
+ // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+-// About tab (same cards on all three apps): the app icon and version, update checks, the
++// About tab (same cards on all three apps): the app icon and version, the
+ // maker, this computer, the app's build and the licence. Facts come from shared/about.js.
+ 'use strict';
+ 
+@@ -10,7 +10,6 @@
+   color: 'linear-gradient(#64d2ff, #0a84ff)',
+   desc: '',
+   bottom: true,
+-  badge: (s) => (s.updates && s.updates.available && s.updates.remind !== false ? '1' : ''),
+   build(body) {
+     const { el, api } = UI;
+     const t = (...args) => I18n.t(...args);
+@@ -39,19 +38,6 @@
+       el('div', { class: 'about-tag', text: t('All your computers and phones as one desk') }),
+     ]);
+ 
+-    // Updates: new releases of TwinDesk on GitHub.
+-    const updStatus = el('span', { class: 'value', attrs: { 'data-literal': '' } });
+-    const updCheck = UI.button(t('Check now'), () => api.checkUpdates(), 'small');
+-    const updNotes = UI.button(t('What’s New'), () => window.UpdaterModal && window.UpdaterModal.show(), 'small');
+-    const updUnskip = UI.button(t('Don’t skip'), () => api.unskipUpdate && api.unskipUpdate(), 'small');
+-    const updGet = UI.button(t('Download'), () => api.openUpdate(), 'small primary'); // Install now where this copy updates in place
+-    const updWeb = UI.button(t('Download'), () => api.openLink('releases'), 'small'); // the release on GitHub, beside Install now
+-    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, updGet, updWeb, updCheck], { literal: true });
+-    const updAuto = UI.switch((v) => api.setUpdates({ auto: v }), { label: t('Check for updates automatically') });
+-    // Install updates by themselves (shared/selfupdate.js), where this copy can update in place.
+-    const updInstall = UI.switch((v) => api.setUpdates({ install: v }), { label: t('Install updates automatically') });
+-    const instRow = UI.row(t('Install automatically'), t('Downloads a new version and installs it while this computer is idle. Settings and permissions stay'), [updInstall]);
+-
+     const pc = facts(t('This computer'), ['Computer name', 'System', 'Kernel', 'Processor', 'Memory', 'Architecture']);
+     const build = facts(t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
+     const thanksRow = UI.row(t('Thanks'), '', [], { literal: true });
+@@ -60,11 +46,6 @@
+ 
+     body.append(
+       hero,
+-      UI.card(t('Updates'), [
+-        updRow,
+-        UI.row(t('Check automatically'), t('Looks for new releases on GitHub every few hours'), [updAuto]),
+-        instRow,
+-      ], { cls: 'keep-on' }),
+       UI.card(t('Made by'), [
+         UI.row('Inuka Asith', 'inukaasith.com', [link(t('Portfolio'), 'portfolio')]),
+         UI.row(t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
+@@ -97,36 +78,6 @@
+         Architecture: a.pc.arch,
+       });
+       build.set({ Version: a.app.version, 'Built for': a.app.arch, Electron: a.app.electron, Chromium: a.app.chrome, 'Node.js': a.app.node });
+-      const u = s.updates;
+-      if (u) {
+-        updAuto.set(u.auto);
+-        updCheck.disabled = u.checking;
+-        updGet.hidden = !u.available;
+-        updNotes.hidden = !u.available;
+-        updUnskip.hidden = !u.available || !u.skipped;
+-        updStatus.textContent = u.checking ? t('Checking…')
+-          : u.available
+-            ? t(u.skipped ? '{version} is available (skipped)' : '{version} is available', { version: u.latest })
+-            : u.checkedAt ? t('Up to date') : '';
+-        const action = u.download ? t('Download {file}', { file: u.download.name }) : t('Opens the release page');
+-        const checked = u.checkedAt ? t(' · checked {time}', { time: new Date(u.checkedAt).toLocaleTimeString(I18n.locale, { hour: 'numeric', minute: '2-digit' }) }) : '';
+-        updRow.setHint(u.error ? t('Couldn’t check: {error}', { error: u.error })
+-          : u.available ? t('You have {version}. {action}', { version: u.current, action })
+-            : u.noReleases ? t('Version {version}. No releases published yet', { version: u.current })
+-              : t('Version {version}{checked}', { version: u.current, checked }));
+-        // In place: Update downloads and installs; the row says how far it is.
+-        const busy = u.stage === 'downloading' || u.stage === 'installing';
+-        updGet.textContent = !u.canInstall ? t('Download')
+-          : u.stage === 'downloading' ? t('Downloading… {percent}%', { percent: Math.round((u.progress || 0) * 100) })
+-            : u.stage === 'installing' ? t('Installing…')
+-              : t('Install now');
+-        updGet.disabled = busy;
+-        updWeb.hidden = !u.available || !u.canInstall;
+-        instRow.hidden = !u.canInstall;
+-        updInstall.set(!!u.install);
+-        if (u.installError) updRow.setHint(t('Couldn’t update: {error}', { error: u.installError }));
+-        else if (u.canInstall && u.available && !u.error) updRow.setHint(t('You have {version}. Updates in place: no reinstall, your settings and permissions stay', { version: u.current }));
+-      }
+     };
+   },
+ });
+diff -ruN a/shared/plugin-services.js b/shared/plugin-services.js
+--- a/shared/plugin-services.js	2026-12-28 22:28:07
++++ b/shared/plugin-services.js	2026-12-28 22:30:22
+@@ -73,7 +73,6 @@
+   ['app.keepAwake', 'Keep awake while connected', 'switch'],
+   ['app.keepAwakeAlways', 'Keep awake always', 'switch'],
+   ['app.lockTogether', 'Lock together', 'switch'],
+-  ['updates.auto', 'Check for updates', 'switch'],
+   ['clipboard.enabled', 'Clipboard sharing', 'switch'],
+   ['clipboard.send', 'Send what you copy here', 'switch'],
+   ['clipboard.receive', 'Receive what is copied there', 'switch', OFF],
+diff -ruN a/shared/test/plugins-ui-window.js b/shared/test/plugins-ui-window.js
+--- a/shared/test/plugins-ui-window.js	2026-12-28 22:28:07
++++ b/shared/test/plugins-ui-window.js	2026-12-28 22:30:22
+@@ -184,7 +184,7 @@
+   assert.deepStrictEqual(await shown(), ['Plugins & Modules']);
+   await shot('3-general');
+ 
+-  // ---- Appearance: New badges and Update reminders ----
++  // ---- Appearance: New badges ----
+   await click('#page-general .sec-link', 'Appearance');
+   const flip = (label) => js(`(() => { const i = document.querySelector('#page-general [aria-label="${label}"]'); i.click(); return i.checked; })()`);
+   await js("[...document.querySelectorAll('#page-general .row')].find((r) => r.textContent.startsWith('New badges')).scrollIntoView({ block: 'center' })");
+@@ -194,8 +194,7 @@
+   assert.ok(await js("!document.querySelector('.new-pill') && !UI.newPill('activity') && localStorage.getItem('td.new.off') === '1'"), 'no badges');
+   assert.strictEqual(await flip('New badges'), true);
+   await until('the badges are back', () => js("!!document.querySelector('#nav .new-pill')"));
+-  await flip('Update reminders');
+-  await until('kept', () => settings.updates.remind === false);
++  assert.ok(await js("![...document.querySelectorAll('#page-general [aria-label]')].some((i) => i.getAttribute('aria-label') === 'Update reminders')"), 'no Update reminders row');
+ 
+   // ---- Plugins in the sidebar, right above General; Arrange's switch hides it ----
+   const nav = () => js("[...document.querySelectorAll('#nav > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
+diff -ruN a/shared/ui-new.js b/shared/ui-new.js
+--- a/shared/ui-new.js	2026-12-28 22:28:07
++++ b/shared/ui-new.js	2026-12-28 22:30:22
+@@ -54,7 +54,7 @@
+     paintNav();
+   };
+ 
+-  // General › Appearance: New badges and Update reminders on or off. {rows, set(state)}
++  // General › Appearance: New badges on or off. {rows, set(state)}
+   UI.noticeRows = () => {
+     const badges = UI.switch((v) => {
+       off = !v;
+@@ -63,15 +63,9 @@
+       paintNav();
+     }, { label: tr('New badges') });
+     badges.set(!off);
+-    const remind = UI.switch((v) => UI.api.setUpdates({ remind: v }), { label: tr('Update reminders') });
+-    const row = UI.row(tr('Update reminders'), tr('Notifications, pop-ups and badges for new versions. You can always check in About'), [remind]);
+     return {
+-      rows: [UI.row(tr('New badges'), tr('Mark new features in the sidebar and on pages'), [badges]), row],
+-      set(s) {
+-        const u = s && s.updates;
+-        row.hidden = !u || !!u.store; // the Microsoft Store's copy: the Store updates it
+-        if (u) remind.set(u.remind !== false);
+-      },
++      rows: [UI.row(tr('New badges'), tr('Mark new features in the sidebar and on pages'), [badges])],
++      set() {},
+     };
+   };
+ 
+diff -ruN a/windows/app.html b/windows/app.html
+--- a/windows/app.html	2026-12-28 22:28:08
++++ b/windows/app.html	2026-12-28 22:30:22
+@@ -157,7 +157,6 @@
+   <script src="../shared/modload.js" data-src="../shared/ui-pfiles.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/ui-web.js"></script>
+   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+diff -ruN a/windows/main.js b/windows/main.js
+--- a/windows/main.js	2026-12-28 22:28:08
++++ b/windows/main.js	2026-12-28 22:30:22
+@@ -15,7 +15,6 @@
+ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, globalShortcut, systemPreferences } = require('electron');
+ require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
+ const Look = require('../shared/look.js');
+-const { Updates } = require('../shared/updates.js');
+ const { aboutInfo } = require('../shared/about.js');
+ const { execFile } = require('child_process');
+ const crypto = require('crypto');
+@@ -207,7 +206,6 @@
+ let vdd = null;
+ let wake = null;
+ let updates = null;
+-let updateNote = null; // the update notification, kept so it isn't collected before a click
+ let sendTo = null;
+ let pairSync = null;
+ let fileRecv = null;
+@@ -547,20 +545,6 @@
+   setupNet(guest);
+   helper.start();
+   helper.once('ready', () => vdd.check()); // switches a virtual monitor left on by a crash off
+-  // New releases on GitHub: a notification once per version, the tray item and About › Updates.
+-  // TwinDesk Portable (portable.js): a new version is downloaded by the browser, never installed by itself.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'win', store: Store.STORE, ...(require('./portable').ON ? { selfUpdate: null, prefer: 'portable' } : {}), getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
+-    onShowModal: showUpdateWindow,
+-    isBusy: () => !!(link && link.current), // Install automatically waits for no session
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      updateNote = new Notification({ title, body });
+-      updateNote.on('click', onClick);
+-      updateNote.show();
+-    },
+-  });
+-  updates.start();
+   // TwinDesk Web (web.js): an iPhone's (or any browser's) own pages here, beside the one session.
+   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
+     kvm: () => kvm, devctl: () => devctl, loadVcam });
+diff -ruN a/windows/mesh/app.html b/windows/mesh/app.html
+--- a/windows/mesh/app.html	2026-12-28 22:28:08
++++ b/windows/mesh/app.html	2026-12-28 22:30:22
+@@ -163,7 +163,6 @@
+   <script src="../shared/ui-explore.js"></script>
+   <script src="../shared/pairpop.js"></script>
+   <script src="../shared/release-notes.js"></script>
+-  <script src="../shared/ui-updater-modal.js"></script>
+   <script src="../shared/qr.js"></script>
+   <script src="../shared/ui-tour.js"></script>
+   <script src="../shared/ui-adbqr.js"></script>
+diff -ruN a/windows/mesh/main.js b/windows/mesh/main.js
+--- a/windows/mesh/main.js	2026-12-28 22:28:08
++++ b/windows/mesh/main.js	2026-12-28 22:30:22
+@@ -8,7 +8,6 @@
+ const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
+ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, globalShortcut, systemPreferences } = require('electron');
+ require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
+-const { Updates } = require('../../shared/updates.js');
+ const { aboutInfo } = require('../../shared/about.js');
+ const { execFile } = require('child_process');
+ const crypto = require('crypto');
+@@ -194,7 +193,6 @@
+ let vdd = null;
+ let wake = null;
+ let updates = null;
+-let updateNote = null; // the update notification, kept so it isn't collected before a click
+ let sendTo = null;
+ let pairSync = null;
+ let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
+@@ -726,20 +724,6 @@
+   helper.start();
+   // switches a virtual monitor left on by a crash off; then the added ones (Add virtual display), if any
+   helper.once('ready', () => vdd.check().then(() => vdd.setExtras(settings.pcScreen.virtuals || [])).then(pushState));
+-  // New releases on GitHub: a notification once per version, the tray item and About › Updates.
+-  // TwinDesk Portable (portable.js): a new version is downloaded by the browser, never installed by itself.
+-  updates = new Updates({
+-    current: app.getVersion(), platform: 'win', store: Store.STORE, ...(require('../portable').ON ? { selfUpdate: null, prefer: 'portable' } : {}), getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
+-    isBusy: () => !!(hub && hub.bus && hub.bus.connectedIds().length), // Install automatically waits until no device is connected
+-    onShowModal: showUpdateWindow,
+-    notify: (title, body, onClick) => {
+-      if (!Notification.isSupported()) return;
+-      updateNote = new Notification({ title, body });
+-      updateNote.on('click', onClick);
+-      updateNote.show();
+-    },
+-  });
+-  updates.start();
+   // TwinDesk Web (../web.js): the same server and pairings as the one-to-one app (one userData).
+   web = require('../web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
+     kvm: () => kvm, devctl: () => devctl });
+diff -ruN a/windows/ui-about.js b/windows/ui-about.js
+--- a/windows/ui-about.js	2026-12-28 22:28:08
++++ b/windows/ui-about.js	2026-12-28 22:30:22
+@@ -1,5 +1,5 @@
+ // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+-// About tab (same cards on all three apps): the app icon and version, update checks, the
++// About tab (same cards on all three apps): the app icon and version, the
+ // maker, this computer, the app's build and the licence. Facts come from shared/about.js.
+ 'use strict';
+ 
+@@ -10,7 +10,6 @@
+   color: 'linear-gradient(#64d2ff, #0a84ff)',
+   desc: '',
+   bottom: true,
+-  badge: (s) => (s.updates && s.updates.available && s.updates.remind !== false ? '1' : ''),
+   build(body) {
+     const { el, api } = UI;
+     const link = (label, key) => UI.button(label, () => api.openLink(key), 'small');
+@@ -38,21 +37,6 @@
+       el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk') }),
+     ]);
+ 
+-    // Updates: new releases of TwinDesk on GitHub.
+-    const updStatus = el('span', { class: 'value' });
+-    const updCheck = UI.button(I18n.t('Check now'), () => api.checkUpdates(), 'small');
+-    const updNotes = UI.button(I18n.t('What’s New'), () => window.UpdaterModal && window.UpdaterModal.show(), 'small');
+-    const updUnskip = UI.button(I18n.t('Don’t skip'), () => api.unskipUpdate && api.unskipUpdate(), 'small');
+-    const updGet = UI.button(I18n.t('Download'), () => api.openUpdate(), 'small primary'); // Install now where this copy updates in place
+-    const updWeb = UI.button(I18n.t('Download'), () => api.openLink('releases'), 'small'); // the release on GitHub, beside Install now
+-    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, updGet, updWeb, updCheck], { literal: true });
+-    const updAuto = UI.switch((v) => api.setUpdates({ auto: v }), { label: I18n.t('Check for updates automatically') });
+-    // Install updates by themselves (shared/selfupdate.js), where this copy can update in place.
+-    const updInstall = UI.switch((v) => api.setUpdates({ install: v }), { label: I18n.t('Install updates automatically') });
+-    const instRow = UI.row(I18n.t('Install automatically'), I18n.t('Downloads a new version and installs it while this computer is idle. Settings and permissions stay'), [updInstall]);
+-
+-    const autoRow = UI.row(I18n.t('Check automatically'), I18n.t('Looks for new releases on GitHub every few hours'), [updAuto]);
+-
+     const pc = facts(I18n.t('This computer'), ['Computer name', 'System', 'Kernel', 'Processor', 'Memory', 'Architecture']);
+     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
+     const thanksRow = UI.row(I18n.t('Thanks'), '');
+@@ -61,11 +45,6 @@
+ 
+     body.append(
+       hero,
+-      UI.card(I18n.t('Updates'), [
+-        updRow,
+-        autoRow,
+-        instRow,
+-      ], { cls: 'keep-on' }),
+       UI.card(I18n.t('Made by'), [
+         UI.row('Inuka Asith', 'inukaasith.com', [link(I18n.t('Portfolio'), 'portfolio')]),
+         UI.row(I18n.t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
+@@ -98,41 +77,6 @@
+         Architecture: a.pc.arch,
+       });
+       build.set({ Version: a.app.version, 'Built for': a.app.arch, Electron: a.app.electron, Chromium: a.app.chrome, 'Node.js': a.app.node });
+-      const u = s.updates;
+-      // The Microsoft Store's copy: the Store updates it, nothing to check or install here.
+-      if (u && u.store) {
+-        for (const b of [updCheck, updNotes, updUnskip, updGet, updWeb]) b.hidden = true;
+-        autoRow.hidden = true;
+-        instRow.hidden = true;
+-        updStatus.textContent = '';
+-        updRow.setHint(I18n.t('Version {version}. Updates come from the Microsoft Store', { version: u.current }));
+-      } else if (u) {
+-        updAuto.set(u.auto);
+-        updCheck.disabled = u.checking;
+-        updGet.hidden = !u.available;
+-        updNotes.hidden = !u.available;
+-        updUnskip.hidden = !u.available || !u.skipped;
+-        updStatus.textContent = u.checking ? I18n.t('Checking…')
+-          : u.available
+-            ? I18n.t(u.skipped ? '{version} is available (skipped)' : '{version} is available', { version: u.latest })
+-            : u.checkedAt ? I18n.t('Up to date') : '';
+-        updRow.setHint(u.error ? I18n.t('Couldn’t check: {error}', { error: I18n.t(u.error) })
+-          : u.available ? I18n.t('You have {version}. {action}', { version: u.current, action: u.download ? I18n.t('Download {file}', { file: u.download.name }) : I18n.t('Opens the release page') })
+-            : u.noReleases ? I18n.t('Version {version}. No releases published yet', { version: u.current })
+-              : I18n.t('Version {version}{checked}', { version: u.current, checked: u.checkedAt ? I18n.t(' · checked {time}', { time: new Date(u.checkedAt).toLocaleTimeString(I18n.locale, { hour: 'numeric', minute: '2-digit' }) }) : '' }));
+-        // In place: Update downloads and installs; the row says how far it is.
+-        const busy = u.stage === 'downloading' || u.stage === 'installing';
+-        updGet.textContent = !u.canInstall ? I18n.t('Download')
+-          : u.stage === 'downloading' ? I18n.t('Downloading… {percent}%', { percent: Math.round((u.progress || 0) * 100) })
+-            : u.stage === 'installing' ? I18n.t('Installing…')
+-              : I18n.t('Install now');
+-        updGet.disabled = busy;
+-        updWeb.hidden = !u.available || !u.canInstall;
+-        instRow.hidden = !u.canInstall;
+-        updInstall.set(!!u.install);
+-        if (u.installError) updRow.setHint(I18n.t('Couldn’t update: {error}', { error: u.installError }));
+-        else if (u.canInstall && u.available && !u.error) updRow.setHint(I18n.t('You have {version}. Updates in place: no reinstall, your settings and permissions stay', { version: u.current }));
+-      }
+     };
+   },
+ });

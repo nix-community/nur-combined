@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update forkgram-desktop together with the dependencies Forkgram pins.
+"""Update forkgram together with the dependencies Forkgram pins.
 
 Telegram/build/prepare/prepare.py checks out tg_owt and the Rust helper crates
 (tinyasr, tinylid, tmath, tmarkdown) at exact revisions, and the twidget widget
@@ -26,8 +26,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-PKG_REL = "by-name/fo/forkgram-desktop/package.nix"
-ATTR = "forkgram-desktop.unwrapped"
+PKG_REL = "by-name/fo/forkgram/package.nix"
+ATTR = "forkgram.unwrapped"
 BEGIN = "  # BEGIN pinned-deps\n"
 END = "  # END pinned-deps\n"
 
@@ -316,13 +316,13 @@ def main() -> int:
 
     subprocess.run(["nixfmt", str(pkg)], check=True)
     if not changed:
-        print(f"forkgram-desktop {app_version(read(pkg))}: nothing to update")
+        print(f"forkgram {app_version(read(pkg))}: nothing to update")
         return 0
 
     print(
         "\nPins updated. Still to do:\n"
-        "  nix build .#forkgram-desktop .#forkgram-desktop_patched\n"
-        "  rebase by-name/fo/forkgram-desktop_patched/*.patch if the build fails\n"
+        "  nix build .#forkgram .#forkgram_patched\n"
+        "  rebase by-name/fo/forkgram_patched/*.patch if the build fails\n"
     )
     return 0
 

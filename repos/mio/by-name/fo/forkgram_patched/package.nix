@@ -2,7 +2,7 @@
   lib,
   stdenv,
   pkgs,
-  forkgram-desktop,
+  forkgram,
   swift,
 }:
 let
@@ -12,14 +12,16 @@ let
   # swift (6.2.4). Feature is Apple-only (lib_translate enable_language(Swift)).
   enableSwift6 = stdenv.hostPlatform.isDarwin;
 in
-forkgram-desktop.overrideAttrs (old: {
+forkgram.overrideAttrs (old: {
+  pname = "forkgram_patched";
+
   unwrapped = v3overridegcc (
     old.unwrapped.overrideAttrs (
       old2:
       {
         # see https://github.com/Layerex/telegram-desktop-patches
         patches =
-          (forkgram-desktop.unwrapped.patches or [ ])
+          (forkgram.unwrapped.patches or [ ])
           ++ [
             ./0001-forkgramPatches.patch
             # The 7.x list widget checks copy/select restrictions through
