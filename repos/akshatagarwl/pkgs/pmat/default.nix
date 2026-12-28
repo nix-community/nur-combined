@@ -22,6 +22,9 @@ rustPlatform.buildRustPackage rec {
   cargoHash = "sha256-UseNRjmSVk5+YwJXBacDS9oZDj4kOOfkcRiaIkkMcXc=";
   nativeBuildInputs = [pkg-config];
   buildInputs = [zstd aws-lc sqlite];
+  # rustc 1.99.1 panics in ThinLTO on this crate ("index out of bounds" in
+  # rustc_codegen_ssa/src/back/lto.rs).
+  env.CARGO_PROFILE_RELEASE_LTO = "off";
   # Upstream tests need network access or a rustup toolchain.
   doCheck = false;
   meta = {
