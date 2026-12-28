@@ -46,11 +46,11 @@
 }:
 
 let
-  version = "9.10.0.113166";
+  version = "9.13.0.113509";
 
   src = fetchurl {
-    url = "https://cdn-lxs3.b.qianxin.com/lxpmcpublic/5fb7c35e-cbd1-4e26-8d65-80cdd39da5f4.deb";
-    hash = "sha256-aa56XYwp/leJUIq2JHLDFLoSAjQZ/yRdUrR+rq5fpHc=";
+    url = "https://cdn-lxs3.b.qianxin.com/lxpmcpublic/aef17d30-5458-496a-a668-f8273007b465.deb";
+    hash = "sha256-I6jU1wHqDw8stHV4vyjYVtr8rcfZnNeK8lDMl+5+xd8=";
   };
 
   # Bundle the GTK2 Fcitx5 IM module directly so Lanxin's GTK2 CEF UI never
