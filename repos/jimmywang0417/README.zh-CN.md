@@ -177,4 +177,6 @@ nix build --fallback --no-link .#paseo-tray
 
 [更新工作流](.github/workflows/update.yml) 每周检查 [updates.nix](updates.nix) 中的全部条目，每日另查 Token Monitor、Git 提交、HTTP 版本和 GitHub 版本字段。主题与壁纸由本仓库跟踪，调用方只需引用输出。
 
+工作流逐包更新和检查。某个包更新或构建失败时，保留该包的原版本，在 Actions 摘要中列出失败项，然后继续处理下一个包。通过检查的改动合成一次提交推送。若有失败且没有可提交的改动，任务会标记为失败。所有包都已是最新版本时，任务正常结束。
+
 提交前，工作流会构建有改动的 `ohos-sdk` 和设置了 `tagPrefix` 或 `cargoLock` 的包。DevEco CLI 和 Hypium 更新会运行无需华为登录的测试。[受限 ZIP 更新](docs/接口.md#deveco-studio)需在本地准备归档和华为公布的 SHA-256。每周的 Typora 插件更新还会运行布局、运行时和图形测试。

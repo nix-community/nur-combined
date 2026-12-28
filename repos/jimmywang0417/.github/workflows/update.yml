@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-main
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -23,39 +27,18 @@ jobs:
       - uses: cachix/install-nix-action@v31
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Bump packages listed in updates.nix
+      - name: Update and validate each package
         env:
           UPDATE_KINDS: ${{ github.event.schedule == '0 16 * * *' && 'github-rev,http-version,github-version,daily' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 ./scripts/update.py
-      - name: Validate changed packages before committing
-        shell: bash
-        run: |
-          rules=$(nix --extra-experimental-features 'nix-command flakes' eval --json --file ./updates.nix)
-          names=$(jq -r '.[] | select(has("tagPrefix") or .cargoLock or .kind == "ohos-sdk") | .attribute' <<< "$rules")
-          for name in $names; do
-            if ! git diff --quiet -- "pkgs/$name"; then
-              nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link ".#$name"
-            fi
-          done
-          for name in deveco-cli deveco-testing-hypium; do
-            if ! git diff --quiet -- "pkgs/$name"; then
-              nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link ".#$name.tests.runtime"
-            fi
-          done
-      - name: Validate changed Typora plugin before committing
-        run: |
-          if ! git diff --quiet -- pkgs/typora/sources.nix; then
-            nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link --print-out-paths \
-              .#typora .#typora.tests.layout .#typora.tests.runtime .#typora.tests.gui
-          fi
+        run: python3 ./scripts/update_batch.py
       - name: Commit and push to main
         run: |
-          if git diff --quiet; then
+          git diff --exit-code
+          if git diff --cached --quiet; then
             echo "no upstream changes"
             exit 0
           fi
-          git add -- pkgs
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "更新 updates.nix 里的上游包"
           git push origin HEAD:main

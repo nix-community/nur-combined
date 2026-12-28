@@ -597,6 +597,18 @@ def check_version(item: dict) -> None:
     print(f"{item['attribute']}: {current} -> {latest}")
 
 
+def selected_updates(items):
+    allowed = {
+        part.strip()
+        for part in os.environ.get("UPDATE_KINDS", "").split(",")
+        if part.strip()
+    }
+    return [
+        item for item in items
+        if not allowed or item["kind"] in allowed or ("daily" in allowed and item.get("daily"))
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check or update packages listed in updates.nix.")
     parser.add_argument("--check", action="store_true", help="only compare upstream metadata")
@@ -607,18 +619,11 @@ def main() -> None:
     if unknown:
         parser.error("unknown attributes: " + ", ".join(sorted(unknown)))
     changed = False
-    allowed = {
-        part.strip()
-        for part in os.environ.get("UPDATE_KINDS", "").split(",")
-        if part.strip()
-    }
     errors = []
-    for item in items:
-        if args.attributes and item["attribute"] not in args.attributes:
-            continue
+    if args.attributes:
+        items = [item for item in items if item["attribute"] in args.attributes]
+    for item in selected_updates(items):
         kind = item["kind"]
-        if allowed and kind not in allowed and not ("daily" in allowed and item.get("daily")):
-            continue
         if args.check:
             try:
                 check_version(item)
