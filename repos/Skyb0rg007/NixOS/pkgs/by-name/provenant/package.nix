@@ -16,17 +16,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "provenant";
-  version = "1.0.19";
+  version = "1.0.20";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "getprovenant";
     repo = "provenant";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-RzlrZTj+/bKou/nNlCSOC1gurIvO6rqBInqa6Y1Yhr4=";
+    hash = "sha256-qyKVBMvWIAYOP8M9P0xakVxgEI7qyosnD7Y7Ruzc/Sc=";
   };
 
-  cargoHash = "sha256-XUuKl10ULNebZMurSsM73+VnZVkYS0oeaQm/NJmJv6Y=";
+  cargoHash = "sha256-iMJqtDKnYR4AvItfePVF3aYL4fU+ei9Jak4nZgLrguU=";
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [
