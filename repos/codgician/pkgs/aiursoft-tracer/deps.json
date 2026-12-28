@@ -1,8 +1,8 @@
 [
   {
     "pname": "Aiursoft.AiurObserver",
-    "version": "10.0.7",
-    "hash": "sha256-AVZjXvlUQdDUerhyophErL10MzOxXSJo73f/92swF/E="
+    "version": "10.0.9",
+    "hash": "sha256-sokeYcdRyJ4odTlBIGShcGsnjaBTqWngJgqgsylMtQM="
   },
   {
     "pname": "Aiursoft.AiurObserver.Abstractions",
@@ -11,18 +11,18 @@
   },
   {
     "pname": "Aiursoft.AiurObserver.Extensions",
-    "version": "10.0.7",
-    "hash": "sha256-MMBbfFpl5aCEEfGc8EYw40YNesBwLSVMOpVWYStnUXc="
+    "version": "10.0.9",
+    "hash": "sha256-QHz6G35wdAmYn6m/M6Vs9eelXXqLVumVXBX9NAfTJBo="
   },
   {
     "pname": "Aiursoft.AiurObserver.WebSocket",
-    "version": "10.0.19",
-    "hash": "sha256-8znH8Aq/4n0jIVzVxmRH2u10mn831Md+iOmgyv1TOaA="
+    "version": "10.0.21",
+    "hash": "sha256-GoAEZJzhslvT+1hq3B3za9NP6lURv+we3OyY4I/aQh0="
   },
   {
     "pname": "Aiursoft.AiurObserver.WebSocket.Server",
-    "version": "10.0.18",
-    "hash": "sha256-rW5TBYTIMxDVUnmNYoO9TXWSdfOAefrFQzLyDfIiyXA="
+    "version": "10.0.20",
+    "hash": "sha256-uWgl2ZAcWz+aKTrjBVkR0+9ikL7IpkfjtdHYKzCBfUU="
   },
   {
     "pname": "Aiursoft.Canon",
@@ -76,13 +76,13 @@
   },
   {
     "pname": "Aiursoft.DbTools.MySql",
-    "version": "10.0.51",
-    "hash": "sha256-LX7Ggs9uZpSS2GrT6TqfKN9pjts8ySnH5JrQWswPfGo="
+    "version": "10.0.52",
+    "hash": "sha256-0y5cCZ6VzWPy9Xm3O8qQ7ZGg93ZRXs+c5/7rLIh2uHo="
   },
   {
     "pname": "Aiursoft.DbTools.Sqlite",
-    "version": "10.0.51",
-    "hash": "sha256-+6W4AuQkVdnc4sW2vgxVbmTgo1NVR10z39oH0Kr6+2I="
+    "version": "10.0.52",
+    "hash": "sha256-dOBDOLMuM8WdVS6OlhWvB+wgii57vLhfmq/odafvr68="
   },
   {
     "pname": "Aiursoft.DbTools.Switchable",
@@ -106,8 +106,8 @@
   },
   {
     "pname": "Aiursoft.UiStack",
-    "version": "10.1.7",
-    "hash": "sha256-zuxqUpSQoIeVJyCLyfsv86esh48k2C0urIZf0CDBdJ8="
+    "version": "10.1.8",
+    "hash": "sha256-EIwJ0QXMx8QrpPytCEoHz3CzyYiuXib81OELOQUme24="
   },
   {
     "pname": "Aiursoft.WebTools",
@@ -121,8 +121,8 @@
   },
   {
     "pname": "AsyncKeyedLock",
-    "version": "8.1.7",
-    "hash": "sha256-WOJzlRVeCu9VLE1C1ZKu0UrkjoBfRPQWUtOOUEmPPeA="
+    "version": "9.0.0",
+    "hash": "sha256-as2iztWgbAScZTvrvKY3u8iATmhGR/Xnpb246Ya7ecw="
   },
   {
     "pname": "ClickHouse.Client",
@@ -136,13 +136,13 @@
   },
   {
     "pname": "EFCoreSecondLevelCacheInterceptor",
-    "version": "5.6.5",
-    "hash": "sha256-G0RaiGUEAWsrOrjpApNOVUS7PTWZQOGPTyxAc3fHCME="
+    "version": "5.6.6",
+    "hash": "sha256-RCJCdmRax3iSBX7OKbv06f2Xxn4pDPrTNem7KUbXwQQ="
   },
   {
     "pname": "EFCoreSecondLevelCacheInterceptor.MemoryCache",
-    "version": "5.6.5",
-    "hash": "sha256-C2KHXzxYZuNjgcRq9N8H1mAOc9SiSPa2PJjEdKPU7ts="
+    "version": "5.6.6",
+    "hash": "sha256-OO5IrWVQCvVavE9JqkDlKz631YpOQ8xbMNzdYzrCn18="
   },
   {
     "pname": "Humanizer.Core",
