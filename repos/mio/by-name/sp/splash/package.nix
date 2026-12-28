@@ -100,7 +100,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "splash";
-  version = "1.8.2";
+  version = "1.9.3";
 
   # The engine is compiled here with the upstream Makefile, which drives
   # Xcode's clang++, metal and metallib through `xcrun -sdk macosx`. The
@@ -110,7 +110,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "incoai";
     repo = "splash";
     tag = finalAttrs.version;
-    hash = "sha256-IMaqoLLhFQBwVeAS7p2MqjRwl+biXO54XClUzo1I4F0=";
+    hash = "sha256-eIfN65YGCg17mdET4sFLlI3UURR9QG2n2mMewQYkSxs=";
   };
 
   nativeBuildInputs = [
@@ -172,14 +172,27 @@ stdenv.mkDerivation (finalAttrs: {
     unset SDKROOT DEVELOPER_DIR
     xcrun=/usr/bin/xcrun
 
-    # Resolve the separately downloaded Metal compiler once, then invoke its
-    # mounted executable directly. xcrun can find the cryptex toolchain here,
-    # but its metal launcher cannot start it from the Nix build environment.
-    metal="$(find /var/run/com.apple.security.cryptexd/mnt -path '*/Metal.xctoolchain/usr/bin/metal' -type f -print -quit)"
-    if [ -z "$metal" ] || [ ! -x "$metal" ]; then
-      echo "error: Xcode Metal compiler is unavailable: $metal" >&2
+    # Resolve the separately downloaded Metal toolchain once, then invoke its
+    # executables directly. xcrun can find the cryptex toolchain here, but its
+    # launchers cannot start it from the Nix build environment. The toolchain
+    # may also live in a host-wide location shared with the Nix build users.
+    metal_toolchain=
+    for candidate in \
+      "$(find /var/run/com.apple.security.cryptexd/mnt -path '*/Metal.xctoolchain' -type d -print -quit 2>/dev/null)" \
+      /Library/Developer/Toolchains/Metal.xctoolchain \
+      /Users/Shared/Metal.xctoolchain \
+      "$HOME/Library/Developer/Toolchains/Metal.xctoolchain"; do
+      if [ -n "$candidate" ] && [ -x "$candidate/usr/bin/metal" ] && [ -x "$candidate/usr/bin/metallib" ]; then
+        metal_toolchain="$candidate"
+        break
+      fi
+    done
+    if [ -z "$metal_toolchain" ]; then
+      echo "error: Xcode Metal toolchain is unavailable" >&2
       exit 1
     fi
+    metal="$metal_toolchain/usr/bin/metal"
+    metallib="$metal_toolchain/usr/bin/metallib"
 
     # Xcode 27's clang warns about the designated initializers upstream
     # leaves at their defaults, and upstream builds with -Werror. The omitted
@@ -189,6 +202,7 @@ stdenv.mkDerivation (finalAttrs: {
       XCRUN="$xcrun" \
       CXX="$xcrun -sdk macosx clang++ -Wno-error=missing-designated-field-initializers" \
       METAL="$metal" \
+      METALLIB="$metallib" \
       -j$NIX_BUILD_CORES all
 
     # The SwiftUI app uses the host Swift toolchain and vendored dependencies.
