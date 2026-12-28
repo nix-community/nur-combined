@@ -26,13 +26,13 @@ let
 in
 platform.buildRustPackage {
   pname = "paseo-tray";
-  version = "0-unstable-2026-12-07";
+  version = "0-unstable-2026-12-19";
 
   src = fetchFromGitHub {
     owner = "ArcticLampyrid";
     repo = "paseo-tray";
-    rev = "82e75453cfc5ee5e901e02f9f1628ee5b4ed8305";
-    hash = "sha256-CEm2inKQhTwELHrLO/7ik1uncxY/M94wvUdL/TgpiSc=";
+    rev = "dce89f1fd7f28e8ac9e8b061c6c10dd798db6e15";
+    hash = "sha256-QxClxzPgtBdj2+Bdj6JgB+eORjPzOZVKJstunXbrd1I=";
   };
   cargoLock.lockFile = ./Cargo.lock;
 

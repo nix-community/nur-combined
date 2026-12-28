@@ -3,6 +3,7 @@
 import base64
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -23,6 +24,27 @@ def release(version, item=BUN):
     asset = item["asset"].format(version=version)
     return {"tag_name": item["tagPrefix"] + version,
             "assets": [{"name": asset, "digest": DIGEST}]}
+
+
+class ReleaseRuleTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("nix"), "requires Nix to read updates.nix")
+    def test_paseo_bun_skips_source_only_releases(self):
+        item = next(rule for rule in update.load_updates() if rule["attribute"] == "paseo-bun")
+        releases = [
+            {"tag_name": "v1.2.3-11", "assets": []},
+            {**release("1.2.3-bun.11"), "assets": []},
+            release("1.2.3-bun.9"),
+            release("1.2.3-bun.10"),
+        ]
+        with patch.object(update, "github_json", return_value=releases) as github:
+            version, url, digest = update.checked_release(item)
+        self.assertEqual(version, "1.2.3-bun.10")
+        github.assert_called_once_with("https://api.github.com/repos/maci0/paseo-bun/releases?per_page=100")
+        self.assertEqual(url, (
+            "https://github.com/maci0/paseo-bun/releases/download/bun-aot-v1.2.3-bun.10/"
+            "paseo-bun-desktop-1.2.3-bun.10-linux-x64-aot.tar.gz"
+        ))
+        self.assertEqual(digest, SRI)
 
 
 class AssetTests(unittest.TestCase):

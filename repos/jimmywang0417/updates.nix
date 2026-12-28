@@ -12,6 +12,8 @@
     asset = "paseo-bun-desktop-{version}-linux-x64-aot.tar.gz";
     tagPrefix = "bun-aot-v";
     versionPattern = "[0-9]+[.][0-9]+[.][0-9]+-bun[.][0-9]+";
+    # The latest release can be a source-only v* tag without AOT bundles.
+    findAsset = true;
   }
   {
     attribute = "codexhub";

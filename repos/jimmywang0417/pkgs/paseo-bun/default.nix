@@ -25,11 +25,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "paseo-bun";
-  version = "0.21.3-bun.1";
+  version = "0.22.4-bun.8";
 
   src = fetchurl {
     url = "https://github.com/maci0/paseo-bun/releases/download/bun-aot-v${finalAttrs.version}/paseo-bun-desktop-${finalAttrs.version}-linux-x64-aot.tar.gz";
-    hash = "sha256-OeytCE7r/4Z0cR3WP0qVcfWLvp2cVDk95/gShCdUans=";
+    hash = "sha256-HBUmROctHtd8zSC2/KmfAj68rijd3vDeEPbCQRI1uBA=";
   };
 
   nativeBuildInputs = [
