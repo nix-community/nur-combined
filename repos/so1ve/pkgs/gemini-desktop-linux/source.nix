@@ -3,12 +3,12 @@
 { fetchzip }:
 
 let
-  version = "1.28.7-3";
-  rev = "v1.28.7-3";
+  version = "1.28.7-4";
+  rev = "v1.28.7-4";
   vendorHash = "sha256-O80XZ0codOtVsjSf1QkcP60i3H75QUhuseuHXcZmF9I=";
   src = fetchzip {
-    url = "https://codeload.github.com/xxnuo/gemini-desktop-linux/tar.gz/v1.28.7-3";
-    hash = "sha256-PbH51cixWyhPultqx1pJVa++56TZuO/ZvW0VPCNy4NY=";
+    url = "https://codeload.github.com/xxnuo/gemini-desktop-linux/tar.gz/v1.28.7-4";
+    hash = "sha256-oDoAbYDM+zzKgSqhDvwHDROu3gv5vcFTeV7gf7Bv1os=";
     extension = "tar.gz";
   };
 in
