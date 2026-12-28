@@ -15,22 +15,22 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "litebox";
-  version = "0.1.0";
+  version = "0.2.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "microsoft";
     repo = "litebox";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-O6uxFiKxV3ek9Z9U58QNgrLdWc7hAlb7gbxaOZPh6+U=";
+    hash = "sha256-jqBtFeSRcHl7UQ+LuDJi21EZ0W8lomiP6DPjZ/J8m5w=";
   };
 
-  cargoHash = "sha256-UtRxk7fKeqIUz1raRc+oERDNV/BR4muwTo4L8H5UJyY=";
+  cargoHash = "sha256-Qk06wonkZMBBvoZhPkXZJ95LPEsd3tFRXXTBEA21hsg=";
 
   patches = [
-    # Nix store paths make /proc/self/maps larger than the fixed 8 KiB buffer
-    # Fixed in https://github.com/microsoft/litebox/pull/1329
-    ./0001-platform-linux-userland-grow-proc-self-maps-buffer.patch
+    # Without ASLR (as in the Nix sandbox) the kernel relocates guest libraries
+    # next to each other, and their syscall trampolines overwrite the neighbour
+    ./0001-keep-space-after-relocated-mappings.patch
     # Make the tests work outside of Debian/Ubuntu and with GCC 16
     ./0002-fix-tests-on-nix.patch
   ];
@@ -68,8 +68,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   checkType = "debug";
 
   nativeCheckInputs = [
-    # nixpkgs' diod fails to build with GCC 16 (-Werror=unused-but-set-variable)
-    (diod.overrideAttrs { env.NIX_CFLAGS_COMPILE = "-Wno-error=unused-but-set-variable"; })
+    diod
     nodejs-slim
     python3
     which

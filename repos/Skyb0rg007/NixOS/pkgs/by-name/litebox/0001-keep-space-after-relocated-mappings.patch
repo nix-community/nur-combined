@@ -1,0 +1,76 @@
+--- a/litebox_common_linux/src/vmem.rs	2026-12-28 17:47:50.914638765 +0100
++++ b/litebox_common_linux/src/vmem.rs	2026-12-28 17:47:50.967894105 +0100
+@@ -849,8 +849,15 @@
+             let new_addr = self
+                 .find_area(&request)?
+                 .ok_or(AllocationError::OutOfMemory)?;
++            // The platform may relocate a hint, so map the extra space too and release it below.
++            // Otherwise the relocated mapping could be directly followed by another one.
++            let mapped_length = if direction.is_some() {
++                total_length
++            } else {
++                length
++            };
+             // new_addr must be ALIGN aligned
+-            let new_range = PageRange::new(new_addr, new_addr + length.as_usize()).unwrap();
++            let new_range = PageRange::new(new_addr, new_addr + mapped_length.as_usize()).unwrap();
+             match unsafe {
+                 self.insert_mapping(
+                     new_range,
+@@ -880,6 +887,18 @@
+                             .ok_or(AllocationError::OutOfMemory)?;
+                     }
+                 }
++                Ok(ptr) if mapped_length.as_usize() > length.as_usize() => {
++                    let start = ptr.as_usize();
++                    let extra_space = PageRange::new(
++                        start + length.as_usize(),
++                        start + mapped_length.as_usize(),
++                    )
++                    .unwrap();
++                    // SAFETY: The extra space was just mapped and has not been published.
++                    unsafe { self.remove_mapping(extra_space) }
++                        .expect("failed to release the space after a new mapping");
++                    return Ok(ptr);
++                }
+                 result => return result,
+             }
+         }
+@@ -1899,6 +1918,37 @@
+     }
+ 
+     #[test]
++    fn space_after_is_requested_from_platform_and_released() {
++        let backend = dummy_backend::<true>(None);
++        let mut vmem = Vmem::<_, PAGE_SIZE>::new(backend);
++
++        let address = unsafe {
++            vmem.create_mapping(
++                None,
++                NonZeroPageSize::new(PAGE_SIZE).unwrap(),
++                VmArea::new(VmFlags::VM_READ | VmFlags::VM_MAYREAD, false),
++                CreatePagesFlags::TOP_DOWN | CreatePagesFlags::ENSURE_SPACE_AFTER,
++            )
++        }
++        .unwrap()
++        .as_usize();
++
++        let end = address + PAGE_SIZE;
++        assert_eq!(
++            *backend.calls.lock(),
++            [(
++                address..end + DEFAULT_RESERVED_SPACE_SIZE,
++                FixedAddressBehavior::Hint(AllocationDirection::TopDown),
++            )]
++        );
++        assert_eq!(
++            *backend.releases.lock(),
++            [end..end + DEFAULT_RESERVED_SPACE_SIZE]
++        );
++        assert_eq!(collect_mappings(&vmem), [address..end]);
++    }
++
++    #[test]
+     fn platform_rejected_hint_restarts_full_search() {
+         let suggested_address = DummyVmemBackend::<true>::TASK_ADDR_MAX - PAGE_SIZE;
+         let backend = dummy_backend::<true>(Some(suggested_address));
