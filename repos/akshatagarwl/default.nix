@@ -40,6 +40,7 @@ in {
       platforms = ["aarch64-linux" "x86_64-linux"];
     };
   };
+  casita = callPackage ./pkgs/casita;
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
   rexboard = callPackage ./pkgs/rexboard;
