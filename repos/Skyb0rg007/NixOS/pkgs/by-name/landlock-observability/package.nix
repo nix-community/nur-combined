@@ -11,13 +11,13 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "landlock-observability";
-  version = "0-unstable-2026-12-15";
+  version = "0-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "landlock-lsm";
     repo = "landlock-observability";
-    rev = "342133f26f48841f25560c5dacd9dcd6b28418d0";
-    hash = "sha256-nbHpJgp3yyFx0RpOl4yR/GHl9TA4uqVLqm2I6zRNxLo=";
+    rev = "c159a8165ed6b701e03d5811a67aca3cea23db13";
+    hash = "sha256-hFyKBe0vHWQ/sJy0HeUWfCOXsEFSQ0NIbEsUdWkj2Zg=";
   };
 
   patches = [
@@ -28,7 +28,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     })
   ];
 
-  cargoHash = "sha256-BjbnOnJOSEzRLlRVvtpMVK47r3CFZ0/06l1q+IVAwk8=";
+  cargoHash = "sha256-FB+q+B2M/eElxrcwG1v2n2Nqe3yhHh4igWOa8c5mtpw=";
 
   nativeBuildInputs = [
     pkg-config
