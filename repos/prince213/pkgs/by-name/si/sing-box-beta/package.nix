@@ -8,11 +8,11 @@
 
 (sing-box.override { cronet-go = cronet-go-beta; }).overrideAttrs (previousAttrs: {
   pname = previousAttrs.pname + "-beta";
-  version = "1.15.0-beta.6";
+  version = "1.15.0-beta.7";
   __structuredAttrs = true;
 
   src = previousAttrs.src.override {
-    hash = "sha256-Ip5U1YA9iCdkSCNmJDlhc6LooNEf0C2hUcZ+Wi4S5Po=";
+    hash = "sha256-K5PWDrN845BWNgpkOM5adPvnraOAjLHTvDvY1Fgds4o=";
   };
 
   postPatch = ''
@@ -24,11 +24,26 @@
       common/certificate/{mozilla,chrome}.go
   '';
 
-  vendorHash = "sha256-oKdWdaGDSC57JXlOAqc7kHuy/hK4239iKqJHIUpgq4s=";
+  vendorHash = "sha256-BWZnW5RvgWmIo2SMJ5B2RNGZjsuxCLChi/Cy5oFwLlU=";
 
-  tags = previousAttrs.tags ++ [
+  tags = [
+    "with_quic"
+    "with_dhcp"
+    "with_wireguard"
+    "with_utls"
+    "with_acme"
+    "with_clash_api"
+    "with_tailscale"
+    "with_netbird"
+    "with_cloudflared"
+    "with_naive_outbound"
+    "with_usbip"
+    "with_openvpn"
+    "with_openconnect"
     "with_ikev2"
     "with_sstp"
+    "badlinkname"
+    "tfogo_checklinkname0"
   ];
 
   postInstall =

@@ -17,7 +17,7 @@ let
 in
 buildGo127Module (finalAttrs: {
   pname = "tokenrouter";
-  version = "0.10.3";
+  version = "0.10.4";
 
   __structuredAttrs = true;
 
@@ -25,7 +25,7 @@ buildGo127Module (finalAttrs: {
     owner = "TokenFlux";
     repo = "TokenRouter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-hwvztZFvrXlg9BDaO3+Nx6F61XO4V4+qqRx9sVCz9uc=";
+    hash = "sha256-nyQRMMLZZtoODDFAniJ41t5H+f2j02sODPF0FTw/ClI=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/backend";
@@ -40,7 +40,7 @@ buildGo127Module (finalAttrs: {
     preBuild = null;
   };
 
-  vendorHash = "sha256-w4CXsg4yfi9UTs7OCBnSBm5JXf27YBgxUXMPQUN/emQ=";
+  vendorHash = "sha256-H7ztbc/oKXXu4paUe51hKxWkT12o9idbdB2nH11FXo8=";
 
   env.CGO_ENABLED = 0;
 

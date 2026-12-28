@@ -7,8 +7,8 @@ sing-box-dashboard.overrideAttrs (previousAttrs: {
   version = "0-unstable-2026-12-28";
 
   src = previousAttrs.src.override {
-    rev = "1642ffad2a6f3db13782ada452c9f581dad8a711";
-    hash = "sha256-lhvFWMHAbzjyqi8PkBCTEu/XofY0R3ICVCt7GOJj8gY=";
+    rev = "17264c8b76f83da4779ebc63360390ef01beda4e";
+    hash = "sha256-KEz9QSkQCKWlSAfIVkLi6TbXcUuRpG9pvZ/MdLiuf5c=";
   };
 
   pnpmDeps = previousAttrs.pnpmDeps.override {
