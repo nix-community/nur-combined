@@ -58,7 +58,13 @@ stdenv.mkDerivation (finalAttrs: {
     prependToVar cmakeFlags "-DCMAKE_CXX_COMPILER_RANLIB=$(command -v $RANLIB)"
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--use-github-releases"
+      "--version-regex"
+      "^v([0-9].*)$"
+    ];
+  };
 
   meta = {
     homepage = "https://github.com/juliobbv-p/svt-av1-hdr";
