@@ -9,6 +9,55 @@
 }:
 let
   cfg = config.services.llama-server;
+
+  # nixpkgs llama-cpp 1.2.0's Vulkan backend no longer uses the system
+  # shaderc: ggml/src/ggml-vulkan/cmake/shaderc/CMakeLists.txt
+  # FetchContent-downloads shaderc/glslang/spirv-tools/spirv-headers at
+  # build time, which fails in the Nix sandbox (no network: "Could not
+  # resolve host: codeload.github.com") and is not on any binary cache.
+  # Upstream provides GGML_VULKAN_SHADERC_SOURCE_DIR for exactly this:
+  # a local Shaderc checkout with third_party/{glslang,spirv-tools,
+  # spirv-headers} populated. Vendor the exact revs pinned in
+  # ggml-vulkan/cmake/shaderc/sources.json of llama.cpp v1.2.0.
+  # fetchurl (not fetchFromGitHub): sources.json hashes are the
+  # tarballs' sha256, while fetchFromGitHub would hash the unpacked
+  # tree. Drop this override once nixpkgs wires the vendored sources.
+  shadercTarballs = {
+    shaderc = pkgs.fetchurl {
+      url = "https://codeload.github.com/google/shaderc/tar.gz/b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc";
+      hash = "sha256-sPc8L1DfXyTnj65tBPHpUTHGXqPqE/2JmKMXpdYypR8=";
+    };
+    glslang = pkgs.fetchurl {
+      url = "https://codeload.github.com/KhronosGroup/glslang/tar.gz/e1b562a8bed273a02f30b59b66a5d499793cede5";
+      hash = "sha256-kHF0okcTxiAsFG8WS/gXg/H7x5yMuCGjDxjxWeuYAxI=";
+    };
+    spirv-tools = pkgs.fetchurl {
+      url = "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/ef96ed763b43b59b33b31b362f09a02b729fa1c9";
+      hash = "sha256-gsYhRgg/1VhzWjFxz5fPxHkDyn02hILof5S9RIg8DwA=";
+    };
+    spirv-headers = pkgs.fetchurl {
+      url = "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/04fd3caa1e8267e4d95c806cad901181728e1006";
+      hash = "sha256-OS9IAUCarZxPG3d0XxeZUv1iZOTIvQ/BvEXfpoB79tA=";
+    };
+  };
+  shadercCombined =
+    pkgs.runCommand "llama-cpp-shaderc-sources"
+      {
+        nativeBuildInputs = [ pkgs.gnutar ];
+      }
+      ''
+        mkdir -p $out/third_party/glslang $out/third_party/spirv-tools $out/third_party/spirv-headers
+        tar xf ${shadercTarballs.shaderc} -C $out --strip-components=1
+        tar xf ${shadercTarballs.glslang} -C $out/third_party/glslang --strip-components=1
+        tar xf ${shadercTarballs.spirv-tools} -C $out/third_party/spirv-tools --strip-components=1
+        tar xf ${shadercTarballs.spirv-headers} -C $out/third_party/spirv-headers --strip-components=1
+        chmod -R u+w $out
+      '';
+  llamaCppVulkan = pkgs.llama-cpp-vulkan.overrideAttrs (old: {
+    cmakeFlags = (old.cmakeFlags or [ ]) ++ [
+      (lib.cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" "${shadercCombined}")
+    ];
+  });
 in
 {
   options.services.llama-server = {
@@ -16,7 +65,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.llama-cpp-vulkan;
+      default = llamaCppVulkan;
       example = lib.literalExpression "pkgs.llama-cpp-rocm";
       description = ''
         llama.cpp build providing `llama-server`. Default is the Vulkan
