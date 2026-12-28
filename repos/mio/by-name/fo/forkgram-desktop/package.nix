@@ -35,8 +35,20 @@ let
   widgetHelperCargoDeps = rustPlatform.fetchCargoVendor {
     name = "forkgram-widget-helper-cargo-vendor";
     src = ./widget-cargo;
-    hash = "sha256-NAjFvRuwebJ3sWVNhnEfyzBa3i8MTFG3lHJ7f3Keqb4=";
+    hash = "sha256-LTUfEx0W4Zse7n8Yuvo6M8xz1qaw138JEifl5MsBbfI=";
   };
+
+  # Clang 23 promotes these diagnostics to errors and nixpkgs' GSL tests build
+  # with -Werror. Downgrade only the new warnings so the tests still run.
+  microsoftGsl = nixpkgs_pkgs.microsoft-gsl.overrideAttrs (old: {
+    env =
+      (old.env or { })
+      // lib.optionalAttrs stdenv.cc.isClang {
+        NIX_CFLAGS_COMPILE =
+          (old.env.NIX_CFLAGS_COMPILE or "")
+          + " -Wno-error=lifetime-safety-intra-tu-suggestions -Wno-error=lifetime-safety-intra-tu-constructor-suggestions";
+      };
+  });
 
   # Revisions Forkgram's Telegram/build/prepare/prepare.py checks out. ./update.py
   # regenerates the block below whenever it bumps the app source.
@@ -48,9 +60,9 @@ let
       hash = "sha256-5Br3actWZQGU/CRjB41oi7piGkJpUqspjk3Rrw73FjY=";
     };
     tinyasr = {
-      version = "0.1.0-unstable-2026-11-25";
-      rev = "e034289132667fa8e87dd8d474a4dc59d447b2dc";
-      hash = "sha256-7dLdnG+XDUqfY5zned139Jk80sMcl0VduXx1MCyRYwc=";
+      version = "0.1.0-unstable-2026-12-11";
+      rev = "bd8e59900de75a18ce1dc0041d6afb703a53c117";
+      hash = "sha256-LvX03ssQWJW4chY10gZCXBX+9XTiqAW1NRaUNPkc16M=";
     };
     tinylid = {
       version = "0.1.0-unstable-2026-11-23";
@@ -254,7 +266,7 @@ let
   unwrapped = telegram-desktop.unwrapped.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-desktop-unwrapped";
-      version = "7.5.3";
+      version = "7.5.4";
 
       src = fetchFromGitHub {
         name = "forkgram-desktop-source";
@@ -262,18 +274,34 @@ let
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
         fetchSubmodules = true;
-        hash = "sha256-4kzgqL9/VVdJzXX8hvZ9JQ5zOTn6pclWwqPiULU22ak=";
+        hash = "sha256-vJrtwbWuTzwXmB5KTUvptlmfU0jh3awJCxLXW//8gCw=";
       };
 
-      # nixpkgs' telegram-desktop already pulls its own tlottie and
-      # wallet-engine. Forkgram needs the versions packaged here (the C API and
-      # the signData cell decoding), so replace them rather than keeping both
-      # versions in the link path. pango is only in nixpkgs' Linux inputs.
+      # nixpkgs pins the twidget cargo vendor hash for its own release; reuse
+      # ours so the update script keeps it in step with the source revision.
+      cargoDeps = widgetHelperCargoDeps;
+
+      # nixpkgs' telegram-desktop already pulls its own tlottie, wallet-engine,
+      # tg_owt and speech/math crates. Forkgram needs the versions packaged here
+      # (the C API and the signData cell decoding), so replace them rather than
+      # keeping both versions in the link path. pango is only in nixpkgs' Linux
+      # inputs.
       buildInputs =
         lib.filter (
-          p: p != nixpkgs_pkgs.tlottie && p != nixpkgs_pkgs.wallet-engine && lib.getName p != "tg_owt"
+          p:
+          p != nixpkgs_pkgs.tlottie
+          && p != nixpkgs_pkgs.wallet-engine
+          && !builtins.elem (lib.getName p) [
+            "tg_owt"
+            "microsoft-gsl"
+            "tinyasr"
+            "tinylid"
+            "tmath"
+            "tmarkdown"
+          ]
         ) previousAttrs.buildInputs
         ++ [
+          microsoftGsl
           zbar
           tlottie
           wallet-engine
