@@ -6,6 +6,7 @@
   wrapGAppsHook4,
   gtk4,
   wayland,
+  sqlite,
 }:
 
 rustPlatform.buildRustPackage rec {
@@ -35,10 +36,14 @@ rustPlatform.buildRustPackage rec {
   ];
 
   # gtk4 for the client; wayland for the daemon's wayland-client
-  # (ext-data-control clipboard watcher).
+  # (ext-data-control clipboard watcher); sqlite for the daemon:
+  # its rusqlite (libsqlite3-sys) links the system libsqlite3, so
+  # without it the daemon fails to link (-lsqlite3) against
+  # nix-config's nixpkgs pin.
   buildInputs = [
     gtk4
     wayland
+    sqlite
   ];
 
   meta = with lib; {
