@@ -136,6 +136,13 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeBool "LYREN_NATIVE" false)
   ];
 
+  # Some tray bars only use the menu published by the app; upstream publishes a placeholder
+  # instead of a real menu, so they show no items.
+  postPatch = ''
+    substituteInPlace src/app/app.cpp \
+      --replace-fail "std::move(icon), !display_.layer_shell);" "std::move(icon), true);"
+  '';
+
   # Tests need a local HTTP server, fonts and dbus-run-session, which are
   # unavailable in the Nix sandbox.
   doCheck = false;
