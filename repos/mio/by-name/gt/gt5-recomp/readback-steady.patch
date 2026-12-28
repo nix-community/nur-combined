@@ -1,6 +1,40 @@
 --- a/libs/video/rsx_draw_engine.c
 +++ b/libs/video/rsx_draw_engine.c
-@@ -1871,10 +1871,18 @@
+@@ -1778,9 +1778,9 @@
+ 
+ static int eng_rb_streaming(u32 loc, u32 off, u32 w, u32 h)
+ {
+-    static struct { u32 loc, off, w, h, frame, run; } t[24];
++    static struct { u32 loc, off, w, h, frame, run; } t[64];
+     int k = -1, old = 0;
+-    for (int i = 0; i < 24; i++) {
++    for (int i = 0; i < 64; i++) {
+         if (t[i].run && t[i].loc == loc && t[i].off == off && t[i].w == w && t[i].h == h) { k = i; break; }
+         if (!t[i].run ? t[old].run != 0 : t[old].run && g.frames - t[i].frame > g.frames - t[old].frame) old = i;
+     }
+@@ -1788,7 +1788,10 @@
+         k = old;                         /* the one not read for longest */
+         t[k].loc = loc; t[k].off = off; t[k].w = w; t[k].h = h; t[k].frame = g.frames; t[k].run = 1;
+     } else if (t[k].frame != g.frames) {
+-        t[k].run = t[k].frame + 1u == g.frames ? t[k].run + 1u : 1u;
++        /* More than one present can name the same picture (host and guest
++         * presents), so g.frames may advance by two or more between reads.
++         * Count it as the next picture unless the stream really stopped. */
++        t[k].run = g.frames - t[k].frame <= 4u ? t[k].run + 1u : 1u;
+         t[k].frame = g.frames;
+     }
+     return t[k].run >= 12u;
+@@ -1863,18 +1866,27 @@
+  * would get what belongs to another. */
+ static int eng_rb_steady(u32 loc, u32 off, u32 w, u32 h, u32 dst)
+ {
+-    static struct { u32 loc, off, w, h, dst, frame, run; } t[16];
++    static struct { u32 loc, off, w, h, dst, frame, run; } t[64];
+     int k = -1, old = 0;
+-    for (int i = 0; i < 16; i++) {
++    for (int i = 0; i < 64; i++) {
+         if (t[i].h && t[i].loc == loc && t[i].off == off && t[i].w == w && t[i].h == h) { k = i; break; }
+         if (!t[i].h ? t[old].h != 0 : t[old].h && g.frames - t[i].frame > g.frames - t[old].frame) old = i;
      }
      if (k < 0) {
          k = old;
@@ -14,9 +48,10 @@
 +        t[k].dst = dst; t[k].run = 1; t[k].frame = g.frames;
 +    } else if (t[k].frame != g.frames) {
 +        /* A second copy of the same rectangle to the same place in one picture
-+         * is still the same steady stream; only a new picture extends the run,
-+         * and a gap starts it again. */
-+        t[k].run = t[k].frame + 1u == g.frames ? t[k].run + 1u : 1u;
++         * is still the same steady stream. More than one present can name the
++         * same picture, so g.frames may advance by two or more between copies;
++         * only a real stop starts the run again. */
++        t[k].run = g.frames - t[k].frame <= 4u ? t[k].run + 1u : 1u;
 +        t[k].frame = g.frames;
 +    }
 +    return t[k].run > 12u && dst;
@@ -33,13 +68,13 @@
      u32 color_w, color_h;         /* size of the last colour surface created */
      float vp_xf[8];               /* viewport epilogue after the VS constants */
  } StubState;
-@@ -114,7 +115,20 @@
+@@ -114,8 +115,21 @@
  
  static int stub_init(void* u, u32 w, u32 h) { (void)u; (void)w; (void)h; return 0; }
  static void stub_shutdown(void* u) { (void)u; }
 -static void stub_submit(void* u, u32 reason) { (void)u; (void)reason; }
 +static void stub_submit(void* u, u32 reason) { (void)u; (void)reason; stub.n_submit++; }
-+
+ 
 +static int stub_readback_async(void* u, u32 surface, u32 x, u32 y, u32 w, u32 h,
 +                               void (*done)(void* ctx, u8* rows), void* ctx)
 +{
@@ -52,9 +87,10 @@
 +    free(rows);
 +    return 1;
 +}
- 
++
  static u32 stub_texture_create(void* u, rsx_be_format f, u32 w, u32 h, u32 mips,
                                 u32 faces, u32 remap, u32 rsx_fmt)
+ {
 @@ -284,6 +298,7 @@
                            void* out, u32 pitch)
  {
@@ -71,7 +107,7 @@
      .depth_readback = stub_depth_readback,
  };
  
-@@ -1446,6 +1462,40 @@
+@@ -1446,6 +1462,74 @@
      return vm_base + ea;
  }
  
@@ -106,13 +142,47 @@
 +    CHECK(stub.n_readback_async == async_before + 3 &&
 +          stub.n_readback == read_before,
 +          "the next picture continues without a wait");
++
++    /* More than one present can name one picture (the host and the guest's
++     * flip both call present), so g.frames may advance by more than one
++     * between two copies of the same rectangle. After the warmup the stream
++     * must still be steady. */
++    for (int f = 0; f < 15; f++) {
++        rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                                   256u, 256u, 0x52000u);
++        rsx_draw_engine_present();
++        rsx_draw_engine_present();
++    }
++    const int reads0 = stub.n_readback, async0 = stub.n_readback_async;
++    rsx_draw_engine_guest_copy(RSX_LOCATION_LOCAL, 0x40000u, 1024u,
++                               256u, 256u, 0x52000u);
++    rsx_draw_engine_present();
++    rsx_draw_engine_present();
++    CHECK(stub.n_readback_async == async0 + 1 && stub.n_readback == reads0,
++          "two presents between copies still make a steady stream (%d async, %d waits)",
++          stub.n_readback_async - async0, stub.n_readback - reads0);
++
++    /* A small read repeated every picture stays streaming however many
++     * presents one picture gets. */
++    for (int f = 0; f < 15; f++) {
++        rsx_draw_engine_guest_read(RSX_LOCATION_LOCAL, 0x40000u, 1024u, 16u, 8u);
++        rsx_draw_engine_present();
++        rsx_draw_engine_present();
++    }
++    const int s_reads0 = stub.n_readback, s_async0 = stub.n_readback_async;
++    rsx_draw_engine_guest_read(RSX_LOCATION_LOCAL, 0x40000u, 1024u, 16u, 8u);
++    rsx_draw_engine_present();
++    rsx_draw_engine_present();
++    CHECK(stub.n_readback_async == s_async0 + 1 && stub.n_readback == s_reads0,
++          "a small repeated read stays streaming with two presents a picture (%d async, %d waits)",
++          stub.n_readback_async - s_async0, stub.n_readback - s_reads0);
 +    engine_down();
 +}
 +
  static void test_custom_guest_mapping(void)
  {
      engine_up();
-@@ -3090,6 +3140,7 @@
+@@ -3090,6 +3174,7 @@
      test_indexed_draws();
      test_scissor();
      test_readback();

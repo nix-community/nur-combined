@@ -97,8 +97,10 @@ Vulkan window resizable. This package carries these code patches:
   Raises the draw engine's object table to hold the larger cache. Adds
   `libs/video/tests/test_metal_texture_room.m` to cover it.
 - `readback-steady.patch` — keeps a steady large readback async when the same
-  copy appears twice in one picture, instead of resetting its run and falling
-  back to blocking waits. Extends `test_rsx_draw_engine.c` to cover it.
+  copy appears twice in one picture or when more than one present names a
+  picture, instead of resetting its run and falling back to blocking waits. It
+  also keeps the small streaming-read table and the steady-copy table large
+  enough for a race. Extends `test_rsx_draw_engine.c` to cover it.
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard
