@@ -11,19 +11,19 @@
 
 buildGoModule (finalAttrs: {
   pname = "dagger";
-  version = "0.21.12";
+  version = "1.0.0";
 
   src = fetchFromGitHub {
     owner = "dagger";
     repo = "dagger";
     rev = "v${finalAttrs.version}";
-    sha256 = "sha256-b3fUPfys7MoWGUW/6CbWld1Eg64VO20kxhxp70U7AOo=";
+    sha256 = "sha256-gMDIPcqarJFxLoCEKaXYPND2FL9lv2ZAhVy2dvGO7qg=";
     fetchSubmodules = true;
   };
 
   # Some native dependencies are not properly vendored without this
   proxyVendor = true;
-  vendorHash = "sha256-p/tyNt19wUwzYA7uzRE8X4E1xWZ1/yiWCxknOlgHX+o=";
+  vendorHash = "sha256-YmLlj3FCGEL8gPH1LHvSbgEfFFAoySqLBBZd72roqUo=";
 
   subPackages = [
     "cmd/dagger"
