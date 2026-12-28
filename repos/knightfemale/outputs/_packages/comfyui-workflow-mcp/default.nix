@@ -8,16 +8,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "comfyui-workflow-mcp";
-  version = "0.5.0";
+  version = "0.5.1";
 
   src = fetchFromGitHub {
     owner = "Silicon-AI-Garden-Ecosystem";
     repo = "comfyui-workflow-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-k89XpvlLBizfz76hOs41X8UK9TFeurdXEjd3KlB3x4Q=";
+    hash = "sha256-F2yyykgi4s5gOWZx2HWWrFNjTA8miHcAYkL351d52ik=";
   };
 
-  cargoHash = "sha256-msvX3LMdkGQ+HMPRs3lKUR3f2TjgoSORZVXmPRO2kWk=";
+  cargoHash = "sha256-tlp2WExhsZFf/4vc4+WDoruNOpGHU1l3vNAWSovHx8Q=";
 
   nativeBuildInputs = [
     pkg-config
