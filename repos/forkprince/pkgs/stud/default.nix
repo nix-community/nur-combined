@@ -38,7 +38,9 @@ in
     ];
 
     buildInputs = [
+      kdePackages.layer-shell-qt
       kdePackages.kwindowsystem
+      qt6.qtmultimedia
       vulkan-loader
       libxkbcommon
       fontconfig
