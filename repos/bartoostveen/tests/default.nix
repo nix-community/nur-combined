@@ -2,6 +2,7 @@ args:
 
 {
   # keep-sorted start
+  dns-exporter = import ./dns-exporter.nix args;
   git-pages = import ./git-pages.nix args;
   maubot-exporter = import ./maubot-exporter.nix args;
   mistserver = import ./mistserver.nix args;

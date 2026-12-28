@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   alertmanager-matrix = ./alertmanager-matrix.nix;
+  dns-exporter = ./dns-exporter.nix;
   git-pages = ./git-pages.nix;
   maubot-exporter = ./maubot-exporter.nix;
   meshcoretomqtt = ./meshcoretomqtt.nix;

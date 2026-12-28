@@ -24,7 +24,13 @@ python3Packages.buildPythonApplication (finalAttrs: {
   ];
 
   dependencies = [
+    python3Packages.aioquic
+    python3Packages.cryptography
     python3Packages.dnspython
+    python3Packages.h2
+    python3Packages.httpcore2
+    python3Packages.httpx2
+    python3Packages.idna
     python3Packages.prometheus-client
     python3Packages.pysocks
     python3Packages.pyyaml
