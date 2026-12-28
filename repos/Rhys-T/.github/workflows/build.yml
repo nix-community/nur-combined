@@ -85,9 +85,8 @@ jobs:
                 "x86_64-linux": "ubuntu-latest",
                 "aarch64-linux": "ubuntu-24.04-arm",
                 "x86_64-darwin": "macos-15-intel",
-                "aarch64-darwin": ["macos-latest", "macos-15"],
-              }[$system] // error("No runners defined for \($system)") as $runner |
-              (if $runner | type == "array" then $runner[(${{ github.run_attempt }} - 1) % ($runner | length)] else $runner end) as $runner |
+                "aarch64-darwin": "macos-latest",
+              }[$system] // error("No runner defined for \($system)") as $runner |
               (if $system == "x86_64-darwin" then [
                 "nixpkgs-26.05-darwin",
               empty] else $nixpkgss end) as $nixpkgss |
@@ -183,7 +182,19 @@ jobs:
       matrix: ${{ fromJson(needs.define-matrix.outputs.matrix) }}
       fail-fast: false
     name: ${{ matrix.displaySystem }} ${{ matrix.displayNixpkgs }} ${{ matrix.subset }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{
+        matrix.system == 'aarch64-darwin' &&
+        (
+          endsWith(github.run_attempt, '0') ||
+          endsWith(github.run_attempt, '2') ||
+          endsWith(github.run_attempt, '4') ||
+          endsWith(github.run_attempt, '6') ||
+          endsWith(github.run_attempt, '8')
+        ) &&
+        'macos-15' ||
+        matrix.runner
+      }}
     outputs:
       nurRepo: ${{ steps.outputs.outputs.nurRepo }}
     steps:
