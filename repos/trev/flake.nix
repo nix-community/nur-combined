@@ -281,6 +281,7 @@
           mkGleamPackage = ./libs/mkGleamPackage;
           mkGoModule = callChecks ./libs/mkGoModule { inherit self; };
           mkImage = ./libs/mkImage;
+          mkNimPackage = callChecks ./libs/mkNimPackage { inherit self; };
           mkRustPackage = ./libs/mkRustPackage;
           mkSwiftPackage = ./libs/mkSwiftPackage;
           mkUvEnv = ./libs/mkUvEnv;

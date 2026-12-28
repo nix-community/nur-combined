@@ -812,6 +812,31 @@ pkgs.mkBloodPackage (finalAttrs: {
 });
 ```
 
+### mkNimPackage
+
+Builds a [Nim](https://nim-lang.org/) package with nixpkgs' `buildNimPackage`, fetching the dependencies from nimble's `nimble.lock`, so neither a hash nor nim_lk's `lock.json` is needed. `nimble.lock` doesn't record content hashes nix can check, but it locks every package to a git commit, so each one is fetched with `builtins.fetchGit` during evaluation (only that commit). The binary cache can't serve fetches made during evaluation. The packages that tasks require (`taskRequires`, such as a test framework) are fetched too. The lock is read from `src` during evaluation, `lock` can point to it elsewhere, e.g. to avoid import from derivation. The dependency derivation (`nimbleDeps`) is named without the version, and only changes with the lock. Packages without dependencies (no `nimble.lock`) are supported.
+
+Only git dependencies are supported. A package's `srcDir` is read from its `.nimble` file, and a `?subdir=` in its URL is followed. The configure phase adds a path switch for each package to `config.nims`, so every `nim` command in the build finds them, including in a check with the package as `src`. nixpkgs' `nimOverrides` are applied for the locked packages they name, adding the C libraries some of them need, and `-d:NimblePkgVersion` is set to `version`, as nimble does.
+
+The `bin` programs of the `.nimble` file are built and installed. A library has no `bin`, and installs nothing unless `nimCopySources = true` installs its source. Checks are enabled by default (`doCheck`), running each `tests/t*.nim` with `nim r`, and are skipped when cross-compiling. It cross-compiles like `buildNimPackage`, with the target's C compiler.
+
+```nix
+pkgs.mkNimPackage (finalAttrs: {
+  pname = "nim-pkg";
+  version = "1.0.0";
+  src = ./.;
+  meta.mainProgram = "nim_pkg";
+});
+
+pkgs.mkNimPackage (finalAttrs: {
+  pname = "nim-lib";
+  version = "1.0.0";
+  src = fetchFromGitHub { ... };
+  lock = ./nimble.lock;
+  nimCopySources = true;
+});
+```
+
 ### bufFetchDeps & bufHook
 
 Creates a fixed-output derivation for [buf](https://buf.build/) dependencies

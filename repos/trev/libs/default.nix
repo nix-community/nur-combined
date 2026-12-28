@@ -32,6 +32,7 @@ let
     mkUvEnv = pkgs.callPackage ./mkUvEnv { };
     mkUvPackage = pkgs.callPackage ./mkUvPackage { };
     mkImage = pkgs.callPackage ./mkImage { };
+    mkNimPackage = pkgs.callPackage ./mkNimPackage { };
     mkRustPackage = pkgs.callPackage ./mkRustPackage { };
     mkSwiftPackage = pkgs.callPackage ./mkSwiftPackage { };
   };
