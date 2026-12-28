@@ -14,13 +14,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "rune";
-  version = "0.3-unstable-2026-12-20";
+  version = "0.3-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "ruudkoot";
     repo = "rune";
-    rev = "74e5f1bd762f0d28232eec244ae02b1717034806";
-    hash = "sha256-EJj8Lx0PCD6VrE1UYxJ7UAMPFNhGZn4XuOhKMIEJxLU=";
+    rev = "5ba4c0fc51ecf8b22ddfdb522466551dc56b7e37";
+    hash = "sha256-kUeq7RHI3YPwKzSH7sLEe0Kg9NeTpumFQehRdwdH5J0=";
   };
 
   preBuild = ''
@@ -37,6 +37,8 @@ stdenv.mkDerivation (finalAttrs: {
     "dap"
     "lsp"
     "heapsim"
+    # What `rune --native` links executables with
+    (if stdenv.hostPlatform.isAarch64 then "native-runtime-aarch64" else "native-runtime")
   ];
 
   makeFlags = [
@@ -84,9 +86,16 @@ stdenv.mkDerivation (finalAttrs: {
 
     # The wrappers find runevm and lib/rune beside themselves with dirname,
     # which is not on PATH at run time.
-    for w in rune rune-repl rune-dap rune-kernel runedoc runeopt runeffi; do
+    for w in rune rune-repl rune-dap rune-kernel runedoc runeffi; do
       substituteInPlace $out/bin/$w --replace-fail 'd=$(dirname "$0")' "d=$out/bin"
     done
+
+    # `rune --native` writes executables itself, from this table and without
+    # a run path: give it the loader and the libraries by their store paths.
+    find $out/lib/rune/runtime -name native-link.txt -exec sed -i \
+      -e 's|^interp .*|interp ${stdenv.cc.bintools.dynamicLinker}|' \
+      -e 's|\<libgmp\.so\.[0-9]*|${lib.getLib gmp}/lib/&|' \
+      -e 's|\<libffi\.so\.[0-9]*|${lib.getLib libffi}/lib/&|' {} +
   ''
   + lib.optionalString withSdl ''
     for set in lib/ffi/sdl/generated/native/sets/*; do
@@ -101,6 +110,11 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
+  postInstallCheck = ''
+    echo 'val () = print "native ok\n"' > hello.sml
+    $out/bin/rune --native hello.sml -o hello
+    [ "$(./hello)" = "native ok" ]
+  '';
 
   passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
 

@@ -3,7 +3,6 @@
   buildPythonPackage,
   fetchFromGitHub,
   hatchling,
-  anthropic,
   cel-python,
   jinja2,
   mcp_1,
@@ -15,16 +14,32 @@
   nix-update-script,
 }:
 
+let
+  # Older releases call BetaMessageParam, which is a union since anthropic 2, so
+  # that every request to Anthropic models raises a TypeError
+  pydantic-ai-slim' =
+    if lib.versionOlder pydantic-ai-slim.version "2.60" then
+      pydantic-ai-slim.overridePythonAttrs (prevAttrs: {
+        postPatch = (prevAttrs.postPatch or "") + ''
+          substituteInPlace pydantic_ai/models/anthropic.py \
+            --replace-fail 'BetaMessageParam(role=' 'dict(role='
+        '';
+        doCheck = false;
+      })
+    else
+      pydantic-ai-slim;
+in
+
 buildPythonPackage (finalAttrs: {
   pname = "darnit-core";
-  version = "0.1.1";
+  version = "0.2.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "darnitdevorg";
     repo = "darnit";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-/K1ryC8fQU+yJDqzGWV0ckAoGOGSjMNXR4GnokJFnWs=";
+    hash = "sha256-zrh/0DLvedefnfdDn7mLyg2mIkctUEJrlmjmHjc1EyA=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/packages/darnit";
@@ -32,19 +47,18 @@ buildPythonPackage (finalAttrs: {
   build-system = [ hatchling ];
 
   dependencies = [
-    # pydantic-ai-slim[anthropic]
-    anthropic
     cel-python
     jinja2
     mcp_1
-    # Imported at runtime but not declared upstream
     packaging
     pydantic
-    pydantic-ai-slim
+    pydantic-ai-slim'
     pyyaml
     ruamel-yaml
   ]
-  ++ pydantic.optional-dependencies.email;
+  ++ pydantic.optional-dependencies.email
+  ++ pydantic-ai-slim'.optional-dependencies.anthropic
+  ++ pydantic-ai-slim'.optional-dependencies.openai;
 
   doCheck = false;
 

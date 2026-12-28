@@ -1,8 +1,8 @@
 {
   buildPythonPackage,
+  darnit-amber,
   darnit-core,
   hatchling,
-  packaging,
 }:
 
 buildPythonPackage (finalAttrs: {
@@ -14,10 +14,7 @@ buildPythonPackage (finalAttrs: {
 
   build-system = [ hatchling ];
 
-  dependencies = [
-    darnit-core
-    packaging
-  ];
+  dependencies = [ darnit-amber ];
 
   doCheck = false;
 
@@ -27,7 +24,7 @@ buildPythonPackage (finalAttrs: {
   passthru.updateScript = null;
 
   meta = {
-    description = "Scientific reproducibility checks plugin for darnit";
+    description = "Transitional package for darnit-amber";
     inherit (darnit-core.meta)
       homepage
       changelog

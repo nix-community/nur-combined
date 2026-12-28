@@ -12,7 +12,6 @@ let
 
   testPlugins = [
     "darnit-csl"
-    "darnit-example"
     "darnit-hello"
     "darnit-testchecks"
   ];
@@ -37,16 +36,10 @@ python3Packages.buildPythonApplication {
   inherit (darnit-core) version src;
   pyproject = true;
 
-  # Expose the CLI from the meta-package so that the wrapper can see the
-  # bundled plugins
-  postPatch = ''
-    substituteInPlace pyproject.toml \
-      --replace-fail '[project.urls]' $'[project.scripts]\ndarnit = "darnit.cli:main"\n\n[project.urls]'
-  '';
-
   build-system = [ python3Packages.hatchling ];
 
   dependencies = with python3Packages; [
+    darnit-amber
     darnit-baseline
     darnit-core
     darnit-gittuf
@@ -92,6 +85,8 @@ python3Packages.buildPythonApplication {
     # Invoke the CLI through `uv run`
     "tests/packaging/test_wheel_install_config.py"
     "tests/test_main.py"
+    # Starts the darnit script beside the Python interpreter
+    "tests/integration/test_mcp_server.py"
   ];
 
   disabledTests = [
@@ -112,6 +107,16 @@ python3Packages.buildPythonApplication {
     "test_tool_timeout_produces_error_marks_broken"
     "test_trusted_publisher_absent_label_is_operator_trusted_path"
     "test_verification_success_trust_label"
+    "TestMcpStrictCelExpressions"
+    # Runs the Python interpreter without PYTHONPATH
+    "test_installed_sigstore_exposes_from_trust_config"
+    # The root directory is not owned by root in the sandbox
+    "test_config_show_reports_source_digest_and_redacts_env"
+    "test_private_file_passes"
+    # Links `gh` to `true`, but coreutils is a single binary
+    "test_a_successful_answer_of_no_releases_concludes_false"
+    # Runs a stand-in tool with a restricted PATH
+    "test_stand_in_tools_are_first_on_path"
   ];
 
   # Updated together with darnit-core
@@ -119,6 +124,7 @@ python3Packages.buildPythonApplication {
 
   pythonImportsCheck = [
     "darnit"
+    "darnit_amber"
     "darnit_baseline"
     "darnit_gittuf"
     "darnit_reproducibility"
