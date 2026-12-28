@@ -288,12 +288,19 @@ let
       && lib.getName package != lib.getName packages.libiconv
       && lib.getName package != lib.getName packages.darwin.libresolv
     then
-      package.overrideAttrs (old: {
-        buildInputs = (old.buildInputs or [ ]) ++ [
-          packages.libiconv
-          packages.darwin.libresolv
-        ];
-      })
+      package.overrideAttrs (
+        old:
+        {
+          buildInputs = (old.buildInputs or [ ]) ++ [
+            packages.libiconv
+            packages.darwin.libresolv
+          ];
+        }
+        # mkRustPackage compiles the dependencies in a separate derivation
+        // lib.optionalAttrs (lib.isDerivation (old.cargoArtifacts or null)) {
+          cargoArtifacts = fixPackage packages old.cargoArtifacts;
+        }
+      )
     else
       package;
 

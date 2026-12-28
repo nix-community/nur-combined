@@ -1,0 +1,11 @@
+[package]
+name = "rust-iconv-dep"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+iconv-dep = "1"
+
+# mkRustPackage only compiles a local crate with the dependencies if it's patched
+[patch.crates-io]
+iconv-dep = { path = "iconv-dep" }

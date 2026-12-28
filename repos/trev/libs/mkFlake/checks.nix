@@ -80,6 +80,12 @@ let
           install -Dm755 rust-iconv -t $out/bin
         '';
       };
+      # a dependency compiles C code that includes iconv.h, like libgit2-sys does
+      rustIconvDep = fixturePkgs.mkRustPackage {
+        pname = "rust-iconv-dep";
+        version = "1.0.0";
+        src = ./fixture-rust-iconv;
+      };
     in
     {
       packages = {
@@ -97,6 +103,7 @@ let
         go-pure = goPure;
         go-versioned = goVersioned;
         rust-iconv = rustIconv;
+        rust-iconv-dep = rustIconvDep;
       };
     }
   );
@@ -616,6 +623,11 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     checkDylibs "mkFlake-darwin-rust-dylibs" "${packages.rust-iconv.${target}}/bin/rust-iconv"
       "libiconv.2.dylib"
       [ ];
+
+  # mkRustPackage compiles the dependency in a separate derivation
+  darwin-rust-dependency-dylibs = checkDylibs "mkFlake-darwin-rust-dependency-dylibs" "${
+    packages.rust-iconv-dep.${target}
+  }/bin/rust-iconv-dep" "libiconv.2.dylib" [ ];
 
   darwin-zlib = checkMachO "mkFlake-darwin-zlib" "${packages.zlib.${target}}/lib/libz.dylib";
 
