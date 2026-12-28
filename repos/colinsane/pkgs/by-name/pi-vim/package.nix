@@ -15,6 +15,12 @@ mkPiExtension (finalAttrs: {
     hash = "sha256-zkpmLFWxBQYOYiS8vrs3EiNwqcRwRVfdT+3uzi+64ds=";
   };
 
+  # fix `pi config` to render this as `pi-vim` instead of `pi-vim/index.ts`
+  postPatch = ''
+    substituteInPlace package.json \
+      --replace-fail '"./index.ts"'  '"./"' \
+  '';
+
   npmDepsFetcherVersion = 2;
   npmDepsHash = "sha256-C5cBKvG8gNlecTuzLUa5LDBd1aeTpf5Ln0D/anTcinA=";
 

@@ -46,6 +46,7 @@ mkPiExtension (finalAttrs: {
       'expect(saveStats).not.toHaveBeenCalled();'
 
     substituteInPlace package.json \
+      --replace-fail '"./index.ts"'  '"./"' \
       --replace-fail \
         'https://raw.githubusercontent.com/somus/pi-speeed/main/' \
         "$out/" \

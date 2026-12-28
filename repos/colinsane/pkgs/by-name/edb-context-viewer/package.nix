@@ -27,7 +27,7 @@ mkPiExtension (finalAttrs: {
     # fix entrypoint so Pi names this `"edb-context-viewer"` -- not `"edb-context-viewer/src"`
     # upstream already ships a trampoline in src, they just don't install it or mention it from package.json.
     substituteInPlace packages/edb-context-viewer/package.json \
-      --replace-fail '"./src/index.ts"'  '"./index.ts"'
+      --replace-fail '"./src/index.ts"'  '"./"'
     ${lib.getExe buildPackages.jq} \
       '.files = .files + ["index.ts"]' \
       packages/edb-context-viewer/package.json \

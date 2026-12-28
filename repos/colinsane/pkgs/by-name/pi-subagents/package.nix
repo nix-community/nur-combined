@@ -15,6 +15,12 @@ mkPiExtension (finalAttrs: {
     hash = "sha256-OuqiWwfX6fuO5z1Bfimtv2mIvp8nAeCdeSPVGcCB+UE=";
   };
 
+  # fix `pi config` to render this as `pi-subagents` instead of `pi-subagents/index.ts`
+  postPatch = ''
+    substituteInPlace package.json \
+      --replace-fail '"./index.ts"'  '"./"' \
+  '';
+
   npmDepsFetcherVersion = 2;
   npmDepsHash = "sha256-HL4t4neUB8o0n+rY4XGwb3AOvGPKT2mGIpsCSZy68ko=";
 
