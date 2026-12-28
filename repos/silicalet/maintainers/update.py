@@ -81,6 +81,12 @@ BINARY_PACKAGES = {
             f"NyaTerm_{version}_linux_{'arm64' if system == 'aarch64-linux' else 'x64'}.AppImage"
         ),
     },
+    "pililocal-bin": {
+        "repo": "Lantichr/PiliLocal",
+        "source": "pkgs/apps/pililocal/sources/{system}.nix",
+        "systems": ("x86_64-linux",),
+        "asset_pattern": r"PiliPlus_linux_[0-9][0-9A-Za-z.+_-]*_amd64\.AppImage",
+    },
     "qrypt-bin": {
         "repo": "yinzhenyu-su/qrypt",
         "source": "pkgs/tools/qrypt/sources/{system}.nix",
@@ -133,6 +139,7 @@ DEFAULT_PACKAGES = [
     "nodecode-bin",
     "nyaterm-bin",
     "oh-dsh-bin",
+    "pililocal-bin",
     "qrypt-bin",
     "quarkpan",
     "quien",
@@ -476,12 +483,22 @@ def update_binary_package(package, system):
         if len(matches) != 1:
             raise UpdateError(f"expected one release archive, found {len(matches)}")
         asset = matches[0]
+        name = asset.get("name")
+        if not name:
+            raise UpdateError("release asset has no name")
+        # Asset names may carry build metadata (for example `+5724`) that the
+        # release tag omits, so keep the literal name instead of the API's
+        # percent-encoded download URL.
+        url = (
+            f"https://github.com/{spec['repo']}/releases/download/"
+            f"{release['tag_name']}/{name}"
+        )
     else:
         name = spec["asset"](version, system)
         asset = asset_record(release, name)
-    url = asset.get("browser_download_url")
-    if not url:
-        raise UpdateError(f"release asset has no download URL: {asset.get('name')}")
+        url = asset.get("browser_download_url")
+        if not url:
+            raise UpdateError(f"release asset has no download URL: {name}")
     digest = asset.get("digest") or ""
     # Commit-named archives cannot derive their URL from the release version.
     if "asset_pattern" in spec:

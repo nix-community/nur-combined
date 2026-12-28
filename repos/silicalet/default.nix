@@ -44,6 +44,7 @@
   # nyaterm = pkgs.callPackage ./pkgs/apps/nyaterm { };
   nyaterm-bin = pkgs.callPackage ./pkgs/apps/nyaterm/binary.nix { };
   oh-dsh-bin = pkgs.callPackage ./pkgs/apps/oh-dsh/binary.nix { };
+  pililocal-bin = pkgs.callPackage ./pkgs/apps/pililocal/binary.nix { };
   qrypt-bin = pkgs.callPackage ./pkgs/tools/qrypt/binary.nix { };
   quarkpan = pkgs.callPackage ./pkgs/tools/quarkpan { };
   quien = pkgs.callPackage ./pkgs/tools/quien { };

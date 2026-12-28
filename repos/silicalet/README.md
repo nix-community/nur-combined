@@ -28,6 +28,7 @@ architecture, are listed here:
 | `netviz-bin` | `x86_64-linux` | The upstream release bundle contains only Linux x86_64 binaries. |
 | `nodecode-bin` | `x86_64-linux` | Upstream's published release is Linux x86_64 only; there is no ARM64 Linux binary. |
 | `oh-dsh-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage and the packaged runtime uses an FHS wrapper. |
+| `pililocal-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage and the packaged runtime uses an FHS wrapper. |
 | `winpodx-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage for integrating Windows applications into the Linux desktop. |
 | `craft-suite-bin`, `artcraft-launcher-bin`, `cadcraft-bin`, `deckcraft-bin`, `designcraft-bin`, `effectcraft-bin`, `figcraft-bin`, `filmcraft-bin`, `gridcraft-bin`, `lightcraft-bin`, `pdfcraft-bin`, `photocraft-bin`, `soundcraft-bin`, `vectorcraft-bin`, `wordcraft-bin` | `x86_64-linux`, `aarch64-linux` | Only Linux releases are packaged; macOS and Windows are not supported. |
 | `honk-bin` | `x86_64-linux`, `aarch64-linux` | Honk is a Linux eBPF transparent proxy requiring Linux 6.12+, cgroup v2, bpffs, and NFQUEUE; it cannot run on macOS or Windows. |
@@ -471,3 +472,27 @@ binaries. Run it with `nix run .#folia-major-bin`; update its pinned release wit
 Wallpaper mode requires a compositor supporting `wlr-layer-shell`. If graphics
 render incorrectly, try `FOLIA_LINUX_GRAPHICS_MODE=swiftshader` or `software`.
 Optional analysis models are downloaded by Folia into its user data directory.
+
+## PiliLocal
+
+`pililocal-bin` wraps the official Linux x86_64 AppImage of
+[PiliLocal](https://github.com/Lantichr/PiliLocal), a local-mode fork of
+PiliPlus. Favorites, follows, history, watch-later and playback progress are
+stored locally when not signed in. The package supplies GTK, WebKitGTK, libmpv
+and GStreamer in an FHS environment; its desktop entry keeps the
+`x-scheme-handler/bilibili` MIME type. Upstream publishes no Linux ARM64 build.
+
+The desktop entry is installed as `PiliLocal` with its own `pililocal.png` icon
+so it does not collide with the PiliPlus icon in the profile. Upstream still
+shares PiliPlus's D-Bus identity (`com.example.piliplus`) and its storage/temp
+locks (for example `/tmp/PiliPlus`); quit PiliPlus before launching PiliLocal,
+otherwise activation may be forwarded to PiliPlus or cache opening may fail.
+
+```console
+nix run .#pililocal-bin
+nix run .#update -- pililocal-bin
+```
+
+The package is included in the default update set. Its updater follows the
+`2.x-local` GitHub releases and pins the AppImage URL, including the build
+number in the asset file name.
