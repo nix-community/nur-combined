@@ -1234,9 +1234,9 @@ pub(crate) struct Evaluator<'a> {
     /// (`""`, absent identifiers).
     empty_rc: Rc<str>,
     options: EvalOptions<'a>,
-    /// Import paths currently being loaded, deepest last. Re-entering one is a
-    /// load cycle (dart-sass "This file is already being loaded."); a path that
-    /// has finished loading may be imported again (`@import` re-evaluates).
+    /// Canonical URLs of the files being loaded, deepest last (see
+    /// `is_loading` for the entry). Re-entering one is a load cycle; a file that has finished
+    /// loading may be imported again (`@import` re-evaluates).
     loading: Vec<String>,
     /// Reference-only loads defer declaration errors until their CSS survives pruning.
     loading_reference: bool,
@@ -3395,6 +3395,29 @@ impl<'a> Evaluator<'a> {
         self.member = saved_member;
     }
 
+    /// Whether the file `key` names is being loaded, so loading it again is a
+    /// cycle. The entry is always being loaded, but its `url` is spelled by the
+    /// caller (`a.scss`), so it is resolved the way `FsImporter` spells a key;
+    /// only for a file of the same name, since that reads directories.
+    fn is_loading(&self, key: &str) -> bool {
+        if self.loading.iter().any(|k| k == key) {
+            return true;
+        }
+        let entry = self.options.url;
+        if entry.is_empty() || self.options.anonymous_entry {
+            return false;
+        }
+        let name = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_lowercase();
+        if entry == key {
+            return true;
+        }
+        // The native addon passes a `file:` url, and its keys are paths.
+        let path = crate::pathstyle::file_url_path(crate::pathstyle::HOST, entry);
+        let path = path.as_deref().unwrap_or(entry);
+        name(path) == name(key)
+            && crate::importer::canonicalize_fs_path(std::path::Path::new(path)).as_os_str() == key
+    }
+
     /// The canonical URL of the stylesheet being evaluated (the resolved path
     /// for a filesystem file), for [`crate::WarnEvent::path`]; `""` if unknown.
     fn current_path(&self) -> &str {
@@ -4399,8 +4422,9 @@ impl<'a> Evaluator<'a> {
                     let cache_key = (path.clone(), base.clone());
                     let entry = match self.import_cache.get(&cache_key) {
                         Some(e) => {
-                            if self.loading.iter().any(|p| p == path) {
-                                return Err(Error::unpositioned("This file is already being loaded."));
+                            if self.is_loading(&e.0) {
+                                return Err(Error::at("This file is already being loaded.", *pos)
+                                    .with_length(*length));
                             }
                             // A cache hit skips the importer, which is where
                             // dependency provenance is recorded: keep the rule
@@ -4430,10 +4454,12 @@ impl<'a> Evaluator<'a> {
                                         containing_url: Some(&self.current_canonical),
                                     };
                                     match imp.canonicalize(path, &ctx) {
-                                        Err(e) => return Err(Error::unpositioned(e.message)),
+                                        Err(e) => return Err(Error::at(e.message, *pos).with_length(*length)),
                                         Ok(None) => None,
                                         Ok(Some(canon)) => match imp.load(&canon) {
-                                            Err(e) => return Err(Error::unpositioned(e.message)),
+                                            Err(e) => {
+                                                return Err(Error::at(e.message, *pos).with_length(*length))
+                                            }
                                             Ok(None) => None,
                                             Ok(Some(res)) => Some((
                                                 canon.as_str().to_string(),
@@ -4449,10 +4475,9 @@ impl<'a> Evaluator<'a> {
                             drop(paused);
                             match resolved {
                                 Some((resolved_key, src, syntax, source_map_url)) => {
-                                    if self.loading.iter().any(|p| p == path) {
-                                        return Err(Error::unpositioned(
-                                            "This file is already being loaded.",
-                                        ));
+                                    if self.is_loading(&resolved_key) {
+                                        return Err(Error::at("This file is already being loaded.", *pos)
+                                            .with_length(*length));
                                     }
                                     // A loaded sheet is validated like the
                                     // entry (a misplaced `@import` in a mixin
@@ -4561,7 +4586,7 @@ impl<'a> Evaluator<'a> {
                             // A plain-CSS file imports as plain CSS: nesting
                             // preserved, no Sass evaluation (same as `@use`).
                             if matches!(syntax, Syntax::Css) {
-                                self.loading.push(path.clone());
+                                self.loading.push(resolved_key.clone());
                                 let result = self
                                     .exec_css(&sheet.stmts, parents, sink)
                                     .map_err(|e| self.finalize_error(e));
@@ -4575,7 +4600,7 @@ impl<'a> Evaluator<'a> {
                                 result?;
                                 continue;
                             }
-                            self.loading.push(path.clone());
+                            self.loading.push(resolved_key.clone());
                             // `@import` inlines the file's variables/functions/
                             // mixins into the current scope, but its module
                             // bindings (`@use`/`@forward`) stay local to the

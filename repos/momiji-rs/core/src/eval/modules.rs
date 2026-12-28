@@ -1408,7 +1408,7 @@ impl<'a> Evaluator<'a> {
             return Ok((existing, consumed));
         }
         // Guard against a load cycle.
-        if self.loading.iter().any(|p| p == &key) {
+        if self.is_loading(&key) {
             return Err(Error::at(
                 "Module loop: this module is already being loaded.".to_string(),
                 pos,

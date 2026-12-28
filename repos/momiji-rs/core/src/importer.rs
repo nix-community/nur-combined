@@ -309,10 +309,9 @@ impl Importer for FsImporter {
                     }
                     return Ok(Some(CanonicalUrl::new(key)));
                 }
-                // An ambiguous match is an error in dart-sass; we preserve the
-                // existing behavior of surfacing it as a miss (the eval layer
-                // turns that into the import error) rather than an `Err`.
-                Resolution::Ambiguous => return Ok(None),
+                // An error, not a miss: a miss would let a later importer
+                // answer with a different file.
+                Resolution::Ambiguous(found) => return Err(self.ambiguous(&found)),
                 Resolution::NotFound => {}
             }
         }
@@ -355,7 +354,7 @@ enum Resolution {
     Found(PathBuf),
     /// Two or more candidates matched at the same precedence tier — dart-sass
     /// treats this as an error ("It's not clear which file to import.").
-    Ambiguous,
+    Ambiguous(Vec<PathBuf>),
     /// No candidate matched in this base directory.
     NotFound,
 }
@@ -401,7 +400,7 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
     if let Some(stem) = file.strip_suffix(".css") {
         return match tier_exact(&dir, stem, &["css"], false) {
             Tier::One(p) => Resolution::Found(p),
-            Tier::Many => Resolution::Ambiguous,
+            Tier::Many(found) => Resolution::Ambiguous(found),
             Tier::None => Resolution::NotFound,
         };
     }
@@ -417,14 +416,14 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
         if allow_import_only {
             match tier_exact(&dir, stem, &[ext], true) {
                 Tier::One(p) => return Resolution::Found(p),
-                Tier::Many => return Resolution::Ambiguous,
+                Tier::Many(found) => return Resolution::Ambiguous(found),
                 Tier::None => {}
             }
         }
         // Tier 2: the file as written (+ partial).
         return match tier_exact(&dir, stem, &[ext], false) {
             Tier::One(p) => Resolution::Found(p),
-            Tier::Many => Resolution::Ambiguous,
+            Tier::Many(found) => Resolution::Ambiguous(found),
             Tier::None => Resolution::NotFound,
         };
     }
@@ -438,7 +437,7 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
     for (stem, import_only) in &non_index {
         match tier_with_extensions(&dir, stem, *import_only) {
             Tier::One(p) => return Resolution::Found(p),
-            Tier::Many => return Resolution::Ambiguous,
+            Tier::Many(found) => return Resolution::Ambiguous(found),
             Tier::None => {}
         }
     }
@@ -448,7 +447,7 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
     // tries `$path.css` before `_tryPathAsDirectory`).
     match tier_exact(&dir, file, &["css"], false) {
         Tier::One(p) => return Resolution::Found(p),
-        Tier::Many => return Resolution::Ambiguous,
+        Tier::Many(found) => return Resolution::Ambiguous(found),
         Tier::None => {}
     }
 
@@ -462,7 +461,7 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
     for import_only in index_modes {
         match tier_with_extensions(&index_dir, "index", *import_only) {
             Tier::One(p) => return Resolution::Found(p),
-            Tier::Many => return Resolution::Ambiguous,
+            Tier::Many(found) => return Resolution::Ambiguous(found),
             Tier::None => {}
         }
     }
@@ -471,6 +470,24 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
 }
 
 impl FsImporter {
+    /// dart's error for several files matching at one precedence tier, each
+    /// spelled relative to the working directory as in a stack frame.
+    fn ambiguous(&self, found: &[PathBuf]) -> ImporterError {
+        let cwd = resolve_cwd_pair(None, None);
+        let (raw, canon) = match &cwd {
+            Some((raw, canon)) => (Some(raw.as_str()), canon.as_deref()),
+            None => (None, None),
+        };
+        let mut message = String::from("It's not clear which file to import. Found:");
+        for path in found {
+            let key = self.canonicalize_path(path);
+            let shown = crate::pathstyle::pretty_name_with_cwd_fallback(&key, raw, canon);
+            message.push_str("\n  ");
+            message.push_str(shown.as_deref().unwrap_or(&key));
+        }
+        ImporterError { message }
+    }
+
     /// Compute the canonical key for a resolved path: absolute, lexically
     /// normalized, and (on Windows and macOS) resolved to its real on-disk
     /// casing without following symlinks.
@@ -928,7 +945,7 @@ fn lexical_normalize(path: &str) -> String {
 enum Tier {
     None,
     One(PathBuf),
-    Many,
+    Many(Vec<PathBuf>),
 }
 
 impl Tier {
@@ -936,16 +953,17 @@ impl Tier {
         match found.len() {
             0 => Tier::None,
             1 => Tier::One(found.pop().unwrap_or_default()),
-            _ => Tier::Many,
+            _ => Tier::Many(found),
         }
     }
 }
 
 /// Try a tier with the standard extension grouping: `scss` and `sass` are
 /// checked together (any match there wins the tier). Each extension is checked
-/// in both non-partial and partial (`_name`) forms.
+/// in both non-partial and partial (`_name`) forms. The order shows only in the
+/// message for an ambiguous match, where dart lists `.sass` first.
 fn tier_with_extensions(dir: &Path, stem: &str, import_only: bool) -> Tier {
-    tier_exact(dir, stem, &["scss", "sass"], import_only)
+    tier_exact(dir, stem, &["sass", "scss"], import_only)
 }
 
 /// Collect existing candidate files for `stem` under `dir` across `exts`, in
