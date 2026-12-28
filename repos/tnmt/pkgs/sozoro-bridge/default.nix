@@ -10,13 +10,13 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "sozoro-bridge";
-  version = "1.162.0";
+  version = "1.164.0";
 
   src = fetchFromGitHub {
     owner = "K9i-0";
     repo = "sozoro";
     rev = "bridge/v${finalAttrs.version}";
-    hash = "sha256-/PWlMwHu38JNjjZPQdLceVctl4BbWm6ASq4xmNPGhqI=";
+    hash = "sha256-xVAEKyezep4sN9QB+8aEZeHfTcSZw1432TIsWt5clrI=";
   };
 
   # Let the wrapper pin the Claude Code binary; upstream offers no option for
