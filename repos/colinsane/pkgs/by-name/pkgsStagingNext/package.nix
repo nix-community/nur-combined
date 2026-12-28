@@ -12,7 +12,11 @@ import "${nixpkgs-bootstrap.staging-next}/pkgs/top-level" {
     config
     overlays
     ;
-  localSystem = stdenv.buildPlatform.system;
-  crossSystem = stdenv.hostPlatform.config;
+
+  # N.B.: this has to match <repo:nixos/nixpkgs:pkgs/top-level/variants.nix:pkgsMusl>'s logic precisely,
+  # otherwise composition breaks in weird ways (e.g. `pkgsStagingNext.pkgsMusl.stdenv.hostPlatform.libc != "musl"`)
+  localSystem = stdenv.buildPlatform;
+  ${if stdenv.hostPlatform != stdenv.buildPlatform then "crossSystem" else null} = stdenv.hostPlatform;
+
   # XXX missing `crossOverlays = ...`; it's likely that `pkgsCross.*.pkgsStagingNext` does NOT compose.
 }

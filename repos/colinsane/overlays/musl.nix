@@ -53,7 +53,7 @@ let
   fetchAports =
     {
       path,
-      rev ? "a9ee19e3bec8d1ac288a0912f6c860b0000766fd", # 2026-10-02
+      rev ? "cdfd549359ab27fa2409f9f4d6eef2bb15631bf7", # 2026-12-26
       ...
     }@args:
     let
@@ -74,7 +74,7 @@ let
   fetchCports =
     {
       path,
-      rev ? "c5ac74a45c801e4fd9748b21918b74067dc6fb24", # 2026-10-02
+      rev ? "ba41bcfcda0821db1652f935547cc1a29a96635c", # 2026-12-21
       ...
     }@args:
     let
@@ -95,7 +95,7 @@ let
   fetchGentoo =
     {
       path,
-      rev ? "26d062d8904f625767c6d28b5eb47c1e37576512", # 2026-11-11
+      rev ? "8c1aa56324177a523e3892375ed5f26dacf5536c", # 2026-12-24
       ...
     }@args:
     let
@@ -115,7 +115,7 @@ let
   fetchVoid =
     {
       path,
-      rev ? "47899a40ffcbafb794b65748c1b398e5ead54752", # 2026-10-02
+      rev ? "db8e613b3d9e6792288eadb771a38de740f16153", # 2026-12-27
       ...
     }@args:
     let
@@ -142,7 +142,7 @@ super.lib.composeManyExtensions [
     #
     # XXX(2026-01-21): in fact some things *rely* on pkgsStatic being static, e.g. `lix` which needs a static, embeddable `busybox`.
     # so create a real + working pkgsStatic set, by recreating it with a gnu build machine.
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     pkgsStatic = import pkgs.path {
       # propagate e.g. `allowUnfree`.
       inherit (pkgs) config;
@@ -312,17 +312,17 @@ super.lib.composeManyExtensions [
 
     # 2026-01-29: dante (SOCKS5 server/client) fails build, but the aerc build doesn't reference it --
     # it's wrapped onto PATH by nixpkgs. so hopefully aerc doesn't _truly_ need it.
-    # 2026-03-22: aerc -> notmuch -> emacs -> mailutils fails build
+    # 2026-03-22: aerc -> notmuch -> emacs fails build
     aerc = prev.aerc.override {
-      # 2026-11-14: still required
+      # 2026-12-26: still required
       dante = null;
-      # 2026-11-14: still required
+      # 2026-12-26: still required
       notmuch = prev.notmuch.override {
         withEmacs = false;
       };
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     apparmor-parser = prev.apparmor-parser.overrideAttrs (prevAttrs: {
       postPatch = prevAttrs.postPatch + ''
         # LLM claims:
@@ -335,7 +335,7 @@ super.lib.composeManyExtensions [
       '';
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-11-09: fixes "methods/aptmethod.h:189:52: error: '__SNR_prlimit' was not declared in this scope".
     # musl's <sys/resource.h> does `#define prlimit64 prlimit`, which mangles `SCMP_SYS(prlimit64)`.
     apt = prev.apt.overrideAttrs (upstream: {
@@ -358,7 +358,7 @@ super.lib.composeManyExtensions [
     #   + (prevAttrs.preCheck or "");
     # });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     cargo-nextest = prev.cargo-nextest.override {
       zstd = final.zstd.override { enableStatic = true; };
     };
@@ -563,6 +563,7 @@ super.lib.composeManyExtensions [
       )
     ) prev.electron-source;
 
+    # 2026-12-26: still required
     # test/test-ev-backends.c uses __GLIBC_PREREQ without guarding the macro
     # definition itself with __GLIBC__; musl then fails to preprocess it.
     # Fixed upstream by 6dd7092f20f3698b2cebcb5abacfca24860ce282 (2026-12-15).
@@ -587,7 +588,21 @@ super.lib.composeManyExtensions [
     #   ];
     # });
 
-    # 2026-11-14: still required
+    # 2026-12-27: tools/f2fs_io/f2fs_io.c uses FALLOC_FL_* despite not including <linux/falloc.h>.
+    # > f2fs-tools> f2fs_io.c: In function ‘do_fallocate’:
+    # > f2fs-tools> f2fs_io.c:639:33: error: ‘FALLOC_FL_COLLAPSE_RANGE’ undeclared (first use in this function)
+    # > f2fs-tools>   639 |                         mode |= FALLOC_FL_COLLAPSE_RANGE;
+    # > f2fs-tools>       |                                 ^~~~~~~~~~~~~~~~~~~~~~~~
+    f2fs-tools = prev.f2fs-tools.overrideAttrs (prevAttrs: {
+      patches = (prevAttrs.patches or [ ]) ++ [
+        (fetchAports {
+          path = "main/f2fs-tools/0001-fix-build-with-musl-libc.patch";
+          hash = "sha256-rOcDluuOg9EjxaK4nVPMFHmiymwJsXqxN89j8WAe/bM=";
+        })
+      ];
+    });
+
+    # 2026-12-26: still required
     # 2026-02-03: two tests fail: tests/data/hls-list.append.m3u8, tests/data/hls-list.m3u8
     # Alpine disables check because "tests/data/hls-lists.append.m3u8 [sic] fails".
     ffmpeg_7 = prev.ffmpeg_7.overrideAttrs {
@@ -595,16 +610,16 @@ super.lib.composeManyExtensions [
     };
 
     # 2026-08-30: still required
-    ffmpeg-headless = prev.ffmpeg-headless.overrideAttrs (upstream: {
-      patches = (upstream.patches or [ ]) ++ [
-        (fetchAports {
-          path = "community/ffmpeg/posix-ioctl.patch";
-          rev = "7ca9594090928aeac18de3caf4c8002109e70445";
-          hash = "sha256-vwOxK3xmwssUNrExPMotaS+y23ZM1QvYXEk/izfpS6w=";
-        })
-      ];
-      doCheck = false;
-    });
+    # ffmpeg-headless = prev.ffmpeg-headless.overrideAttrs (upstream: {
+    #   patches = (upstream.patches or [ ]) ++ [
+    #     (fetchAports {
+    #       path = "community/ffmpeg/posix-ioctl.patch";
+    #       rev = "7ca9594090928aeac18de3caf4c8002109e70445";
+    #       hash = "sha256-vwOxK3xmwssUNrExPMotaS+y23ZM1QvYXEk/izfpS6w=";
+    #     })
+    #   ];
+    #   doCheck = false;
+    # });
 
     firefox-unwrapped =
       (prev.firefox-unwrapped.override {
@@ -627,7 +642,7 @@ super.lib.composeManyExtensions [
             #   hash = "sha256-oD/UdVfvOtY+HR5mLExf7ARQfvjpaMd2rOf0EBQ5TyM=";
             # })
             (fetchAports {
-              # 2026-11-14: still required
+              # 2026-12-26: still required
               # 2026-02-03: fixes "/nix/store/hsvrmvp1i7k326fpvdrg99gmka863fwi-musl-1.2.5-dev/include/sys/prctl.h:88:8: error: redefinition of 'prctl_mm_map'"
               path = "community/firefox/musl-no-linux-prctl.patch";
               hash = "sha256-Mwyvdqc//WvSn7HqbkCILipl2C9Qo0T3ZQWbYPtGK8A=";
@@ -919,14 +934,14 @@ super.lib.composeManyExtensions [
           ];
         });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-01-28: disable malcontent to unblock flatpak: it's some "parental controls" thing?
     # flatpak -> malcontent -> accountsservice (broken).
     flatpak = prev.flatpak.override {
       withMalcontent = false;
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     glslang = prev.glslang.overrideAttrs (prevAttrs: {
       env = (prevAttrs.env or { }) // {
         # 2026-10-18: the multithreaded CLI test overflows musl's default thread stack.
@@ -940,7 +955,7 @@ super.lib.composeManyExtensions [
     # is this sensible? should rather patch those out...
     # glibcLocales = pkgsCross.gnu64.glibcLocales;
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     gmime3 = prev.gmime3.overrideAttrs {
       # test-iconv and test-filters fail on musl.
       # alpine builds w/ tests disabled, since 2019.
@@ -953,7 +968,7 @@ super.lib.composeManyExtensions [
     # Google does not appear to distribute musl .debs, nor does any musl-based distro have a google-chrome package.
     google-chrome = final._pkgsGnu.google-chrome;
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     gparted = prev.gparted.override {
       # 2026-01-29: `gpart` (binary which is placed on runtime PATH) does not build for musl.
       # > In file included from gpart.h:23,
@@ -968,7 +983,7 @@ super.lib.composeManyExtensions [
 
     gst_all_1 = prev.gst_all_1.overrideScope (
       _final': prev': {
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         # XXX(2026-01-28): ffv1 tests timeout. it's some new codec, just disable it.
         # <https://github.com/FFmpeg/FFV1>
         #
@@ -1033,18 +1048,13 @@ super.lib.composeManyExtensions [
     #   };
     # };
 
-    # 2026-08-31: still required
-    # 2026-01-27: fails hyprland -> hyprcursor -> tomlplusplus (locale tests fail)
-    # only `nwg-panel` uses hyprland; `null`ing it seems to Just Work.
-    # hyprland = null;
-
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-10-02: jemalloc's test suite hangs on musl during checkPhase.
     jemalloc = prev.jemalloc.overrideAttrs {
       doCheck = false;
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # knot-dns tests fail because musl doesn't find its tzdata in the nix build sandbox
     # > not ok 47 - time_print isoZ result '1970-01-01T12:13:20+00:00' == '1970-01-01T13:13:20+01:00'
     # > not ok 49 - time_print isoZ_ex result '1970-01-01T12:13:20.012+00:00
@@ -1056,7 +1066,7 @@ super.lib.composeManyExtensions [
       '';
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-01-25: fails building a test, so disable that test. probably not suitable for upstream.
     ldb = prev.ldb.overrideAttrs (upstream: {
       patches = (upstream.patches or [ ]) ++ [
@@ -1085,7 +1095,7 @@ super.lib.composeManyExtensions [
     #   # ];
     # });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # XXX(2026-01-29): one of the tests fail; alpine builds without tests claiming
     # "probably fpmath=sse related failures"
     # > [  FAILED  ] LineTest.CoincidingIntersect
@@ -1093,7 +1103,24 @@ super.lib.composeManyExtensions [
       doCheck = false;
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
+    # > libdvdnav> In file included from /nix/store/9z2d3wa85010a1i5j7mjvzr3xhj86r9x-libdvdread-7.1.1/include/dvdread/dvd_reader.h:57,
+    # > libdvdnav>                  from /nix/store/9z2d3wa85010a1i5j7mjvzr3xhj86r9x-libdvdread-7.1.1/include/dvdread/ifo_types.h:27,
+    # > libdvdnav>                  from /nix/store/9z2d3wa85010a1i5j7mjvzr3xhj86r9x-libdvdread-7.1.1/include/dvdread/nav_types.h:34,
+    # > libdvdnav>                  from ../src/vm/vm.c:41:
+    # > libdvdnav> /nix/store/9z2d3wa85010a1i5j7mjvzr3xhj86r9x-libdvdread-7.1.1/include/dvdread/dvd_filesystem.h:87:5: error: expected specifier-qualifier-list before ‘off64_t’
+    # > libdvdnav>    87 |     off64_t (*file_seek) (void *file, off64_t offset, int whence);
+    # > libdvdnav>       |     ^~~~~~~
+    libdvdread = prev.libdvdread.overrideAttrs (prevAttrs: {
+      patches = (prevAttrs.patches or [ ]) ++ [
+        (fetchVoid {
+          path = "srcpkgs/libdvdread/patches/musl.patch";
+          hash = "sha256-4Z4aicSygHmX0Bsa1Ad9zd6Z9KuR2HZCTgZzHxyqKHg=";
+        })
+      ];
+    });
+
+    # 2026-12-26: libfaketime still fails, but pkgsMusl.unifont nor anything else requires it.
     # 2026-01-29: fails tests
     # > # Begin functests/test_walkone.sh
     # > # PLATFORM=linuxlike
@@ -1106,43 +1133,46 @@ super.lib.composeManyExtensions [
     #
     # libfaketime is used by `unifont` when building; probably most of its use
     # is build time, so disabling check is reasonably safe.
-    libfaketime = prev.libfaketime.overrideAttrs {
-      # version = "0.9.12";
-      # src = fetchFromGitHub {
-      #   owner = "wolfcw";
-      #   repo = "libfaketime";
-      #   tag = "v${version}";
-      #   hash = "sha256-Hd59b7pc6GIDvRR6EEosr/f8sKuV2q7RU7gDSaGFp3Y=";
-      # };
+    # libfaketime = prev.libfaketime.overrideAttrs {
+    #   # version = "0.9.12";
+    #   # src = fetchFromGitHub {
+    #   #   owner = "wolfcw";
+    #   #   repo = "libfaketime";
+    #   #   tag = "v${version}";
+    #   #   hash = "sha256-Hd59b7pc6GIDvRR6EEosr/f8sKuV2q7RU7gDSaGFp3Y=";
+    #   # };
 
-      # patches = (upstream.patches or []) ++ [
-      #   (fetchAports {
-      #     path = "community/libfaketime/time-t-32-bit.patch";
-      #     hash = "sha256-1c8H0eqBv+4IsSULiVYnJubz+cwTYzr2MxsNHZaSyfY=";
-      #   })
-      # ];
+    #   # patches = (upstream.patches or []) ++ [
+    #   #   (fetchAports {
+    #   #     path = "community/libfaketime/time-t-32-bit.patch";
+    #   #     hash = "sha256-1c8H0eqBv+4IsSULiVYnJubz+cwTYzr2MxsNHZaSyfY=";
+    #   #   })
+    #   # ];
 
-      doCheck = false;
-    };
+    #   doCheck = false;
+    # };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-10-02: pseudotcp and gstreamer tests fail
     libnice = prev.libnice.overrideAttrs {
       doCheck = false;
     };
 
-    # 2026-11-14: required; without this, secret-file-collection.c fails to compile on musl (open, O_CREAT, and O_RDWR undeclared).
+    # 2026-12-26: still required
     libsecret = prev.libsecret.overrideAttrs (prevAttrs: {
       patches = (prevAttrs.patches or [ ]) ++ [
         (fetchpatch {
           # Include <fcntl.h> for open/O_CREAT/O_RDWR on musl (merged 2026-09-15)
+          # fixes
+          # > libsecret> ../libsecret/secret-file-collection.c:836:33: error: ‘O_CREAT’ undeclared (first use in this function)
+          # > libsecret>   836 |         fd = g_open (lock_path, O_CREAT | O_RDWR, 0600);
           url = "https://gitlab.gnome.org/GNOME/libsecret/-/merge_requests/181.patch";
           hash = "sha256-3GJ2wh2sEKqbF6xCtNViFAc915KdTmc//vTCnCx7+W0=";
         })
       ];
     });
 
-    # 2026-12-20: still required
+    # 2026-12-26: still required
     lixPackageSets = prev.lixPackageSets.extend (
       _: lixPrev:
       lib.genAttrs [ "lix_2_95" "lix_2_96" ] (
@@ -1194,7 +1224,7 @@ super.lib.composeManyExtensions [
       ];
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     mesa-demos = prev.mesa-demos.overrideAttrs {
       # fixes:
       # > ../src/vulkan/wsi/wayland.c:217:13: error: ‘enter’ undeclared here (not in a function)
@@ -1207,7 +1237,7 @@ super.lib.composeManyExtensions [
       ];
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     nfs-utils =
       (prev.nfs-utils.override {
         # 2026-04-30: still required, out for PR: <https://github.com/NixOS/nixpkgs/pull/515858>
@@ -1233,7 +1263,7 @@ super.lib.composeManyExtensions [
             #   hash = "sha256-qx/p8BwWTchAWCIJbWylaF3XZU8OTx7w98W2atsgcdk=";
             # })
             (writeTextFile {
-              # 2026-04-07: still required
+              # 2026-12-26: still required
               name = "musl-includes.patch";
               text = ''
                 missing include for basename(3)
@@ -1256,17 +1286,17 @@ super.lib.composeManyExtensions [
             #   hash = "sha256-dZEafrXDZH/IPo1u7B65u01nwFMfcqSMnVyHAapexa8=";
             # })
           ];
-          postPatch = (upstream.postPatch or "") + ''
-            # 2026-08-04: musl needs <stddef.h> for offsetof in support/nfs/getport.c
-            sed -i '/#include "nfslib.h"/a #include <stddef.h>' support/nfs/getport.c
-            # 2026-09-22: "gssd.c:547:78: error: format ‘%lx’ expects argument of type ‘long unsigned int’, but argument 3 has type ‘pthread_t’ {aka ‘struct __pthread *’}"
-            for f in utils/gssd/gssd.c utils/gssd/gssd_proc.c utils/gssd/krb5_util.c; do
-              sed -i \
-                -e 's/(unsigned long)\(tid\|th\|info->tid\)/(void *)\1/g' \
-                -e 's/0x%[0-9]*lx/%p/g' \
-                "$f"
-            done
-          '';
+          # postPatch = (upstream.postPatch or "") + ''
+          #   # 2026-08-04: musl needs <stddef.h> for offsetof in support/nfs/getport.c
+          #   sed -i '/#include "nfslib.h"/a #include <stddef.h>' support/nfs/getport.c
+          #   # 2026-09-22: "gssd.c:547:78: error: format ‘%lx’ expects argument of type ‘long unsigned int’, but argument 3 has type ‘pthread_t’ {aka ‘struct __pthread *’}"
+          #   for f in utils/gssd/gssd.c utils/gssd/gssd_proc.c utils/gssd/krb5_util.c; do
+          #     sed -i \
+          #       -e 's/(unsigned long)\(tid\|th\|info->tid\)/(void *)\1/g' \
+          #       -e 's/0x%[0-9]*lx/%p/g' \
+          #       "$f"
+          #   done
+          # '';
 
           # version = "2.6.4";
           # src = fetchurl {
@@ -1412,36 +1442,36 @@ super.lib.composeManyExtensions [
           # ];
         });
 
-    # 2026-11-14: still required
+    # 2026-12-26: nixVersions.nixComponents_2_34.nix-util still fails, but nothing requires it
     # 2026-10-02: musl lacks close_range(), and nix relies on glibc transitively including <sys/syscall.h> for the fallback:
     # > ../unix/file-descriptor.cc:82:20: error: ‘SYS_close_range’ was not declared in this scope
     # upstream issue: <https://github.com/NixOS/nix/issues/11931>
-    nixVersions = prev.nixVersions.extend (
-      _: nixPrev: {
-        nixComponents_2_34 = nixPrev.nixComponents_2_34.overrideScope (
-          _: componentsPrev: {
-            nix-util = componentsPrev.nix-util.overrideAttrs (prevAttrs: {
-              env = (prevAttrs.env or { }) // {
-                NIX_CFLAGS_COMPILE =
-                  (lib.optionalString (
-                    (prevAttrs.env.NIX_CFLAGS_COMPILE or "") != ""
-                  ) "${prevAttrs.env.NIX_CFLAGS_COMPILE} ")
-                  + "-include sys/syscall.h";
-              };
-            });
-          }
-        );
-        # nixComponents_2_35 = nixPrev.nixComponents_2_34.overrideScope (_: componentsPrev: {
-        #   nix-util = componentsPrev.nix-util.overrideAttrs (prevAttrs: {
-        #     env = (prevAttrs.env or {}) // {
-        #       NIX_CFLAGS_COMPILE = (lib.optionalString ((prevAttrs.env.NIX_CFLAGS_COMPILE or "") != "") "${prevAttrs.env.NIX_CFLAGS_COMPILE} ") + "-include sys/syscall.h";
-        #     };
-        #   });
-        # });
-      }
-    );
+    # nixVersions = prev.nixVersions.extend (
+    #   _: nixPrev: {
+    #     nixComponents_2_34 = nixPrev.nixComponents_2_34.overrideScope (
+    #       _: componentsPrev: {
+    #         nix-util = componentsPrev.nix-util.overrideAttrs (prevAttrs: {
+    #           env = (prevAttrs.env or { }) // {
+    #             NIX_CFLAGS_COMPILE =
+    #               (lib.optionalString (
+    #                 (prevAttrs.env.NIX_CFLAGS_COMPILE or "") != ""
+    #               ) "${prevAttrs.env.NIX_CFLAGS_COMPILE} ")
+    #               + "-include sys/syscall.h";
+    #           };
+    #         });
+    #       }
+    #     );
+    #     # nixComponents_2_35 = nixPrev.nixComponents_2_34.overrideScope (_: componentsPrev: {
+    #     #   nix-util = componentsPrev.nix-util.overrideAttrs (prevAttrs: {
+    #     #     env = (prevAttrs.env or {}) // {
+    #     #       NIX_CFLAGS_COMPILE = (lib.optionalString ((prevAttrs.env.NIX_CFLAGS_COMPILE or "") != "") "${prevAttrs.env.NIX_CFLAGS_COMPILE} ") + "-include sys/syscall.h";
+    #     #     };
+    #     #   });
+    #     # });
+    #   }
+    # );
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     nmon = prev.nmon.overrideAttrs (
       upstream:
       # nmon is a single-file project,
@@ -1473,11 +1503,12 @@ super.lib.composeManyExtensions [
 
     onnxruntime =
       (prev.onnxruntime.override {
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         # XXX(2026-07-01): pkgsMusl.openvino doesn't compile
         openvinoSupport = false;
       }).overrideAttrs
         (upstream: {
+          # 2026-12-26: still required
           # XXX(2026-07-01): possibly a legit memory leak due to different dlopen/dlclose behavior on musl v.s. glibc?
           # > The following tests FAILED:
           # > 8 - onnxruntime_autoep_test (Failed)
@@ -1487,7 +1518,7 @@ super.lib.composeManyExtensions [
           '';
         });
 
-    # 2026-10-03: still required
+    # 2026-12-26: still required
     openscad-unstable = prev.openscad-unstable.overrideAttrs (prevAttrs: {
       disabledTests = prevAttrs.disabledTests ++ [
         # these might be legit test failures
@@ -1503,9 +1534,11 @@ super.lib.composeManyExtensions [
     #   level-zero = null;
     # };
 
-    # 2026-11-14: still required
-    # 2026-06-22: playwright-driver.passthru.browsers would appear to be **vendored** browsers, hence glibc-only.
+    # 2026-12-26: still required
+    # 2026-06-22: playwright-driver.passthru.browsers (used by playwright-mcp) would appear to be **vendored** browsers, hence glibc-only.
     playwright-driver = final._pkgsGnu.playwright-driver;
+
+    # 2026-12-26: still required
     playwright-test = final._pkgsGnu.playwright-test;
 
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
@@ -1518,7 +1551,7 @@ super.lib.composeManyExtensions [
         #   ];
         # });
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         crawl4ai =
           (pysuper.crawl4ai.override {
             alphashape = null;
@@ -1541,8 +1574,10 @@ super.lib.composeManyExtensions [
             });
 
         cryptography = pysuper.cryptography.overridePythonAttrs (prevAttrs: {
-          # 2026-11-14: still required
-          # Chimera also disables this ~4 TiB allocation test with mimalloc:
+          # 2026-12-26: still required
+          # test_argon2_malloc_failure attempts to allocate 4 TiB with the intent to trigger an error from `malloc`.
+          # mimalloc will actually try to fulfill that, and OOM the machine instead of short-circuiting an error.
+          # Chimera also disables this test:
           # https://github.com/chimera-linux/cports/commit/45b26b7673b53291b09b8d27fe54e124882c888d
           disabledTests =
             (prevAttrs.disabledTests or [ ])
@@ -1551,25 +1586,25 @@ super.lib.composeManyExtensions [
             ) "test_argon2_malloc_failure";
         });
 
-        # 2026-10-03: still required
+        # 2026-12-26: still required
         # 2026-07-27: curl-cffi tests hang/fail on musl. Disable all tests to ensure build completes.
         curl-cffi = pysuper.curl-cffi.overridePythonAttrs (_prevAttrs: {
           doCheck = false;
         });
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         cyclopts = pysuper.cyclopts.override {
           # XXX(2026-06-22): nativeCheckInputs; optional dep.
           fish = null;
         };
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         # XXX(2026-06-22): timezone tests fail
         django = pysuper.django.overridePythonAttrs {
           doCheck = false;
         };
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         joblib = pysuper.joblib.overridePythonAttrs {
           # XXX(2026-07-27): several test failures, unknown cause
           # > python3.14-joblib> FAILED joblib/test/test_parallel.py::test_threadpool_limitation_in_child_override[parallel_config-OPENBLAS_NUM_THREADS-2] - OSError: [Errno 24] No file descriptors available
@@ -1579,7 +1614,7 @@ super.lib.composeManyExtensions [
           # checkPhaseThreadLimitHook = null;
         };
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         netifaces = pysuper.netifaces.overrideAttrs (upstream: {
           patches = (upstream.patches or [ ]) ++ [
             (fetchAports {
@@ -1589,7 +1624,7 @@ super.lib.composeManyExtensions [
           ];
         });
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         ml-dtypes = pysuper.ml-dtypes.overridePythonAttrs (prevAttrs: {
           disabledTestPaths = (prevAttrs.disabledTestPaths or [ ]) ++ [
             # 2026-10-03: musl's libm returns different NaN and infinity components for complex
@@ -1629,7 +1664,7 @@ super.lib.composeManyExtensions [
         # });
         #
 
-        # 2026-11-14: still required
+        # 2026-12-26: still required
         # 2026-08-30: nixpkgs' ctypes patch assumes glibc's libc.so.6 name.
         psycopg = pysuper.psycopg.overridePythonAttrs (upstream: {
           postPatch = upstream.postPatch + ''
@@ -1639,7 +1674,7 @@ super.lib.composeManyExtensions [
           '';
         });
 
-        # 2026-10-03: still required
+        # 2026-12-26: still required
         # 2026-07-01: torch is an optional dependency, but used unconditionally in `nativeCheckInputs`.
         pylance = pysuper.pylance.overridePythonAttrs (upstream: {
           nativeCheckInputs = (lib.remove pyself.torch upstream.nativeCheckInputs) ++ [
@@ -1648,19 +1683,32 @@ super.lib.composeManyExtensions [
           # optionalDependencies = [];
         });
 
-        shtab = pysuper.shtab.override {
-          # 2026-11-14: still required
-          # XXX(2026-10-18): nativeCheckInputs; optional dep.
-          fish = null;
-        };
+        # shtab = pysuper.shtab.override {
+        #   # 2026-11-14: still required
+        #   # XXX(2026-10-18): nativeCheckInputs; optional dep.
+        #   fish = null;
+        # };
 
-        # 2026-10-17: still required
+        # 2026-12-26: still required
         swagger-spec-validator = pysuper.swagger-spec-validator.overridePythonAttrs {
           # asserts on strerror strings?
           doCheck = false;
         };
 
-        # 2026-11-14: still required
+        # 2026-12-26: one of its tests is explicitly glibc-only, but pytest doesn't know to skip it on musl.
+        # > python3.14-threadpoolctl> =================================== FAILURES ===================================
+        # > python3.14-threadpoolctl> __________________ test_register_after_libraries_were_listed ___________________
+        # > python3.14-threadpoolctl>     @pytest.mark.skipif(
+        # > python3.14-threadpoolctl>         not sys.platform.startswith("linux"), reason="Relies on glibc being loaded"
+        # > python3.14-threadpoolctl>     )
+        # > python3.14-threadpoolctl>     def test_register_after_libraries_were_listed():
+        threadpoolctl = pysuper.threadpoolctl.overridePythonAttrs (prevAttrs: {
+          disabledTests = (prevAttrs.disabledTests or [ ]) ++ [
+            "test_register_after_libraries_were_listed"
+          ];
+        });
+
+        # 2026-12-26: still required
         twisted = pysuper.twisted.overrideAttrs (upstream: {
           # 2026-01-22: no explanation; alpine just hard-disables this hanging test, quite intrusively.
           # the test *does* seem to be flakey? but builds (eventually?) w/o this.
@@ -1682,13 +1730,27 @@ super.lib.composeManyExtensions [
             # nixpkgs patched _inotify.py, but not _posixifaces.py -- also used by tests
             substituteInPlace src/twisted/internet/test/_posixifaces.py --replace-fail \
                 "find_library(\"c\") or \"\"" "'${stdenv.cc.libc}/lib/libc.so'"
+
+            # 2026-12-25: musl rejects numeric ports > 65535 with EAI_SERVICE
+            # ("Unrecognized service"), whereas glibc wraps them modulo 65536.
+            # The test assumes every Linux libc behaves like glibc.
+            for reactor in \
+              AsyncioSelectorReactor \
+              EPollReactor \
+              PollReactor \
+              SelectReactor \
+              ThreadedSelectReactor; do
+              echo "TCP4ClientTestsBuilder_''${reactor}Tests.test_getaddrinfo_overflow_port.skip = \"\"" \
+                >> src/twisted/internet/test/test_tcp.py
+            done
           '';
         });
       })
     ];
 
-    # 2026-11-14: still required
-    # ripgrep enables jemalloc on 64-bit musl; Cargo's setup hook requires a system library.
+    # 2026-12-26: still required
+    # ripgrep enables jemalloc for x86_64-unknown-linux-musl, but nixpkgs enables it only for `stdenv.hostPlatform.isStatic`.
+    # meanwhile, checkPhase fails if linked against libjemalloc.so; we really do need a statically linked jemalloc.
     ripgrep = prev.ripgrep.overrideAttrs (
       prevAttrs:
       let
@@ -1706,6 +1768,7 @@ super.lib.composeManyExtensions [
       }
     );
 
+    # 2026-12-26: still required
     # 2026-11-26: output-control-chars test runs `locale -a`, which musl doesn't provide
     # (and `unixtools.locale` is glibc-only). upstream adds it only for darwin/cross: <https://github.com/NixOS/nixpkgs/pull/590650>
     rsync = prev.rsync.overrideAttrs (prevAttrs: {
@@ -1714,7 +1777,7 @@ super.lib.composeManyExtensions [
       '';
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     rpm = prev.rpm.overrideAttrs (upstream: {
       patches = (upstream.patches or [ ]) ++ [
         # (fetchAports {
@@ -1731,7 +1794,7 @@ super.lib.composeManyExtensions [
       ];
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     rofi-unwrapped = prev.rofi-unwrapped.overrideAttrs (upstream: {
       # Chimera disables this libnkutils suite due to a heap-buffer overflow:
       # https://github.com/chimera-linux/cports/commit/5173df6c22771e556b72787e1670c9a451c0d3d0
@@ -1743,7 +1806,7 @@ super.lib.composeManyExtensions [
         ) "--no-suite=format-string";
     });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-10-25: Signal's native dependencies assume glibc.
     signal-desktop =
       (prev.signal-desktop.override {
@@ -1789,16 +1852,17 @@ super.lib.composeManyExtensions [
             package;
       }).overrideAttrs
         (old: {
-          # electron-builder follows pnpm's backing directory, not the replacement
-          # at node_modules/@signalapp/sqlcipher, and otherwise packages the GNU binary.
-          # XXX: i guess this indicates a bug in the existing nix package: nixpkgs isn't shipping the from-source signal-sqlcipher even on glibc?
+          # XXX: fixes a crash-on-launch:
+          # > Error loading shared library ld-linux-x86-64.so.2: No such file or directory
+          # > needed by app.asar.unpacked/node_modules/@signal-sqlcipher/sqlcipher/prebuilds/linux-x64/@signal+sqlcipher.node
+          # i guess this indicates a bug in the existing nix package: nixpkgs isn't shipping the from-source signal-sqlcipher even on glibc?
           preFixup = (old.preFixup or "") + ''
             install -m644 ${final.signal-desktop.signal-sqlcipher}/prebuilds/linux-${stdenv.hostPlatform.node.arch}/*.node \
               $out/share/signal-desktop/app.asar.unpacked/node_modules/@signalapp/sqlcipher/prebuilds/linux-${stdenv.hostPlatform.node.arch}/
           '';
         });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # XXX(2026-02-03): default `pkgsMusl.slack` fails at launch:
     # > Error loading shared library ld-linux-x86-64.so.2: No such file or directory (needed by /nix/store/d2xqw8dspwxk2bnvgnwfzqj534rvfdj8-slack-4.47.72/lib/slack/slack)
     # > Error loading shared library ld-linux-x86-64.so.2: No such file or directory (needed by /nix/store/d2xqw8dspwxk2bnvgnwfzqj534rvfdj8-slack-4.47.72/lib/slack/libffmpeg.so)
@@ -1839,7 +1903,7 @@ super.lib.composeManyExtensions [
     # };
     slack = final._pkgsGnu.slack;
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # XXX(2026-01-21): fortify failures only on musl:
     # > In file included from /nix/store/a7ijnxh5xvipgfx2j4wn7p6ff2an966p-fortify-headers-1.1alpine3/include/strings.h:23,
     # >                  from /nix/store/ci8sxhmyzz9pgqidk2z9zh6ycgcr72bd-musl-1.2.5-dev/include/string.h:59,
@@ -1903,13 +1967,13 @@ super.lib.composeManyExtensions [
     #   doCheck = false;
     # });
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-01-29: fish fails checkPhase on musl, but swaync doesn't seem to actually need it?
     swaynotificationcenter = prev.swaynotificationcenter.override {
       fish = null;
     };
 
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-01-29: build failure due to missing include
     # > ifrename.c: In function ‘mapping_getsysfs’:
     # > ifrename.c:1816:15: error: implicit declaration of function ‘basename’ [-Wimplicit-function-declaration]
@@ -1923,12 +1987,7 @@ super.lib.composeManyExtensions [
       ];
     });
 
-    # 2026-10-03: still required
-    # wireplumber = prev.wireplumber.overrideAttrs (upstream: {
-    #   mesonFlags = (upstream.mesonFlags or []) ++ [ "-Ddoc=disabled" ];
-    # });
-
-    # 2026-11-14: still required
+    # 2026-12-26: still required
     # 2026-01-28: fix build failure on both nixpkgs master, and on 0.52.0.
     # alpine doesn't need this patch -- why?
     # > ../src/xdg-desktop-portal-phosh.c: In function ‘main’:

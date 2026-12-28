@@ -3,6 +3,7 @@
 # - optionally: populate `provider.pathToClaudeCodeExecutable` with a path to your `claude` binary.
 #   by default the package links nixpkgs' claude-code binary, as the upstream-bundled one assumes a glibc under /lib64.
 {
+  buildPackages,
   claude-code,
   fetchFromGitHub,
   lib,
@@ -19,6 +20,18 @@ mkPiExtension (finalAttrs: {
     rev = "v${finalAttrs.version}";
     hash = "sha256-YApZGZhyrk3KciaXIlUHOINyz0E+0XcSIUXqyQJTOoQ=";
   };
+
+  postPatch = ''
+    mkdir -p extensions/pi-claude-bridge
+    echo 'export { default } from "../../src/index.ts";' > extensions/pi-claude-bridge/index.ts
+    substituteInPlace package.json --replace-fail \
+      '"./src/index.ts"' \
+      '"./extensions/pi-claude-bridge"'
+    ${lib.getExe buildPackages.jq} \
+      '.files = .files + ["extensions/pi-claude-bridge"]' \
+      package.json \
+      | ${lib.getExe buildPackages.sponge} package.json
+  '';
 
   npmDepsFetcherVersion = 2;
   npmDepsHash = "sha256-HVtH3/4Vf9C3cNN9f5bE7lu2wMcLm3OvavFp1mAhzvY=";

@@ -71,6 +71,8 @@ in
       pcTuiApps.enableFor.user.colin = false;
       devPkgs.enableFor.user.colin = false;
       sysadminUtils.enableFor.system = false;
+      sysadminUtils.enableFor.user.colin = false;
+      sysadminUtils.enableFor.user.root = false;
     };
 
     system.name = lib.mkDefault (

@@ -103,7 +103,7 @@ super.lib.composeManyExtensions [
       nodejsOverrides = builtins.foldl' (
         acc: name:
         acc
-        // {
+        // super.lib.optionalAttrs (super ? "${name}") {
           "${name}" = super."${name}".overrideAttrs (prevAttrs: {
             # This GC test uses availableParallelism(), ignoring NIX_BUILD_CORES.
             # On 512-core builders it creates thousands of clients and times out.
@@ -235,16 +235,6 @@ super.lib.composeManyExtensions [
           v
       )
     ) prev.electron-source;
-
-    # XXX(2026-10-22): ha-mcp depends on broken fastmcp-slim
-    # fix borrowed from <https://github.com/NixOS/nixpkgs/pull/577124>
-    # ha-mcp = prev.ha-mcp.override {
-    #   python3Packages = final.python3Packages.overrideScope (
-    #     pyFinal: _pyPrev: {
-    #       mcp = pyFinal.mcp_1;
-    #     }
-    #   );
-    # };
 
     # XXX(2026-10-16): `nix-build -A haskell.compiler.ghc910` fails on high-core count machines.
     # the musl and gnu forms both fail, for different reasons; reducing core count solves both.
@@ -438,15 +428,29 @@ super.lib.composeManyExtensions [
     #   checkFlags = (prevAttrs.checkFlags or [ ]) ++ [ "TESTS=-test_afalg" ];
     # });
 
-    # openssl_4_1 = prev.openssl_4_1.overrideAttrs (prevAttrs: {
-    #   # On high-core-count builders, test_dtls13ack can miss ACKs under
-    #   # load. Limit test parallelism without limiting compilation.
-    #   preCheck = (prevAttrs.preCheck or "") + ''
-    #     if (( HARNESS_JOBS > 16 )); then
-    #       export HARNESS_JOBS=16
-    #     fi
-    #   '';
-    # });
+    openssl_4_1 = prev.openssl_4_1.overrideAttrs (prevAttrs: {
+      # 2026-12-26: fixes test failure at high parallelism:
+      # > [13:20:41] 70-test_dtls13ack.t ...................... Dubious, test returned 1 (wstat 256, 0x100)
+      # > Failed 1/4 subtests·
+      # > ===(    3246;6  16/32  0/1  25/33  0/1  41/46    0/117  0/1  0/2... )===
+      # TODO: tune test parallelism
+      # - default(512?): fails
+      # - 16: works
+      preCheck = (prevAttrs.preCheck or "") + ''
+        if (( HARNESS_JOBS > 16 )); then
+          export HARNESS_JOBS=16
+        fi
+      '';
+    });
+
+    # 2026-12-26: fails in installCheckPhase = pythonMetadataCheckPhase:
+    # > Executing pythonMetadataCheckPhase
+    # > The 'mimeo' derivation has version '2023' but .dist-info/METADATA specifies version '2023.4.10.20.9.37'.
+    # > This usually means that the wrong version is hardcoded in pyproject.toml or setup.{py,cfg}.
+    # > Use the pyprojectVersionPatchHook or patch the version manually so that the project metadata matches the derivation's version.
+    mimeo = prev.mimeo.overrideAttrs (_: {
+      dontCheckPythonMetadata = true;
+    });
 
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (_pyself: pysuper: {
@@ -461,7 +465,13 @@ super.lib.composeManyExtensions [
         #   ];
         # });
 
-        # 2026-12-22: still required
+        crawl4ai = pysuper.crawl4ai.overrideAttrs (prevAttrs: {
+          # XXX(2026-12-27): upstream pins xxhash~=3.4, but nixpkgs has 4.0.2.
+          # crawl4ai only uses the xxh64(bytes) API, which is unchanged in 4.x.
+          pythonRelaxDeps = (prevAttrs.pythonRelaxDeps or [ ]) ++ [ "xxhash" ];
+        });
+
+        # 2026-12-27: still required
         dask = pysuper.dask.overridePythonAttrs (prevAttrs: {
           # XXX(2026-10-18): hundreds of pytest workers each create their own Dask pools, hanging a 512 thread builder.
           # dontUsePytestXdist = true;
@@ -481,19 +491,25 @@ super.lib.composeManyExtensions [
         });
 
         # 2026-12-22: still required
-        filelock = pysuper.filelock.overridePythonAttrs (prevAttrs: {
-          # Inject contention after the held claim exists, not on a fixed scandir call count.
-          patches = (prevAttrs.patches or [ ]) ++ [
-            (final.fetchpatch {
-              url = "https://github.com/tox-dev/filelock/commit/008e3c3e55b7051230a1e9d3af9e94e6afe8624c.patch";
-              includes = [ "tests/test_strict_soft_failures.py" ];
-              hunks = [ 2 ];
-              hash = "sha256-2EKYJqgqvFHaoOjZQPIjkzXoKDeu1fl0NerLnmhTQuc=";
-            })
-          ];
-        });
+        # filelock = pysuper.filelock.overridePythonAttrs (prevAttrs: {
+        #   # Inject contention after the held claim exists, not on a fixed scandir call count.
+        #   patches = (prevAttrs.patches or [ ]) ++ [
+        #     (final.fetchpatch {
+        #       url = "https://github.com/tox-dev/filelock/commit/008e3c3e55b7051230a1e9d3af9e94e6afe8624c.patch";
+        #       includes = [ "tests/test_strict_soft_failures.py" ];
+        #       hunks = [ 2 ];
+        #       hash = "sha256-2EKYJqgqvFHaoOjZQPIjkzXoKDeu1fl0NerLnmhTQuc=";
+        #     })
+        #   ];
+        # });
 
-        # 2026-12-22: still required
+        # 2026-12-26: pytest 9.2 regresses some behavior around MagicMock and monkeypatch.setattr:
+        # - <https://github.com/pytest-dev/pytest/issues/15287>
+        ha-mcp = pysuper.ha-mcp.override {
+          pytestCheckHook = pysuper.pytest9_1CheckHook;
+        };
+
+        # 2026-12-27: still required
         hypothesis = pysuper.hypothesis.overridePythonAttrs (prevAttrs: {
           # XXX(2026-10-18): keep charmap tests on one xdist worker: they
           # delete/rewrite a shared cache, racing in test_uses_cached_charmap.
@@ -518,7 +534,7 @@ super.lib.composeManyExtensions [
         #   )) (prevAttrs.patches or []);
         # });
 
-        # 2026-12-22: still required
+        # 2026-12-27: still required
         narwhals = pysuper.narwhals.overridePythonAttrs (prevAttrs: {
           # XXX(2026-10-17): either hangs, or segfaults, during checkPhase, for high core count. i don't remember which.
           dontUsePytestXdist = true;
@@ -528,7 +544,22 @@ super.lib.composeManyExtensions [
           '';
         });
 
-        # 2026-12-22: still required
+        nix-prefetch-github = pysuper.nix-prefetch-github.overridePythonAttrs (
+          prevAttrs:
+          lib.warnIf (lib.versionOlder "8.0.0" prevAttrs.version)
+            "python3.pkgs.nix-prefetch-github patch is outdated, irrelevant: remove it?"
+            {
+              dependencies = prevAttrs.dependencies ++ [
+                # XXX(2025-12-30): nix-prefetch-github requires `nix-prefetch-git` ALSO be on path.
+                # pre-8.0 gracefully falls back to `nix-build` via NIX_PATH; maybe that's why nixpkgs only specifies `nix` as a dependency?
+                final.nix-prefetch-git
+                # XXX(2026-12-25): nix-prefetch-github < 8.0 requires `which` to be on PATH
+                final.which
+              ];
+            }
+        );
+
+        # 2026-12-27: still required
         onnxscript = pysuper.onnxscript.overridePythonAttrs (
           finalAttrs: _prevAttrs: {
             # XXX(2026-11-28): Microsoft took the repo private?? PyPi release still exists, for now.
@@ -541,6 +572,7 @@ super.lib.composeManyExtensions [
           }
         );
 
+        # 2026-12-27: still required
         openai = pysuper.openai.overridePythonAttrs (prevAttrs: {
           # > python3.14-openai> FAILED tests/lib/test_azure_redirects.py::test_async_redirect_origin[//other.test/final-False-308-httpx] - pytest.PytestUnraisableExceptionWarning: Exception ignored while closing ge...
           # nixpkgs disables `::test_async_redirect_origin` as "flaky", seems they missed the async one
@@ -577,36 +609,39 @@ super.lib.composeManyExtensions [
         #   '';
         # });
 
-        # 2026-12-22: still required
+        # 2026-12-27: still required
         torchaudio = pysuper.torchaudio.overridePythonAttrs {
           # XXX(2026-07-25): hangs around test/torchaudio_unittest/functional/torchscript_consistency_cuda_test.py
           doCheck = false;
         };
 
-        xarray = pysuper.xarray.overridePythonAttrs (
-          prevAttrs:
-          lib.warnIf (lib.versionOlder "2026.09.0" prevAttrs.version)
-            "python3.pkgs.xarray is outdated; remove patch?"
-            {
-              # XXX(2026-11-30): prior to <https://github.com/pydata/xarray/pull/11648>, the tests
-              # have an implicit ordering between them, such that xarray flakes on a parallel builder.
-              # the commit which fixed it doesn't apply cleanly to 2026.09.0, so update the whole src rev.
-              # version = "2026.11.30";
-              # src = final.fetchFromGitHub {
-              #   owner = "pydata";
-              #   repo = "xarray";
-              #   rev = "44814839645bc895b7898a7655583fd2ce89ef1f"; # master HEAD
-              #   hash = "sha256-efm+JCaXxSqDAlak/rH/ypiGco2EOeCXVlez/+MSQxU=";
-              # };
-              dontUsePytestXdist = true;
-              preInstallCheck = (prevAttrs.preInstallCheck or "") + ''
-                appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 256 ? 256 : NIX_BUILD_CORES))"
-              '';
-              # preCheck = (prevAttrs.preCheck or "") + ''
-              #   export PYTHON_CPU_COUNT=1
-              # '';
-            }
-        );
+        # 2026-12-27: probably no longer needed;
+        # `nix-build -A python3Packages.xarray --check` several times,
+        # and even with `--cores 1024` or `--cores 2048`.
+        # xarray = pysuper.xarray.overridePythonAttrs (
+        #   prevAttrs:
+        #   lib.warnIf (lib.versionOlder "2026.09.0" prevAttrs.version)
+        #     "python3.pkgs.xarray is outdated; remove patch?"
+        #     {
+        #       # XXX(2026-11-30): prior to <https://github.com/pydata/xarray/pull/11648>, the tests
+        #       # have an implicit ordering between them, such that xarray flakes on a parallel builder.
+        #       # the commit which fixed it doesn't apply cleanly to 2026.09.0, so update the whole src rev.
+        #       # version = "2026.11.30";
+        #       # src = final.fetchFromGitHub {
+        #       #   owner = "pydata";
+        #       #   repo = "xarray";
+        #       #   rev = "44814839645bc895b7898a7655583fd2ce89ef1f"; # master HEAD
+        #       #   hash = "sha256-efm+JCaXxSqDAlak/rH/ypiGco2EOeCXVlez/+MSQxU=";
+        #       # };
+        #       dontUsePytestXdist = true;
+        #       preInstallCheck = (prevAttrs.preInstallCheck or "") + ''
+        #         appendToVar pytestFlags "--numprocesses=$((NIX_BUILD_CORES > 256 ? 256 : NIX_BUILD_CORES))"
+        #       '';
+        #       # preCheck = (prevAttrs.preCheck or "") + ''
+        #       #   export PYTHON_CPU_COUNT=1
+        #       # '';
+        #     }
+        # );
       })
     ];
 
@@ -634,7 +669,7 @@ super.lib.composeManyExtensions [
       ];
     });
 
-    # 2026-12-22: still required
+    # 2026-12-27: still required
     zoekt = prev.zoekt.overrideAttrs (prevAttrs: {
       # XXX(2026-11-17): TestServer_parallelism assumes 4 * GOMAXPROCS < 2048.
       # Limit test parallelism so it also passes on builders with >= 512 CPUs.

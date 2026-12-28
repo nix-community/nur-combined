@@ -61,10 +61,11 @@ async function startServer(): Promise<{
     // process.stderr.write(`[${providerId}] ${text}`);
     if (!listeningResolve) return;
     output = `${output}${text}`.slice(-4096);
-    const match = output.match(/listening on http:\/\/127\.0\.0\.1:(\d+)/);
+    // N.B.: when asked to host on 127.0.0.1, the response may say `http://localhost:$port`
+    const match = output.match(/listening on http:\/\/(\S+)/);
     if (!match) return;
     clearTimeout(timeout);
-    listeningResolve(`http://127.0.0.1:${match[1]}`);
+    listeningResolve(`http://${match[1]}`);
     listeningResolve = undefined;
   });
   child.once("error", (error) => listeningReject?.(error));

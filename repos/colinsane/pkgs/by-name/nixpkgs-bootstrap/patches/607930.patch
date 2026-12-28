@@ -1,0 +1,24 @@
+From 8b011927dcf7517b4d8330b955589e44ebb27d77 Mon Sep 17 00:00:00 2001
+From: Youser Nayme <7685106-NeuralModder@users.noreply.gitlab.com>
+Date: Sun, 27 Dec 2026 05:31:58 +0000
+Subject: [PATCH] uefi-firmware-parser: fix pname to match dist metadata. Again
+
+Follow-up to #554072. I have no idea how this had been sufficient until
+now, but now it ain't, same error as before.
+---
+ pkgs/by-name/ue/uefi-firmware-parser/package.nix | 8 +-------
+ 1 file changed, 1 insertion(+), 7 deletions(-)
+
+diff --git a/pkgs/by-name/ue/uefi-firmware-parser/package.nix b/pkgs/by-name/ue/uefi-firmware-parser/package.nix
+index dca4b12db007658fbabad9e3a6f500e721846c3e..92f5a3289a52b1620de28399e79192f377267824 100644
+--- a/pkgs/by-name/ue/uefi-firmware-parser/package.nix
++++ b/pkgs/by-name/ue/uefi-firmware-parser/package.nix
+@@ -1,7 +1 @@
+-{ python3Packages }:
+-
+-# The Python distribution is `uefi_firmware`, but the project and its binary are
+-# `uefi-firmware-parser`, so the application keeps that name.
+-(python3Packages.toPythonApplication python3Packages.uefi-firmware).overrideAttrs {
+-  pname = "uefi-firmware-parser";
+-}
++{ python3Packages }: python3Packages.toPythonApplication python3Packages.uefi-firmware

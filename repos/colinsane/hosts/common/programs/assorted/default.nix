@@ -116,6 +116,7 @@ in
       "hostname"
       # "hping"
       "htpasswd"
+      "ifconfig"
       "iftop"
       # "ipmitool"
       # "inetutils" # for telnet
@@ -128,10 +129,12 @@ in
       # "libcap_ng" # for `netcap`, `pscap`, `captest`
       "libgpiod" # `gpiodetect`, `gpioinfo`, `gpiomon`, ...
       # "libqmi" # for `qmicli` modem control
+      "losetup"
       "lsblk"
       "lscpu"
       # "miniupnpc"
       "mmcli"
+      "mount"
       "neovim"
       #  "ncdu"  # ncurses disk usage. doesn't cross compile (zig)
       "nethogs"
@@ -161,9 +164,10 @@ in
       "sponge"
       "sshpass"
       "strace"
+      "su"
       "subversion"
       "tcpdump"
-      "ifconfig"
+      "umount"
       "unshare"
       "usbutils" # lsusb
       # "util-linux"
@@ -309,7 +313,7 @@ in
       "go2tv" # cast videos to UPNP/DLNA device (i.e. tv).
       "imagemagick"
       "sane-cast" # cast videos to UPNP/DLNA, with compatibility
-      "sox"
+      "sox_ng"
       "yt-dlp"
     ];
 
@@ -598,6 +602,8 @@ in
 
     libqmi.sandbox.method = null; # TODO: sandbox
 
+    losetup.sandbox.method = null; # TODO: sandbox
+
     # use: `lsof`; `sudo lsof -i 4`
     lsof.sandbox.keepPidsAndProc = true;
     lsof.sandbox.capabilities = [
@@ -622,6 +628,8 @@ in
     #   v4l-utils = config.sane.programs.v4l-utils.packageUnwrapped;  # necessary for cross compilation
     # };
     millipixels.sandbox.method = null; # TODO: sandbox
+
+    mount.sandbox.method = null; # TODO: sandbox
 
     # mslicer.sandbox.method = null;  # TODO: sandbox
 
@@ -666,8 +674,10 @@ in
 
     strace.sandbox.enable = false; # needs to `exec` its args, and therefore support *anything*
 
+    su.sandbox.enable = false;
     sudo.sandbox.enable = false;
 
+    umount.sandbox.method = null; # TODO: sandbox
     util-linux.sandbox.method = null; # TODO: possible to sandbox if i specify a different profile for each of its ~50 binaries
 
     uvtools.sandbox.method = null; # TODO: sandbox

@@ -45,10 +45,46 @@ in
   byacc = mkFileOffsetBits64 super.byacc;
   fmt = mkFileOffsetBits64 super.fmt;
   libcap_ng = mkFileOffsetBits64 super.libcap_ng;
+  libffi = mkFileOffsetBits64 super.libffi;
   libgit2 = mkFileOffsetBits64 super.libgit2;
   libjpeg_turbo = mkFileOffsetBits64 super.libjpeg_turbo;
   libxml2 = mkFileOffsetBits64 super.libxml2;
-  openssl_3_5 = mkFileOffsetBits64 super.openssl_3_5;
+  openssl_3_5 = (mkFileOffsetBits64 super.openssl_3_5).overrideAttrs (prevAttrs: {
+    # >   Failed tests:  2-3, 9-11, 13-21, 25, 27-29, 31-33, 35-39
+    # >                 41-42, 44-45, 47, 49-52, 54-56, 58-61, 63-76
+    # >                 78-104, 107, 109-113
+    # >   Non-zero exit status: 89
+    # > 90-test_threads.t                     (Wstat: 256 (exited 1) Tests: 3 Failed: 1)
+    # >   Failed test:  1
+    # >   Non-zero exit status: 1
+    # > 80-test_ssl_old.t                     (Wstat: 1536 (exited 6) Tests: 7 Failed: 6)
+    # >   Failed tests:  1-3, 5-7
+    # >   Non-zero exit status: 6
+    # > 80-test_cms.t                         (Wstat: 6912 (exited 27) Tests: 38 Failed: 27)
+    # >   Failed tests:  2-6, 9, 12, 14-21, 24, 27-37
+    # >   Non-zero exit status: 27
+    # > 15-test_ecparam.t                     (Wstat: 1536 (exited 6) Tests: 14 Failed: 6)
+    # >   Failed tests:  1-2, 4-5, 10, 12
+    # >   Non-zero exit status: 6
+    # > 15-test_gendsa.t                      (Wstat: 256 (exited 1) Tests: 18 Failed: 1)
+    # >   Failed test:  12
+    # >   Non-zero exit status: 1
+    # > 15-test_dsaparam.t                    (Wstat: 256 (exited 1) Tests: 31 Failed: 1)
+    # >   Failed test:  30
+    # >   Non-zero exit status: 1
+    # > Files=349, Tests=3714, 307 wallclock secs ( 5.73 usr  0.48 sys + 907.70 cusr 824.97 csys = 1738.88 CPU)
+    # > Result: FAIL
+    # tests fail under high parallelism.
+    # - 512 = fails
+    # - 128 = fails
+    # - 64 = works
+    # - 16 = works
+    preCheck = (prevAttrs.preCheck or "") + ''
+      if (( HARNESS_JOBS > 64 )); then
+        export HARNESS_JOBS=64
+      fi
+    '';
+  });
   rhash = mkFileOffsetBits64 super.rhash;
   spdlog = mkFileOffsetBits64 super.spdlog;
   sqlite = mkFileOffsetBits64 super.sqlite;
@@ -203,9 +239,9 @@ in
   #   doCheck = self.stdenv.buildPlatform.is32bit;
   # });
 
-  rust_1_99 = super.rust_1_99 // {
-    packages = super.rust_1_99.packages // {
-      stable = super.rust_1_99.packages.stable.overrideScope (
+  rust_1_100 = super.rust_1_100 // {
+    packages = super.rust_1_100.packages // {
+      stable = super.rust_1_100.packages.stable.overrideScope (
         _: rustSuper: {
           rustc-unwrapped = rustSuper.rustc-unwrapped.overrideAttrs (prevAttrs: {
             # Rustdoc's I/O pool uses the CPU count, not the build job limit.

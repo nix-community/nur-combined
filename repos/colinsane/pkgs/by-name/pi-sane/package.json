@@ -6,12 +6,12 @@
     "build": "true"
   },
   "files": [
-    "src"
+    "extensions/pi-sane"
   ],
   "type": "module",
   "pi": {
     "extensions": [
-      "./src/index.ts"
+      "./extensions/pi-sane"
     ]
   }
 }

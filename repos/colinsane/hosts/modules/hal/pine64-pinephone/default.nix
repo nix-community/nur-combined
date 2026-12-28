@@ -115,6 +115,10 @@ in
       dd if=${pkgs.ubootPinephone}/u-boot-sunxi-with-spl.bin of=$out bs=1024 seek=8 conv=notrunc
     '';
 
+    sane.programs.sysadminUtils.suggestedPrograms = [
+      "eg25-control"
+    ];
+
     sane.programs.alsa-ucm-conf.suggestedPrograms = [
       "pine64-alsa-ucm" # upstreaming: <https://github.com/alsa-project/alsa-ucm-conf/issues/399>
     ];

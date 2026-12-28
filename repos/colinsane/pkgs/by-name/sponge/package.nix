@@ -10,5 +10,9 @@ moreutils.overrideAttrs (prevAttrs: {
     "PERLSCRIPTS=sponge" # Makefile errors if empty, but this works :)
   ];
   buildInputs = [ ]; # sponge has no runtime perl deps => disable
+
+  meta = (prevAttrs.meta or { }) // {
+    mainProgram = "sponge";
+  };
 })
 # linkBinIntoOwnPackage moreutils "sponge"

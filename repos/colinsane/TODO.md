@@ -55,7 +55,6 @@
 
 ### upstreaming
 
-- upstream blueprint-compiler cross fixes -> nixpkgs
 - upstream cargo cross fixes -> nixpkgs
 - upstream `gps-share` package -> nixpkgs
 
@@ -120,6 +119,7 @@
   - sandbox `nix`
   - enforce that all `environment.packages` has a sandbox profile (or explicitly opts out)
   - enforce granular dbus sandboxing (bunpen-dbus-\*)
+- remove binaries from /run/current-system/sw/bin
 - make gnome-keyring-daemon less monolithic
   - no reason every application with _a_ secret needs to see _all_ secrets
   - check out oo7-daemon?
@@ -140,8 +140,6 @@
 - mpv: add media looping controls (e.g. loop song, loop playlist)
 - mpv: add/implement an extension to search youtube
   - apparently `yt-dlp` does searching!
-- replace starship prompt with something more efficient
-  - watch `forkstat`: it does way too much
 - nwg-panel: doesn't know that virtual-desktop 10/TV exists
 - install apps:
   - display QR codes for WiFi endpoints: <https://linuxphoneapps.org/apps/noappid.wisperwind.wifi2qr/>

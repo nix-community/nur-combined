@@ -6,17 +6,31 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-codex-goal";
-  version = "0.7.26";
+  version = "0.7.28";
 
   src = fetchFromGitHub {
     owner = "fitchmultz";
     repo = "pi-codex-goal";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-A6zZ18HRFUFcSpwme7NOuGdmicUbexTbeAKS4AMxZK4=";
+    hash = "sha256-jJQmlRob5dmyH5VJYEHdi+E4D3C00R8TXiSg0Ustfcs=";
   };
 
+  # cosmetic fix: Pi's dashboard would display stock pi-codex-goal under the name of "extensions"
+  # instead of "pi-codex-goal". Pi renders an extension's name by taking the unique trailing path and trimming the `index.ts` part.
+  # e.g. `pi-codex-goal/src/index.ts` will likely be rendered as `pi-codex-goal/src`.
+  postPatch = ''
+    mkdir extensions/pi-codex-goal
+    mv extensions/index.ts extensions/pi-codex-goal/index.ts
+    substituteInPlace extensions/pi-codex-goal/index.ts --replace-fail \
+      '"../src/index.ts"' \
+      '"../../src/index.ts"'
+    substituteInPlace package.json --replace-fail \
+      '"./extensions"' \
+      '"./extensions/pi-codex-goal"'
+  '';
+
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-ANPj89yW4iZzs52coV82sR6X/0tZStZ7SRKi4+YFUxs=";
+  npmDepsHash = "sha256-DyrmSbHlQymFWNKcdknpVTbuqRVSqZNOUv3+ucdyryI=";
 
   dontNpmBuild = true; # package.json defines no build script
 

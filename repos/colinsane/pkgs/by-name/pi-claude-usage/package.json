@@ -6,12 +6,12 @@
     "build": "true"
   },
   "files": [
-    "src"
+    "extensions"
   ],
   "type": "module",
   "pi": {
     "extensions": [
-      "./src/index.ts"
+      "./extensions/pi-claude-usage"
     ]
   }
 }

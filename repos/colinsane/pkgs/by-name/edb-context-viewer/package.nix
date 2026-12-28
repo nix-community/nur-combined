@@ -1,4 +1,5 @@
 {
+  buildPackages,
   fetchFromGitHub,
   lib,
   mkPiExtension,
@@ -18,10 +19,19 @@ mkPiExtension (finalAttrs: {
   npmDepsFetcherVersion = 2;
   npmDepsHash = "sha256-ZRtUFSjWgNl8LbEmWtDtMOKthRJ4XNLqtVKCr8dTOG0=";
 
-  # build/install only the toplevel package we're interested in, not `*`
   postPatch = ''
+    # build/install only the toplevel package we're interested in, not `*`
     substituteInPlace package.json \
       --replace-fail '"packages/*"' '"packages/edb-context-viewer"'
+
+    # fix entrypoint so Pi names this `"edb-context-viewer"` -- not `"edb-context-viewer/src"`
+    # upstream already ships a trampoline in src, they just don't install it or mention it from package.json.
+    substituteInPlace packages/edb-context-viewer/package.json \
+      --replace-fail '"./src/index.ts"'  '"./index.ts"'
+    ${lib.getExe buildPackages.jq} \
+      '.files = .files + ["index.ts"]' \
+      packages/edb-context-viewer/package.json \
+      | ${lib.getExe buildPackages.sponge} packages/edb-context-viewer/package.json
   '';
   # fix dangling symlinks from node_modules/@agnishc/edb-xyz -> package/edb-xyz.
   postInstall = ''

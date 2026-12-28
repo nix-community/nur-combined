@@ -1,7 +1,7 @@
 {
   ffmpeg,
   python3,
-  sox,
+  sox_ng,
   static-nix-shell,
 }:
 static-nix-shell.mkPython3 {
@@ -10,7 +10,7 @@ static-nix-shell.mkPython3 {
   packages = {
     inherit
       ffmpeg
-      sox
+      sox_ng
       ;
     "python3.pkgs.unidecode" = python3.pkgs.unidecode;
   };

@@ -1,11 +1,11 @@
-From cba9c5c73a6b1f548acb64092a5bdb4598efe757 Mon Sep 17 00:00:00 2001
+From a710f76a5553dcc27e7bfa62895f2199a2817a10 Mon Sep 17 00:00:00 2001
 From: curoky <cccuroky@gmail.com>
-Date: Fri, 2 Oct 2026 14:22:25 +0800
+Date: Fri, 25 Dec 2026 23:27:23 +0800
 Subject: [PATCH] gnutar: fix static linking with acl 2.4.0
 
-acl 2.4.0 exports xattr-at functions that conflict with GNU tar helpers during static linking. Extend the existing patch to namespace the GNU tar setxattrat, getxattrat, and listxattrat helpers.
-
-Assisted-by: TraeCode (GPT-5)
+acl 2.4.0 exports xattr-at functions that conflict with GNU tar helpers
+during static linking. Extend the existing patch to namespace the GNU tar
+setxattrat, getxattrat, and listxattrat helpers.
 ---
  .../gn/gnutar/acl-2.4.0-name-conflicts.patch  | 70 ++++++++++++++++---
  pkgs/by-name/gn/gnutar/package.nix            |  6 +-

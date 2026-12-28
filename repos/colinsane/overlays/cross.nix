@@ -142,7 +142,7 @@ prev.lib.composeManyExtensions [
       #   inherit (pkgsBuildBuild) go;
       # };
 
-      # 2026-12-22: still required
+      # 2026-12-26: still required
       clapper-enhancers = prev.clapper-enhancers.overrideAttrs (prevAttrs: {
         nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
           buildPackages.mesonEmulatorHook
@@ -318,13 +318,13 @@ prev.lib.composeManyExtensions [
 
       # 2026-12-22: still required
       # postInstall compiles Python files even when GDB's Python support is disabled.
-      gdb = prev.gdb.overrideAttrs (prevAttrs: {
-        nativeBuildInputs = (prevAttrs.nativeBuildInputs or [ ]) ++ [
-          buildPackages.python3
-        ];
-      });
+      # gdb = prev.gdb.overrideAttrs (prevAttrs: {
+      #   nativeBuildInputs = (prevAttrs.nativeBuildInputs or [ ]) ++ [
+      #     buildPackages.python3
+      #   ];
+      # });
 
-      # 2026-12-22: still required; upstreaming is unblocked
+      # 2026-12-26: still required; upstreaming is unblocked
       git-cinnabar = prev.git-cinnabar.overrideAttrs (prevAttrs: {
         # the Makefile invokes `cargo build` itself (bypassing cargoBuildHook), so it needs
         # `CARGO_TARGET` to place outputs under `target/$triple/release` rather than `target/release`.
@@ -339,7 +339,7 @@ prev.lib.composeManyExtensions [
             prevAttrs.installPhase;
       });
 
-      # 2026-12-22: still required
+      # 2026-12-26: still required
       git-lfs = prev.git-lfs.overrideAttrs (prevAttrs: {
         # The native manpage generator needs no C interop; cross Go defaults to external linking.
         preBuild =
@@ -355,7 +355,7 @@ prev.lib.composeManyExtensions [
       #   cargo = crossCargo;
       # };
 
-      # 2026-12-22: still required
+      # 2026-12-26: still required
       # 2026-06-13: upstreaming is blocked by openblas.
       # rebase `pr-frog-zbar` and send for review once openblas is fixed.
       gnome-frog = prev.gnome-frog.override {
@@ -395,8 +395,8 @@ prev.lib.composeManyExtensions [
       #   # sed -z $'s/python3.install_sources\(\n  pygobject_override_files\n  pure: true,\n  subdir: pygobject_override_dir\)/install_data('"'"'gi\/overrides\/Gom.py'"'"', install_dir: pygobject_override_dir)/g' -i bindings/python/meson.build
       # });
 
-      # 2026-12-22: still required
-      # 2026-11-29: hyprland is blocked on uwsm
+      # 2026-12-26: still required
+      # 2026-12-26: hyprland is blocked on uwsm
       # hyprland = prev.hyprland.override {
       #   # 2025/07/18: NOT FOR UPSTREAM.
       #   # hyprland uses gcc15Stdenv, with mold patch -> doesn't apply when cross compiling.
@@ -452,7 +452,7 @@ prev.lib.composeManyExtensions [
       #   ];
       # });
 
-      # 2026-12-15: upstreaming is unblocked; fixed upstream for versions > 3.6.3
+      # 2026-12-26: upstreaming is unblocked; fixed upstream for versions > 3.6.3
       # knot-dns probes ML-DSA-44 support with an AC_RUN_IFELSE that has no cross-compiling branch:
       # > configure: error: cannot run test program while cross compiling
       # backport the upstream fix which reads the result from a cache variable instead.
@@ -471,6 +471,35 @@ prev.lib.composeManyExtensions [
         # native builds resolve this test to "no" (nixpkgs' gnutls lacks ML-DSA-44), so mirror that here.
         configureFlags = (prevAttrs.configureFlags or [ ]) ++ [ "ac_cv_gnutls_mldsa44_works=no" ];
       });
+
+      # 2026-12-26: out for PR here: <https://github.com/NixOS/nixpkgs/pull/607801>
+      # 2026-12-26: fixes build failure:
+      # > '/nix/store/wacjs80g4gy5c9ahggh9r0kqv9givxx6-perl-5.42.3/bin/perl' ./libpq_check.pl --input_file libpq.so.5.19 --nm=''
+      # > ./libpq_check.pl: --nm must be specified
+      # > make[1]: *** [Makefile:140: libpq-refs-stamp] Error 2
+      # libpq = prev.libpq.overrideAttrs (prevAttrs: {
+      #   configureFlags = (prevAttrs.configureFlags or [ ]) ++ [
+      #     "NM=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}nm"
+      #   ];
+      # });
+
+      # 2026-12-26: still required
+      # see also: <https://github.com/NixOS/nixpkgs/pull/598691>
+      lief = prev.lief.override {
+        # > CMake Error at /nix/store/w0izbzvzknpl224rpz9qzkqp6q4hpdzr-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:290 (message):
+        # >   Could NOT find Python (missing: Python_INCLUDE_DIRS Interpreter
+        # >   Development.Module) (Required is at least version "3.9")
+        # >
+        # >       Reason given by package:
+        # >           Interpreter: Cannot run the interpreter "/nix/store/pa9sg8f1yszdlycm96np8j57m9x4j688-python3-aarch64-unknown-linux-gnu-3.14.11-env/bin/python3.14"
+        # >
+        # > Call Stack (most recent call first):
+        # >   /nix/store/w0izbzvzknpl224rpz9qzkqp6q4hpdzr-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:654 (_FPHSA_FAILURE_MESSAGE)
+        # >   /nix/store/w0izbzvzknpl224rpz9qzkqp6q4hpdzr-cmake-4.5.1/share/cmake-4.5/Modules/FindPython/Support.cmake:4450 (find_package_handle_standard_args)
+        # >   /nix/store/w0izbzvzknpl224rpz9qzkqp6q4hpdzr-cmake-4.5.1/share/cmake-4.5/Modules/FindPython.cmake:756 (include)
+        # >   build/_deps/nanobind-src/CMakeLists.txt:145 (find_package)
+        withPython = prev.stdenv.buildPlatform.canExecute prev.stdenv.hostPlatform;
+      };
 
       # libsForQt5 = prev.libsForQt5.overrideScope (self: super: {
       #   # 2025/07/27: upstreaming is blocked on qtsvg
@@ -588,7 +617,7 @@ prev.lib.composeManyExtensions [
       # 2025/12/07: upstreaming is unblocked by deps; but turns out to not be this simple
       # ncftp = addNativeInputs [ bintools ] prev.ncftp;
 
-      # 2026-12-22: still required
+      # 2026-12-26: still required
       newsflash = prev.newsflash.overrideAttrs (prevAttrs: {
         # The newsflash build script and SQLx proc macros need build-platform SQLite.
         env = (prevAttrs.env or { }) // {
@@ -689,7 +718,7 @@ prev.lib.composeManyExtensions [
         ];
       });
 
-      # 2026-12-22: still required
+      # 2026-12-26: still required
       onnxruntime = prev.onnxruntime.override {
         # openvino does not cross compile
         openvinoSupport = false;
@@ -723,21 +752,45 @@ prev.lib.composeManyExtensions [
 
       pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
         (pyself: pysuper: {
-          # 2026-12-22: still required
+          # 2026-12-26: still required
+          argon2-cffi-bindings = pysuper.argon2-cffi-bindings.overridePythonAttrs (prevAttrs: {
+            cmakeFlags = (prevAttrs.cmakeFlags or [ ]) ++ lib.optionals (stdenv.buildPlatform != stdenv.hostPlatform) [
+              "-DCMAKE_CROSSCOMPILING_EMULATOR=${stdenv.hostPlatform.emulator buildPackages}"
+            ];
+            env = (prevAttrs.env or { }) // {
+              # upstream documents this specifically to aid cross-compiling:
+              # ```markdown
+              # .. confval:: cmake.python-hints
+              #
+              #   :Type: ``bool``
+              #   :Default: true
+              #   :Config-settings: ``cmake.python-hints`` or ``skbuild.cmake.python-hints``
+              #   :Environment variable: ``SKBUILD_CMAKE_PYTHON_HINTS``
+              #
+              #   Do not pass the current environment's python hints such as ``Python_EXECUTABLE``.
+              #   Primarily used for cross-compilation where the CMAKE_TOOLCHAIN_FILE should handle it
+              #   instead.
+              # ```
+              SKBUILD_CMAKE_PYTHON_HINTS = "false";
+            };
+          });
+
+          # 2026-12-26: still required
+          # python3.14-litellm>    Compiling sqlx-macros v0.9.0
+          # python3.14-litellm> error: linking with `/nix/store/xpr2di452kmp3a60inpzr51drpfd9gxw-gcc-wrapper-16.2.0/bin/cc` failed: exit status: 1
+          # python3.14-litellm>   = note: /nix/store/xrv9zpswl93aknm0pyv1aq1qf1sxcjkg-binutils-2.46.1/bin/ld.bfd: skipping incompatible /nix/store/wifg51xnsrh1bibzghdfxxc52ig48322-aws-lc-aarch64-unknown-linux-gnu-5.16.0/lib/libcrypto-awslc.so when searching for -lcrypto-awslc
+          # python3.14-litellm>           /nix/store/xrv9zpswl93aknm0pyv1aq1qf1sxcjkg-binutils-2.46.1/bin/ld.bfd: cannot find -lcrypto-awslc: No such file or directory
+          # python3.14-litellm>           /nix/store/xrv9zpswl93aknm0pyv1aq1qf1sxcjkg-binutils-2.46.1/bin/ld.bfd: skipping incompatible /nix/store/wifg51xnsrh1bibzghdfxxc52ig48322-aws-lc-aarch64-unknown-linux-gnu-5.16.0/lib/libcrypto-awslc.so when searching for -lcrypto-awslc
+          # python3.14-litellm>           collect2: error: ld returned 1 exit status
+          # python3.14-litellm> error: could not compile `sqlx-macros` (lib) due to 1 previous error
           litellm = pysuper.litellm.overridePythonAttrs (prevAttrs: {
-            # aws-lc-sys is pulled in by the SQLx proc macros, so it's built for the build platform.
-            # its build script still probes pkg-config for the *target* AWS-LC, then emits a
-            # `-lcrypto-awslc` + `-L` for a library the build linker can't use:
-            # "skipping incompatible .../aws-lc-aarch64-unknown-linux-gnu-5.14.0/lib/libcrypto-awslc.so".
-            # make the build-platform AWS-LC (and its bintools wrapper, which registers the `_FOR_BUILD`
-            # env hooks) visible to build-platform links.
             depsBuildBuild = (prevAttrs.depsBuildBuild or [ ]) ++ [
               pkgsBuildBuild.stdenv.cc
               pkgsBuildBuild.aws-lc
             ];
           });
 
-          # 2026-12-22: still required
+          # 2026-12-26: still required
           # dependency graph is sane-fetch -> crawl4ai -> shapely
           shapely = pysuper.shapely.overridePythonAttrs (prevAttrs: {
             # Meson cannot import target NumPy with the build Python; use its known version
@@ -748,6 +801,7 @@ prev.lib.composeManyExtensions [
                   'print("${pyself.numpy.version}")'
             '';
           });
+
           # XXX(2026-11-29): the package author for `torch` was a bit confused about cross compilation; just ship the prebuilt torch.
           # it turns out LOTS is left to do for torch cross-compilation
           # torch = pysuper.torch.override {
@@ -888,24 +942,24 @@ prev.lib.composeManyExtensions [
       # 2026-12-16: still required
       # nixpkgs' fastCross rust bootstrap uses `pkgsBuildBuild.rustPackages` (the default
       # toolchain, 1.99), which cannot compile rust 1.100's std (`invalid ABI: llvm-intrinsic`).
-      rustPackages_1_100 =
-        let
-          native = pkgsBuildBuild.rustPackages_1_100;
-          buildRustPackages = prev.rustPackages_1_100.buildRustPackages.overrideScope (
-            _self: super: {
-              rustc-unwrapped = super.rustc-unwrapped.override {
-                rustc = native.rustc;
-                cargo = native.cargo;
-                rustfmt = native.rustfmt;
-              };
-            }
-          );
-        in
-        prev.rustPackages_1_100.overrideScope (
-          _self: _super: {
-            inherit buildRustPackages;
-          }
-        );
+      # rustPackages_1_100 =
+      #   let
+      #     native = pkgsBuildBuild.rustPackages_1_100;
+      #     buildRustPackages = prev.rustPackages_1_100.buildRustPackages.overrideScope (
+      #       _self: super: {
+      #         rustc-unwrapped = super.rustc-unwrapped.override {
+      #           rustc = native.rustc;
+      #           cargo = native.cargo;
+      #           rustfmt = native.rustfmt;
+      #         };
+      #       }
+      #     );
+      #   in
+      #   prev.rustPackages_1_100.overrideScope (
+      #     _self: _super: {
+      #       inherit buildRustPackages;
+      #     }
+      #   );
 
       # 2026-11-29: still required
       # vips = prev.vips.overrideAttrs (prevAttrs: {

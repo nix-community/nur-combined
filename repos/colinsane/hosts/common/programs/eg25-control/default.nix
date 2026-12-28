@@ -24,6 +24,7 @@ in
       startCommand = "eg25-control --power-on --verbose";
       cleanupCommand = "eg25-control --power-off --verbose";
       # depends = [ "ModemManager" ]
+      dependencyOf = [ "gps-share" ];
     };
 
     services.eg25-control-gps = {

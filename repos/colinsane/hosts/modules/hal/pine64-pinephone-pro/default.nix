@@ -70,6 +70,7 @@ in
     '';
 
     sane.programs.sysadminUtils.suggestedPrograms = [
+      "eg25-control"
       "ubootPinephonePro"
     ];
 

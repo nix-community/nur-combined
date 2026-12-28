@@ -54,7 +54,6 @@ in
       # N.B.: it fails to launch if the NMEA device doesn't yet exist, so don't launch by default; only launch as part of GPS
       # dependencyOf = [ "geoclue-agent" ];
       partOf = [ "gps" ];
-      depends = [ "eg25-control-powered" ];
     };
   };
 

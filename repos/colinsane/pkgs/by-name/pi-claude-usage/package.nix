@@ -9,7 +9,7 @@ mkPiExtension {
 
   forceEmptyCache = true;
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-EDpETdh0+LHauuUvEv3FJJdJgOS8UP0+oW0CnueZKb4=";
+  npmDepsHash = "sha256-fgn+vE8JUTtvm9fN/jPWwUKxUtio+AbY8gN9Ry0cEf4=";
 
   # `npmInstallHook` expects node_modules/, even though the package has no deps
   preInstall = "mkdir node_modules/";

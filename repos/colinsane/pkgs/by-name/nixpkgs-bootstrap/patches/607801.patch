@@ -1,0 +1,25 @@
+From 95a88eb45619baaadf7003a192a955a152b0538f Mon Sep 17 00:00:00 2001
+From: Wolfgang Walther <walther@technowledgy.de>
+Date: Sat, 26 Dec 2026 23:30:39 +0100
+Subject: [PATCH] libpq: fix cross-compilation
+
+We already have this same flag in generic.nix with a condition on PG 19.
+Now that we have bumped libpq to v19 as well, we need the flag there to
+keep cross compilation working.
+---
+ pkgs/servers/sql/postgresql/libpq.nix | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/pkgs/servers/sql/postgresql/libpq.nix b/pkgs/servers/sql/postgresql/libpq.nix
+index 989e0bc59028e08064d311c66e59b03e25c032c4..c106ae74d13e19d84d9acbcb62422f754f240d3b 100644
+--- a/pkgs/servers/sql/postgresql/libpq.nix
++++ b/pkgs/servers/sql/postgresql/libpq.nix
+@@ -123,6 +123,8 @@ stdenv.mkDerivation (finalAttrs: {
+     "--without-icu"
+     "--without-perl"
+     "--without-readline"
++    # Configure needs a little help to find `nm` when cross-compiling.
++    "NM=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}nm"
+   ]
+   ++ lib.optionals curlSupport [ "--with-libcurl" ]
+   ++ lib.optionals gssSupport [ "--with-gssapi" ]

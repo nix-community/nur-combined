@@ -216,6 +216,13 @@ let
           # Use the public intrinsic, as in upstream skcms change 1038217.
           substituteInPlace gfx/skia/skia/modules/skcms/src/Transform_inl.h \
             --replace-fail '__builtin_ia32_vcvtph2ps256((I16)half)' '_mm256_cvtph_ps((__m128i)half)'
+
+          # libc++'s <fstream> only forward-declares std::ios_base, but
+          # hunspell's csutil.hxx uses std::ios_base::openmode. Include <ios>
+          # explicitly; this hits the wasm32 RLBox build, which uses libc++.
+          substituteInPlace extensions/spellcheck/hunspell/src/csutil.hxx \
+            --replace-fail '#include <fstream>' '#include <ios>
+          #include <fstream>'
         '';
         # TODO: upstream also patches the geoip data
 

@@ -1,0 +1,38 @@
+From 4966752e60dfed6e9022c23a53eab67aad815fba Mon Sep 17 00:00:00 2001
+From: misuzu <bakalolka@gmail.com>
+Date: Fri, 25 Dec 2026 17:27:59 +0200
+Subject: [PATCH] nano: fix cross compilation
+
+---
+ pkgs/by-name/na/nano/package.nix | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/pkgs/by-name/na/nano/package.nix b/pkgs/by-name/na/nano/package.nix
+index bf8522b0e45fb291b120711382d16b82afb5164b..c8cb3198fa986b2400539be976a24c8bb0dfbaeb 100644
+--- a/pkgs/by-name/na/nano/package.nix
++++ b/pkgs/by-name/na/nano/package.nix
+@@ -3,6 +3,7 @@
+   stdenv,
+   fetchurl,
+   fetchFromGitHub,
++  fetchpatch,
+   ncurses,
+   texinfo,
+   writeScript,
+@@ -38,6 +39,16 @@ stdenv.mkDerivation rec {
+     hash = "sha256-87aI9Q10WM1s/OoSAKja10Bf6S2nA2IA637PQkgMmb4=";
+   };
+ 
++  patches = [
++    # gnulib: fix missing declaration of close() when the open() replacement
++    # is used, which happens when cross-compiling
++    (fetchpatch {
++      url = "https://github.com/coreutils/gnulib/commit/c73ea2687f88759a7f68f6f8a881b458b85520bd.patch";
++      includes = [ "lib/open.c" ];
++      hash = "sha256-Ncrg7cMrudB7D2OsGuKuQZ15PN3FgO6UVPU9CXHgqAY=";
++    })
++  ];
++
+   nativeBuildInputs = [ texinfo ] ++ lib.optional enableNls gettext;
+   buildInputs = [ ncurses ] ++ lib.optional (!enableTiny) file;
+ 

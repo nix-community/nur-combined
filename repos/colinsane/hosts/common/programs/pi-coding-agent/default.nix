@@ -173,12 +173,39 @@ let
       # };
       playwright = {
         command = "playwright-mcp";
-        args = [
+        args = lib.flatten [
           # from <repo:NixOS/nixpkgs:pkgs/by-name/pl/playwright-mcp/package.nix>
-          "--headless"
-          "--isolated"
-          "--output-dir"
-          "/tmp"
+          [
+            # `--browser {chrome,firefox,msedge,webkit}`
+          ]
+          [
+            # `--caps [(devtools|pdf|vision),]*`
+            "--caps"
+            "devtools,pdf,vision"
+          ]
+          [
+            # `--console-level {error,warning,info,debug}`
+            "--console-level"
+            "info"
+          ]
+          [
+            "--headless"
+          ]
+          [
+            # `--isolated`: don't persist browser state to disk
+            "--isolated"
+          ]
+          [
+            # `--mobile`: emulate a mobile device, so that servers reply with lighter-weight pages
+            "--mobile"
+          ]
+          [
+            # `--no-webmcp`: to not allow webpages to declare tools the harness may use
+          ]
+          [
+            "--output-dir"
+            "/tmp"
+          ]
         ];
         toolExposure = {
           # models don't know to load the playwright MCP unless aggressively prompted;
@@ -376,32 +403,14 @@ in
     fs.".config/pi/trust.json".symlink.target = "trust/trust.json";
 
     fs.".config/pi/mcp.json".symlink.target = mcpConfig;
-    fs.${if cfg.pi-offline-provider then ".config/pi/offline-provider/models" else null} = {
-      symlink.target = offlineModels;
-    };
-    fs.".config/pi/pi-speeed.json".symlink.target = (pkgs.formats.json { }).generate "pi-speeed.json" {
-      footer = false; # save 1 line of chrome
-      persistStats = false;
-    };
 
-    fs.".config/pi/extensions/subagent/config.json".symlink.target =
-      (pkgs.formats.json { }).generate "pi-subagents-config.json"
-        {
-          # pi-subagents: don't declare the subagent tools until actually wanted.
-          # they consume ~1.2k of context, which 95% of sessions don't use.
-          # `toolActivation = "dynamic"` means to instead declare just one `subagents_enable` tool:
-          # once called, the tools are enabled by prepending them into the system prompt (in effect).
-          # for llama-cpp, this forces a full cache invalidation; for openai/anthropic, it somehow does not.
-          # see: <https://github.com/nicobailon/pi-subagents/issues/2589>
-          # XXX: toolActivation was dropped in pi-subagents 0.91.0 because fuck me.
-          # toolActivation = "dynamic";
-          # `pinToolDeclarations = true` (default) would write the tool decls to disk as part of the session,
-          # so that outdated tools are declared when you resume a session after updating Pi. the fuck?
-          pinToolDeclarations = false;
-          # disabledFeatures = [ ... ];  # possible other way to trim tool decls
-        };
+    # edb-context-viewer: adds `/context` slash command
+    # startup cost: 60ms
+    fs.".config/pi/extensions/edb-context-viewer".symlink.target = pkgs.edb-context-viewer;
 
-    fs.".pi/agent/claude-bridge.json".symlink.target = "../../.config/pi/claude-bridge.json";
+    # startup cost: 480ms
+    # fs.".pi/agent/claude-bridge.json".symlink.target = "../../.config/pi/claude-bridge.json";
+    fs.".config/pi/extensions/pi-claude-bridge".symlink.target = pkgs.pi-claude-bridge;
     fs.".config/pi/claude-bridge.json".symlink.target =
       (pkgs.formats.json { }).generate "pi-claude-bridge.json"
         {
@@ -419,6 +428,71 @@ in
             # pathToClaudeCodeExecutable = lib.getExe pkgs.claude;
           };
         };
+
+    # pi-claude-usage: adds `/usage` command
+    # startup cost: 30ms
+    fs.".config/pi/extensions/pi-claude-usage".symlink.target = pkgs.pi-claude-usage;
+
+    # pi-codex-goal: startup cost: 180ms
+    fs.".config/pi/extensions/pi-codex-goal".symlink.target = pkgs.pi-codex-goal;
+    fs.".config/pi/prompts/create-goal.md".symlink.target = "${pkgs.pi-codex-goal}/prompts/create-goal.md";
+
+    # fs.".config/pi/extensions/pi-context-view".symlink.target = pkgs.pi-context-view;
+
+    # pi-offline-provider: provides `offline/*` models
+    # startup cost: 480ms
+    fs.${if cfg.pi-offline-provider then ".config/pi/extensions/offline-provider" else null} = {
+      symlink.target = pkgs.pi-offline-provider;
+    };
+    fs.${if cfg.pi-offline-provider then ".config/pi/offline-provider/models" else null} = {
+      symlink.target = offlineModels;
+    };
+
+    # pi-sane: adds `/reset`, `/prev` commands
+    # startup cost: 20ms
+    fs.".config/pi/extensions/pi-sane".symlink.target = pkgs.pi-sane;
+
+    # pi-speeed: startup cost: 100ms
+    fs.".config/pi/extensions/pi-speeed".symlink.target = pkgs.pi-speeed;
+    fs.".config/pi/pi-speeed.json".symlink.target = (pkgs.formats.json { }).generate "pi-speeed.json" {
+      footer = false; # save 1 line of chrome
+      persistStats = false;
+    };
+
+    # pi-subagents: startup cost: 3440ms
+    # it ships an extension, prompts, and a skill (pi-council: shim around the prompt).
+    # - council.md
+    # - gather-context-and-clarify.md
+    # - parallel-cleanup.md
+    # - parallel-research.md
+    # - parallel-review.md
+    # - review-loop.md
+    # i intentionally don't link the prompts/skill: i expect i'm better off using my own.
+    fs.".config/pi/extensions/pi-subagents".symlink.target = pkgs.pi-subagents;
+    fs.".config/pi/extensions/subagent/config.json".symlink.target =
+      (pkgs.formats.json { }).generate "pi-subagents-config.json"
+        {
+          # pi-subagents: don't declare the subagent tools until actually wanted.
+          # they consume ~1.2k of context, which 95% of sessions don't use.
+          # `toolActivation = "dynamic"` means to instead declare just one `subagents_enable` tool:
+          # once called, the tools are enabled by prepending them into the system prompt (in effect).
+          # for llama-cpp, this forces a full cache invalidation; for openai/anthropic, it somehow does not.
+          # see: <https://github.com/nicobailon/pi-subagents/issues/2589>
+          # XXX: toolActivation was dropped in pi-subagents 0.91.0 because fuck me.
+          # toolActivation = "dynamic";
+          # `pinToolDeclarations = true` (default) would write the tool decls to disk as part of the session,
+          # so that outdated tools are declared when you resume a session after updating Pi. the fuck?
+          pinToolDeclarations = false;
+          # disabledFeatures = [ ... ];  # possible other way to trim tool decls
+        };
+
+    # pi-tool-repair fixes "Error: Upstream emitted malformed tool call data that could not be repaired"
+    # startup cost: 120ms
+    fs.".config/pi/extensions/pi-tool-repair".symlink.target = pkgs.pi-tool-repair;
+
+    # pi-vim: makes the input textarea behave like vim
+    # startup cost: 300ms
+    fs.".config/pi/extensions/pi-vim".symlink.target = pkgs.pi-vim;
 
     # fs.".config/pi/auth.json".symlink.target = let
     #   auth = pkgs.writers.writeJSON "pi-auth.json" {
@@ -471,6 +545,11 @@ in
       editorPaddingX = 0;
       enableInstallTelemetry = false;
       fullscreenScrollbar = "always";
+      # steeringMode dictates `[message]<enter>` behavior when the model is already busy.
+      # - "all": when the turn ends, send *all* queued messages.
+      # - "one-at-a-time": when the turn ends, send just one queued message, then repeat.
+      # `<alt+enter>` is a similar feature, "follow-up messages" (defaults to one-at-a-time)
+      steeringMode = "all";
       terminal.showTerminalProgress = true;
       theme = "system"; # v.s. "light";
       # default tuiMode is "fullscreen", which is actually not bad, except that:
@@ -481,94 +560,153 @@ in
       # - breaks terminal-native selection copy
       tuiMode = "regular"; # v.s. "fullscreen"
       outputPad = 0;
-      packages =
-        let
-          normalize =
-            p:
-            lib.pipe p [
-              # convert the short form to a canonical attrset.
-              (p: if lib.isDerivation p then { source = p; } else p)
-              # give each entry a `name` to allow for easier external use.
-              (p: p // { name = p.source.pname; })
-            ];
-        in
-        lib.map normalize (
-          [
-            # schema:
-            # {
-            #   "type": "object",
-            #   "required": ["source"],
-            #   "properties": {
-            #     "source": {
-            #       "type": "string"
-            #     },
-            #     "autoload": {
-            #       "type": "boolean",
-            #       "description": "When false, start empty and only apply explicit resource patterns."
-            #     },
-            #     "extensions": {
-            #       "type": "array",
-            #       "items": { "type": "string" }
-            #     },
-            #     "skills": {
-            #       "type": "array",
-            #       "items": { "type": "string" }
-            #     },
-            #     "prompts": {
-            #       "type": "array",
-            #       "items": { "type": "string" }
-            #     },
-            #     "themes": {
-            #       "type": "array",
-            #       "items": { "type": "string" }
-            #     }
-            #   }
-            # }
-            # wherever a field is omitted, it's defaulted from the extension's own manifest.
-            # pi permits extra attributes beyond those declared.
-            # pkgs.pi-caveman  # adds `/caveman` slash command
-            pkgs.edb-context-viewer # adds `/context` slash command
-            # pkgs.edb-diff-files  # adds `/diff-files` slash command
-            # pkgs.leohenon-pi-vim
-            pkgs.pi-claude-bridge
-            pkgs.pi-claude-usage
-            pkgs.pi-codex-goal
-            # pkgs.pi-cwd   # doesn't work when using the pi-claude-bridge provider
-            # pkgs.pi-goal  # adds `/goal` slash command
-            # pkgs.pi-kagi  # adds `web_search` tool
-            # pkgs.pi-lens  # adds LSP support, but also a lot of tool noise
-            # pkgs.pi-mcp-adapter  # adds MCP (Model Context Protocol) support
-            # pkgs.pi-md-export  # adds `/md` slash command
-            # pkgs.pi-move-session  # adds `/move-session` slash command
-            pkgs.pi-sane
-            pkgs.pi-speeed
-            {
-              source = pkgs.pi-subagents;
-              # don't load the subagents extension by default;
-              # users who want it can change this to `autoload = true` in their local .pi/settings.json file
-              autoload = false;
-              # extensions = [ "./index.ts" ];
-              # pi-subagents provides the following prompts by default:
-              # - council.md
-              # - gather-context-and-clarify.md
-              # - parallel-cleanup.md
-              # - parallel-research.md
-              # - parallel-review.md
-              # - review-loop.md
-              prompts = [ ];
-              # pi-subagents provides the following skills by default:
-              # - council-mode
-              skills = [ ];
-            }
-            pkgs.pi-tool-repair # repairs "Error: Upstream emitted malformed tool call data that could not be repaired"
-            # pkgs.pi-simplify  # adds `/simplify` slash command
-            pkgs.pi-vim # makes the input textarea behave like vim
-            # pkgs.pi-markdown-preview  # renders $LaTeX$, etc, but needs more deps (puppeteer?)
-          ]
-          ++ lib.optionals cfg.pi-offline-provider [
-            pkgs.pi-offline-provider # provides `offline/*` models
-          ]
-        );
+      extensions = [
+        # **disable** these extensions by default, as they either balloon startup time or token use.
+        # enable them on a per-session basis with:
+        # - `pi -e ~/.config/pi/extensions/pi-subagents`
+        # - or a project-scope `.pi/settings.json` with `"extensions": ["~/.config/pi/extensions/pi-subagents"]`
+        # "-extensions/pi-subagents/index.ts"
+        # "-extensions/pi-claude-bridge/src/index.ts"
+        # "-extensions/pi-claude-usage/src/index.ts"
+        "!extensions/pi-subagents/**"
+        "!extensions/pi-claude-bridge/**"
+        "!extensions/pi-claude-usage/**"
+      ];
+      # packages =
+      #   let
+      #     normalize =
+      #       p:
+      #       lib.pipe p [
+      #         # convert the short form to a canonical attrset.
+      #         (p: if lib.isDerivation p then { source = p; } else p)
+      #         # give each entry a `name` to allow for easier external use.
+      #         (p: p // { name = if builtins.isString p.source then p.source else p.source.pname; })
+      #       ];
+      #   in
+      #   lib.map normalize (
+      #     [
+      #       # schema:
+      #       # {
+      #       #   "type": "object",
+      #       #   "required": ["source"],
+      #       #   "properties": {
+      #       #     "source": {
+      #       #       "type": "string"
+      #       #     },
+      #       #     "autoload": {
+      #       #       "type": "boolean",
+      #       #       "description": "When false, start empty and only apply explicit resource patterns."
+      #       #     },
+      #       #     "extensions": {
+      #       #       "type": "array",
+      #       #       "items": { "type": "string" }
+      #       #     },
+      #       #     "skills": {
+      #       #       "type": "array",
+      #       #       "items": { "type": "string" }
+      #       #     },
+      #       #     "prompts": {
+      #       #       "type": "array",
+      #       #       "items": { "type": "string" }
+      #       #     },
+      #       #     "themes": {
+      #       #       "type": "array",
+      #       #       "items": { "type": "string" }
+      #       #     }
+      #       #   }
+      #       # }
+      #       # wherever a field is omitted, it's defaulted from the extension's own manifest.
+      #       # pi permits extra attributes beyond those declared.
+      #       ### startup cost
+      #       # measured via `hyperfine pi` with my usual config, and then again with the `autoload: false` for the measured extension.
+      #       # with all extensions *disabled*, startup time is 480ms
+      #       # measurements are *very* noisy.
+      #       # {
+      #       #   # adds `/context` slash command
+      #       #   # startup cost: 60ms
+      #       #   source = pkgs.edb-context-viewer;
+      #       # }
+      #       # {
+      #       #   # startup cost: 480ms
+      #       #   source = pkgs.pi-claude-bridge;
+      #       #   autoload = false;
+      #       # }
+      #       # {
+      #       #   # adds `/usage` command
+      #       #   # startup cost: 30ms
+      #       #   source = pkgs.pi-claude-usage;
+      #       #   autoload = false;
+      #       # }
+      #       # {
+      #       #   # startup cost: 180ms
+      #       #   source = pkgs.pi-codex-goal;
+      #       # }
+      #       # {
+      #       #   # adds `/reset`, `/prev` commands
+      #       #   # startup cost: 20ms
+      #       #   source = pkgs.pi-sane;
+      #       # }
+      #       # {
+      #       #   # startup cost: 100ms
+      #       #   source = pkgs.pi-speeed;
+      #       # }
+      #       # {
+      #       #   # startup cost: 3440ms
+      #       #   # source = pkgs.pi-subagents;
+      #       #   source = "pi-subagents";
+      #       #   # don't load the subagents extension by default;
+      #       #   # users who want it can change this to `autoload = true` in their local .pi/settings.json file
+      #       #   autoload = false;
+      #       #   # extensions = [ "./index.ts" ];
+      #       #   # pi-subagents provides the following prompts by default:
+      #       #   # - council.md
+      #       #   # - gather-context-and-clarify.md
+      #       #   # - parallel-cleanup.md
+      #       #   # - parallel-research.md
+      #       #   # - parallel-review.md
+      #       #   # - review-loop.md
+      #       #   prompts = [ ];
+      #       #   # pi-subagents provides the following skills by default:
+      #       #   # - council-mode
+      #       #   skills = [ ];
+      #       # }
+      #       # {
+      #       #   # repairs "Error: Upstream emitted malformed tool call data that could not be repaired"
+      #       #   # startup cost: 120ms
+      #       #   source = pkgs.pi-tool-repair;
+      #       # }
+      #       # {
+      #       #   # makes the input textarea behave like vim
+      #       #   # startup cost: 300ms
+      #       #   source = pkgs.pi-vim;
+      #       # }
+      #       # pkgs.edb-diff-files  # adds `/diff-files` slash command
+      #       # pkgs.leohenon-pi-vim
+      #       # pkgs.pi-caveman  # adds `/caveman` slash command
+      #       # pkgs.pi-cwd   # doesn't work when using the pi-claude-bridge provider
+      #       # pkgs.pi-goal  # adds `/goal` slash command
+      #       # pkgs.pi-kagi  # adds `web_search` tool
+      #       # pkgs.pi-lens  # adds LSP support, but also a lot of tool noise
+      #       # pkgs.pi-markdown-preview  # renders $LaTeX$, etc, but needs more deps (puppeteer?)
+      #       # pkgs.pi-mcp-adapter  # adds MCP (Model Context Protocol) support
+      #       # pkgs.pi-md-export  # adds `/md` slash command
+      #       # pkgs.pi-move-session  # adds `/move-session` slash command
+      #       # pkgs.pi-simplify  # adds `/simplify` slash command
+      #     ]
+      #     # ++ lib.optionals cfg.pi-offline-provider [
+      #     #   {
+      #     #     # provides `offline/*` models
+      #     #     # startup cost: 480ms
+      #     #     source = pkgs.pi-offline-provider;
+      #     #     # XXX(2026-12-27): there is no clean toggle for pi-offline-provider;
+      #     #     # set `autoload = false` and Pi will then warn about unknown `offline/*` models at launch.
+      #     #     # remove the `offline/*` models from `enabledModels`, and pi-offline-provider is unusable even
+      #     #     # when manually loaded.
+      #     #     # TODO: actually optimize the start time; don't launch llama-server from the blocking init function, e.g.
+      #     #     # autoload = false;
+      #     #   }
+      #     # ]
+      #   );
       enabledModels =
         lib.mapAttrsToList (_: m: "llama-cpp/${m.id}") llamaCppModels
         ++ (lib.optionals cfg.pi-offline-provider (
@@ -596,8 +734,8 @@ in
           # "moonshotai/kimi-k3"  # N.B.: k3 is worse than terra in most measures (cost, capability, speed)
           "openai/gpt-6-luna" # $0.50/1M output <https://nano-gpt.com/models/text/openai/gpt-6-luna>
           "openai/gpt-6.2-sol" # $10/1M output <https://nano-gpt.com/models/text/openai/gpt-6.2-sol>
-          # "anthropic/claude-sonnet-5.5" # $10/1M output <https://nano-gpt.com/models/text/anthropic/claude-sonnet-5.5>
-          "anthropic/claude-opus-5.5" # $20/1M output <https://nano-gpt.com/models/text/anthropic/claude-opus-5.5>
+          # "anthropic/claude-sonnet-5.6" # $10/1M output <https://nano-gpt.com/models/text/anthropic/claude-sonnet-5.6>
+          "anthropic/claude-opus-5.6" # $20/1M output <https://nano-gpt.com/models/text/anthropic/claude-opus-5.6>
           "deepseek/deepseek-v4-flash-latest" # $0.60/1M output <https://nano-gpt.com/models/text/deepseek/deepseek-v4-flash-latest>
           "qwen/qwen3.8-flash" # $0.47/1M output <https://nano-gpt.com/models/text/qwen/qwen3.8-flash>
           "z-ai/glm-5.3-flash" # $0.30/1M output <https://nano-gpt.com/models/text/z-ai/glm-5.3-flash>

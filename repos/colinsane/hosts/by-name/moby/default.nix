@@ -42,7 +42,7 @@
   sane.programs.sway.config.mod = "Mod1"; # alt key instead of Super
 
   # enabled for easier debugging
-  sane.programs.eg25-control.enableFor.user.colin = true;
+  # sane.programs.eg25-control.enableFor.user.colin = true;
   # sane.programs.rtl8723cs-wowlan.enableFor.user.colin = true;
   # sane.programs.eg25-manager.enableFor.user.colin = true;
 

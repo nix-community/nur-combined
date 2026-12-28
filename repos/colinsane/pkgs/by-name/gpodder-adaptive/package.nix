@@ -38,6 +38,10 @@ let
         libhandy
       ];
 
+      # nixpkgs would expect `pname` to match the name specified in src, but i'm intentionally naming
+      # the package "gpodder-adaptive" instead of "gpodder"
+      dontCheckPythonMetadata = true;
+
       passthru.updateScript = gitUpdater {
         rev-prefix = "adaptive/";
       };
