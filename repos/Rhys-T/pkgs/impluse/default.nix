@@ -10,6 +10,12 @@
     nativeBuildInputs = [xcbuildHook];
     xcbuildFlags = ["CLANG_ENABLE_MODULES=NO"];
     env.NIX_LDFLAGS = "-framework CoreServices";
+    # Remove spurious `__block` from instance variables to fix Clang 23 build
+    postPatch = ''
+        substituteInPlace common/ImpCatalogBuilder.m \
+            --replace-fail '__block HFSCatalogNodeID _largestCNIDYet;' 'HFSCatalogNodeID _largestCNIDYet;' \
+            --replace-fail '__block HFSCatalogNodeID _firstUnusedCNID;' 'HFSCatalogNodeID _firstUnusedCNID;'
+    '';
     installPhase = ''
         runHook preInstall
         mkdir -p "$out"/bin

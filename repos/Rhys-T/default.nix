@@ -221,7 +221,17 @@ in {
     
     dc2dsk = callPackage ./pkgs/dc2dsk {};
     
-    mame = dontUpdate (myLib.warnDeprecated.mame "mame" pkgs.mame (callPackage (pkgs.callPackage ./pkgs/mame {}) {}));
+    mame = let
+        inherit (pkgs) lib stdenv;
+        mame = dontUpdate (myLib.warnDeprecated.mame "mame" pkgs.mame (callPackage (pkgs.callPackage ./pkgs/mame {}) {}));
+        mameBrokenClang23 = (
+            lib.getVersion mame == "0.289" &&
+            stdenv.cc.isClang &&
+            lib.versionAtLeast (lib.getVersion stdenv.cc) "23" &&
+            !(lib.any (patch: lib.hasInfix "9079d4b05cbdc7bff196bcec0ae8a78cc59f82c5" "${patch}") (mame.patches or [])) &&
+        true);
+        mame' = if mameBrokenClang23 then lib.addMetaAttrs { broken = true; } mame else mame;
+    in mame';
     mame-metal = let
         mame-metal = if myLib.isDeprecated.mame then self.mame else self.mame.override { darwinMinVersion = "11.0"; };
     in dontUpdate (myLib.warnDeprecated.mame "mame-metal" pkgs.mame mame-metal);

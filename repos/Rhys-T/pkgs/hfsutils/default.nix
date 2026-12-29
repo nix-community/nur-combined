@@ -63,6 +63,10 @@ stdenv.mkDerivation rec {
     sed -i '1i\
     #include <string.h>
     ' hpwd.c
+  '' + lib.optionalString enableTclTk ''
+    substituteInPlace tclhfs.c \
+      --replace-fail 'Tcl_Free(listv);' 'Tcl_Free((char*)listv);' \
+      --replace-fail 'Tcl_Free(fargv);' 'Tcl_Free((char*)fargv);'
   '';
 
   meta = {

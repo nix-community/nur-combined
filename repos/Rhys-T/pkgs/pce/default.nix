@@ -20,10 +20,10 @@ in callPackage ./generic.nix (thruArgs // rec {
                 "file://${./patches/0001-68000-Add-a-missing-extern-declaration.patch}"
                 "http://git.hampa.ch/pce.git/patch/f9ebfc33107a10436506861601b162df98ca743e"
             ];
-            # Fix the changes to the copyright header comment,
+            # Skip the changes to the copyright header comment,
             # because otherwise the patch doesn't apply correctly.
-            decode = "sed 's/(C) 2005-2018/(C) 2005-2009/'";
-            hash = "sha256-T3Fc4yHANjpE1Peh7Fipuk5rqFrSCpGK1f5HWyz/Q5g=";
+            hunks = ["2"];
+            hash = "sha256-9hUy+uNAsfctU7kxWCBP9rpHJeC0f1FbnSmnRLETSU4=";
         })
         
         # Needed to make the PCE_DIR_DATA patch apply correctly.
@@ -36,7 +36,7 @@ in callPackage ./generic.nix (thruArgs // rec {
             # Strip out all the changes to actually use the separated function,
             # since they don't apply cleanly to this version.
             # Do them in postPatch instead.
-            decode = "filterdiff -i '*src/lib/*'";
+            includes = ["*src/lib/*"];
             hash = "sha256-o5BOEfrt2Eb6sigJhZfJpInbRmS8Nlk3m6ZYa50FPIY=";
         })
     ];
