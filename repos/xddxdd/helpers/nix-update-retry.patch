@@ -1,0 +1,11 @@
+--- a/nix_update/version/http.py
++++ b/nix_update/version/http.py
+@@ -53,4 +53,8 @@
+             if delay > MAX_RETRY_DELAY:
+                 raise
+             time.sleep(delay)
++        except OSError:
++            if attempt == MAX_RETRIES:
++                raise
++            time.sleep(min(2**attempt, MAX_RETRY_DELAY))
+     raise AssertionError  # unreachable

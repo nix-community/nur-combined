@@ -39,7 +39,17 @@
 }:
 let
   inherit (pkgs) lib;
-  nurPkgs = import ../pkgs mode { inherit pkgs; };
+  # nix-update only retries HTTP 429/503; transient TLS/connection errors
+  # otherwise fail the nightly round for packages whose updateScript is
+  # nix-update-script (see helpers/nix-update-retry.patch).
+  updaterPkgs = pkgs.extend (
+    final: prev: {
+      nix-update = prev.nix-update.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./nix-update-retry.patch ];
+      });
+    }
+  );
+  nurPkgs = import ../pkgs mode { pkgs = updaterPkgs; };
 
   updateScriptOf =
     pkg:

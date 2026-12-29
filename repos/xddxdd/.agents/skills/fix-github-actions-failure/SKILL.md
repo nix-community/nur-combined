@@ -11,6 +11,8 @@ description: "Locate failed GitHub Actions runs for the nur-packages auto-update
 
 ## 取得 run 和完整日志
 
+用户没有指定 run ID 时，直接运行下面的 `gh run list`，取最新一条 `conclusion` 不是 `success` 的 run（列表按时间倒序，第一条失败的就是）；不要去翻本地 `git log` 猜是哪一轮，也不要先向用户询问 run ID。最新一条是 `success` 时报告没有失败并停止。
+
 ```bash
 gh run list --repo xddxdd/nur-packages --workflow auto-update.yml --limit 20 \
   --json databaseId,conclusion,headSha,createdAt,displayTitle
