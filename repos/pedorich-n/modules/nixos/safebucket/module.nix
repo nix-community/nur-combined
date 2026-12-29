@@ -6,6 +6,8 @@
 }:
 let
   cfg = config.services.safebucket;
+  isCustomDataDir = cfg.dataDir != "/var/lib/safebucket";
+  stateDir = "/var/lib/private/safebucket";
 in
 {
   options = {
@@ -18,11 +20,10 @@ in
         type = lib.types.str;
         default = "/var/lib/safebucket";
         description = ''
-          Path to store safebucket data.
-          This path will be used for the following default environment variables:
-          - DATABASE__SQLITE__PATH
-          - ACTIVITY__FILESYSTEM__DIRECTORY
-          - NOTIFIER__FILESYSTEM__DIRECTORY
+          The directory where Safebucket stores its data files.
+
+          Note: A bind mount will be used to mount the directory at the expected location
+          if a different value than `/var/lib/safebucket` is used.
         '';
       };
 
@@ -69,7 +70,7 @@ in
 
             DATABASE__SQLITE__PATH = lib.mkOption {
               type = lib.types.nullOr lib.types.path;
-              default = "${cfg.dataDir}/safebucket.db";
+              default = "${stateDir}/safebucket.db";
               description = "Path to the SQLite database for Safebucket to use.";
             };
 
@@ -101,7 +102,7 @@ in
 
             ACTIVITY__FILESYSTEM__DIRECTORY = lib.mkOption {
               type = lib.types.nullOr lib.types.path;
-              default = "${cfg.dataDir}/activity";
+              default = "${stateDir}/activity";
               description = "Path to use for storing the Safebucket activity.";
             };
 
@@ -116,7 +117,7 @@ in
 
             NOTIFIER__FILESYSTEM__DIRECTORY = lib.mkOption {
               type = lib.types.nullOr lib.types.path;
-              default = "${cfg.dataDir}/notifications";
+              default = "${stateDir}/notifications";
               description = "Path to use for storing the Safebucket notifications.";
             };
 
@@ -193,7 +194,10 @@ in
           StateDirectoryMode = "0750";
           EnvironmentFile = cfg.environmentFiles;
 
-          ReadWritePaths = cfg.dataDir;
+          ReadWritePaths = [
+            cfg.dataDir
+            stateDir
+          ];
 
           # Hardening
           CapabilityBoundingSet = "";
@@ -231,10 +235,17 @@ in
           UMask = "0077"; # 600 for files, 700 for dirs
         };
 
-        unitConfig.RequiresMountsFor = [ cfg.dataDir ];
+        unitConfig.RequiresMountsFor = [ stateDir ];
       };
 
-      tmpfiles.settings."10-safebucket" = {
+      mounts = lib.optional isCustomDataDir {
+        what = cfg.dataDir;
+        where = stateDir;
+        options = "bind";
+        wantedBy = [ "local-fs.target" ];
+      };
+
+      tmpfiles.settings."10-safebucket" = lib.mkIf isCustomDataDir {
         "${cfg.dataDir}".d = {
           user = "-";
           group = "-";
