@@ -10,7 +10,7 @@ let
     hash = "sha256-fgW40p8I8t19G6Sr9MWPVp/Sf8TKUdKhwq8oJ6rM8aM=";
   };
   exe = fetchurlAria2 {
-    url = "https://ia601401.us.archive.org/27/items/game_scarlett_master_20261123/game_scarlett_master.exe";
+    url = "https://dn721902.ca.archive.org/0/items/game_scarlett_master_research/game_scarlett_master.exe";
     hash = "sha256-6VAgsvpKch2z31n97PdWIXMKxVnYg1JS9sO2WNWgiZM=";
   };
 in
