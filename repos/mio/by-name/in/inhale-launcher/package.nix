@@ -60,6 +60,7 @@ let
     rustc
     llvm
     clang
+    lld
   ];
   runtimeLibPath = lib.makeLibraryPath [
     vulkan-loader
@@ -76,6 +77,7 @@ rustPlatform.buildRustPackage {
   inherit version src cargoDeps;
 
   patches = [
+    ./0001-game-dir-env.patch
     ./0002-projectdodo-key-layout.patch
   ];
 

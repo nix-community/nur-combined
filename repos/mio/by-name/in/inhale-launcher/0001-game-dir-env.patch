@@ -7,7 +7,7 @@
 -        exe_path(path, sizeof path);
 +        const char *game_dir = getenv("INHALE_GAME_DIR");
 +        if (game_dir && *game_dir)
-+            snprintf(path, sizeof path, "%s/inhale", game_dir);
++            snprintf(path, sizeof path, "%s/inhale-game", game_dir);
 +        else
 +            exe_path(path, sizeof path);
      } else if (dladdr(m, &di) && di.dli_fname) {
