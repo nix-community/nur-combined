@@ -17,7 +17,7 @@
 }:
 
 buildPythonApplication rec {
-  pname = "supernote-tool";
+  pname = "supernotelib";
   version = "0.7.3";
   format = "pyproject";
 

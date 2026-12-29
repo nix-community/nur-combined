@@ -28,7 +28,7 @@ in
   dtsfmt = pkgs.callPackage ./pkgs/dtsfmt { };
   envoluntary = pkgs.callPackage ./pkgs/envoluntary { };
   inherit potracer;
-  supernote-tool = pkgs.python3Packages.callPackage ./pkgs/supernote-tool { inherit potracer; };
+  supernotelib = pkgs.python3Packages.callPackage ./pkgs/supernotelib { inherit potracer; };
   trigger = pkgs.callPackage ./pkgs/trigger { };
   vscode-extensions = {
     cschlosser.doxdocgen = pkgs.callPackage ./pkgs/vscode-extensions/cschlosser.doxdocgen { };
