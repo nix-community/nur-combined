@@ -10,6 +10,9 @@
   atk,
   gdk-pixbuf,
   pango,
+  glib,
+  harfbuzz,
+  gobject-introspection,
 }:
 
 let
@@ -17,6 +20,27 @@ let
     ps.pygobject3
     ps.dasbus
   ]);
+
+  # wrapGAppsHook3 alone leaves GI_TYPELIB_PATH unset in the
+  # wrapper (no gobject-introspection setup hook runs for
+  # this derivation), so waynotify died instantly with
+  # "Namespace Gtk not available" at its Gtk 3 require.
+  # Carry the typelib path explicitly, the same pattern as
+  # access-os-cli and waylock. (makeSearchPathOutput "out":
+  # glib and pango are multi-output and their typelibs live
+  # in the "out" output; the cairo typelib ships in
+  # gobject-introspection.)
+  giTypelibPath = lib.makeSearchPathOutput "out" "lib/girepository-1.0" [
+    gtk3
+    gtk-layer-shell
+    at-spi2-core
+    atk
+    glib
+    gdk-pixbuf
+    pango
+    harfbuzz
+    gobject-introspection
+  ];
 in
 stdenv.mkDerivation rec {
   pname = "waynotify";
@@ -58,6 +82,12 @@ stdenv.mkDerivation rec {
       --replace-fail "#!/usr/bin/env python3" "#!${pythonEnv}/bin/python3"
 
     runHook postInstall
+  '';
+
+  preFixup = ''
+    gappsWrapperArgs+=(
+      --prefix GI_TYPELIB_PATH : "${giTypelibPath}"
+    )
   '';
 
   meta = with lib; {

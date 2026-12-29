@@ -6,10 +6,43 @@
   wrapGAppsHook4,
   gtk4,
   gtk4-layer-shell,
+  gtk3,
+  gtk-layer-shell,
+  glib,
+  gdk-pixbuf,
+  pango,
+  harfbuzz,
+  graphene,
+  gobject-introspection,
 }:
 
 let
   pythonEnv = python3.withPackages (ps: [ ps.pygobject3 ]);
+
+  # wrapGAppsHook4 alone leaves GI_TYPELIB_PATH unset in the
+  # wrappers (no gobject-introspection setup hook runs for
+  # this derivation), so panel.py died instantly with
+  # "Namespace Gtk not available" on both its GTK 4 path and
+  # its GTK 3 fallback. Carry the typelib path explicitly,
+  # the same pattern as access-os-cli and waylock. Both GTK
+  # generations are listed: the panel tries Gtk 4 +
+  # Gtk4LayerShell first and falls back to Gtk 3 +
+  # GtkLayerShell. (makeSearchPathOutput "out": glib and
+  # pango are multi-output and their typelibs live in the
+  # "out" output; the cairo typelib ships in
+  # gobject-introspection.)
+  giTypelibPath = lib.makeSearchPathOutput "out" "lib/girepository-1.0" [
+    gtk4
+    gtk4-layer-shell
+    gtk3
+    gtk-layer-shell
+    glib
+    gdk-pixbuf
+    pango
+    harfbuzz
+    graphene
+    gobject-introspection
+  ];
 in
 stdenv.mkDerivation rec {
   pname = "wayshell";
@@ -28,6 +61,10 @@ stdenv.mkDerivation rec {
   buildInputs = [
     gtk4
     gtk4-layer-shell
+    # The panel's fallback path uses these; keep their
+    # libraries in the closure so the fallback can run.
+    gtk3
+    gtk-layer-shell
   ];
 
   dontBuild = true;
@@ -56,6 +93,12 @@ stdenv.mkDerivation rec {
         "${gtk4-layer-shell}/lib/libgtk4-layer-shell.so.0"
 
     runHook postInstall
+  '';
+
+  preFixup = ''
+    gappsWrapperArgs+=(
+      --prefix GI_TYPELIB_PATH : "${giTypelibPath}"
+    )
   '';
 
   meta = with lib; {

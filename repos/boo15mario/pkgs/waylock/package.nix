@@ -6,12 +6,39 @@
   wrapGAppsHook4,
   gtk4,
   gtk4-layer-shell,
+  glib,
+  gdk-pixbuf,
+  pango,
+  harfbuzz,
+  graphene,
+  gobject-introspection,
   pam,
   speechd,
 }:
 
 let
   pythonEnv = python3.withPackages (ps: [ ps.pygobject3 ]);
+
+  # wrapGAppsHook4 alone leaves GI_TYPELIB_PATH unset in the
+  # wrapper (no gobject-introspection setup hook runs for this
+  # derivation), so at runtime Python's gi could not find the
+  # Gtk 4 typelib at all and waylock died instantly with
+  # "Namespace Gtk not available" -- the session lock failed
+  # open. Carry the typelib path explicitly, the same pattern
+  # as access-os-cli. (makeSearchPathOutput "out": glib and
+  # pango are multi-output and their typelibs live in the
+  # "out" output, not the bin output their outPath names;
+  # the cairo typelib ships in gobject-introspection.)
+  giTypelibPath = lib.makeSearchPathOutput "out" "lib/girepository-1.0" [
+    gtk4
+    gtk4-layer-shell
+    glib
+    gdk-pixbuf
+    pango
+    harfbuzz
+    graphene
+    gobject-introspection
+  ];
 in
 stdenv.mkDerivation rec {
   pname = "waylock";
@@ -67,6 +94,7 @@ stdenv.mkDerivation rec {
   # speech-dispatcher-utils).
   preFixup = ''
     gappsWrapperArgs+=(
+      --prefix GI_TYPELIB_PATH : "${giTypelibPath}"
       --prefix PATH : ${lib.makeBinPath [ speechd ]}
       --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [
