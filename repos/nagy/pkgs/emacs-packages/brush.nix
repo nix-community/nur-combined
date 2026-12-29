@@ -7,8 +7,8 @@
   ...
 }:
 let
-  # updated 2026-12-27
-  upstream = builtins.getFlake "github:nagy/emacs-brush/36cc55a82d1abf6396bb1ff320d72794ab7dd3fa";
+  # updated 2026-12-28
+  upstream = builtins.getFlake "github:nagy/emacs-brush/e4e2ddefa877f07b9b7bb22f269516c942ad3a37";
 in
 (mkEmacsPackage {
   inherit emacs;

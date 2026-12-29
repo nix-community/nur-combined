@@ -8,8 +8,8 @@
   ...
 }:
 let
-  # updated 2026-12-22
-  upstream = builtins.getFlake "github:nagy/emacs-gitlab-modes/98de3acd87b0787dbc6595792ea8532c8efea885";
+  # updated 2026-12-27
+  upstream = builtins.getFlake "github:nagy/emacs-gitlab-modes/e8ec3f7a3be2cb9e76ce4dff3d66425efca967c5";
 in
 (mkEmacsPackage {
   inherit emacs;

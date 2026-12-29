@@ -6,8 +6,8 @@
 }:
 
 let
-  # updated 2026-12-27 (v0.6.0 tag)
-  blood-nix = builtins.getFlake "github:grisetio/blood-nix/ce933903670d402ed4b2dcd1040fa4c2501c8c09";
+  # updated 2026-12-29 (v0.7.0 tag)
+  blood-nix = builtins.getFlake "github:grisetio/blood-nix/0f883ec75c816744bbd7daabe8f598837086df1f";
   bloodPkgs = blood-nix.packages.${pkgs.stdenv.hostPlatform.system};
 in
 {

@@ -10,7 +10,7 @@
       enable = true;
       defaultFonts = {
         monospace = [
-          "IoskeleyMono Nerd Font Mono"
+          "OpenMono Nerd"
           "Iosevka Comfy"
         ];
         #   sansSerif = [ "" ];
@@ -44,7 +44,7 @@
     };
     enableDefaultPackages = true;
     packages = [
-      pkgs.ioskeley-mono.nf
+      pkgs.openmono-nerd
       pkgs.iosevka-comfy.comfy
       pkgs.ibm-plex.sans
       pkgs.ibm-plex.mono
