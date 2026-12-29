@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.12.1";
+      version = "1.12.2";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5426742/7tv_new-1.12.1.xpi";
-      sha256 = "02ed3fdcfe02f42987afb9ec95a60d3cd3f65a55a24e9c0a6d1d6c72b660be6e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5485068/7tv_new-1.12.2.xpi";
+      sha256 = "de7bbd90a8b93b48369c1209217ea1413d79a8a524b318ffc5df1f65cc486d9c";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -5700,10 +5700,10 @@
     };
     "holodex-plus" = buildMozillaXpiAddon {
       pname = "holodex-plus";
-      version = "1.0.0";
+      version = "1.1.0";
       addonId = "{7ff078b3-b3e9-44df-a646-45c702b2e17c}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4744518/holodex_plus-1.0.0.xpi";
-      sha256 = "7fefd335e86796da552665c0e95c1fd51cf38c66820e0c5cf2a173ecaacf2912";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5484281/holodex_plus-1.1.0.xpi";
+      sha256 = "d6e665561f20383cacf3e533ef8b476e2ede603c8d34ef549a8f7dd3dfaa958b";
       meta = with lib;
       {
         homepage = "https://holodex.net";
@@ -12396,10 +12396,10 @@
     };
     "purpleadblock" = buildMozillaXpiAddon {
       pname = "purpleadblock";
-      version = "2.11.0";
+      version = "2.11.1";
       addonId = "{a7399979-5203-4489-9861-b168187b52e1}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5476181/purpleadblock-2.11.0.xpi";
-      sha256 = "08220fc4416d33986087fb1056bfd46385a41e5ff3827f2d2e47578fe0dcf606";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5486314/purpleadblock-2.11.1.xpi";
+      sha256 = "7bb05da9b6e6742e36d9c83719016af292906b9a33aa7def97a1ccc2de7d4446";
       meta = with lib;
       {
         description = "Blocks the ads Twitch puts in live streams by editing the stream playlists inside the Twitch player. No proxy, no data collected.";
@@ -14650,10 +14650,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.8.1";
+      version = "3.8.2";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5454709/simplifygmail-3.8.1.xpi";
-      sha256 = "f08b853b9b713c77c0a7287dd7b82a0c1dcaf4774c6c2597ae566afb988b131f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5487154/simplifygmail-3.8.2.xpi";
+      sha256 = "a3c9702f27d54c6ea50ec3b0246e287c2967e36f12ae4ef37c6c1272652e9e42";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -14675,10 +14675,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.50.0";
+      version = "1.51.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5479077/single_file-1.50.0.xpi";
-      sha256 = "2a1daa86218d10f93ef8d248063d6d443b00efd9fcf18a5f6edabe9d271881cb";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5484897/single_file-1.51.0.xpi";
+      sha256 = "f580244e79272fa8930a942de4c59f8ca9a497fa4b3dfdf42fd20022913294ea";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -15179,10 +15179,10 @@
     };
     "stylus" = buildMozillaXpiAddon {
       pname = "stylus";
-      version = "2.4.20";
+      version = "2.4.21";
       addonId = "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5439920/styl_us-2.4.20.xpi";
-      sha256 = "1cd88ede475ce540cd8bbbea027e1a82b03384d4d761f8d03f47b33d0cef632f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5485084/styl_us-2.4.21.xpi";
+      sha256 = "3458096a17a446ef9772efc165ee1a3ea6b25f7fedee0105ba9bbfa9d4aaddd4";
       meta = with lib;
       {
         homepage = "https://add0n.com/stylus.html";
@@ -16790,10 +16790,10 @@
     };
     "ublock-origin-lite" = buildMozillaXpiAddon {
       pname = "ublock-origin-lite";
-      version = "2026.1223.54";
+      version = "2026.1228.1533";
       addonId = "uBOLiteRedux@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5453665/ublock_origin_lite-2026.1223.54.xpi";
-      sha256 = "d4dabbe5765fe2bba2fb5f168f862cee93d59482bbe13ffcba74f9f044700b03";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5485946/ublock_origin_lite-2026.1228.1533.xpi";
+      sha256 = "d4d7187b7488a1e6174145618ff2496ee5abcb41723902f52ba409aa2c01e156";
       meta = with lib;
       {
         homepage = "https://github.com/uBlockOrigin/uBOL-home";
@@ -18671,10 +18671,10 @@
     };
     "youtube-enhancer-vc" = buildMozillaXpiAddon {
       pname = "youtube-enhancer-vc";
-      version = "1.37.1";
+      version = "1.38.0";
       addonId = "{c49b13b1-5dee-4345-925e-0c793377e3fa}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5356243/youtube_enhancer_vc-1.37.1.xpi";
-      sha256 = "f5b329138c256d41c6aca7836ab7658fd19dcf7edc320b6ef4404a3a98219833";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5483110/youtube_enhancer_vc-1.38.0.xpi";
+      sha256 = "15d9574d29aa585071b731003fcf50c92e2929f27b2cb4ab69e6a88e62fc8392";
       meta = with lib;
       {
         homepage = "https://github.com/YouTube-Enhancer/extension";
@@ -18688,6 +18688,7 @@
           "https://m.youtube.com/*"
           "https://www.youtube.com/*"
           "https://youtube.com/*"
+          "https://yt-enhancer.dev/css-snippets*"
         ];
         platforms = platforms.all;
       };
@@ -18825,10 +18826,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.34";
+      version = "18.12.36";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5482112/youtube_subscription_groups-18.12.34.xpi";
-      sha256 = "4093037b8987b8fccd34a1af8907fce14ab39960910655aca9e6c477477100b7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5487215/youtube_subscription_groups-18.12.36.xpi";
+      sha256 = "a85acb759b89c46256d601529107db83f77a1cbff6f1010d5a9c145efee3a9e4";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
@@ -18847,10 +18848,10 @@
     };
     "youtube-suite-search-fixer" = buildMozillaXpiAddon {
       pname = "youtube-suite-search-fixer";
-      version = "10.1.3";
+      version = "10.2";
       addonId = "MinYT@example.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4951083/youtube_suite_search_fixer-10.1.3.xpi";
-      sha256 = "a479a8f4f154668c4ecde99250f441b52d9dddf872edb4905e1439cce04dc75e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5484588/youtube_suite_search_fixer-10.2.xpi";
+      sha256 = "fa5ac433ae16c0140d362ad357e35838ba090f708a142e1c66b9428178eb0ba2";
       meta = with lib;
       {
         homepage = "https://phoennix.gitlab.io/youtubesearchfix/";
