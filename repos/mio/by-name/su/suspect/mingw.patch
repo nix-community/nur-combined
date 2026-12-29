@@ -1,0 +1,104 @@
+MinGW build fixes for the Suspect engine.
+
+- `suspect-gpu`'s build script asked rustc for MSVC's `/EXPORT:` linker
+  option. MinGW's ld does not take it; the two data symbols are exported
+  for the `suspect` program by its own build script instead.
+- The `suspect` program's build script exported `D3D12SDKVersion` and
+  `D3D12SDKPath` with `/EXPORT:` for MSVC only, which left a MinGW build
+  without the two exports that Windows' Direct3D 12 loader reads to pick
+  the Agility SDK runtime. A .def file names them for MinGW's ld.
+- `suspect-hle` aliased its two LLVM PGO entry points to noops with MSVC's
+  `/ALTERNATENAME`. MinGW's ld has no such alias, so the noops carry those
+  names themselves and the `.drectve` block is MSVC's only.
+- `suspect-weather`'s guarded calls are MSVC `__try`/`__except`. MinGW has
+  neither, so there a guarded call is made and nothing catches a fault.
+
+diff --git a/engine/apps/suspect/build.rs b/engine/apps/suspect/build.rs
+index 2120233..e35b3d2 100644
+--- a/engine/apps/suspect/build.rs
++++ b/engine/apps/suspect/build.rs
+@@ -52,6 +52,14 @@ fn main() {
+         // its first use, after `agility::choose` set it in `main`.
+         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d12.dll");
+         println!("cargo:rustc-link-arg-bins=delayimp.lib");
++    } else if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
++        // MinGW's ld takes no `/EXPORT:`: the same two data symbols are named
++        // in a .def file, which ld reads as an input.
++        let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
++        let def = out.join("program.def");
++        let text = "EXPORTS\nD3D12SDKVersion DATA\nD3D12SDKPath DATA\n";
++        std::fs::write(&def, text).unwrap_or_else(|e| panic!("{}: {e}", def.display()));
++        println!("cargo:rustc-link-arg-bins={}", def.display());
+     }
+     replacements();
+     source_commit();
+diff --git a/engine/crates/suspect-gpu/build.rs b/engine/crates/suspect-gpu/build.rs
+index 18df0de..0ea932a 100644
+--- a/engine/crates/suspect-gpu/build.rs
++++ b/engine/crates/suspect-gpu/build.rs
+@@ -10,8 +10,12 @@ fn main() {
+         return;
+     }
+     embedded_shaders::build();
+-    println!("cargo:rustc-link-arg=/EXPORT:D3D12SDKVersion,DATA");
+-    println!("cargo:rustc-link-arg=/EXPORT:D3D12SDKPath,DATA");
++    // MSVC's option; the `suspect` program's own build script exports the two
++    // symbols, for MSVC's linker and for MinGW's.
++    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
++        println!("cargo:rustc-link-arg=/EXPORT:D3D12SDKVersion,DATA");
++        println!("cargo:rustc-link-arg=/EXPORT:D3D12SDKPath,DATA");
++    }
+     cc::Build::new()
+         .cpp(true)
+         .std("c++17")
+diff --git a/engine/crates/suspect-hle/src/modules/lifecycle.rs b/engine/crates/suspect-hle/src/modules/lifecycle.rs
+index 19f6fb7..56cbdf1 100644
+--- a/engine/crates/suspect-hle/src/modules/lifecycle.rs
++++ b/engine/crates/suspect-hle/src/modules/lifecycle.rs
+@@ -773,6 +773,7 @@ fn hide_windows() {
+     }
+ }
+ 
++#[cfg(target_env = "msvc")]
+ std::arch::global_asm!(
+     ".pushsection .drectve,\"yni\"",
+     ".ascii \" /ALTERNATENAME:__llvm_profile_write_file=suspect_pgo_write_noop \"",
+@@ -780,6 +781,18 @@ std::arch::global_asm!(
+     ".popsection",
+ );
+ 
++// MinGW's ld has no `/ALTERNATENAME`: a build that is not instrumented calls
++// these, which do nothing.
++#[cfg(not(target_env = "msvc"))]
++#[unsafe(no_mangle)]
++extern "C" fn __llvm_profile_write_file() -> std::ffi::c_int {
++    NOT_INSTRUMENTED
++}
++
++#[cfg(not(target_env = "msvc"))]
++#[unsafe(no_mangle)]
++extern "C" fn __llvm_profile_reset_counters() {}
++
+ const NOT_INSTRUMENTED: std::ffi::c_int = std::ffi::c_int::MIN;
+ 
+ #[unsafe(no_mangle)]
+diff --git a/engine/crates/suspect-weather/src/guard.c b/engine/crates/suspect-weather/src/guard.c
+index 81f46df..58cbfd8 100644
+--- a/engine/crates/suspect-weather/src/guard.c
++++ b/engine/crates/suspect-weather/src/guard.c
+@@ -5,6 +5,15 @@
+ #include <windows.h>
+ #include <string.h>
+ 
++#if defined(_MSC_VER)
++/* MSVC's table-based SEH keywords. */
++#else
++/* MinGW has no __try/__except: a guarded call is made, and a fault ends the
++ * process as Windows' own handling of it would. */
++#define __try if (1)
++#define __except(filter) if (0)
++#endif
++
+ typedef struct {
+     unsigned long long *args;
+     unsigned long long *ret;
