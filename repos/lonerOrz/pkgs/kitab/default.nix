@@ -63,16 +63,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "kitab";
-  version = "1.70.2";
+  version = "1.71.0";
 
   src = fetchFromGitHub {
     owner = "t21dev";
     repo = "kitab";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Llw66wCdCFhA/RmnuRLaFi5ALLWwx1Fx30sMm7II2vM=";
+    hash = "sha256-YGIiIVHeFHO1UiP/HCDEv7nn4ZqZM4ZYeVV9utSyGqM=";
   };
 
-  cargoHash = "sha256-B/ODe2bugqgZLLe/n8yD0roEmZpxCvzi8j8+IhaACBY=";
+  cargoHash = "sha256-ibk3kRD2j0iAnyGToWmb4IzCBt/pSbr9xSuVuLOr4oA=";
 
   prePatch = ''
     mkdir -p cargo-home/registry/src/crates-io

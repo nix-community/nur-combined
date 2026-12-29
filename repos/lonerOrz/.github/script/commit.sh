@@ -97,13 +97,21 @@ fi
 
 cleanup() {
   [ -n "$WT" ] && git worktree remove --force "$WT" >/dev/null 2>&1 || true
-  rm -f "$FLAKE_SYS_FILE" "$PKG_SYS_FILE" "$REAL_SYS_FILE" "${OLD_F:-}"
+  rm -f "${FLAKE_SYS_FILE:-}" "${PKG_SYS_FILE:-}" "${REAL_SYS_FILE:-}" "${OLD_F:-}"
 }
 trap cleanup EXIT
 
 for pkg in $changed_pkgs; do
   dir="pkgs/$pkg"
-  [ -d "$dir" ] || continue
+  if [ ! -d "$dir" ]; then
+    # Deleted package: stage the removal and commit it.
+    if [ -n "$(git ls-files -- "$dir")" ]; then
+      echo "$pkg: remove"
+      git add -A -- "$dir"
+      git diff --cached --quiet || git commit -m "$pkg: remove"
+    fi
+    continue
+  fi
   echo "Processing package: $pkg"
 
   PKG_SYS_FILE="$(mktemp)"
