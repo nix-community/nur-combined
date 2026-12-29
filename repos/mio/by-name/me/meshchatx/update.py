@@ -3,8 +3,9 @@
 
 The source lives in the canonical Reticulum repository, so the source hash is
 obtained from the fetchrns fetcher by building it with a fake hash.  The same
-method refreshes the pnpm dependency hash.  The pinned Micron-Parser wasm files
-and the small PyPI overrides follow the new source tree and its pyproject.toml.
+method refreshes the pnpm dependency hash and the desktop Go module hash.  The
+pinned Micron-Parser wasm files and the small PyPI overrides follow the new
+source tree and its pyproject.toml.
 """
 
 import argparse
@@ -27,6 +28,8 @@ SRC_HEADER = "  src = fetchrns {"
 SRC_END = "\n  };"
 PNPM_HEADER = "    pnpmDeps = fetchPnpmDeps {"
 PNPM_END = "\n    };"
+DESKTOP_HEADER = "  desktop = buildGoModule {"
+DESKTOP_END = "\n  };";
 
 MICRON_WASM_HEADER = "  micronParserWasm = fetchurl {"
 MICRON_EXEC_HEADER = "  micronParserWasmExec = fetchurl {"
@@ -247,6 +250,25 @@ def refresh_pnpm_hash(text):
     return text
 
 
+def refresh_desktop_vendor_hash(text):
+    text = set_block_field(text, DESKTOP_HEADER, "vendorHash", "lib.fakeHash", DESKTOP_END)
+    write_pkg(text)
+    proc = run(
+        ["nix", "build", "--impure", "--no-link", f"{ATTR}.desktop.goModules"],
+        check=False,
+    )
+    output = proc.stdout + proc.stderr
+    if proc.returncode == 0:
+        raise SystemExit(
+            "meshchatx.desktop.goModules unexpectedly built with lib.fakeHash"
+        )
+    got = parse_got_hash(output)
+    print(f"  desktop Go module hash: {got}")
+    text = set_block_field(text, DESKTOP_HEADER, "vendorHash", f'"{got}"', DESKTOP_END)
+    write_pkg(text)
+    return text
+
+
 def version_key(version):
     return tuple(int(x) for x in re.findall(r"\d+", version))
 
@@ -400,6 +422,8 @@ def main():
         text = refresh_python_pins(text, src_path)
         write_pkg(text)
         text = refresh_pnpm_hash(text)
+        write_pkg(text)
+        text = refresh_desktop_vendor_hash(text)
         write_pkg(text)
         print(f"MeshChatX is now at {version}")
     except BaseException:
