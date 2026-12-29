@@ -30,6 +30,7 @@ architecture, are listed here:
 | `oh-dsh-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage and the packaged runtime uses an FHS wrapper. |
 | `pililocal-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage and the packaged runtime uses an FHS wrapper. |
 | `winpodx-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage for integrating Windows applications into the Linux desktop. |
+| `agent-wechat-bin` | `x86_64-linux`, `aarch64-linux` | Packages the upstream Linux desktop `.deb` releases and their bundled `wx` CLI. |
 | `craft-suite-bin`, `artcraft-launcher-bin`, `cadcraft-bin`, `deckcraft-bin`, `designcraft-bin`, `effectcraft-bin`, `figcraft-bin`, `filmcraft-bin`, `gridcraft-bin`, `lightcraft-bin`, `pdfcraft-bin`, `photocraft-bin`, `soundcraft-bin`, `vectorcraft-bin`, `wordcraft-bin` | `x86_64-linux`, `aarch64-linux` | Only Linux releases are packaged; macOS and Windows are not supported. |
 | `honk-bin` | `x86_64-linux`, `aarch64-linux` | Honk is a Linux eBPF transparent proxy requiring Linux 6.12+, cgroup v2, bpffs, and NFQUEUE; it cannot run on macOS or Windows. |
 | `meatshell`, `meatshell-bin` | Linux (`meatshell`); `x86_64-linux`, `aarch64-linux` (`meatshell-bin`) | MeatShell is a Linux desktop SSH/terminal client using Wayland/X11/GTK libraries; upstream binaries cover only the two listed architectures. |
@@ -46,6 +47,23 @@ Source packages with `meta.platforms = lib.platforms.unix` (`amber-lsp`,
 platforms (including Cygwin, not native Windows), but they are not restricted
 to Linux or to a single architecture. Other source packages (`code996`, `ipgw`,
 `quien`, `uipro-cli`, `zlib-cli`) declare `lib.platforms.all`.
+
+## Agent WeChat
+
+`agent-wechat-bin` installs [Agent WeChat](https://github.com/thisnick/agent-wechat),
+an unofficial WeChat desktop client, and its `wx` CLI. To start the local hub
+with **Use this device**, your desktop session needs an unlocked Secret Service
+keyring (such as GNOME Keyring). The bundled FFmpeg and ffprobe are available
+to the app and CLI without replacing the commands on your system.
+
+```console
+nix run .#agent-wechat-bin
+nix shell .#agent-wechat-bin -c wx --help
+nix run .#update -- agent-wechat-bin
+nix run .#update -- --arch aarch64-linux agent-wechat-bin
+```
+
+Manage upgrades through Nix rather than the desktop app's updater.
 
 ## REA
 
@@ -435,7 +453,7 @@ Package updates run in independent category workflows, daily at 03:17 UTC
 
 | Workflow | Category | ARM64 binary updates |
 | --- | --- | --- |
-| `update-apps.yml` | `pkgs/apps` | craft-suite, meatshell, neomacs, nyaterm |
+| `update-apps.yml` | `pkgs/apps` | agent-wechat, craft-suite, meatshell, neomacs, nyaterm |
 | `update-tools.yml` | `pkgs/tools` | honk-bin, qrypt, repkg-bin |
 | `update-ctf.yml` | `pkgs/ctf` (REA) | Frida bindings for both architectures are handled by the REA updater |
 

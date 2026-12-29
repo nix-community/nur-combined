@@ -23,6 +23,7 @@
   homeModules = import ./home-modules;
   overlays = import ./overlays; # nixpkgs overlays
 
+  agent-wechat-bin = pkgs.callPackage ./pkgs/apps/agent-wechat/binary.nix { };
   amber-lsp = pkgs.callPackage ./pkgs/tools/amber-lsp { };
   anneal-bin = pkgs.callPackage ./pkgs/tools/anneal/binary.nix { };
   cangjie = pkgs.callPackage ./pkgs/lang/cangjie { inherit cangjieBuildPkgs; };

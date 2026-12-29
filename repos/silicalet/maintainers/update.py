@@ -39,6 +39,13 @@ NIX_UPDATE_ARGS = {
 }
 
 BINARY_PACKAGES = {
+    "agent-wechat-bin": {
+        "repo": "thisnick/agent-wechat",
+        "source": "pkgs/apps/agent-wechat/sources/{system}.nix",
+        "asset": lambda version, system: (
+            f"AgentWechat-v{version}-linux-{'arm64' if system == 'aarch64-linux' else 'x64'}.deb"
+        ),
+    },
     "folia-major-bin": {
         "repo": "chthollyphile/folia-major",
         "source": "pkgs/apps/folia-major/sources/{system}.nix",
@@ -121,6 +128,7 @@ CRAFT_APPS = (
 )
 
 DEFAULT_PACKAGES = [
+    "agent-wechat-bin",
     "amber-lsp",
     "anneal-bin",
     "cargo-anneal",
