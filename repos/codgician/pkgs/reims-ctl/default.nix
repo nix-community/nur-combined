@@ -19,7 +19,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoRoot = "crates/reims-ctl";
   buildAndTestSubdir = finalAttrs.cargoRoot;
-  cargoHash = "sha256-cLhCy1vAxn6Sx2G19meAH4f8yLx1n6cwdbs6UrRc43M=";
+  cargoHash = "sha256-rhdyqUpSzE2xYg0Y2L65j6GQG1ufBpGbx7a7rlBp0jA=";
 
   # Upstream's cargo configuration only holds flags of a nightly compiler, for
   # build speed. Instead of downloading a guest's firmware, it runs the packaged

@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: codgician <15964984+codgician@users.noreply.github.com>
 Date: Tue, 29 Dec 2026 18:43:28 +0800
-Subject: [PATCH] Builder: a selection may ask the driver to keep its branch
+Subject: [PATCH 1/3] Builder: a selection may ask the driver to keep its
+ branch
 
 `FunctionBuilder::if_costly` is `if_` whose `OpSelectionMerge` carries `DontFlatten`: a driver that
 counts a costly instruction (an integer division, a texel fetch of a held texture) as one runs both
@@ -431,8 +432,8 @@ index 6252ebeeb..c947938ed 100644
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: codgician <15964984+codgician@users.noreply.github.com>
 Date: Tue, 29 Dec 2026 18:43:28 +0800
-Subject: [PATCH] Two-plane textures: the conversion runs in `f32`, and only
- where a texture needs it
+Subject: [PATCH 2/3] Two-plane textures: the conversion runs in `f32`, and
+ only where a texture needs it
 
 A read, a pixel fetch and a sample of a texture held as its planes converted in 32-bit integers,
 and a site whose format, sampler or texture is read at run time computed every case and selected
@@ -462,15 +463,15 @@ fail there without this change too.
  3 files changed, 519 insertions(+), 474 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 2954e612c..0e93fcd6b 100644
+index 8d9cb224b..4408e2fec 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -58,7 +58,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2701;
-+pub const SEMANTICS_VERSION: u32 = 2702;
+-pub const SEMANTICS_VERSION: u32 = 2727;
++pub const SEMANTICS_VERSION: u32 = 2728;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
@@ -1862,7 +1863,8 @@ index 9adcf475c..5341fc9be 100644
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: codgician <15964984+codgician@users.noreply.github.com>
 Date: Tue, 29 Dec 2026 18:43:29 +0800
-Subject: [PATCH] Extended range: a texture of another format skips the decode
+Subject: [PATCH 3/3] Extended range: a texture of another format skips the
+ decode
 
 Each `float` or `half` access of a sampled image mapped every lane to an `XR` format's value and
 selected it where the texture's word named such a format, so a fragment that samples an ordinary
@@ -1874,15 +1876,15 @@ names one (`Decode::named`).
  2 files changed, 40 insertions(+), 30 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 0e93fcd6b..ef8eaf6a1 100644
+index 4408e2fec..d16d46005 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -58,7 +58,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2702;
-+pub const SEMANTICS_VERSION: u32 = 2703;
+-pub const SEMANTICS_VERSION: u32 = 2728;
++pub const SEMANTICS_VERSION: u32 = 2729;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another

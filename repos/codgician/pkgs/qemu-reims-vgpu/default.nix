@@ -36,13 +36,13 @@
 # the tools.
 stdenv.mkDerivation (finalAttrs: {
   pname = "qemu-reims-vgpu";
-  version = "11.2.0-unstable-2026-12-28";
+  version = "11.2.0-unstable-2026-12-29";
 
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "qemu-reims-vgpu";
-    rev = "683ece2c4d80c9d3b4fc5cbf25176ab7b94d198b";
-    hash = "sha256-xsZqHJrr6TETlc/igoV57DM9yP7qn+ISU2ViKvmfnT0=";
+    rev = "b06103f9f8ed1250d5eaa433aafc8105b41b889a";
+    hash = "sha256-RvDAYQzJr/noZPyWwljmmSYbU+KQL+jiZh4jcsbcZBM=";
   };
 
   # A meson subproject that release archives contain.
@@ -52,11 +52,6 @@ stdenv.mkDerivation (finalAttrs: {
     rev = "f5772a62ec52591ff6870b7e8ef32482371f22c6";
     hash = "sha256-GbZ5mrUYLXMi0IX4IZzles0Oyc095ij2xAsiLNJwfKQ=";
   };
-
-  patches = [
-    ./vmapple-virtio-serial.patch
-    ./vmapple-bdif-drives.patch
-  ];
 
   postPatch = ''
     cp -r $keycodemapdb subprojects/keycodemapdb
