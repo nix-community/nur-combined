@@ -69,6 +69,10 @@ static void darwinPowerClose(darwinPowerContext *ctx) {
 }
 
 static int darwinPowerAttachRunLoop(darwinPowerContext *ctx) {
+	CFRunLoopSourceRef source = IONotificationPortGetRunLoopSource(ctx->notifyPort);
+	if (source == NULL) {
+		return 0;
+	}
 	ctx->runLoop = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
 	CFRunLoopObserverContext obsCtx = {0, ctx, NULL, NULL, NULL};
 	// Signal readiness from inside CFRunLoopRun so Close cannot call CFRunLoopStop before the loop starts
@@ -79,7 +83,7 @@ static int darwinPowerAttachRunLoop(darwinPowerContext *ctx) {
 		return 0;
 	}
 	CFRunLoopAddObserver(ctx->runLoop, ctx->entryObserver, kCFRunLoopDefaultMode);
-	CFRunLoopAddSource(ctx->runLoop, IONotificationPortGetRunLoopSource(ctx->notifyPort), kCFRunLoopDefaultMode);
+	CFRunLoopAddSource(ctx->runLoop, source, kCFRunLoopDefaultMode);
 	return 1;
 }
 
@@ -93,7 +97,10 @@ static void darwinPowerTeardownAndClose(darwinPowerContext *ctx) {
 		CFRelease(ctx->entryObserver);
 		ctx->entryObserver = NULL;
 	}
-	CFRunLoopRemoveSource(ctx->runLoop, IONotificationPortGetRunLoopSource(ctx->notifyPort), kCFRunLoopDefaultMode);
+	CFRunLoopSourceRef source = IONotificationPortGetRunLoopSource(ctx->notifyPort);
+	if (source != NULL) {
+		CFRunLoopRemoveSource(ctx->runLoop, source, kCFRunLoopDefaultMode);
+	}
 	CFRelease(ctx->runLoop);
 	ctx->runLoop = NULL;
 	darwinPowerClose(ctx);
@@ -113,6 +120,7 @@ const (
 	darwinPowerEventSuspend = 0
 	darwinPowerEventResume  = 1
 	darwinPowerEventReady   = 2
+	maxDarwinPowerQueue     = 64
 )
 
 var (
@@ -122,15 +130,19 @@ var (
 )
 
 type darwinPowerListener struct {
-	mu       sync.Mutex
-	callback winpowrprof.EventCallback
-	handle   uintptr
-	ctx      *C.darwinPowerContext
-	ready    chan struct{}
-	done     chan struct{}
-	running  bool
-	sleeping bool
-	closed   bool
+	mu          sync.Mutex
+	callback    winpowrprof.EventCallback
+	handle      uintptr
+	ctx         *C.darwinPowerContext
+	ready       chan struct{}
+	done        chan struct{}
+	eventNotify chan struct{}
+	stopEvents  chan struct{}
+	eventsDone  chan struct{}
+	running     bool
+	queue       []bool
+	lastQueued  bool
+	closed      bool
 }
 
 func newPlatformPowerListener(callback winpowrprof.EventCallback) (winpowrprof.EventListener, error) {
@@ -209,9 +221,16 @@ func (l *darwinPowerListener) Start() error {
 		return err
 	}
 
+	eventNotify := make(chan struct{}, 1)
+	stopEvents := make(chan struct{})
+	eventsDone := make(chan struct{})
+	l.eventNotify = eventNotify
+	l.stopEvents = stopEvents
+	l.eventsDone = eventsDone
 	l.running = true
 	l.mu.Unlock()
 
+	go l.runEventWorker(eventNotify, stopEvents, eventsDone)
 	<-ready
 	return nil
 }
@@ -228,6 +247,8 @@ func (l *darwinPowerListener) Close() error {
 	running := l.running
 	ready := l.ready
 	done := l.done
+	stopEvents := l.stopEvents
+	eventsDone := l.eventsDone
 	l.ctx = nil
 	l.running = false
 	l.mu.Unlock()
@@ -239,12 +260,61 @@ func (l *darwinPowerListener) Close() error {
 		unregisterDarwinPowerListener(handle)
 	}
 	if running {
+		close(stopEvents)
 		C.darwinPowerStopRunLoop(ctx)
 		<-done
+		<-eventsDone
 	} else if ctx != nil {
 		C.darwinPowerClose(ctx)
 	}
 	return nil
+}
+
+func (l *darwinPowerListener) runEventWorker(eventNotify, stopEvents, eventsDone chan struct{}) {
+	defer close(eventsDone)
+	for {
+		for {
+			l.mu.Lock()
+			if l.closed || len(l.queue) == 0 {
+				l.mu.Unlock()
+				break
+			}
+			sleeping := l.queue[0]
+			copy(l.queue, l.queue[1:])
+			l.queue = l.queue[:len(l.queue)-1]
+			cb := l.callback
+			l.mu.Unlock()
+			if sleeping {
+				cb(winpowrprof.EVENT_SUSPEND)
+			} else {
+				cb(winpowrprof.EVENT_RESUME)
+			}
+		}
+		select {
+		case <-stopEvents:
+			return
+		case <-eventNotify:
+		}
+	}
+}
+
+func (l *darwinPowerListener) enqueuePowerEvent(sleeping bool) {
+	l.mu.Lock()
+	if !l.closed && l.running && l.lastQueued != sleeping {
+		l.lastQueued = sleeping
+		if len(l.queue) >= maxDarwinPowerQueue {
+			// Drop the oldest suspend/resume pair so transition alternation stays intact
+			copy(l.queue, l.queue[2:])
+			l.queue = l.queue[:len(l.queue)-2]
+		}
+		l.queue = append(l.queue, sleeping)
+		// Queue asynchronously so IOAllowPowerChange never blocks on ResetNetwork teardown
+		select {
+		case l.eventNotify <- struct{}{}:
+		default:
+		}
+	}
+	l.mu.Unlock()
 }
 
 func (l *darwinPowerListener) handlePowerEvent(kind int) {
@@ -252,25 +322,9 @@ func (l *darwinPowerListener) handlePowerEvent(kind int) {
 	case darwinPowerEventReady:
 		close(l.ready)
 	case darwinPowerEventSuspend:
-		l.mu.Lock()
-		if l.closed || l.sleeping {
-			l.mu.Unlock()
-			return
-		}
-		l.sleeping = true
-		cb := l.callback
-		l.mu.Unlock()
-		cb(winpowrprof.EVENT_SUSPEND)
+		l.enqueuePowerEvent(true)
 	case darwinPowerEventResume:
-		l.mu.Lock()
-		if l.closed || !l.sleeping {
-			l.mu.Unlock()
-			return
-		}
-		l.sleeping = false
-		cb := l.callback
-		l.mu.Unlock()
-		cb(winpowrprof.EVENT_RESUME)
+		l.enqueuePowerEvent(false)
 	}
 }
 
