@@ -1,0 +1,13 @@
+diff --git a/WDL/swell/Makefile b/WDL/swell/Makefile
+index b60568ef..5bafc88f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -218,7 +218,7 @@ $(WAYLAND_OBJS): $(SWELL_HEADERS) swell-dynload.h swell-wayland.h swell-xwayland
+ swell-wayland-delegate.o: $(IMPORT_DIR)/wlserver-imports.h xdg-output-unstable-v1-server-protocol.h
+ linux-dmabuf-v1-client-protocol.h linux-dmabuf-v1-protocol.c: $(WAYLAND_PROTOCOLS_DIR)/stable/linux-dmabuf/linux-dmabuf-v1.xml
+ linux-drm-syncobj-v1-client-protocol.h linux-drm-syncobj-v1-protocol.c: $(WAYLAND_PROTOCOLS_DIR)/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml
+-wayland-core-protocol.c: $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-client)/wayland.xml
++wayland-core-protocol.c: @wayland-scanner@/share/wayland/wayland.xml
+ xdg-shell-client-protocol.h xdg-shell-protocol.c: $(WAYLAND_PROTOCOLS_DIR)/stable/xdg-shell/xdg-shell.xml
+ text-input-unstable-v3-client-protocol.h text-input-unstable-v3-protocol.c: $(WAYLAND_PROTOCOLS_DIR)/unstable/text-input/text-input-unstable-v3.xml
+ xdg-activation-v1-client-protocol.h xdg-activation-v1-protocol.c: $(WAYLAND_PROTOCOLS_DIR)/staging/xdg-activation/xdg-activation-v1.xml
