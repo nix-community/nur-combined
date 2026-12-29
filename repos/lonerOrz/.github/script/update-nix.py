@@ -701,6 +701,26 @@ def patch_updater_url(command, package_data):
     return [f"--url={url}" if arg == "--url=" else arg for arg in command]
 
 
+def nix_update_script_args(script):
+    """Return args of a plain nix-update-script invocation, or None for custom scripts."""
+    if not isinstance(script, dict):
+        return None
+    if script.get("kind") == "command":
+        command = script.get("command") or []
+    elif script.get("kind") == "legacy":
+        value = script.get("value")
+        if not isinstance(value, list) or not all(
+            isinstance(arg, str) for arg in value
+        ):
+            return None
+        command = value
+    else:
+        return None
+    if not command or Path(command[0]).name != "nix-update":
+        return None
+    return [str(arg) for arg in command[1:]]
+
+
 def patch_nix_update_command(command, package_data):
     """Run nix-update in flake mode for overlays and fresh store prefetch."""
     command = [
@@ -1166,27 +1186,36 @@ class UpdateExecutor:
         if not nix_update:
             raise RuntimeError("nix-update not found")
 
+        script_args = nix_update_script_args(plan.script)
+        # script_args carries its own optional trailing attrPath, so omit pkg here.
         command = [
             nix_update,
-            plan.package,
+            *(script_args if script_args is not None else [plan.package]),
             *[str(arg) for arg in plan.arguments],
         ]
         command = patch_nix_update_command(command, plan.package_data)
         log(f"[NIX-UPDATE] Running: {shlex.join(command)}")
-        env = make_nix_update_environment(
-            plan.package, plan.package_data, {"attrPath": plan.package}
+        env = make_nix_update_environment(plan.package, plan.package_data, plan.script)
+        capture_output = FEATURE_COMMIT in plan.features
+        result = run_process(
+            command, cwd=execution_root, env=env, capture_output=capture_output
         )
-        result = run_process(command, cwd=execution_root, env=env, capture_output=False)
         if result.returncode != 0:
             raise subprocess.CalledProcessError(
-                result.returncode, command, output="", stderr=""
+                result.returncode,
+                command,
+                output=result.stdout if capture_output else "",
+                stderr=result.stderr if capture_output else "",
             )
         return UpdateExecution(
-            commands=[command], stdout="", stderr="", returncode=result.returncode
+            commands=[command],
+            stdout=result.stdout if capture_output else "",
+            stderr="",
+            returncode=result.returncode,
         )
 
     def execute_plan(self, plan, *, execution_root=None):
-        if plan.script is not None:
+        if plan.script is not None and nix_update_script_args(plan.script) is None:
             log(
                 f"[UPDATE SCRIPT] {plan.package}: "
                 f"running {plan.script.get('kind', 'unknown')} updateScript"
@@ -1630,7 +1659,10 @@ class UpdateOrchestrator:
                     "updateScript derivation"
                     if plan.script and plan.script.get("kind") == "derivation"
                     else "updateScript"
-                    if plan.script is not None
+                    if (
+                        plan.script is not None
+                        and nix_update_script_args(plan.script) is None
+                    )
                     else "nix-update"
                 ),
                 "features": features,

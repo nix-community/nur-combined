@@ -1,42 +1,43 @@
 {
   lib,
-  libGL,
   cairo,
+  copyDesktopItems,
   dbus,
   eudev,
   fetchFromGitHub,
   installShellFiles,
-  libdisplay-info_0_3,
+  libdisplay-info,
+  libgbm,
+  libglvnd,
   libinput,
   libxkbcommon,
-  libgbm,
   pango,
   pipewire,
   pkg-config,
   rustPlatform,
   seatd,
   stdenv,
-  systemd,
+  systemdLibs,
   wayland,
   withDbus ? true,
   withDinit ? false,
-  withScreencastSupport ? true,
-  withSystemd ? true,
   withLto ? false,
   withNative ? false,
+  withScreencastSupport ? true,
+  withSystemd ? true,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "niri-git";
-  version = "26.04-unstable-2026-12-28";
+  version = "26.12-unstable-2026-12-29";
 
   src = fetchFromGitHub {
     owner = "niri-wm";
     repo = "niri";
-    rev = "3a0642fb493f66083c593bc0ec578437168b7550";
-    hash = "sha256-gbKgbsXiACEQQ1cqUBHCW8TIKU1BEzsU+4UY0TLFK5E=";
+    rev = "916ab0abcf2f5cb1021fd9c8e10689c01908aa54";
+    hash = "sha256-wEZbbqNJKD1faBXwjys5UPa6My0rahSmk6VC/nAy2A0=";
   };
 
-  cargoHash = "sha256-/ZgyI0qVnU6BwN8sSychs7Asuj3gg/KqETu2bqFKZLc=";
+  cargoHash = "sha256-GlP/o9r1b2xsgH7Op26+zRV5KLZIFfyKJ64Tbe/GRT0=";
 
   outputs = [
     "out"
@@ -47,13 +48,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
     patchShebangs resources/niri-session
 
     substituteInPlace resources/niri.service \
-      --replace-fail 'ExecStart=niri ' \
-                     'ExecStart=${placeholder "out"}/bin/niri '
+      --replace-fail 'ExecStart=niri' "ExecStart=${placeholder "out"}/bin/niri"
   '';
 
   strictDeps = true;
 
   nativeBuildInputs = [
+    copyDesktopItems
     installShellFiles
     pkg-config
     rustPlatform.bindgenHook
@@ -61,20 +62,19 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   buildInputs = [
     cairo
-    dbus
-    libGL
-    libdisplay-info_0_3
-    libinput
-    seatd
-    libxkbcommon
+    libdisplay-info
     libgbm
+    libglvnd
+    libinput
     pango
+    seatd
     wayland
+    libxkbcommon
   ]
   ++ lib.optional (withDbus || withScreencastSupport || withSystemd) dbus
   ++ lib.optional withScreencastSupport pipewire
-  ++ lib.optional withSystemd systemd # includes libudev
-  ++ lib.optional (!withSystemd) eudev; # fallback libudev implementation if not using systemd
+  ++ lib.optional withSystemd systemdLibs
+  ++ lib.optional (!withSystemd) eudev;
 
   buildFeatures =
     lib.optional withDbus "dbus"
@@ -83,20 +83,25 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ++ lib.optional withSystemd "systemd";
   buildNoDefaultFeatures = true;
 
-  # Ever since this commit:
-  # https://github.com/YaLTeR/niri/commit/771ea1e81557ffe7af9cbdbec161601575b64d81
-  # niri now runs an actual instance of the real compositor (with a mock backend) during tests
-  # which creates a real socket file in the runtime directory.
-  # This is fine for our build; we just need to ensure a directory exists for it to write to.
+  # niri runs a compositor instance (mock backend) during tests and creates a socket in runtime dir.
   preCheck = ''
     export XDG_RUNTIME_DIR="$(mktemp -d)"
   '';
 
+  checkFlags = [
+    # Requires a valid EGL display, unavailable inside the Nix sandbox.
+    "--skip=::egl"
+  ];
+
   postInstall = ''
     install -Dm0644 README.md resources/default-config.kdl -t $doc/share/doc/niri
-    mv docs/wiki $doc/share/doc/niri/wiki
+    if [ -d docs/wiki ]; then
+      cp -r docs/wiki $doc/share/doc/niri/wiki
+    fi
 
     install -Dm0644 resources/niri.desktop -t $out/share/wayland-sessions
+    install -Dm0644 resources/niri.png -t $out/share/icons/hicolor/256x256/apps
+    install -Dm0644 resources/niri.svg -t $out/share/icons/hicolor/scalable/apps
   ''
   + lib.optionalString withDbus ''
     install -Dm0644 resources/niri-portals.conf -t $out/share/xdg-desktop-portal
@@ -105,55 +110,49 @@ rustPlatform.buildRustPackage (finalAttrs: {
     install -Dm0755 resources/niri-session -t $out/bin
   ''
   + lib.optionalString withSystemd ''
-    install -Dm0644 resources/niri{-shutdown.target,.service} -t $out/lib/systemd/user
+    install -Dm0644 resources/niri{.service,-shutdown.target} -t $out/lib/systemd/user
   ''
   + lib.optionalString withDinit ''
     install -Dm0644 resources/dinit/niri{-shutdown,} -t $out/lib/dinit.d/user
   ''
   + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
-    installShellCompletion --cmd $pname \
+    installShellCompletion --cmd niri \
       --bash <($out/bin/niri completions bash) \
       --fish <($out/bin/niri completions fish) \
+      --nushell <($out/bin/niri completions nushell) \
       --zsh <($out/bin/niri completions zsh)
   '';
 
-  env = {
-    # Force link libEGL and libwayland-client
-    # so that they can be discovered via dlopen() at runtime
-    RUSTFLAGS =
-      (toString (
-        map (arg: "-C link-arg=" + arg) [
-          "-Wl,--push-state,--no-as-needed"
-          "-lEGL"
-          "-lwayland-client"
-          "-Wl,--pop-state"
-        ]
-      ))
-      + " -C debuginfo=line-tables-only"
-      + lib.optionalString withNative " -C target-cpu=x86-64-v3"
-      + lib.optionalString withLto " -C lto=thin -C opt-level=3";
+  desktopItems = [ "${finalAttrs.src}/resources/rs.bxt.niri.desktop" ];
 
-    # Upstream recommends manually setting the commit hash in build environments without a Git repository
-    # Reference: https://github.com/YaLTeR/niri/wiki/Packaging-niri#version-string
-    NIRI_BUILD_COMMIT = "NUR";
+  env = {
+    RUSTFLAGS = lib.concatStringsSep " " (
+      (map (arg: "-C link-arg=" + arg) [
+        "-Wl,--push-state,--no-as-needed"
+        "-lEGL"
+        "-lwayland-client"
+        "-Wl,--pop-state"
+      ])
+      ++ [ "-C debuginfo=line-tables-only" ]
+      ++ lib.optional withNative "-C target-cpu=x86-64-v3"
+      ++ lib.optional withLto "-C lto=thin -C opt-level=3"
+    );
+
+    NIRI_BUILD_COMMIT = builtins.substring 0 7 finalAttrs.src.rev;
   };
 
-  checkFlags = [
-    # These tests require access to a "valid EGL Display", which won't work
-    # inside the Nix sandbox
-    "--skip=::egl"
-  ];
-
-  passthru.providedSessions = [ "niri" ];
-  passthru.updateArgs = [ "--version=branch" ];
+  passthru = {
+    providedSessions = [ "niri" ];
+    updateArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "Scrollable-tiling Wayland compositor";
-    homepage = "https://github.com/YaLTeR/niri";
-    changelog = "https://github.com/YaLTeR/niri/releases";
+    homepage = "https://github.com/niri-wm/niri";
+    changelog = "https://github.com/niri-wm/niri/releases";
     license = lib.licenses.gpl3Only;
+    mainProgram = "niri";
     platforms = lib.platforms.linux;
     maintainers = with lib.maintainers; [ lonerOrz ];
-    mainProgram = "niri";
   };
 })
