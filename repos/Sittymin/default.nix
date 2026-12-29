@@ -23,6 +23,7 @@ in
   guile-lsp-server = pkgs.callPackage ./pkgs/guile-lsp-server { };
   libmks = pkgs.callPackage ./pkgs/libmks { };
   chatgpt = pkgs.callPackage ./pkgs/chatgpt { };
+  deepseek-harness = pkgs.callPackage ./pkgs/deepseek-harness { };
   inherit claude-code;
   claude-desktop = pkgs.callPackage ./pkgs/claude-desktop { inherit claude-code; };
   antigravity = pkgs.callPackage ./pkgs/antigravity { };
