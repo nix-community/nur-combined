@@ -7,7 +7,7 @@
 }:
 
 let
-  version = "0.26.0";
+  version = "0.27.0";
 
   os =
     if stdenv.hostPlatform.isLinux then
@@ -29,10 +29,10 @@ let
       throw "hunk: unsupported arch ${stdenv.hostPlatform.system}";
 
   sha256BySystem = {
-    "x86_64-linux" = "sha256-PtmrS1rX+m8poNSSVrYCaWjtVPt1biJO19w5LOGsUsA=";
-    "aarch64-linux" = "sha256-YxmwEgu59iHujuPZGdIPD0rzguIe1nXBDaWTZsXzuOM=";
-    "x86_64-darwin" = "sha256-CVtf+W6B7CC8Pdgji0uA4Ps5pNfOeccpxLTLJ90HDs0=";
-    "aarch64-darwin" = "sha256-pURE5Nr62+Y+8iIaTZGsrdn/n/Zxcb7IimvS9nuNVUM=";
+    "x86_64-linux" = "sha256-I/7HKjJgrwwBiuMczNtCz7KQj9H4qyCzwDaVS6q8aqw=";
+    "aarch64-linux" = "sha256-tfpWwXV18nxClELJf9N/akQMVIG02ShduFnCpMu3ap0=";
+    "x86_64-darwin" = "sha256-fWv/Dq+ZCRBji9rtQ4rL6Pi6Ho/TE0RLPZ7bYArfPzU=";
+    "aarch64-darwin" = "sha256-EGjm0llMzNcOuR9tkD4QjBMSC7hV0p5MEYigNl3jIGc=";
   };
 
   srcUrl = "https://github.com/modem-dev/hunk/releases/download/v${version}/hunkdiff-${os}-${arch}.tar.gz";
