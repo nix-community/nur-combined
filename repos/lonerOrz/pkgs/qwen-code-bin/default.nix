@@ -7,9 +7,9 @@
 }:
 let
   pname = "qwen-code";
-  version = "0.33.1";
-  srcHash = "sha256-mq+lpyJn6ABsOTS4Xsvd63CUOIAp36ifE7m2c36SyW8=";
-  npmDepsHash = "sha256-gBPnf4AxbMd8zyY1gqinZlbWYEqM1YG+5nh6oU/oB00=";
+  version = "0.34.0";
+  srcHash = "sha256-/JM7s8y83G/LGlD+e6Tso3118uOaE+CvDwtoKOOffXg=";
+  npmDepsHash = "sha256-EVCZ2jTz2Nure1T1ncW7vC3mma8gdKLp1qkDtylpWnE=";
 
   src = runCommand "qwen-code-src-with-lock" { } ''
     mkdir -p $out
