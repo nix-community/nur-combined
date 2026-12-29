@@ -11,11 +11,11 @@
 let
   pname = "skunkcrafts-updater";
   # Versioned AppImage from the app's own update depot; update.sh reads the version from its skunkcrafts_updater.cfg
-  version = "4.2.23";
+  version = "4.3.1";
 
   src = fetchurl {
     url = "https://1228098873.rsc.cdn77.org/updater/depot/SkunkcraftsUpdater-${version}-x86_64.AppImage";
-    hash = "sha256-qJaEHp/4Zcf2/SCwSrfui7L60AtidAC6Nqn1WP8N27M=";
+    hash = "sha256-VWN+prbW7pflthMneMu3qGa7PSA/fwHktIu5NiPGYNA=";
   };
 
   appimageContents = appimageTools.extract {
