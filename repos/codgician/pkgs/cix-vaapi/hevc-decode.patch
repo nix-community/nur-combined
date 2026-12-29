@@ -1,4 +1,7 @@
-hevc: decode for every VA-API client
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:59:39 +0800
+Subject: [PATCH] hevc: decode for every VA-API client
 
 VA-API does not carry the reference picture sets of the SPS, so HEVC decoded
 only with the raw SPS that CIX's own ffmpeg may pass in a private buffer type.
@@ -11,8 +14,19 @@ drops pictures that a higher sub-layer refers to.
 
 Take the size and the format of the decoded frames from the first render
 target. A context may be created with no surfaces, and before there are any.
-
 ---
+ devices/v4l2/v4l2_stateful.cpp     |   7 +
+ devices/v4l2/v4l2_stateful.h       |   1 +
+ devices/v4l2/v4l2_stateful_dec.cpp |  20 +-
+ devices/v4l2/v4l2_stateful_dec.h   |   2 +
+ utils/packer/packer.cpp            |  46 ----
+ utils/packer/packer.h              |   3 -
+ utils/packer/packer_hevc.cpp       | 364 +++++++++++++++++++++++------
+ utils/packer/packer_hevc.h         |  12 +-
+ utils/parser/parser_hevc.cpp       |  78 +------
+ utils/parser/parser_hevc.h         |   4 -
+ 10 files changed, 323 insertions(+), 214 deletions(-)
+
 diff --git a/devices/v4l2/v4l2_stateful.cpp b/devices/v4l2/v4l2_stateful.cpp
 index f94f56e..91f8417 100644
 --- a/devices/v4l2/v4l2_stateful.cpp
@@ -846,3 +860,6 @@ index 3498c53..25df0f8 100644
      int32_t slice_pic_parameter_set_id;
      bool output_flag;
  };
+-- 
+2.56.1
+

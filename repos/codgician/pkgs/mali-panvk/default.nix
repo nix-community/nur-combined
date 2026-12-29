@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchpatch,
   llvmPackages,
   mesa,
 }:
@@ -21,18 +22,35 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   patches = [
-    # nixpkgs keeps clang apart from LLVM; its Mesa carries the same option.
-    ./clang-libdir.patch
-    # https://github.com/JimVulkan/mali-panvk/pull/50 at 65b57f2f; also fixes
-    # the build with GCC 14 and later.
-    ./geometry-shaders.patch
-    # Two commits of https://github.com/JimVulkan/mali-panvk/pull/53, c03fd4cd
-    # and 4df0dcbd, which fix wrong pixels.
-    ./input-attachments.patch
-    ./fragment-descriptors.patch
-    # https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46331
+    # https://github.com/JimVulkan/mali-panvk/pull/50, which also fixes the build
+    # with GCC 14 and later.
+    (fetchpatch {
+      url = "https://github.com/JimVulkan/mali-panvk/compare/${finalAttrs.src.rev}...65b57f2fbfbd225972ca02153b429ed3f38e8b2a.diff";
+      hash = "sha256-2JVqWbl4hMiKAkxqpQRlPid5L+WngMeYUjuHJZN5+rE=";
+    })
+    # Two commits of https://github.com/JimVulkan/mali-panvk/pull/53, which fix
+    # wrong pixels.
+    (fetchpatch {
+      url = "https://github.com/JimVulkan/mali-panvk/commit/c03fd4cd1cbbe897b55a5a17db0419eaf8fc5db4.diff";
+      hash = "sha256-Y4Bu9fTH1oyisFH7IRzVd69Q5TyXchkOShZ5idOoIC8=";
+    })
+    (fetchpatch {
+      url = "https://github.com/JimVulkan/mali-panvk/commit/4df0dcbd256bf6e931179f00a006dda7b31e6721.diff";
+      hash = "sha256-JFN0rTTEittHc9NS8pDIHh8YOJjSzvvn/oTmwZKS+DU=";
+    })
+    # https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46331, of which
+    # this fork is older.
     ./tiler-oom.patch
+    # Upstream takes minutes to compile a shader that needs many spills.
+    ./register-allocation.patch
   ];
+
+  # nixpkgs keeps Clang apart from LLVM.
+  postPatch = ''
+    substituteInPlace meson.build --replace-fail \
+      "dep_llvm.get_variable(cmake : 'LLVM_LIBRARY_DIR', configtool: 'libdir')" \
+      "'${lib.getLib llvmPackages.clang-unwrapped}/lib'"
+  '';
 
   inherit (mesa) depsBuildBuild nativeBuildInputs buildInputs;
   strictDeps = true;
@@ -55,7 +73,6 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.mesonEnable "llvm" true)
     (lib.mesonOption "mesa-clc" "enabled")
     (lib.mesonOption "precomp-compiler" "enabled")
-    (lib.mesonOption "clang-libdir" "${lib.getLib llvmPackages.clang-unwrapped}/lib")
     (lib.mesonBool "opengl" false)
     (lib.mesonEnable "gles1" false)
     (lib.mesonEnable "gles2" false)

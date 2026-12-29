@@ -1,4 +1,7 @@
-v4l2: make a frame's memory when a picture needs it
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:59:40 +0800
+Subject: [PATCH] v4l2: make a frame's memory when a picture needs it
 
 Each decoder made 32 whole frames before its first picture, and 32 bitstream
 buffers that are each as large as the luma of a frame: 1 GiB for 4K 10-bit
@@ -15,8 +18,14 @@ Refuse a picture with no data. The VPU never gives its buffer back, and in H.264
 and VP9 it stops for seconds, for every process. Take back the bitstream buffer
 of a picture that is not submitted, fail when there is no memory for a frame,
 and handle what the VPU reports while waiting for a bitstream buffer.
-
 ---
+ devices/surface_pool.cpp           | 18 ++++++----
+ devices/v4l2/v4l2_stateful.cpp     | 43 +++++++++++++++++-----
+ devices/v4l2/v4l2_stateful.h       |  4 +++
+ devices/v4l2/v4l2_stateful_dec.cpp | 58 ++++++++++++++++++------------
+ devices/v4l2/v4l2_stateful_dec.h   |  5 +--
+ 5 files changed, 90 insertions(+), 38 deletions(-)
+
 diff --git a/devices/surface_pool.cpp b/devices/surface_pool.cpp
 index f802122..eb7d22f 100644
 --- a/devices/surface_pool.cpp
@@ -60,7 +69,7 @@ index f802122..eb7d22f 100644
      return surfaces.back();
  }
 diff --git a/devices/v4l2/v4l2_stateful.cpp b/devices/v4l2/v4l2_stateful.cpp
-index d805e3a..4c5c77f 100644
+index 41b77a5..67f8e79 100644
 --- a/devices/v4l2/v4l2_stateful.cpp
 +++ b/devices/v4l2/v4l2_stateful.cpp
 @@ -266,14 +266,6 @@ void Port::CreateBuffers(uint32_t num_buffers, enum v4l2_memory memory) {
@@ -128,10 +137,10 @@ index d805e3a..4c5c77f 100644
      if (buf == nullptr)
          return -1;
 diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
-index 63988c3..4c10890 100644
+index 794ef54..781288a 100644
 --- a/devices/v4l2/v4l2_stateful.h
 +++ b/devices/v4l2/v4l2_stateful.h
-@@ -30,6 +30,9 @@
+@@ -31,6 +31,9 @@
  #define V4L2_STATEFUL_CODEC_NUM_BIG_BITSTREAM_BUFFERS   15
  #define V4L2_STATEFUL_CODEC_NUM_BITSTREAM_BUFFERS       32
  #define V4L2_STATEFUL_CODEC_NUM_FRAME_BUFFERS           32
@@ -141,7 +150,7 @@ index 63988c3..4c10890 100644
  // How long the VPU may be silent while it has data to take in, and once it has taken in
  // all of it: a picture that has not come by then will not. The next ones refer to it,
  // so they are not waited for as long until one comes.
-@@ -113,6 +116,7 @@ public:
+@@ -114,6 +117,7 @@ public:
      void UpdateResolution(uint32_t w, uint32_t h, uint32_t f);
  
  private:
@@ -307,3 +316,6 @@ index ba74bfd..31930f0 100644
      bool first_slice;
      std::vector<DataBlock> data_blocks;
      std::deque<struct timeval> submitted; // the pictures the VPU has yet to output, see GetOutputSurface()
+-- 
+2.56.1
+

@@ -42,6 +42,8 @@ stdenv.mkDerivation {
     # Upstream ignores requests for an intra picture, and reports a coded buffer
     # as done that never was.
     ./encode-restart.patch
+    # Upstream maps a frame anew each time that a client reads or writes it.
+    ./keep-mapped.patch
   ];
 
   nativeBuildInputs = [

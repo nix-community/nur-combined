@@ -52,7 +52,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   sourceRoot = "${finalAttrs.src.name}/cctools";
 
-  patches = [ ./ld64-arm64e.patch ];
+  patches = [ ./small-objc-stubs.patch ];
 
   strictDeps = true;
   enableParallelBuilding = true;

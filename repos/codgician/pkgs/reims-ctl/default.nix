@@ -1,7 +1,6 @@
 {
   lib,
   rustPlatform,
-  fetchFromGitHub,
   ambrosia,
   copyDesktopItems,
   llvmPackages,
@@ -16,16 +15,7 @@
 # The program that creates and runs macOS guests on qemu-reims-vgpu.
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "reims-ctl";
-  version = "0-unstable-2026-12-26";
-
-  # Newer than reims-vgpu and QEMU, whose version cannot upgrade a guest's macOS
-  # yet. A guest's driver only uses what the GPU of its host offers it.
-  src = fetchFromGitHub {
-    owner = "steelbrain";
-    repo = "reims-vgpu";
-    rev = "90f897692e59228d127b9c331949e4f53fce30c2";
-    hash = "sha256-EhEj3JQ69jQCM27EixLnY50A/uYJA3C6OHbUMWH+YKM=";
-  };
+  inherit (reims-vgpu) version src;
 
   cargoRoot = "crates/reims-ctl";
   buildAndTestSubdir = finalAttrs.cargoRoot;

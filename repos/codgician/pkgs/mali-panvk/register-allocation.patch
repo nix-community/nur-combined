@@ -1,0 +1,291 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 04:35:07 +0800
+Subject: [PATCH 1/2] pan/bi: Find the free registers of a node in one pass
+
+For each register that it tries, lcra_solve goes through all constraints of
+the node. Instead, collect the registers that they rule out. The constraint
+with a node that has a register is a set of biases from it, so that takes one
+shift. The registers it finds are the same.
+
+A fragment shader of macOS's QuartzCore, of 67221 instructions in 1121
+blocks, takes 150 s to compile on a Cortex-A720 now, and took 212 s.
+---
+ src/panfrost/compiler/bifrost/bi_ra.c | 77 ++++++++++-----------------
+ 1 file changed, 29 insertions(+), 48 deletions(-)
+
+diff --git a/src/panfrost/compiler/bifrost/bi_ra.c b/src/panfrost/compiler/bifrost/bi_ra.c
+index 94b9d7a..30fac02 100644
+--- a/src/panfrost/compiler/bifrost/bi_ra.c
++++ b/src/panfrost/compiler/bifrost/bi_ra.c
+@@ -98,47 +98,39 @@ lcra_add_node_interference(struct lcra_state *l, unsigned i, unsigned cmask_i,
+    nodearray_orr(&l->linear[i], j, constraint_bw, 256, l->node_count);
+ }
+ 
+-static bool
+-lcra_test_linear(struct lcra_state *l, unsigned *solutions, unsigned i)
+-{
+-   signed constant = solutions[i];
++/* The registers that a node at `solution` rules out for another, by the
++ * constraint between them. Its bits are the biases from -7 on. */
+ 
+-   if (nodearray_is_sparse(&l->linear[i])) {
+-      nodearray_sparse_foreach(&l->linear[i], elem) {
+-         unsigned j = nodearray_sparse_key(elem);
+-         nodearray_value constraint = nodearray_sparse_value(elem);
++static uint64_t
++lcra_ruled_out(unsigned solution, nodearray_value constraint)
++{
++   if (solution == ~0)
++      return 0;
+ 
+-         if (solutions[j] == ~0)
+-            continue;
++   return solution >= 7 ? (uint64_t)constraint << (solution - 7)
++                        : (uint64_t)constraint >> (7 - solution);
++}
+ 
+-         signed lhs = constant - solutions[j];
++/* The registers that the nodes with a solution leave for node i */
+ 
+-         if (lhs < -7 || lhs > 7)
+-            continue;
++static uint64_t
++lcra_free_registers(const struct lcra_state *l, unsigned i)
++{
++   uint64_t ruled_out = 0;
+ 
+-         if (constraint & (1 << (lhs + 7)))
+-            return false;
++   if (nodearray_is_sparse(&l->linear[i])) {
++      nodearray_sparse_foreach(&l->linear[i], elem) {
++         ruled_out |= lcra_ruled_out(l->solutions[nodearray_sparse_key(elem)],
++                                     nodearray_sparse_value(elem));
+       }
++   } else {
++      const nodearray_value *row = l->linear[i].dense;
+ 
+-      return true;
+-   }
+-
+-   nodearray_value *row = l->linear[i].dense;
+-
+-   for (unsigned j = 0; j < l->node_count; ++j) {
+-      if (solutions[j] == ~0)
+-         continue;
+-
+-      signed lhs = constant - solutions[j];
+-
+-      if (lhs < -7 || lhs > 7)
+-         continue;
+-
+-      if (row[j] & (1 << (lhs + 7)))
+-         return false;
++      for (unsigned j = 0; j < l->node_count; ++j)
++         ruled_out |= lcra_ruled_out(l->solutions[j], row[j]);
+    }
+ 
+-   return true;
++   return ~ruled_out;
+ }
+ 
+ static bool
+@@ -150,22 +142,15 @@ lcra_solve(struct lcra_state *l)
+       if (l->affinity[step] == 0)
+          continue;
+ 
+-      bool succ = false;
+-
+-      u_foreach_bit64(r, l->affinity[step]) {
+-         l->solutions[step] = r;
+-
+-         if (lcra_test_linear(l, l->solutions, step)) {
+-            succ = true;
+-            break;
+-         }
+-      }
++      uint64_t regs = l->affinity[step] & lcra_free_registers(l, step);
+ 
+       /* Out of registers - prepare to spill */
+-      if (!succ) {
++      if (!regs) {
+          l->spill_node = step;
+          return false;
+       }
++
++      l->solutions[step] = ffsll(regs) - 1;
+    }
+ 
+    return true;
+@@ -551,12 +536,8 @@ bi_allocate_registers(bi_context *ctx, bool *success, bool full_regs)
+       }
+ 
+       /* Try to coalesce */
+-      if (affinity & BITFIELD64_BIT(reg)) {
++      if (affinity & lcra_free_registers(l, node) & BITFIELD64_BIT(reg))
+          l->solutions[node] = reg;
+-
+-         if (!lcra_test_linear(l, l->solutions, node))
+-            l->solutions[node] = ~0;
+-      }
+    }
+ 
+    *success = lcra_solve(l);
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 04:35:08 +0800
+Subject: [PATCH 2/2] pan/bi: Choose all nodes to spill by the same equations
+
+Where a node was left without a register, bi_register_allocate spilled one
+node and built all equations again, although it takes far longer to build
+them than to solve them.
+
+Take the node out of the equations and solve them again instead, until no
+node is left without a register, and only then spill the nodes and build new
+equations, which find registers for the fills. lcra_solve goes through the
+nodes in order, so it can go on at the node that was taken out.
+
+The shader of the last commit takes 10 s now. It needs 3 rounds instead of
+170, and has 1157 stores and 5622 loads of spilled registers instead of 1118
+and 5996.
+---
+ src/panfrost/compiler/bifrost/bi_ra.c | 65 ++++++++++++++++++++++-----
+ 1 file changed, 55 insertions(+), 10 deletions(-)
+
+diff --git a/src/panfrost/compiler/bifrost/bi_ra.c b/src/panfrost/compiler/bifrost/bi_ra.c
+index 30fac02..c03db6f 100644
+--- a/src/panfrost/compiler/bifrost/bi_ra.c
++++ b/src/panfrost/compiler/bifrost/bi_ra.c
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++#include "util/u_dynarray.h"
+ #include "util/u_memory.h"
+ #include "bi_debug.h"
+ #include "bi_builder.h"
+@@ -29,6 +30,9 @@ struct lcra_state {
+    /* Before solving, forced registers; after solving, solutions. */
+    unsigned *solutions;
+ 
++   /* The forced registers alone, to solve again. */
++   unsigned *forced;
++
+    /** Node which caused register allocation to fail */
+    unsigned spill_node;
+ };
+@@ -48,6 +52,7 @@ lcra_alloc_equations(unsigned node_count)
+ 
+    l->linear = calloc(sizeof(l->linear[0]), node_count);
+    l->solutions = calloc(sizeof(l->solutions[0]), node_count);
++   l->forced = calloc(sizeof(l->forced[0]), node_count);
+    l->affinity = calloc(sizeof(l->affinity[0]), node_count);
+ 
+    memset(l->solutions, ~0, sizeof(l->solutions[0]) * node_count);
+@@ -63,6 +68,7 @@ lcra_free(struct lcra_state *l)
+ 
+    free(l->linear);
+    free(l->affinity);
++   free(l->forced);
+    free(l->solutions);
+    free(l);
+ }
+@@ -156,6 +162,21 @@ lcra_solve(struct lcra_state *l)
+    return true;
+ }
+ 
++/* Take node i out of the problem that lcra_solve failed at, which can then go
++ * on. It goes through the nodes in order, so only the solutions after node i
++ * can depend on it, unless its register was forced. */
++
++static void
++lcra_remove_node(struct lcra_state *l, unsigned i)
++{
++   unsigned first = l->forced[i] == ~0 ? i : 0;
++
++   l->affinity[i] = 0;
++   l->forced[i] = ~0;
++   memcpy(l->solutions + first, l->forced + first,
++          sizeof(l->solutions[0]) * (l->node_count - first));
++}
++
+ /* Register spilling is implemented with a cost-benefit system. Costs are set
+  * by the user. Benefits are calculated from the constraints. */
+ 
+@@ -540,6 +561,7 @@ bi_allocate_registers(bi_context *ctx, bool *success, bool full_regs)
+          l->solutions[node] = reg;
+    }
+ 
++   memcpy(l->forced, l->solutions, sizeof(l->forced[0]) * l->node_count);
+    *success = lcra_solve(l);
+ 
+    return l;
+@@ -666,7 +688,8 @@ bi_choose_spill_node(bi_context *ctx, struct lcra_state *l)
+          if (!constraint)
+             continue;
+ 
+-         if (BITSET_TEST(no_spill, i))
++         /* Nor a node that takes no register */
++         if (BITSET_TEST(no_spill, i) || !l->affinity[i])
+             continue;
+ 
+          unsigned benefit = lcra_count_constraints(l, i);
+@@ -685,7 +708,8 @@ bi_choose_spill_node(bi_context *ctx, struct lcra_state *l)
+          if (!row[i])
+             continue;
+ 
+-         if (BITSET_TEST(no_spill, i))
++         /* Nor a node that takes no register */
++         if (BITSET_TEST(no_spill, i) || !l->affinity[i])
+             continue;
+ 
+          unsigned benefit = lcra_count_constraints(l, i);
+@@ -1567,18 +1591,39 @@ bi_register_allocate(bi_context *ctx)
+       if (success) {
+          ctx->info.work_reg_count = BI_MAX_REGS;
+       } else {
+-         signed spill_node = bi_choose_spill_node(ctx, l);
+-
+-         if (spill_node == -1)
+-            UNREACHABLE("Failed to choose spill node\n");
+-
+          if (ctx->inputs->is_blend)
+             UNREACHABLE("Blend shaders may not spill");
+ 
+-         spill_count =
+-            bi_spill_register(ctx, bi_get_index(spill_node), spill_count,
+-                              bi_get_index(l->spill_node));
++         /* Building the equations takes far longer than solving them, so
++          * choose all nodes to spill by these. The next iteration finds
++          * registers for the fills.
++          */
++         struct bi_spill {
++            unsigned node, spill_point;
++         };
++         struct util_dynarray spills;
++         util_dynarray_init(&spills, NULL);
++
++         do {
++            signed spill_node = bi_choose_spill_node(ctx, l);
++            if (spill_node == -1)
++               break;
++
++            struct bi_spill spill = {spill_node, l->spill_node};
++            util_dynarray_append(&spills, spill);
++            lcra_remove_node(l, spill_node);
++         } while (!lcra_solve(l));
++
++         if (!spills.size)
++            UNREACHABLE("Failed to choose spill node\n");
++
++         util_dynarray_foreach(&spills, struct bi_spill, spill) {
++            spill_count =
++               bi_spill_register(ctx, bi_get_index(spill->node), spill_count,
++                                 bi_get_index(spill->spill_point));
++         }
+ 
++         util_dynarray_fini(&spills);
+          lcra_free(l);
+          l = NULL;
+          /* In case the spill affected an instruction with tied

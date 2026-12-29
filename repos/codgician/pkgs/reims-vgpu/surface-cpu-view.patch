@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 01:34:33 +0800
+Subject: [PATCH] :racehorse: Read a surface where its view is, for the CPU
+ alone
+
+An encoder that the CPU uploads a frame for asked for the host's view of the
+frame's surface. That view is for a device that registers it by its pointer, so
+each run of its pages is mapped from its file first. The CPU reaches them as they
+are, through the one dma-buf they are mapped by.
+
+A guest's surface of 3024x408 in 4:4:4, whose 230 pages of 16 KiB lie apart, took
+2.2 ms to map so, read once and let go of, and takes 0.74 ms now (an Arm
+Cortex-A720, Linux 7.3.11).
+---
+ .../reims-vgpu-video/src/core/device_memory.rs  |  6 ++++++
+ .../src/graphics/decode/surface_pages.rs        | 17 ++++++++++++++++-
+ crates/reims-vgpu/src/graphics/vaapi/encode.rs  |  2 +-
+ crates/reims-vgpu/src/graphics/vt.rs            |  2 +-
+ 4 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/crates/reims-vgpu-video/src/core/device_memory.rs b/crates/reims-vgpu-video/src/core/device_memory.rs
+index 71f7588f3..3c2af3b3f 100644
+--- a/crates/reims-vgpu-video/src/core/device_memory.rs
++++ b/crates/reims-vgpu-video/src/core/device_memory.rs
+@@ -185,6 +185,12 @@ pub trait DeviceMemory: Send + Sync {
+             "this host lends no view of a surface's pages".to_owned(),
+         ))
+     }
++
++    /// [`Self::host_view`] for the CPU alone, which reaches the pages however
++    /// they are mapped.
++    fn cpu_view(&self) -> Result<HostView, SurfaceError> {
++        self.host_view()
++    }
+ }
+ 
+ /// A dma-buf of ranges of a surface's bytes ([`DeviceMemory::dma_buf_of`]).
+diff --git a/crates/reims-vgpu/src/graphics/decode/surface_pages.rs b/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
+index 20bace8c5..ffdf69b51 100644
+--- a/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
++++ b/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
+@@ -888,6 +888,19 @@ impl<P: Platform> DeviceMemory for ViewMemory<P> {
+             hold,
+         })
+     }
++
++    /// The whole mapping, its pages mapped as they are: through a dma-buf at once, where mapping
++    /// each run from its file takes a surface milliseconds.
++    fn cpu_view(&self) -> Result<HostView, SurfaceError> {
++        let first = NonNull::new(self.base.as_ptr::<u8>())
++            .ok_or_else(|| SurfaceError::Unreachable("a view at no address".to_owned()))?;
++        Ok(HostView {
++            first,
++            size: self.length,
++            offset: 0,
++            hold: Box::new(Arc::clone(&self.held)),
++        })
++    }
+ }
+ 
+ /// The platform's hold on the guest's RAM the views are made of.
+@@ -5368,9 +5381,11 @@ pub(super) mod tests {
+             "the host view holds its pages"
+         );
+         drop(host);
++        let cpu = memory.cpu_view().expect("the view's view for the CPU");
++        assert_eq!((cpu.first, cpu.size.to_u64()), (first, size));
+         assert!(
+             !reims_vgpu_vulkan::os::mappings_held(first, size),
+-            "let go of with the host view"
++            "let go of with the host view, and not held for the CPU"
+         );
+     }
+ 
+diff --git a/crates/reims-vgpu/src/graphics/vaapi/encode.rs b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
+index 2ffe041d4..b26f2cf31 100644
+--- a/crates/reims-vgpu/src/graphics/vaapi/encode.rs
++++ b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
+@@ -856,7 +856,7 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
+             return Ok(guest_coded(coded));
+         }
+         self.fills.uploaded += 1;
+-        let view = (source.memory.host_view())
++        let view = (source.memory.cpu_view())
+             .map_err(|error| VideoError::Malfunction(error.to_string()))?;
+         let [y, uv] = host_planes(&view, &[luma, chroma])?;
+         let input = InputFrame {
+diff --git a/crates/reims-vgpu/src/graphics/vt.rs b/crates/reims-vgpu/src/graphics/vt.rs
+index 4b8785f12..ad01368d2 100644
+--- a/crates/reims-vgpu/src/graphics/vt.rs
++++ b/crates/reims-vgpu/src/graphics/vt.rs
+@@ -126,7 +126,7 @@ const VIEWS_KEPT: usize = 32;
+ /// The host's view of the pages of a surface the guest lent, whose memory is `memory`, for the
+ /// CPU to reach them: from its offset, the view holds the surface's length whole.
+ pub(super) fn surface_view(memory: &dyn DeviceMemory) -> Result<HostView, VideoError> {
+-    let view = (memory.host_view()).map_err(|error| VideoError::Malfunction(error.to_string()))?;
++    let view = (memory.cpu_view()).map_err(|error| VideoError::Malfunction(error.to_string()))?;
+     if (view.offset.checked_add(memory.length())).is_none_or(|end| end > view.size) {
+         return Err(VideoError::Malfunction(
+             "the host's view is shorter than the surface".to_owned(),
+-- 
+2.56.1
+

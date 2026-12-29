@@ -1,0 +1,637 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 01:37:59 +0800
+Subject: [PATCH] :racehorse: Take an arm64 guest's 4:4:4 frames for a VA-API
+ encoder
+
+macOS's High Performance Screen Sharing gives its encoder the display in strips
+of full-range 4:4:4 (`444f`). An encoder that asks for `420v` alone has the
+guest's session convert each strip on its virtual GPU, and wait for it before the
+encode.
+
+A VA-API encoder of an 8-bit 4:2:0 stream now asks for `444f` too, second, so a
+sender of `420v` keeps sending that. The CPU uploads such a frame, and halves its
+chroma and narrows its range on the way, straight into the encoder's image. For a
+strip of 3840x540 that is 0.97 ms on an Arm Cortex-A720. A conversion into memory
+of its own and a copy took 1.12.
+---
+ .../src/codec/encode/encoder.rs               |   4 +-
+ .../reims-vgpu-video/src/paravirt/encoder.rs  |  27 ++--
+ .../reims-vgpu-video/src/vaapi/va/encoder.rs  |  79 ++++++++++++
+ .../src/vaapi/va/encoder/accelerator.rs       |   4 +
+ .../src/vaapi/va/encoder/halved.rs            | 121 ++++++++++++++++++
+ .../src/vaapi/va/encoder/surfaces.rs          |  33 ++++-
+ .../reims-vgpu/src/graphics/decode/video.rs   |   5 +
+ crates/reims-vgpu/src/graphics/vaapi.rs       |   4 +
+ .../reims-vgpu/src/graphics/vaapi/encode.rs   |  14 +-
+ crates/reims-vgpu/src/graphics/vt.rs          |  16 ++-
+ crates/reims-vgpu/src/graphics/vt_encode.rs   |  46 +++++--
+ 11 files changed, 315 insertions(+), 38 deletions(-)
+ create mode 100644 crates/reims-vgpu-video/src/vaapi/va/encoder/halved.rs
+
+diff --git a/crates/reims-vgpu-video/src/codec/encode/encoder.rs b/crates/reims-vgpu-video/src/codec/encode/encoder.rs
+index 2f27e6f42..b30257154 100644
+--- a/crates/reims-vgpu-video/src/codec/encode/encoder.rs
++++ b/crates/reims-vgpu-video/src/codec/encode/encoder.rs
+@@ -746,8 +746,8 @@ impl<A: Accelerator> Encoder<A> {
+         &self.accelerator
+     }
+ 
+-    /// The accelerator, for a test to change how it works.
+-    #[cfg(test)]
++    /// The accelerator, to change how it works.
++    #[cfg(any(test, target_os = "linux", windows))]
+     pub(crate) fn accelerator_mut(&mut self) -> &mut A {
+         &mut self.accelerator
+     }
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder.rs b/crates/reims-vgpu-video/src/paravirt/encoder.rs
+index da99f4eba..3b1c5b6a7 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder.rs
+@@ -26,8 +26,9 @@
+ //!   encoder asks for its source buffers before the reply (`Epba`, which a guest of protocol 3
+ //!   or later answers within [`ATTRIBUTES_REPLY_WAIT`]): the video-range format of the profile
+ //!   it writes (`420v`, `x420` for 10 bits, or `x422` for 4:2:2 at 10 bits, as an M3 Max's
+-//!   encoder asks for each, macOS 27.0.1, measured), the frames' size, IOSurface backing, and rows
+-//!   and planes aligned to 64 bytes. A second
++//!   encoder asks for each, macOS 27.0.1, measured), and `444f` beside `420v` where the backend
++//!   takes it ([`EncoderBackend::takes_full_chroma`]), the frames' size, IOSurface backing, and
++//!   rows and planes aligned to 64 bytes. A second
+ //!   `esta` first completes the frames the encoder before it holds.
+ //! - **`efrm`** encodes one frame: its one lent surface (with any other number there is no
+ //!   reply), its times and its frame properties (`EncoderForceKeyframe`). The frame waits until
+@@ -185,6 +186,11 @@ pub trait EncoderBackend: Send + Sync {
+     /// An encoder of `config`, on the session's thread at its `esta`, or the status the guest
+     /// sees.
+     fn open(&self, config: &EncoderConfig) -> Result<Box<dyn BackendEncoder>, OsStatus>;
++    /// Whether its encoders take full-range 4:4:4 sources at 8 bits (`444f`) for a 4:2:0 stream at
++    /// 8, making them the stream's video-range 4:2:0 themselves, where the guest's session would.
++    fn takes_full_chroma(&self) -> bool {
++        false
++    }
+ }
+ 
+ /// One open encoder, called on its session's thread, one call at a time.
+@@ -622,14 +628,17 @@ impl Worker {
+ 
+     /// `Epba`: the attributes the guest's source buffers are to have.
+     fn send_source_attributes(&self, format: InputFormat, width: u32, height: u32) -> OsStatus {
+-        // Video range alone: the guest's session converts a full-range source to it, and the
+-        // stream's VUI says video range.
+-        let format = match format {
+-            InputFormat::Nv12 => *b"420v",
+-            InputFormat::P010 => *b"x420",
+-            InputFormat::P210 => *b"x422",
++        // Video range alone, but for what the backend makes so itself: the guest's session
++        // converts any other source to the first, and the stream's VUI says video range.
++        let formats: &[&[u8; 4]] = match format {
++            InputFormat::Nv12 if self.backend.takes_full_chroma() => &[b"420v", b"444f"],
++            InputFormat::Nv12 => &[b"420v"],
++            InputFormat::P010 => &[b"x420"],
++            InputFormat::P210 => &[b"x422"],
+         };
+-        let formats = vec![Value::Integer(i64::from(u32::from_be_bytes(format)))];
++        let formats = (formats.iter())
++            .map(|&&format| Value::Integer(i64::from(u32::from_be_bytes(format))))
++            .collect();
+         let attributes = Value::dictionary([
+             ("PixelFormatType", Value::Array(formats)),
+             ("Width", Value::Integer(i64::from(width))),
+diff --git a/crates/reims-vgpu-video/src/vaapi/va/encoder.rs b/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
+index 9f275ed48..7f914a4d6 100644
+--- a/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
++++ b/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
+@@ -53,6 +53,7 @@
+ 
+ mod accelerator;
+ mod caps;
++mod halved;
+ mod kept;
+ mod params;
+ mod picture_qp;
+@@ -360,6 +361,13 @@ impl VideoEncoder {
+         self.inner.set_key_frame_interval(frames, duration);
+     }
+ 
++    /// Says whether the frames from the next one on are full-range 4:4:4 ones
++    /// at 8 bits (`444f`), their second plane each pixel's Cb then Cr, which an
++    /// encoder of NV12 takes too: it uploads them as video-range 4:2:0 ones.
++    pub fn set_full_chroma(&mut self, full_chroma: bool) {
++        self.inner.accelerator_mut().full_chroma = full_chroma;
++    }
++
+     /// Says whether the P pictures from the next frame on are pictures no other
+     /// predicts from ([`Encoder::set_disposable`]).
+     pub fn set_disposable(&mut self, disposable: bool) {
+@@ -674,6 +682,77 @@ mod tests {
+             .collect()
+     }
+ 
++    /// On the driver, a 4:4:4 frame ([`VideoEncoder::set_full_chroma`]) codes as the 4:2:0 frame
++    /// made of its rows, byte for byte, at a size with a margin to the coded one, and the frame
++    /// after it, of 4:2:0 again, as itself. A 4:4:4 frame whose chroma ends a row early is not
++    /// taken. Passes with a note where the driver lists no encode entrypoint for a profile of
++    /// 4:2:0 at 8 bits (`encoder_support`, from `vaQueryConfigEntrypoints`).
++    #[test]
++    #[ignore = "needs a VA-API GPU: run on the VA-API host"]
++    fn a_444_frame_codes_as_the_420_frame_its_rows_make() {
++        let node = crate::vaapi::tested_node::render_node();
++        let display = Display::open(&node, Arc::new(GatedRuntime)).expect("a VA display");
++        let (width, height) = (330usize, 202usize);
++        let noise = |n: usize| {
++            (0..n)
++                .map(|i| (i * i / 11 + i / 7) as u8)
++                .collect::<Vec<_>>()
++        };
++        let (luma, chroma) = (noise(width * height), noise(2 * width * height));
++        let (mut y, mut uv) = (vec![0; width * height], vec![0; width * height / 2]);
++        for (from, to) in luma.chunks(width).zip(y.chunks_mut(width)) {
++            halved::luma_row(from, to);
++        }
++        for (from, to) in chroma.chunks(4 * width).zip(uv.chunks_mut(width)) {
++            let (above, below) = from.split_at(2 * width);
++            halved::chroma_row(above, below, to);
++        }
++        let frame = |id: u64, [luma, chroma]: [(&'static [u8], usize); 2]| InputFrame {
++            planes: [luma, chroma].map(|(data, bytes_per_row)| Plane {
++                data,
++                bytes_per_row,
++            }),
++            pts: 3000 * id as i64,
++            duration: 3000,
++            force_key_frame: false,
++            id,
++        };
++        let [luma, chroma, y, uv] = [luma, chroma, y, uv].map(|plane| &*plane.leak());
++        let (full, halves) = (
++            [(luma, width), (chroma, 2 * width)],
++            [(y, width), (uv, width)],
++        );
++        let profiles = (uploaded_profiles(&display).into_iter())
++            .filter(|p| p.input_format() == InputFormat::Nv12);
++        let mut ran = false;
++        for profile in profiles {
++            let coded = |first| {
++                let settings = EncoderSettings::new(profile, width as u32, height as u32);
++                let mut encoder = VideoEncoder::new(&display, settings).expect("an encoder");
++                let mut samples = Vec::new();
++                for (id, planes) in [first, halves].into_iter().enumerate() {
++                    encoder.set_full_chroma(planes == full);
++                    samples.extend(encoder.encode(&frame(id as u64, planes)).expect("taken"));
++                }
++                samples.extend(encoder.flush());
++                (samples.into_iter())
++                    .map(|sample| sample.expect("a coded frame").data)
++                    .collect::<Vec<_>>()
++            };
++            assert_eq!(coded(full), coded(halves), "{profile:?}");
++            let settings = EncoderSettings::new(profile, width as u32, height as u32);
++            let mut encoder = VideoEncoder::new(&display, settings).expect("an encoder");
++            encoder.set_full_chroma(true);
++            let short = &chroma[..2 * width * (height - 1)];
++            let taken = encoder.encode(&frame(0, [(luma, width), (short, 2 * width)]));
++            assert!(matches!(taken, Err(Error::PlaneTooSmall("chroma"))));
++            ran = true;
++        }
++        if !ran {
++            eprintln!("{node}: not run: the driver encodes no profile of 4:2:0 at 8 bits");
++        }
++    }
++
+     /// `encoders` encoders of `profile` made one after another from `display`, each coding one
+     /// frame and dropped: each codes its frame, and the sessions kept open stay within `kept`'s
+     /// bound. An encoder whose first picture closed the kept ones coded it twice: the sizes,
+diff --git a/crates/reims-vgpu-video/src/vaapi/va/encoder/accelerator.rs b/crates/reims-vgpu-video/src/vaapi/va/encoder/accelerator.rs
+index 781d12936..bcc5a20e4 100644
+--- a/crates/reims-vgpu-video/src/vaapi/va/encoder/accelerator.rs
++++ b/crates/reims-vgpu-video/src/vaapi/va/encoder/accelerator.rs
+@@ -213,6 +213,8 @@ pub(crate) struct VaAccelerator {
+     quality_range: Option<u32>,
+     /// Whose QP the driver codes an HEVC P picture at ([`picture_qp`]).
+     picture_qp: PictureQp,
++    /// Whether the frames are 4:4:4 ones (`VideoEncoder::set_full_chroma`).
++    pub(super) full_chroma: bool,
+     session: Option<Session>,
+     /// The picture the GPU did not finish by its deadline, once it has not
+     /// (module docs), and whether it was since found done with it.
+@@ -235,6 +237,7 @@ impl VaAccelerator {
+             packed_headers,
+             quality_range,
+             picture_qp,
++            full_chroma: false,
+             session: None,
+             stalled: None,
+         }
+@@ -429,6 +432,7 @@ impl Accelerator for VaAccelerator {
+             Error::Unsupported("uploading before the stream is configured".into())
+         })?;
+         let surface = session.inputs.get()?;
++        session.uploader.full_chroma = self.full_chroma;
+         match session.uploader.upload(frame, &surface) {
+             Ok(()) => Ok(Input::Lent(surface)),
+             Err(Error::Stalled(what)) => {
+diff --git a/crates/reims-vgpu-video/src/vaapi/va/encoder/halved.rs b/crates/reims-vgpu-video/src/vaapi/va/encoder/halved.rs
+new file mode 100644
+index 000000000..50573379f
+--- /dev/null
++++ b/crates/reims-vgpu-video/src/vaapi/va/encoder/halved.rs
+@@ -0,0 +1,121 @@
++//! A full-range 4:4:4 frame at 8 bits (`444f`) made the video-range 4:2:0 one an encoder of NV12
++//! takes, a row at a time, as the CPU uploads it ([`super::surfaces`]).
++//!
++//! macOS gives the encoder of High Performance Screen Sharing `444f` strips of the display. An
++//! encoder that asks for `420v` alone has the guest convert each on its virtual GPU, which it
++//! waits for before it encodes the strip: longer than the encode itself takes.
++//!
++//! - **Range:** 0 to 255 onto 16 to 235 for luma, and onto 16 to 240 for chroma, rounded.
++//! - **Chroma** sits where an HEVC or H.264 stream that does not say sits it: on the even columns,
++//!   halfway between two rows (H.265 E.3.1, type 0). A sample is then the mean of two rows of its
++//!   own column, weighed twice, and the columns beside it. The first column has none to its left
++//!   and is weighed for it.
++
++/// A row of luma from one of a 4:4:4 frame's.
++pub(super) fn luma_row(from: &[u8], to: &mut [u8]) {
++    for (to, &from) in to.iter_mut().zip(from) {
++        *to = video_luma(from);
++    }
++}
++
++/// `from`, of 0 to 255, on 16 to 235.
++#[expect(
++    clippy::as_conversions,
++    clippy::cast_possible_truncation,
++    reason = "at most 235"
++)]
++fn video_luma(from: u8) -> u8 {
++    // The usual exact division by 255, rounded, of a product of two bytes.
++    let scaled = u16::from(from) * 219 + 128;
++    (16 + ((scaled + (scaled >> 8)) >> 8)) as u8
++}
++
++/// The mean of samples of 0 to 255 whose weights are 8 in all, `sum` their weighed sum, on 16 to
++/// 240, 128 staying 128.
++#[expect(clippy::as_conversions, reason = "at most 240")]
++fn video_chroma(sum: u16) -> u8 {
++    // (sum / 8 - 128) * 224 / 255 + 128, rounded: at most 61215 before the division by 255.
++    let scaled = sum * 28 + 4095;
++    ((scaled + 1 + (scaled >> 8)) >> 8) as u8
++}
++
++/// A row of Cb and Cr pairs from two of a 4:4:4 frame's, each twice as long.
++pub(super) fn chroma_row(above: &[u8], below: &[u8], to: &mut [u8]) {
++    let (above, below) = (above.as_chunks::<2>().0, below.as_chunks::<2>().0);
++    let ([first, to @ ..], [a, above_rest @ ..], [b, below_rest @ ..]) =
++        (to.as_chunks_mut::<2>().0, above, below)
++    else {
++        return;
++    };
++    let weighed = |left: &[u8; 2], own: &[u8; 2], right: &[u8; 2], c: usize| {
++        u16::from(left[c]) + 2 * u16::from(own[c]) + u16::from(right[c])
++    };
++    if let ([a_right, ..], [b_right, ..]) = (above_rest, below_rest) {
++        for (c, to) in first.iter_mut().enumerate() {
++            *to = video_chroma(weighed(a, a, a_right, c) + weighed(b, b, b_right, c));
++        }
++    }
++    // From here on: the columns to the left of a pair's own and its own, and its own and the one
++    // to its right.
++    let [above_left, below_left] = [above_rest, below_rest].map(|row| row.as_chunks::<2>().0);
++    let [above_right, below_right] =
++        [above, below].map(|row| row.get(2..).unwrap_or_default().as_chunks::<2>().0);
++    let columns = (above_left.iter().zip(above_right)).zip(below_left.iter().zip(below_right));
++    for (to, (([al, ao], [_, ar]), ([bl, bo], [_, br]))) in to.iter_mut().zip(columns) {
++        for (c, to) in to.iter_mut().enumerate() {
++            *to = video_chroma(weighed(al, ao, ar, c) + weighed(bl, bo, br, c));
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// Each level of a full range on the video range, to the nearest, by the ranges' own
++    /// definition (H.265 E.3.1's scalings) in floats.
++    #[test]
++    fn levels_go_to_the_nearest_of_the_video_range() {
++        for level in 0..=255_u8 {
++            let scaled = f64::from(level) / 255.0;
++            assert_eq!(
++                f64::from(video_luma(level)),
++                (16.0 + 219.0 * scaled).round()
++            );
++        }
++        for sum in 0..=2040_u16 {
++            let mean = f64::from(sum) / 8.0;
++            let chroma = (mean - 128.0) * 224.0 / 255.0 + 128.0;
++            assert_eq!(
++                f64::from(video_chroma(sum)),
++                (chroma + 1e-9).round(),
++                "{sum}"
++            );
++        }
++    }
++
++    /// Each chroma sample of a row against the filter written out: the neighbours of an even
++    /// column, the first of which is its own left one.
++    #[test]
++    fn chroma_is_the_mean_around_each_even_column() {
++        for width in [2, 4, 38] {
++            let sample = |x: usize, y: usize, c: usize| (x * 37 + y * 91 + c * 113) as u8;
++            let [above, below] = [0, 1].map(|y| {
++                (0..2 * width)
++                    .map(|at| sample(at / 2, y, at % 2))
++                    .collect::<Vec<_>>()
++            });
++            let mut to = vec![0; width];
++            chroma_row(&above, &below, &mut to);
++            for (at, &got) in to.iter().enumerate() {
++                let (x, c) = (at / 2 * 2, at % 2);
++                let sum = |y| {
++                    u16::from(sample(x.saturating_sub(1), y, c))
++                        + 2 * u16::from(sample(x, y, c))
++                        + u16::from(sample(x + 1, y, c))
++                };
++                assert_eq!(got, video_chroma(sum(0) + sum(1)), "{width} wide, at {at}");
++            }
++        }
++    }
++}
+diff --git a/crates/reims-vgpu-video/src/vaapi/va/encoder/surfaces.rs b/crates/reims-vgpu-video/src/vaapi/va/encoder/surfaces.rs
+index fea7d41b2..ae3c0b83b 100644
+--- a/crates/reims-vgpu-video/src/vaapi/va/encoder/surfaces.rs
++++ b/crates/reims-vgpu-video/src/vaapi/va/encoder/surfaces.rs
+@@ -15,6 +15,7 @@ use crate::core::sync::Mutex;
+ use super::super::display::{Display, Error, Teardown, check};
+ use super::super::ffi::{self, encode as enc};
+ use super::super::image::Image;
++use super::halved;
+ use crate::codec::encode::{InputFormat, InputFrame};
+ 
+ /// The VA formats of an input format: the render-target format and the
+@@ -139,6 +140,8 @@ pub(crate) struct Uploader {
+     height: u32,
+     coded_width: u32,
+     coded_height: u32,
++    /// Whether the frames are 4:4:4 ones, whose chroma is halved on the way ([`halved`]).
++    pub(super) full_chroma: bool,
+     method: Option<UploadMethod>,
+     /// The image `vaPutImage` copies from, made on first use.
+     image: Option<Image>,
+@@ -158,6 +161,7 @@ impl Uploader {
+             height: size.1,
+             coded_width: coded_size.0,
+             coded_height: coded_size.1,
++            full_chroma: false,
+             method: None,
+             image: None,
+         }
+@@ -168,8 +172,14 @@ impl Uploader {
+         let row = usize::try_from(self.width)
+             .ok()
+             .and_then(|width| width.checked_mul(self.format.bytes_per_sample()));
+-        let rows = [self.height, self.format.chroma_rows(self.height)];
+-        for ((plane, rows), name) in frame.planes.iter().zip(rows).zip(["luma", "chroma"]) {
++        let chroma = if self.full_chroma {
++            (self.height, 2)
++        } else {
++            (self.format.chroma_rows(self.height), 1)
++        };
++        let planes = [((self.height, 1), "luma"), (chroma, "chroma")];
++        for (plane, ((rows, times), name)) in frame.planes.iter().zip(planes) {
++            let row = row.and_then(|row| row.checked_mul(times));
+             let rows = usize::try_from(rows).unwrap_or(usize::MAX);
+             let holds = row.is_some_and(|row| {
+                 plane.bytes_per_row >= row
+@@ -293,16 +303,25 @@ impl Uploader {
+             let small = || Error::Unsupported("an image smaller than its pitches".into());
+             for row in 0..coded_rows {
+                 let from_row = row.min(rows.saturating_sub(1));
+-                let src = from_row
+-                    .checked_mul(source.bytes_per_row)
+-                    .and_then(|start| source.data.get(start..start.checked_add(row_bytes)?))
+-                    .ok_or(Error::PlaneTooSmall("input"))?;
++                let src = |row: usize, bytes: usize| {
++                    row.checked_mul(source.bytes_per_row)
++                        .and_then(|start| source.data.get(start..start.checked_add(bytes)?))
++                        .ok_or(Error::PlaneTooSmall("input"))
++                };
+                 let dst = row
+                     .checked_mul(pitch)
+                     .and_then(|start| start.checked_add(offset))
+                     .and_then(|at| bytes.get_mut(at..at.checked_add(coded_bytes)?))
+                     .ok_or_else(small)?;
+-                dst[..row_bytes].copy_from_slice(src);
++                let picture = &mut dst[..row_bytes];
++                match (self.full_chroma, index) {
++                    (false, _) => picture.copy_from_slice(src(from_row, row_bytes)?),
++                    (true, 0) => halved::luma_row(src(from_row, row_bytes)?, picture),
++                    (true, _) => {
++                        let (above, bytes) = (2 * from_row, 2 * row_bytes);
++                        halved::chroma_row(src(above, bytes)?, src(above + 1, bytes)?, picture);
++                    }
++                }
+                 // The margin repeats the last sample (or Cb/Cr pair).
+                 if coded_bytes > row_bytes && row_bytes >= unit {
+                     let (filled, margin) = dst.split_at_mut(row_bytes);
+diff --git a/crates/reims-vgpu/src/graphics/decode/video.rs b/crates/reims-vgpu/src/graphics/decode/video.rs
+index 49c3c3fec..1689f85ad 100644
+--- a/crates/reims-vgpu/src/graphics/decode/video.rs
++++ b/crates/reims-vgpu/src/graphics/decode/video.rs
+@@ -276,6 +276,11 @@ pub trait GraphicsVideo<P: Platform>: Send + Sync {
+     fn guest_encoders(&self) -> Vec<Encoder> {
+         Vec::new()
+     }
++    /// Whether those encoders take full-range 4:4:4 sources at 8 bits for a 4:2:0 stream at 8
++    /// (`reims_vgpu_video::paravirt::EncoderBackend::takes_full_chroma`).
++    fn guest_encoders_take_full_chroma(&self) -> bool {
++        false
++    }
+     /// An encoder of `config`, its codec one of [`Self::guest_encoders`]'; the error the guest's
+     /// session is refused with where the arm cannot make it.
+     fn guest_encoder(
+diff --git a/crates/reims-vgpu/src/graphics/vaapi.rs b/crates/reims-vgpu/src/graphics/vaapi.rs
+index 167cf5768..3573ecc75 100644
+--- a/crates/reims-vgpu/src/graphics/vaapi.rs
++++ b/crates/reims-vgpu/src/graphics/vaapi.rs
+@@ -673,6 +673,10 @@ impl<P: Platform> GraphicsVideo<P> for VaapiVideo<P> {
+         encode::guest_encoders(&self.encoders)
+     }
+ 
++    fn guest_encoders_take_full_chroma(&self) -> bool {
++        true
++    }
++
+     fn guest_encoder(
+         &self,
+         config: &EncoderConfig,
+diff --git a/crates/reims-vgpu/src/graphics/vaapi/encode.rs b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
+index b26f2cf31..826e37762 100644
+--- a/crates/reims-vgpu/src/graphics/vaapi/encode.rs
++++ b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
+@@ -53,7 +53,8 @@
+ //!   `quality` maps. Each source frame reaches the encoder as an x86 guest's frame does: written
+ //!   by the runtime device's GPU from a Shared buffer over the IOSurface's pages, which the guest
+ //!   lent, into an input of the encoder's; else, and where the write is declined (said once a
+-//!   session), from the host's view of the pages, which the VA crate's encoder uploads.
++//!   session), from the host's view of the pages, which the VA crate's encoder uploads. A
++//!   full-range 4:4:4 source at 8 bits goes that way alone, its chroma halved on the way.
+ //!   A change of the bitrate, frame rate or key-frame interval goes to the encoder from the next
+ //!   frame; one that makes a new sequence, or changes the rate control's mode, makes a new
+ //!   encoder before the first frame, and after it is answered as taken and left out, the running
+@@ -93,7 +94,7 @@ use super::super::video_host::{
+     encode_profile, frame_rate_of, rate_of, source_format, wire_profile,
+ };
+ use super::super::vt_encode::{
+-    buffer_planes, encoders_of, host_planes, quality_percent, source_planes,
++    buffer_planes, encoders_of, full_chroma_planes, host_planes, quality_percent, source_planes,
+ };
+ use super::{Filled, GpuFiller, MIN_SIZE, NAME};
+ 
+@@ -837,7 +838,10 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
+         source: &GuestSource<'_, P>,
+         frame: &SourceFrame,
+     ) -> Result<Vec<Coded<VideoError>>, VideoError> {
+-        let [luma, chroma] = source_planes(source, &self.settings)?;
++        let full_chroma = full_chroma_planes(source, &self.settings);
++        let halves = full_chroma.is_some();
++        let [luma, chroma] =
++            full_chroma.unwrap_or_else(|| source_planes(source, &self.settings))?;
+         let none = Plane {
+             data: &[],
+             bytes_per_row: 0,
+@@ -849,7 +853,8 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
+             force_key_frame: frame.force_key_frame,
+             id: frame.id,
+         };
+-        if let Some(buffer) = source.buffer
++        if !halves
++            && let Some(buffer) = source.buffer
+             && let Some(coded) = self.filled(buffer, &[luma, chroma], &times)?
+         {
+             self.encoded = true;
+@@ -872,6 +877,7 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
+             ],
+             ..times
+         };
++        self.encoder.set_full_chroma(halves);
+         let coded = self.encoder.encode(&input).map_err(super::video_error)?;
+         said_quality(&self.encoder, &mut self.quality_said);
+         drop(view);
+diff --git a/crates/reims-vgpu/src/graphics/vt.rs b/crates/reims-vgpu/src/graphics/vt.rs
+index ad01368d2..4707630a8 100644
+--- a/crates/reims-vgpu/src/graphics/vt.rs
++++ b/crates/reims-vgpu/src/graphics/vt.rs
+@@ -500,6 +500,10 @@ fn encoder_status(error: &VideoError) -> OsStatus {
+ }
+ 
+ impl<P: Platform> EncoderBackend for VtEncoderBackend<P> {
++    fn takes_full_chroma(&self) -> bool {
++        self.video.guest_encoders_take_full_chroma()
++    }
++
+     fn open(&self, config: &EncoderConfig) -> Result<Box<dyn BackendEncoder>, OsStatus> {
+         let encoder = self.video.guest_encoder(config).map_err(|error| {
+             reims_vgpu_vulkan::counted_warn!(
+@@ -572,11 +576,15 @@ impl<P: Platform> BackendEncoder for VtEncoder<P> {
+         .map_err(VideoError::Malfunction);
+         let coded = match view {
+             Ok((view, buffer)) => {
+-                let buffer =
+-                    buffer.get_or_insert_with(|| self.views.buffer_over(&self.device, view));
++                // The CPU alone reads a 4:4:4 frame (`vt_encode::full_chroma_planes`).
++                let gpu_reads = layout.pixel_format.to_be_bytes() != *b"444f";
++                let buffer = gpu_reads.then(|| {
++                    buffer.get_or_insert_with(|| self.views.buffer_over(&self.device, view))
++                });
+                 let buffer = match buffer {
+-                    Ok(buffer) => Some(&*buffer),
+-                    Err(why) => {
++                    None => None,
++                    Some(Ok(buffer)) => Some(&*buffer),
++                    Some(Err(why)) => {
+                         log::info!(
+                             kind:% = why;
+                             "hardware video: a VideoToolbox source frame read by the CPU: {why}"
+diff --git a/crates/reims-vgpu/src/graphics/vt_encode.rs b/crates/reims-vgpu/src/graphics/vt_encode.rs
+index 7846c4394..e079a67fc 100644
+--- a/crates/reims-vgpu/src/graphics/vt_encode.rs
++++ b/crates/reims-vgpu/src/graphics/vt_encode.rs
+@@ -3,7 +3,8 @@
+ //! (`quality_percent`, on Linux and Windows), and a source frame's planes in the surface the guest
+ //! lent ([`source_planes`]), as the device's GPU reads them (`buffer_planes`) or the CPU does
+ //! (`host_planes`), each on Linux and Windows. A Mac host's arm (`super::videotoolbox`) copies
+-//! them into VideoToolbox's own surfaces itself.
++//! them into VideoToolbox's own surfaces itself. An arm whose frames the CPU uploads takes 4:4:4
++//! sources too ([`full_chroma_planes`]).
+ 
+ use reims_vgpu_video::codec::encode::{
+     Codec as EncodeCodec, EncoderSettings, InputFormat, Profile,
+@@ -91,15 +92,42 @@ pub(super) fn source_planes<P: Platform>(
+             layout.pixel_format, settings.profile
+         )));
+     }
++    let row_bytes = settings.width.to_usize() * format.bytes_per_sample();
++    let rows = format.chroma_rows(settings.height);
++    planes_holding(source, (row_bytes, settings.height), (row_bytes, rows))
++}
++
++/// The luma and chroma planes of `source`, where it is a full-range 4:4:4 frame at 8 bits
++/// (`444f`), whose second plane holds each pixel's Cb then Cr, for a 4:2:0 stream at 8, which its
++/// upload halves the chroma for. `None` where it is of another format, which [`source_planes`]
++/// takes or refuses.
++#[cfg(any(target_os = "linux", windows))]
++pub(super) fn full_chroma_planes<P: Platform>(
++    source: &GuestSource<'_, P>,
++    settings: &EncoderSettings,
++) -> Option<Result<[PlaneLayout; 2], VideoError>> {
++    let full = source.layout.pixel_format.to_be_bytes() == *b"444f";
++    (full && settings.input_format() == InputFormat::Nv12).then(|| {
++        let (width, height) = (settings.width.to_usize(), settings.height);
++        planes_holding(source, (width, height), (2 * width, height))
++    })
++}
++
++/// The two planes of `source`, where luma's bytes, which run to chroma's first, and chroma's,
++/// which run to the memory's end, hold `luma` and `chroma`: each a row's bytes, and the rows at
++/// the plane's pitch.
++fn planes_holding<P: Platform>(
++    source: &GuestSource<'_, P>,
++    (luma_bytes, luma_rows): (usize, u32),
++    (chroma_bytes, chroma_rows): (usize, u32),
++) -> Result<[PlaneLayout; 2], VideoError> {
++    let layout = &source.layout;
+     let [luma, chroma] = layout.planes[..] else {
+         return Err(VideoError::Unsupported(format!(
+             "a source of {} planes",
+             layout.planes.len()
+         )));
+     };
+-    // Luma's bytes run to chroma's first, chroma's to the surface's end: each plane the
+-    // encoder's rows of at least the stream's size, at the plane's pitch.
+-    let sample = format.bytes_per_sample();
+     let holds = |plane: &PlaneLayout, bytes: usize, rows: u32, row_bytes: usize| {
+         let rows = rows.to_usize();
+         rows <= plane.height.to_usize()
+@@ -108,16 +136,10 @@ pub(super) fn source_planes<P: Platform>(
+                 .and_then(|n| n.checked_add(row_bytes))
+                 .is_some_and(|n| n <= bytes)
+     };
+-    let (width, height) = (settings.width.to_usize(), settings.height);
+     let length = source.memory.length();
+     if !(luma.offset < chroma.offset && chroma.offset < length)
+-        || !holds(&luma, chroma.offset - luma.offset, height, width * sample)
+-        || !holds(
+-            &chroma,
+-            length - chroma.offset,
+-            format.chroma_rows(height),
+-            width * sample,
+-        )
++        || !holds(&luma, chroma.offset - luma.offset, luma_rows, luma_bytes)
++        || !holds(&chroma, length - chroma.offset, chroma_rows, chroma_bytes)
+     {
+         return Err(VideoError::Unsupported(
+             "a source whose planes do not hold the stream's picture".to_owned(),
+-- 
+2.56.1
+

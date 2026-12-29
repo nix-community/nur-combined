@@ -2,7 +2,6 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
-  applyPatches,
   cmake,
   dbus,
   libdecor,
@@ -29,34 +28,35 @@
 }:
 
 let
-  metal2vulkanRev = "028336e4ee8080a80cea4189b1b8688861f57958";
+  metal2vulkanRev = "9dde770bc7c8b57b6fb079e179a113c1f3b1b695";
 in
 # The host library of the GPU that QEMU's reims-graphics-pci device gives macOS
 # guests. An arm64 guest boots with the drivers of reims-vgpu-guest.
 rustPlatform.buildRustPackage {
   pname = "reims-vgpu";
-  version = "0-unstable-2026-12-24";
+  version = "0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "reims-vgpu";
-    rev = "fbc266bdc6436aa819d450f164d24edefc5c318d";
-    hash = "sha256-wfKvcCIJ36HwTykbTInfpPs0N/WZ/dYJ5rqTlL+E3bs=";
+    rev = "c65629c1fbe874af5f688aa40d19b4271242df9a";
+    hash = "sha256-BJrAUjxDIhbgY2KuPDOhqjTznbd01ANy3NE5NmW/fdw=";
   };
 
-  metal2vulkan = applyPatches {
-    src = fetchFromGitHub {
-      owner = "steelbrain";
-      repo = "metal2vulkan";
-      rev = metal2vulkanRev;
-      hash = "sha256-hGw7iJ1L7vyhHMLWEGY6UOzjOU+3gy1cdufSmEEpxpU=";
-    };
-    patches = [ ./metal2vulkan-optional-features.patch ];
+  metal2vulkan = fetchFromGitHub {
+    owner = "steelbrain";
+    repo = "metal2vulkan";
+    rev = metal2vulkanRev;
+    hash = "sha256-XS3sOc/kQML3GJS3CVFDCDUUA/SodfSLWuG3aVlthvo=";
   };
 
-  patches = [ ./realtime-encoder.patch ];
+  patches = [
+    ./surface-cpu-view.patch
+    ./encode-444.patch
+    ./high-performance-screen-sharing.patch
+  ];
 
-  cargoHash = "sha256-I4pUG5GuDcQCqjL1Ovcc1MoPMymBrHJSPlDcp+YoQsg=";
+  cargoHash = "sha256-mAkWMtKllDVYBKjZzhkYTwyzsp1sUca4hP2cmjVp24g=";
 
   # Upstream's Cargo.lock records metal2vulkan as a local path already. It is
   # copied, as its path ends up in the library. Upstream's cargo configuration

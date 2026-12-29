@@ -1,5 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:56:59 +0800
+Subject: [PATCH] :bug: hw/vmapple/bdif: Give its two drives a device each
+
+query-block names a drive by its device. The backdoor interface held both of
+its drives itself, so both had one name. libvirt takes that for an error: when
+it connects again to a running VM, as it does when its daemon starts again, it
+kills the VM.
+
+Each drive is now on a device of its own below the interface. The interface's
+"aux" and "root" properties stay, as aliases of theirs.
+---
+ hw/vmapple/bdif.c                 | 77 +++++++++++++++++++++++--------
+ tests/qtest/meson.build           |  3 +-
+ tests/qtest/vmapple-drives-test.c | 52 +++++++++++++++++++++
+ 3 files changed, 113 insertions(+), 19 deletions(-)
+ create mode 100644 tests/qtest/vmapple-drives-test.c
+
 diff --git a/hw/vmapple/bdif.c b/hw/vmapple/bdif.c
-index 4dc10c1..f28f813 100644
+index 4dc10c151d..d3d59a9875 100644
 --- a/hw/vmapple/bdif.c
 +++ b/hw/vmapple/bdif.c
 @@ -21,13 +21,27 @@
@@ -7,9 +26,9 @@ index 4dc10c1..f28f813 100644
  #include "system/dma.h"
  
 +/*
-+ * Each drive is attached to a device of its own, as query-block names a drive
-+ * by its device. libvirt takes two drives of one name for an error, and kills
-+ * the machine when it connects to it again.
++ * Each drive is on a device of its own, the name that query-block gives a
++ * drive by. libvirt takes two drives of one name for an error, and stops the
++ * VM when it connects to it again.
 + */
 +#define TYPE_VMAPPLE_BDIF_DRIVE "vmapple-bdif-drive"
 +OBJECT_DECLARE_SIMPLE_TYPE(VMAppleBdifDrive, VMAPPLE_BDIF_DRIVE)
@@ -65,10 +84,9 @@ index 4dc10c1..f28f813 100644
 +{
 +    VMAppleBdifState *s = VMAPPLE_BDIF(dev);
 +
-+    if (!qdev_realize(DEVICE(&s->aux), NULL, errp)) {
-+        return;
++    if (qdev_realize(DEVICE(&s->aux), NULL, errp)) {
++        qdev_realize(DEVICE(&s->root), NULL, errp);
 +    }
-+    qdev_realize(DEVICE(&s->root), NULL, errp);
 +}
  
  static void bdif_class_init(ObjectClass *klass, const void *data)
@@ -97,6 +115,7 @@ index 4dc10c1..f28f813 100644
 +    DeviceClass *dc = DEVICE_CLASS(klass);
 +
 +    dc->desc = "VMApple Backdoor Interface drive";
++    /* Reason: a part of the backdoor interface */
 +    dc->user_creatable = false;
 +    device_class_set_props(dc, bdif_drive_properties);
  }
@@ -119,3 +138,78 @@ index 4dc10c1..f28f813 100644
 +};
 +
 +DEFINE_TYPES(bdif_types)
+diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
+index e1bfaa5e1c..ea2833a25b 100644
+--- a/tests/qtest/meson.build
++++ b/tests/qtest/meson.build
+@@ -317,7 +317,8 @@ qtests_aarch64 = \
+   (config_all_devices.has_key('CONFIG_VMAPPLE_VIRTIO_BLK') and
+    config_all_devices.has_key('CONFIG_ARM_VIRT') ?
+    ['vmapple-virtio-blk-test'] : []) + \
+-  (config_all_devices.has_key('CONFIG_VMAPPLE') ? ['vmapple-save-test'] : []) + \
++  (config_all_devices.has_key('CONFIG_VMAPPLE') ?
++   ['vmapple-drives-test', 'vmapple-save-test'] : []) + \
+   (config_all_accel.has_key('CONFIG_TCG') and host_os == 'linux' and
+    config_all_devices.has_key('CONFIG_ARM_VIRT') ? ['sync-write-test'] : []) + \
+   (config_all_accel.has_key('CONFIG_TCG') and
+diff --git a/tests/qtest/vmapple-drives-test.c b/tests/qtest/vmapple-drives-test.c
+new file mode 100644
+index 0000000000..965147c6a8
+--- /dev/null
++++ b/tests/qtest/vmapple-drives-test.c
+@@ -0,0 +1,52 @@
++/*
++ * A vmapple VM's two pflash drives, which its firmware reads through the
++ * machine's backdoor interface: query-block names each by a device of its own.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "qemu/osdep.h"
++#include "libqtest.h"
++#include "qobject/qdict.h"
++#include "qobject/qlist.h"
++
++static void test_names(const void *bios)
++{
++    QTestState *qts = qtest_initf(
++        "-machine vmapple -m 64 -bios %s -nodefaults "
++        "-drive if=pflash,unit=0,format=raw,file=null-co:// "
++        "-drive if=pflash,unit=1,format=raw,file=null-co://",
++        (const char *)bios);
++    QDict *rsp = qtest_qmp(qts, "{ 'execute': 'query-block' }");
++    QList *drives = qdict_get_qlist(rsp, "return");
++    QDict *aux = qobject_to(QDict, qlist_pop(drives));
++    QDict *root = qobject_to(QDict, qlist_pop(drives));
++
++    g_assert_true(qlist_empty(drives));
++    g_assert_cmpstr(qdict_get_str(aux, "qdev"), !=, "");
++    g_assert_cmpstr(qdict_get_str(aux, "qdev"), !=,
++                    qdict_get_str(root, "qdev"));
++
++    qobject_unref(aux);
++    qobject_unref(root);
++    qobject_unref(rsp);
++    qtest_quit(qts);
++}
++
++int main(int argc, char **argv)
++{
++    g_autofree char *bios = NULL;
++    int fd, ret;
++
++    g_test_init(&argc, &argv, NULL);
++    fd = g_file_open_tmp("qtest-vmapple-drives-XXXXXX", &bios, NULL);
++    g_assert_cmpint(fd, >=, 0);
++    g_assert_cmpint(write(fd, "", 1), ==, 1);
++    close(fd);
++
++    qtest_add_data_func("/vmapple/drives/names", bios, test_names);
++    ret = g_test_run();
++
++    unlink(bios);
++    return ret;
++}
+-- 
+2.56.1
+

@@ -1,0 +1,625 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 01:23:06 +0800
+Subject: [PATCH] :new: Let the configuration set device tree properties
+
+A real Mac's device tree says more of the machine than the VMM's config
+block does: its board serial number, the addresses of its network
+interfaces, its model. There was no way to give a guest any of it, or to
+try another value of a property without building the firmware.
+
+DeviceTree in config.plist now sets properties by the path of their node,
+after the tree is filled in, much as OpenCore's DeviceProperties does. The
+core knows none of them.
+---
+ CHANGELOG.md                           |   5 ++
+ crates/ambrosia-bundle/src/check.rs    |   1 +
+ crates/ambrosia-bundle/src/error.rs    |  17 +++-
+ crates/ambrosia-bundle/tests/bundle.rs |  13 +++
+ crates/ambrosia/src/adt.rs             |   2 +-
+ crates/ambrosia/src/boot.rs            |  16 +++-
+ crates/ambrosia/src/config.rs          | 111 ++++++++++++++++++++++++-
+ crates/ambrosia/src/synthetic.rs       |  75 +++++++++++++++--
+ crates/ambrosia/src/tree.rs            |  20 +++++
+ docs/boot-process.md                   |   4 +
+ docs/configuration.md                  |  45 ++++++++++
+ docs/how-to/troubleshoot-a-boot.md     |   6 +-
+ 12 files changed, 304 insertions(+), 11 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6bf7643..4828e56 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,11 @@ release's image is published with the release.
+ 
+ ## Unreleased
+ 
++- `DeviceTree` in `config.plist` sets properties of the device tree the
++  kernel gets, by the paths of their nodes, over what Ambrosia and the
++  guest's template give. The log gains the line
++  `device tree: <n> properties set, from DeviceTree`
++  ([docs/configuration.md](docs/configuration.md#devicetree)).
+ - On a hypervisor that keeps the guest's pointer authentication keys, one
+   that answers the kernel's own calls for them, Ambrosia leaves the kernel's
+   calls and its reset vector as they are. The log then has the line
+diff --git a/crates/ambrosia-bundle/src/check.rs b/crates/ambrosia-bundle/src/check.rs
+index 31bad40..2e89147 100644
+--- a/crates/ambrosia-bundle/src/check.rs
++++ b/crates/ambrosia-bundle/src/check.rs
+@@ -168,6 +168,7 @@ fn config_error(e: config::Error) -> Error {
+         config::Error::NotADict => Error::NotADict,
+         config::Error::Key { file, key } => Error::Key { file, key },
+         config::Error::CsrActiveConfig(v) => Error::CsrActiveConfig(v),
++        config::Error::PropertyName(name) => Error::PropertyName(name),
+         config::Error::PatchLength(i) => Error::PatchLength(format!("Kernel.Patch[{i}]")),
+         config::Error::DisplayNode(key) => Error::DisplayNode(key),
+         config::Error::DisplayNodeTwice(name) => Error::DisplayNodeTwice(name),
+diff --git a/crates/ambrosia-bundle/src/error.rs b/crates/ambrosia-bundle/src/error.rs
+index c097db5..c85bb81 100644
+--- a/crates/ambrosia-bundle/src/error.rs
++++ b/crates/ambrosia-bundle/src/error.rs
+@@ -53,6 +53,9 @@ pub enum Error {
+     },
+     /// `CsrActiveConfig` is negative or more than 32 bits: its 64 bits.
+     CsrActiveConfig(u64),
++    /// `DeviceTree` gives a property this name, which is longer than the
++    /// tree's 31 bytes.
++    PropertyName(String),
+     /// A patch whose `Find` is empty, or not as long as its `Replace`: its
+     /// key path, such as `Kernel.Patch[0]`.
+     PatchLength(String),
+@@ -105,6 +108,13 @@ pub enum Error {
+ /// What a key of config.plist or of an Info.plist must hold, by its name,
+ /// and whether the key may be left out.
+ fn expected(key: &str) -> (&'static str, bool) {
++    if let Some(path) = key.strip_prefix("DeviceTree.") {
++        // A node, or a property of one.
++        return match path.contains('.') {
++            false => ("a dictionary", false),
++            true => ("a string or data", false),
++        };
++    }
+     let name = key.rsplit('.').next().unwrap_or(key);
+     if name.ends_with(']') {
+         // An element of ExportVtableDiscriminators or DisplayNode, the arrays
+@@ -113,7 +123,7 @@ fn expected(key: &str) -> (&'static str, bool) {
+     }
+     match name {
+         "DisplayNode" => ("a string, or an array of strings", false),
+-        "Kernel" | "Graphics" => ("a dictionary", false),
++        "DeviceTree" | "Kernel" | "Graphics" => ("a dictionary", false),
+         "Add" | "Patch" | "Redirect" | "ExportVtableDiscriminators" => ("an array", false),
+         "Enabled" | "Early" => ("a boolean, <true/> or <false/>", false),
+         "Find" | "Replace" => ("data, base64 in <data>", true),
+@@ -209,6 +219,11 @@ impl fmt::Display for Error {
+                 "config.plist: CsrActiveConfig is {v:#x}, but the SIP flags are 32 bits; 0x7f \
+                  turns SIP off, and 0 on"
+             ),
++            Error::PropertyName(name) => write!(
++                f,
++                "config.plist: DeviceTree names a property {name}, but a name has 31 bytes at \
++                 most"
++            ),
+             Error::PatchLength(key) => write!(
+                 f,
+                 "config.plist: {key}: Find must not be empty, and Replace must be as long as Find"
+diff --git a/crates/ambrosia-bundle/tests/bundle.rs b/crates/ambrosia-bundle/tests/bundle.rs
+index ae35d2f..bb9789b 100644
+--- a/crates/ambrosia-bundle/tests/bundle.rs
++++ b/crates/ambrosia-bundle/tests/bundle.rs
+@@ -553,6 +553,19 @@ fn configuration_errors() {
+         |e| matches!(e, Error::CsrActiveConfig(0x1_0000_0000)),
+         "config.plist: CsrActiveConfig is 0x100000000, but the SIP flags are 32 bits",
+     );
++    refused(
++        "device-tree-node",
++        b"<dict><key>DeviceTree</key><dict><key>/chosen</key><true/></dict></dict>",
++        |e| matches!(e, Error::Key { key, .. } if key == "DeviceTree./chosen"),
++        "config.plist: DeviceTree./chosen is not a dictionary",
++    );
++    refused(
++        "device-tree-value",
++        b"<dict><key>DeviceTree</key><dict><key>/chosen</key><dict><key>a</key><integer>1\
++              </integer></dict></dict></dict>",
++        |e| matches!(e, Error::Key { key, .. } if key == "DeviceTree./chosen.a"),
++        "config.plist: DeviceTree./chosen.a is not a string or data",
++    );
+     refused(
+         "bundle-path",
+         b"<dict><key>Kernel</key><dict><key>Add</key><array><dict/></array></dict></dict>",
+diff --git a/crates/ambrosia/src/adt.rs b/crates/ambrosia/src/adt.rs
+index ef9e6df..e0bc54b 100644
+--- a/crates/ambrosia/src/adt.rs
++++ b/crates/ambrosia/src/adt.rs
+@@ -44,7 +44,7 @@ impl core::fmt::Display for Error {
+ }
+ 
+ /// A property name's field, which holds the name and its NUL.
+-const NAME_LEN: usize = 32;
++pub(crate) const NAME_LEN: usize = 32;
+ /// The length's top bit, the property's flag.
+ const FLAG: u32 = 1 << 31;
+ /// The deepest nesting [`Node::parse`] takes, below the root.
+diff --git a/crates/ambrosia/src/boot.rs b/crates/ambrosia/src/boot.rs
+index fe77a5e..f8ae4d7 100644
+--- a/crates/ambrosia/src/boot.rs
++++ b/crates/ambrosia/src/boot.rs
+@@ -123,6 +123,9 @@ pub enum Error {
+     NoPrelinkRoom,
+     /// The Boot KC's prelink info has no room for the early kexts' entries.
+     NoEarlyRoom,
++    /// The configuration sets a property of this node, which the device tree
++    /// doesn't have.
++    NoNode(String),
+     /// A patch names an entry the kernel collection doesn't have.
+     NoEntry(String),
+     /// A segment the PAC nop pass or a patch reads is not all within the
+@@ -187,6 +190,10 @@ impl fmt::Display for Error {
+             Error::NoPrelinkRoom => {
+                 f.write_str("the Auxiliary KC's prelink info has no room for the kexts' entries")
+             }
++            Error::NoNode(path) => write!(
++                f,
++                "DeviceTree names {path}, which is not a node of the device tree"
++            ),
+             Error::NoEntry(id) => write!(
+                 f,
+                 "Kernel.Patch names {id}, which is not an entry of the kernel collection"
+@@ -1008,6 +1015,12 @@ pub fn prepare(
+     if let Some(flags) = config.csr_active_config {
+         log(format_args!("SIP flags {flags:#x}, from CsrActiveConfig"));
+     }
++    if !config.device_tree.is_empty() {
++        log(format_args!(
++            "device tree: {} properties set, from DeviceTree",
++            config.device_tree.len()
++        ));
++    }
+ 
+     // Measure the device tree, now that the handover's nodes are known, from a
+     // copy filled with placeholder addresses: its byte length is what the real
+@@ -1020,7 +1033,8 @@ pub fn prepare(
+                 Some(flags) => tree::set_sip_flags(tree, flags),
+                 None => Ok(()),
+             })
+-            .map_err(Error::Populate)
++            .map_err(Error::Populate)?;
++        tree::set_properties(tree, &config.device_tree).map_err(Error::NoNode)
+     };
+     let placeholder = Placement {
+         aux_kc: (0, aux_reserve),
+diff --git a/crates/ambrosia/src/config.rs b/crates/ambrosia/src/config.rs
+index 60ec06b..b2daa38 100644
+--- a/crates/ambrosia/src/config.rs
++++ b/crates/ambrosia/src/config.rs
+@@ -7,6 +7,13 @@
+ //!   <key>BootArgs</key>          <string>-v</string>  (optional, default none)
+ //!   <key>CsrActiveConfig</key>   <integer>0</integer> (optional, default the
+ //!                                                     guest's own)
++//!   <key>DeviceTree</key>                         (optional)
++//!   <dict>
++//!     <key>/chosen</key>
++//!     <dict>
++//!       <key>example</key>       <string>text</string> (or data)
++//!     </dict>
++//!   </dict>
+ //!   <key>Kernel</key>
+ //!   <dict>
+ //!     <key>Add</key>
+@@ -63,6 +70,9 @@
+ //! fully on. Without it the guest's own LocalPolicy gives them, which is SIP
+ //! on unless someone turned it off there.
+ //!
++//! `DeviceTree` sets properties of the device tree's nodes, each node by its
++//! path from the root (`tree.rs`).
++//!
+ //! A kext's `BundlePath` is its bundle's directory in the configuration
+ //! bundle. Its Info.plist is at `Contents/Info.plist` there, and its
+ //! executable, which it must have, is the `CFBundleExecutable` the
+@@ -89,6 +99,7 @@
+ //! names, display 0's first. Ambrosia adds a node for each display the device
+ //! drives, as far as the names go, and only when the driver drives a display.
+ 
++use crate::adt;
+ use crate::bundle::{self, Bundle};
+ use crate::plist::{self, Value};
+ use alloc::format;
+@@ -141,6 +152,26 @@ pub struct Redirect {
+     pub to: String,
+ }
+ 
++/// A property of the device tree to set, from `DeviceTree`.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct SetProperty {
++    /// Its node's path from the root, such as `/chosen`.
++    pub node: String,
++    /// Its name.
++    pub name: String,
++    /// What it is to hold.
++    pub value: PropertyValue,
++}
++
++/// What a device tree property is to hold.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub enum PropertyValue {
++    /// A string, which a NUL ends.
++    String(String),
++    /// Bytes, as they are.
++    Data(Vec<u8>),
++}
++
+ /// The graphics driver module to start, read from the bundle.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct Driver<'a> {
+@@ -159,6 +190,8 @@ pub struct Config<'a> {
+     /// The guest's SIP flags, from `CsrActiveConfig`. `None`, with no such
+     /// key, leaves them to the guest's LocalPolicy.
+     pub csr_active_config: Option<u32>,
++    /// The device tree's properties to set, from `DeviceTree`, in order.
++    pub device_tree: Vec<SetProperty>,
+     /// The enabled kexts of `Kernel` > `Add`, in order.
+     pub kexts: Vec<Kext<'a>>,
+     /// The enabled patches of `Kernel` > `Patch`, in order.
+@@ -195,6 +228,9 @@ pub enum Error {
+     },
+     /// `CsrActiveConfig` is negative or more than 32 bits: its 64 bits.
+     CsrActiveConfig(u64),
++    /// `DeviceTree` gives a property this name, which is longer than the
++    /// tree's 31 bytes.
++    PropertyName(String),
+     /// A patch whose `Find` is empty, or not as long as its `Replace`: its
+     /// index in `Kernel` > `Patch`.
+     PatchLength(usize),
+@@ -237,6 +273,10 @@ impl fmt::Display for Error {
+                 f,
+                 "{config}: CsrActiveConfig is {v:#x}, but the SIP flags are 32 bits"
+             ),
++            Error::PropertyName(name) => write!(
++                f,
++                "{config}: DeviceTree names a property {name}, but a name has 31 bytes at most"
++            ),
+             Error::PatchLength(i) => write!(
+                 f,
+                 "{config}: Kernel.Patch[{i}]: Find is empty or not as long as Replace"
+@@ -394,6 +434,30 @@ impl<'a> Config<'a> {
+             ..Config::default()
+         };
+ 
++        if let Some(Value::Dict(nodes)) = optional(&root, &top, "DeviceTree", dict)? {
++            for (node, properties) in nodes {
++                let Value::Dict(properties) = properties else {
++                    return Err(config_at("DeviceTree.").key(node));
++                };
++                let at = config_at(&format!("DeviceTree.{node}."));
++                for (name, value) in properties {
++                    if name.len() >= adt::NAME_LEN {
++                        return Err(Error::PropertyName(name.clone()));
++                    }
++                    let value = match value {
++                        Value::String(s) => PropertyValue::String(s.clone()),
++                        Value::Data(d) => PropertyValue::Data(d.clone()),
++                        _ => return Err(at.key(name)),
++                    };
++                    config.device_tree.push(SetProperty {
++                        node: node.clone(),
++                        name: name.clone(),
++                        value,
++                    });
++                }
++            }
++        }
++
+         let add = optional(kernel, &kernel_at, "Add", Value::as_array)?.unwrap_or_default();
+         for (i, e) in add.iter().enumerate() {
+             let at = config_at(&format!("Kernel.Add[{i}]."));
+@@ -481,7 +545,13 @@ impl<'a> Config<'a> {
+ /// The keys [`Config::read`] reads, by where they are: the top level,
+ /// `Kernel`, an entry of `Kernel` > `Add`, `Patch` and `Redirect`, and
+ /// `Graphics`.
+-const TOP_KEYS: &[&str] = &["BootArgs", "CsrActiveConfig", "Kernel", "Graphics"];
++const TOP_KEYS: &[&str] = &[
++    "BootArgs",
++    "CsrActiveConfig",
++    "DeviceTree",
++    "Kernel",
++    "Graphics",
++];
+ const KERNEL_KEYS: &[&str] = &["Add", "Patch", "Redirect", "ExportVtableDiscriminators"];
+ const ADD_KEYS: &[&str] = &["BundlePath", "Enabled", "Early"];
+ const PATCH_KEYS: &[&str] = &[
+@@ -635,6 +705,45 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn reads_the_device_trees_properties() {
++        let read = |nodes: &str| {
++            let text = format!("<dict><key>DeviceTree</key><dict>{nodes}</dict></dict>");
++            Config::read(&Bundle::parse(&config(&text, &[])).unwrap()).map(|c| c.device_tree)
++        };
++        let property = |node: &str, name: &str, value| SetProperty {
++            node: node.into(),
++            name: name.into(),
++            value,
++        };
++        assert_eq!(
++            read(
++                "<key>/</key><dict><key>model</key><string>Example1,1</string></dict>
++                 <key>/chosen</key><dict><key>a</key><data>AQI=</data></dict>"
++            ),
++            Ok(vec![
++                property("/", "model", PropertyValue::String("Example1,1".into())),
++                property("/chosen", "a", PropertyValue::Data(vec![1, 2])),
++            ])
++        );
++        assert_eq!(
++            read("<key>/chosen</key><true/>"),
++            Err(config_key("DeviceTree./chosen".into()))
++        );
++        assert_eq!(
++            read("<key>/chosen</key><dict><key>a</key><true/></dict>"),
++            Err(config_key("DeviceTree./chosen.a".into()))
++        );
++        let named = |len: usize| {
++            let name = "n".repeat(len);
++            read(&format!(
++                "<key>/</key><dict><key>{name}</key><data/></dict>"
++            ))
++        };
++        assert_eq!(named(31).unwrap().len(), 1);
++        assert_eq!(named(32), Err(Error::PropertyName("n".repeat(32))));
++    }
++
+     #[test]
+     fn reads_early() {
+         // Early marks one kext, is false where it is left out, and is a
+diff --git a/crates/ambrosia/src/synthetic.rs b/crates/ambrosia/src/synthetic.rs
+index 6017bf0..fd4dc89 100644
+--- a/crates/ambrosia/src/synthetic.rs
++++ b/crates/ambrosia/src/synthetic.rs
+@@ -7,7 +7,7 @@
+ 
+ use crate::adt::{Node, Property};
+ use crate::boot::{self, Files, Handoff, Memory};
+-use crate::config::{Config, Kext};
++use crate::config::{Config, Kext, PropertyValue, SetProperty};
+ use crate::der;
+ use crate::restore::Input;
+ use crate::sha384::Sha384;
+@@ -902,6 +902,15 @@ fn both_boots_leave_the_keys_to_a_hypervisor_that_keeps_them() {
+     }
+ }
+ 
++/// The device tree the kernel is given, whose virtual address and length are
++/// in its boot arguments, at `boot_args`.
++fn device_tree(ram: &mut Ram, boot_args: u64) -> Node {
++    let args = ram.bytes(boot_args, 0x70).unwrap();
++    let word = |at: usize| u64::from_le_bytes(args[at..at + 8].try_into().unwrap());
++    let (at, len) = (word(0x60) - word(8) + word(16), word(0x68) as u32);
++    Node::parse(ram.bytes(at, len as usize).unwrap()).unwrap().0
++}
++
+ /// `CsrActiveConfig` reaches `/chosen/asmb` in the two properties the kernel
+ /// reads, over the policy's own, and is logged. Without it the policy's stay.
+ /// The policy's security level, `smb0` and `smb1`, stays either way.
+@@ -927,11 +936,7 @@ fn the_sip_flags_reach_the_device_tree() {
+             &mut |a| logged.push(alloc::format!("{a}")),
+         )
+         .unwrap();
+-        // The boot arguments give the tree's virtual address and length.
+-        let args = ram.bytes(h.boot_args, 0x70).unwrap();
+-        let word = |at: usize| u64::from_le_bytes(args[at..at + 8].try_into().unwrap());
+-        let (at, len) = (word(0x60) - word(8) + word(16), word(0x68) as u32);
+-        let (tree, _) = Node::parse(ram.bytes(at, len as usize).unwrap()).unwrap();
++        let tree = device_tree(&mut ram, h.boot_args);
+         let asmb = tree.find("chosen/asmb").unwrap();
+         logged.retain(|l| l.starts_with("SIP"));
+         let given = ["lp-sip0", "lp-sip1", "lp-smb0", "lp-smb1"]
+@@ -972,6 +977,64 @@ fn the_sip_flags_reach_the_device_tree() {
+     assert_eq!(run(&o, Some(0)), (on, line(0)));
+ }
+ 
++/// The configuration's properties reach the device tree, over the boot's own,
++/// and are logged. A string keeps the length of a field that is padded, and a
++/// node the tree doesn't have stops the boot.
++#[test]
++fn the_configurations_properties_reach_the_device_tree() {
++    let (o, m) = (Objects::new(), machine());
++    let run = |properties: &[(&str, &str, PropertyValue)]| {
++        let mut ram = Ram::new(&m);
++        let mut logged = Vec::new();
++        let properties = properties.iter().cloned();
++        let config = Config {
++            device_tree: properties
++                .map(|(node, name, value)| SetProperty {
++                    node: node.into(),
++                    name: name.into(),
++                    value,
++                })
++                .collect(),
++            ..Config::default()
++        };
++        let h = boot::prepare(
++            &m,
++            &o.files(),
++            &config,
++            &mut ram,
++            LIMIT,
++            &[7; 48],
++            &mut |a| logged.push(alloc::format!("{a}")),
++        )?;
++        logged.retain(|l| l.starts_with("device tree: "));
++        Ok((device_tree(&mut ram, h.boot_args), logged))
++    };
++    let text = |s: &str| PropertyValue::String(s.into());
++
++    let (tree, logged) = run(&[]).unwrap();
++    assert_eq!(logged, [""; 0]);
++    let serial = tree.get("serial-number").unwrap();
++    assert!(serial.len() == 32 && serial.starts_with(b"SYNTH0001\0"));
++
++    let (tree, logged) = run(&[
++        ("/", "serial-number", text("GIVEN")),
++        ("/", "example", text("new")),
++        ("/chosen", "chip-id", PropertyValue::Data(vec![1, 2])),
++    ])
++    .unwrap();
++    assert_eq!(logged, ["device tree: 3 properties set, from DeviceTree"]);
++    let serial = tree.get("serial-number").unwrap();
++    assert!(serial.len() == 32 && serial.starts_with(b"GIVEN\0\0\0\0\0"));
++    assert_eq!(tree.get("example").unwrap(), b"new\0");
++    assert_eq!(tree.find("chosen").unwrap().get("chip-id").unwrap(), [1, 2]);
++
++    let e: boot::Error = run(&[("/none", "example", text(""))]).unwrap_err();
++    assert_eq!(
++        e.to_string(),
++        "DeviceTree names /none, which is not a node of the device tree"
++    );
++}
++
+ /// Both boots check that the kernel collection ends below the limit before
+ /// they unpack it, and stop with a line that says where it ends.
+ #[test]
+diff --git a/crates/ambrosia/src/tree.rs b/crates/ambrosia/src/tree.rs
+index 722ffad..cbd2f3b 100644
+--- a/crates/ambrosia/src/tree.rs
++++ b/crates/ambrosia/src/tree.rs
+@@ -8,6 +8,7 @@
+ //! happens.
+ 
+ use crate::adt::Node;
++use crate::config::{PropertyValue, SetProperty};
+ use crate::graphics::Framebuffer;
+ use crate::im4m::{self, Entry, Manifest, Value};
+ use crate::sha384::{Sha384, sha384};
+@@ -869,6 +870,25 @@ pub fn set_sip_flags(tree: &mut Node, flags: u32) -> Result<(), Error> {
+     Ok(())
+ }
+ 
++/// Sets the properties the configuration gives (`DeviceTree`). A string gets
++/// the NUL that ends it, and in a field that iBoot pads with zeroes, such as
++/// `serial-number`, keeps the field's length. Gives the path of a node the
++/// tree doesn't have as the error.
++pub fn set_properties(tree: &mut Node, properties: &[SetProperty]) -> Result<(), String> {
++    for p in properties {
++        let node = (tree.find_mut(&p.node)).ok_or_else(|| p.node.clone())?;
++        match &p.value {
++            PropertyValue::Data(d) => node.set(&p.name, d),
++            PropertyValue::String(s) => {
++                let field = node.get(&p.name).filter(|v| v.ends_with(&[0, 0]));
++                let len = field.map_or(0, <[u8]>::len).max(s.len() + 1);
++                node.set(&p.name, &padded(s, len));
++            }
++        }
++    }
++    Ok(())
++}
++
+ /// `/chosen/memory-map`: where each boot object is in memory.
+ fn memory_map(mm: &mut Node, at: &Placement) {
+     mm.set("SEPFW", &range(at.sepfw));
+diff --git a/docs/boot-process.md b/docs/boot-process.md
+index 2c3360f..19b9a8d 100644
+--- a/docs/boot-process.md
++++ b/docs/boot-process.md
+@@ -563,6 +563,10 @@ module placed.
+ carveouts. `/product` gets `allow-hactivation` and the config block's SoC
+ name. `/osenvironments`, the overlays for a recoveryOS boot, is removed.
+ 
++**The configuration's properties.** Last, each property under `DeviceTree`
++([configuration](configuration.md#devicetree)) is set as it is given,
++whatever the tree had there.
++
+ **Not added: `/filesystems`.** The machine has no Secure Enclave. Booted
+ by AVPBooter and iBoot, macOS 15 and later panic in APFS on the unencrypted
+ data volume unless the tree has a `/filesystems` node with `DoNotUseSEP`.
+diff --git a/docs/configuration.md b/docs/configuration.md
+index 64d9e5d..69b0296 100644
+--- a/docs/configuration.md
++++ b/docs/configuration.md
+@@ -171,6 +171,49 @@ kernel: `sudo dtrace -n 'BEGIN { exit(0) }'` prints
+ A value of more than 32 bits, or a negative one, stops the boot with
+ `bad configuration: config.plist: CsrActiveConfig is <value>, but the SIP flags are 32 bits`.
+ 
++### DeviceTree
++
++A dictionary of properties to set in the device tree the kernel gets: each
++key is a node's path, and its value a dictionary of the node's properties
++by name. The root is `/`.
++
++```xml
++<key>DeviceTree</key>
++<dict>
++  <key>/</key>
++  <dict>
++    <key>mlb-serial-number</key>
++    <string>EXAMPLE0123456789</string>
++  </dict>
++  <key>/chosen</key>
++  <dict>
++    <key>mac-address-wifi0</key>
++    <data>AgAAAAAB</data>
++  </dict>
++</dict>
++```
++
++A property is a string or data. Data is written as it is. A string gets the
++NUL that ends it. Over a property that is padded with zeroes, as iBoot pads
++`serial-number`, it keeps that property's length. An integer in the tree is
++data, 4 or 8 bytes with the lowest first.
++
++Ambrosia sets them after it has filled in the tree, so they replace what it
++wrote and what the guest's template has, and it checks none of them: a
++property the kernel can't use stops the guest later
++([the device tree](boot-process.md#the-device-tree)). The log says how many
++there are, but not what they hold:
++
++```text
++ambrosia: device tree: 2 properties set, from DeviceTree
++```
++
++They hold for this boot alone, and a restore boot takes none. A node the
++tree doesn't have stops the boot with
++`boot failed: DeviceTree names <path>, which is not a node of the device tree`,
++and a name of more than 31 bytes with
++`bad configuration: config.plist: DeviceTree names a property <name>, but a name has 31 bytes at most`.
++
+ ### Kernel > Add
+ 
+ An array of kexts to add, each a dictionary:
+@@ -514,6 +557,8 @@ the same problems on the host, with the firmware's own parsers.
+   key's path, such as `Kernel.Add[0].BundlePath`, and `<file>` is
+   `config.plist` or a kext's Info.plist, such as
+   `Kexts/Hello.kext/Contents/Info.plist` for its `CFBundleIdentifier`.
++- `bad configuration: config.plist: DeviceTree names a property <name>, but a name has 31 bytes at most`:
++  the kernel's device tree has no room for a longer name.
+ - `bad configuration: config.plist: CsrActiveConfig is <value>, but the SIP flags are 32 bits`:
+   the value is negative or larger than that.
+ - `bad configuration: config.plist: Kernel.Patch[<i>]: Find is empty or not as long as Replace`.
+diff --git a/docs/how-to/troubleshoot-a-boot.md b/docs/how-to/troubleshoot-a-boot.md
+index 8dfdd56..c20c7b9 100644
+--- a/docs/how-to/troubleshoot-a-boot.md
++++ b/docs/how-to/troubleshoot-a-boot.md
+@@ -66,7 +66,8 @@ A configuration bundle adds lines of its own:
+ - `no boot logo: ...`, when there is a display and the guest's disk has no
+   logo to show on it ([the boot logo](../boot-process.md#the-boot-logo));
+ - `SIP flags <flags>, from CsrActiveConfig`, when the configuration sets
+-  them;
++  them, and `device tree: <n> properties set, from DeviceTree`, when it sets
++  some;
+ - `patch for <identifier>: <n> replaced`, one for each patch;
+ - `AuxKC: ...` lines for the kexts it placed
+   ([placing the kexts](../boot-process.md#placing-the-kexts));
+@@ -157,6 +158,9 @@ read, or a partition, volume or file isn't where Ambrosia looks for it.
+ **Laying out the kernel.** `boot failed: ...` means the boot objects were
+ read but couldn't be laid out:
+ 
++- `DeviceTree names <path>, which is not a node of the device tree`: the
++  configuration sets a property of a node the guest's device tree doesn't
++  have ([DeviceTree](../configuration.md#devicetree)).
+ - `Kernel.Patch names <id>, which is not an entry of the kernel collection`:
+   a patch's `Identifier` names no entry of the kernel collection.
+ - `the kernel collection's segment <name> is not within its unpacked bytes`,
+-- 
+2.56.1
+

@@ -1,4 +1,7 @@
-v4l2: encode for a client that restarts its stream
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:59:40 +0800
+Subject: [PATCH] v4l2: encode for a client that restarts its stream
 
 A client could ask for an intra picture, but got a P picture. Make it an IDR
 picture, and repeat the parameter sets before it, which the VPU writes at the
@@ -7,15 +10,27 @@ start of the stream alone.
 Let vaSyncBuffer keep to its timeout, and fail if the picture does not come. It
 waited for up to 15 s, and then reported success.
 
+Use temporal motion vectors in HEVC only where the client's sequence parameters
+say so. The VPU always did, but with them a picture decodes right only as far
+from its reference as it was coded, and a client that merges the streams of
+several encoders moves it.
+
 List the HEVC tools and block sizes that the VPU uses, which some clients need
 before they encode. Refuse a surface over the client's own memory: the driver
 made one with other memory, which the client's picture never reached.
-
-Turn off temporal motion vectors. With them, a picture decodes right only as far
-from its reference as it was coded, and a client that merges the streams of
-several encoders moves it. Test streams came out no larger without them.
-
 ---
+ ddi/cix_va_ddi.cpp                    |  2 +-
+ devices/device_common.cpp             | 18 ++++----
+ devices/device_common.h               |  2 +-
+ devices/v4l2/v4l2_stateful.h          |  7 ++-
+ devices/v4l2/v4l2_stateful_device.cpp | 38 +++++++++++-----
+ devices/v4l2/v4l2_stateful_device.h   |  2 +-
+ devices/v4l2/v4l2_stateful_enc.cpp    | 62 +++++++++++++++++----------
+ devices/v4l2/v4l2_stateful_enc.h      |  4 +-
+ utils/extractor/extractor.h           |  1 +
+ utils/extractor/extractor_hevc.h      |  1 +
+ 10 files changed, 88 insertions(+), 49 deletions(-)
+
 diff --git a/ddi/cix_va_ddi.cpp b/ddi/cix_va_ddi.cpp
 index 764d1a5..722a165 100644
 --- a/ddi/cix_va_ddi.cpp
@@ -122,10 +137,10 @@ index 781288a..52b9b8e 100644
      virtual int32_t SetProfile(VAProfile profile) { return 0; }
      Port &GetOutPort() { return out_port; }
 diff --git a/devices/v4l2/v4l2_stateful_device.cpp b/devices/v4l2/v4l2_stateful_device.cpp
-index 6b21516..1e17460 100644
+index 6b21516..eed5bc0 100644
 --- a/devices/v4l2/v4l2_stateful_device.cpp
 +++ b/devices/v4l2/v4l2_stateful_device.cpp
-@@ -233,12 +233,25 @@ VAStatus MediaDeviceV4l2Stateful::GetConfigAttributes(
+@@ -233,12 +233,26 @@ VAStatus MediaDeviceV4l2Stateful::GetConfigAttributes(
          } else if (attrib_list[i].type == VAConfigAttribEncMaxRefFrames) {
              // attrib_list[i].value = (1 << 16) | 1; // 1 reference frame, 1 reference frame for B frames
              attrib_list[i].value = 1; // 1 reference frame, doesn't support B frame for now
@@ -140,6 +155,7 @@ index 6b21516..1e17460 100644
 +            // The VPU writes the parameter sets itself. These are the tools it turns on.
 +            VAConfigAttribValEncHEVCFeatures features = {};
 +            features.bits.sao = VA_FEATURE_SUPPORTED;
++            features.bits.temporal_mvp = VA_FEATURE_SUPPORTED;
 +            features.bits.strong_intra_smoothing = VA_FEATURE_SUPPORTED;
 +            features.bits.cu_qp_delta = VA_FEATURE_SUPPORTED;
 +            attrib_list[i].value = features.value;
@@ -157,7 +173,7 @@ index 6b21516..1e17460 100644
          } else {
              attrib_list[i].value = VA_ATTRIB_NOT_SUPPORTED;
          }
-@@ -867,7 +880,7 @@ int32_t MediaDeviceV4l2Stateful::QuerySurfaceLengthsAndStrides(
+@@ -867,7 +881,7 @@ int32_t MediaDeviceV4l2Stateful::QuerySurfaceLengthsAndStrides(
      return 0;
  }
  
@@ -166,7 +182,7 @@ index 6b21516..1e17460 100644
      // Sync the buffer with the device
      auto buf = GetBufferPool()->GetBufferInfo(id);
      CIX_VAAPI_CHECK_RETURN_CODE(buf != nullptr,
-@@ -876,10 +889,12 @@ VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id) {
+@@ -876,10 +890,12 @@ VAStatus MediaDeviceV4l2Stateful::SyncBuffer(VABufferID id) {
  
      auto it = codecs.find(buf->ctx);
      auto codec = (it != codecs.end()) ? it->second : nullptr;
@@ -182,7 +198,7 @@ index 6b21516..1e17460 100644
  }
  
  VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
-@@ -908,7 +923,7 @@ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
+@@ -908,7 +924,7 @@ VAStatus MediaDeviceV4l2Stateful::MapCodedBuffer(
      coded_buffer_segment.size = vbuf->GetBytesUsed(0) - vbuf->GetDataOffset(0);
      coded_buffer_segment.bit_offset = 0;
      coded_buffer_segment.next = nullptr;
@@ -205,7 +221,7 @@ index e672584..884c73a 100644
  
      VAStatus QueryConfigProfiles(
 diff --git a/devices/v4l2/v4l2_stateful_enc.cpp b/devices/v4l2/v4l2_stateful_enc.cpp
-index bf87420..825421e 100644
+index bf87420..e1d58bb 100644
 --- a/devices/v4l2/v4l2_stateful_enc.cpp
 +++ b/devices/v4l2/v4l2_stateful_enc.cpp
 @@ -28,9 +28,6 @@
@@ -218,19 +234,17 @@ index bf87420..825421e 100644
  V4l2StatefulEncoder::V4l2StatefulEncoder(
      const char *device_name,
      VAContextID context,
-@@ -55,6 +52,11 @@ V4l2StatefulEncoder::V4l2StatefulEncoder(
-     else if (cap_format == V4L2_PIX_FMT_HEVC)
-         extractor = new ExtractorHEVC();
- 
-+    // With them, a picture decodes right only as far from its reference as it was coded, and
-+    // a client that merges the streams of several encoders moves it.
-+    if (cap_format == V4L2_PIX_FMT_HEVC)
-+        SetV4l2Control(V4L2_CID_MVE_VIDEO_TEMPORAL_MVP, 0);
+@@ -104,6 +101,9 @@ void V4l2StatefulEncoder::SetSeqParamBuffer(void *data, uint32_t size)
+             uint32_t b_frames = extractor->GetBFrames();
+             if (b_frames != 0 && SetV4l2BFrames(b_frames) != 0)
+                 CIX_VAAPI_WARNING("SetBFrames(%u) failed\n", b_frames);
 +
-     frame_dump = DUMP_OpenFrameFile();
++            if (extractor->GetFormat() == EXTRACTOR_HEVC)
++                SetV4l2Control(V4L2_CID_MVE_VIDEO_TEMPORAL_MVP, extractor->GetTemporalMvp());
+         }
+     }
  }
- 
-@@ -221,6 +223,7 @@ int32_t V4l2StatefulEncoder::InitializeBuffers(VABufferID render_target)
+@@ -221,6 +221,7 @@ int32_t V4l2StatefulEncoder::InitializeBuffers(VABufferID render_target)
      }
      v4l2buf->SetUserData(extractor->GetCodedBufferID()); // This buffer ID will be assigned to the final coded buffer
      v4l2buf->SetField(V4L2_FIELD_NONE);
@@ -238,7 +252,7 @@ index bf87420..825421e 100644
      OwnSurface(render_target);
      QueueBuffer(v4l2buf);
      // dump the frame data for debugging
-@@ -302,28 +305,43 @@ VABufferID V4l2StatefulEncoder::GetCodedBufferID()
+@@ -302,28 +303,43 @@ VABufferID V4l2StatefulEncoder::GetCodedBufferID()
      return VA_INVALID_ID;
  }
  
@@ -325,3 +339,30 @@ index 8f22740..86ffc40 100644
  
  #endif  // V4L2_STATEFUL_ENC_H_
 \ No newline at end of file
+diff --git a/utils/extractor/extractor.h b/utils/extractor/extractor.h
+index 2179998..3899ee6 100644
+--- a/utils/extractor/extractor.h
++++ b/utils/extractor/extractor.h
+@@ -44,6 +44,7 @@ public:
+     virtual uint32_t GetCodingType() { return CODING_TYPE_I; }
+     virtual uint8_t GetTier() { return 0; }
+     virtual uint8_t GetLevel() { return 0; }
++    virtual bool GetTemporalMvp() { return false; }
+     void SetFormat(uint32_t fmt) { format = fmt; }
+     uint32_t GetFormat() { return format; }
+ 
+diff --git a/utils/extractor/extractor_hevc.h b/utils/extractor/extractor_hevc.h
+index 0bb4cb0..a8ee363 100644
+--- a/utils/extractor/extractor_hevc.h
++++ b/utils/extractor/extractor_hevc.h
+@@ -38,6 +38,7 @@ public:
+     virtual uint32_t GetCodingType() override { return pic_param.pic_fields.bits.coding_type; }
+     virtual uint8_t GetTier() override { return seq_param.general_tier_flag; }
+     virtual uint8_t GetLevel() override { return seq_param.general_level_idc / 3; }
++    virtual bool GetTemporalMvp() override { return seq_param.seq_fields.bits.sps_temporal_mvp_enabled_flag; }
+ 
+ private:
+     VAEncSequenceParameterBufferHEVC seq_param;
+-- 
+2.56.1
+

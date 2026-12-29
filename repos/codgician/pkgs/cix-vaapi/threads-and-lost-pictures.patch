@@ -1,4 +1,8 @@
-v4l2: let threads share a display, and give up on lost pictures
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:59:40 +0800
+Subject: [PATCH] v4l2: let threads share a display, and give up on lost
+ pictures
 
 libva lets any thread call the driver at any time, but two contexts created at
 once got the same ID, and nothing guarded the maps and the pools that contexts
@@ -21,8 +25,23 @@ come. Add vaSyncSurface2, for clients that ask without waiting.
 
 Free what packers, parsers and extractors hold, too, through virtual
 destructors.
-
 ---
+ ddi/cix_va_ddi.cpp                    |  40 ++++-
+ ddi/cix_va_ddi.h                      |   6 +
+ devices/device_common.cpp             |   5 +-
+ devices/device_common.h               |   6 +-
+ devices/surface_pool.cpp              |   5 +
+ devices/v4l2/v4l2_stateful.cpp        | 250 +++++++++++++-------------
+ devices/v4l2/v4l2_stateful.h          |  31 +++-
+ devices/v4l2/v4l2_stateful_dec.cpp    |  72 ++++++--
+ devices/v4l2/v4l2_stateful_dec.h      |   6 +
+ devices/v4l2/v4l2_stateful_device.cpp |  36 ++--
+ devices/v4l2/v4l2_stateful_device.h   |   6 +-
+ utils/extractor/extractor.h           |   2 +-
+ utils/packer/packer.h                 |   2 +-
+ utils/parser/parser.h                 |   2 +-
+ 14 files changed, 300 insertions(+), 169 deletions(-)
+
 diff --git a/ddi/cix_va_ddi.cpp b/ddi/cix_va_ddi.cpp
 index d9b6b15..764d1a5 100644
 --- a/ddi/cix_va_ddi.cpp
@@ -1170,3 +1189,6 @@ index dfbf38b..181f17a 100644
      virtual void SetPictureParameter(void *data, uint32_t size) {};
      virtual int32_t GetSPSID(void *data, uint32_t size) { return -1; };
      virtual int32_t GetPPSID() { return -1; };
+-- 
+2.56.1
+

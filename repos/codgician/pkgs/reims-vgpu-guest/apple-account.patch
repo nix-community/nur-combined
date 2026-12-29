@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 01:57:18 +0800
+Subject: [PATCH] :new: Let an Apple Account's services in an arm64 guest see
+ no VM
+
+An Apple Account does not sign in on an arm64 guest. macOS sees that it runs
+in a VM there, and its services then ask for an identity that the host Mac's
+Secure Enclave vouches for. No host of ours has one.
+
+RgfxGate can now answer kern.hv_vmm_present for the guest: 0 to these services
+and 1 to all others, as macOS needs to go on seeing the VM where it starts
+kexts, draws and updates itself. It does so where the configuration of the
+guest's firmware sends the sysctl's calls to it:
+
+  Kernel > Redirect: Identifier com.apple.kernel,
+    Sysctl kern.hv_vmm_present, To _rgfx_vm_present
+
+An arm64 kernel lets no kext change its code, so Ambrosia does it before the
+kernel starts. An x86-64 guest keeps its own answer.
+
+The sign-in also needs a machine that names itself as a Mac, with a serial
+number of its own. That is the VM's configuration, not RgfxGate's.
+---
+ guest/rgfxgate/src/RgfxGateVmPresent.cpp | 17 ++++++++++++++++-
+ guest/rgfxgate/src/rgfx_vm_present.h     | 18 +++++++++++++++++-
+ guest/rgfxgate/tests/vm_present_test.cpp | 14 ++++++++++++++
+ 3 files changed, 47 insertions(+), 2 deletions(-)
+
+diff --git a/guest/rgfxgate/src/RgfxGateVmPresent.cpp b/guest/rgfxgate/src/RgfxGateVmPresent.cpp
+index 7ecc728af..f486fb839 100644
+--- a/guest/rgfxgate/src/RgfxGateVmPresent.cpp
++++ b/guest/rgfxgate/src/RgfxGateVmPresent.cpp
+@@ -21,7 +21,22 @@
+ #include "rgfx_free_order.h"
+ #include "rgfx_vm_present.h"
+ 
+-#if !defined(__arm64e__)
++#if defined(__arm64e__)
++
++// In an arm64 guest, the handler of kern.hv_vmm_present where its firmware's configuration sends the
++// calls here (Ambrosia's Kernel > Redirect: Identifier com.apple.kernel, Sysctl kern.hv_vmm_present,
++// To _rgfx_vm_present): 0 to the services of an Apple Account and 1 to all others. The kernel calls it
++// long before it starts this kext, so it goes by constants alone.
++extern "C" __attribute__((visibility("default"))) int
++rgfx_vm_present(struct sysctl_oid *, void *, int, struct sysctl_req *req)
++{
++	char name[kRgfxProcShortName] = {};
++	proc_selfname(name, sizeof(name));
++	const int present = !rgfx_serves_account(name);
++	return SYSCTL_OUT(req, &present, sizeof(present));
++}
++
++#else
+ 
+ namespace rgfxgate {
+ namespace {
+diff --git a/guest/rgfxgate/src/rgfx_vm_present.h b/guest/rgfxgate/src/rgfx_vm_present.h
+index 901f86597..276e0d68f 100644
+--- a/guest/rgfxgate/src/rgfx_vm_present.h
++++ b/guest/rgfxgate/src/rgfx_vm_present.h
+@@ -28,7 +28,7 @@
+ // The bytes of the longer name the kernel keeps of a process (proc_best_name): 32 characters of its
+ // executable's name and the terminator. Its shorter name, proc_selfname's, is cut at 16, where every
+ // service named com.apple.Mobile... reads the same.
+-enum { kRgfxProcName = 33 };
++enum { kRgfxProcName = 33, kRgfxProcShortName = 17 };
+ 
+ static inline bool rgfx_same_name(const char *a, const char *b) {
+ 	const size_t n = strlen(b);
+@@ -60,6 +60,22 @@ static inline bool rgfx_is_bluetoothd(const char *name) {
+ 	return name != NULL && rgfx_is_process(name, "bluetoothd");
+ }
+ 
++// Whether the process named `name`, as proc_selfname cuts it, is a service of an Apple Account: of its
++// sign-in, its push notifications, Messages or FaceTime. In a VM they sign in with an identity that
++// the host Mac's Secure Enclave vouches for. No host of ours has one, and the sign-in fails (measured
++// on an arm64 macOS 27.3.1). So an arm64 guest, which sees the VM otherwise, can have them see none.
++static inline bool rgfx_serves_account(const char *name) {
++	static const char kServices[][kRgfxProcShortName] = {
++	    "adid", "akd", "apsd", "avconferenced", "callservicesd", "fairplayd", "imagent",
++	    "fairplaydeviceid", // fairplaydeviceidentityd
++	    "identityservices", // identityservicesd
++	};
++	for (const auto &service : kServices)
++		if (rgfx_same_name(name, service))
++			return true;
++	return false;
++}
++
+ // Whether a read of the integer oid `oid` is answered 1. `known` is kern.hv_vmm_present's oid once a
+ // read of it has come here, which one does early in each boot, as many programs ask: from then on
+ // every other oid is passed on after one comparison of pointers, and until then after one of names.
+diff --git a/guest/rgfxgate/tests/vm_present_test.cpp b/guest/rgfxgate/tests/vm_present_test.cpp
+index 47f90115d..fa40b7a7a 100644
+--- a/guest/rgfxgate/tests/vm_present_test.cpp
++++ b/guest/rgfxgate/tests/vm_present_test.cpp
+@@ -44,6 +44,20 @@ int main() {
+ 		check(!rgfx_is_bluetoothd(other), other);
+ 	check(!rgfx_is_bluetoothd(nullptr) && !sees("bluetoothd"), "it is no updater");
+ 
++	// Each as proc_selfname cuts an executable's name.
++	const auto serves = [](const char *full) {
++		char name[kRgfxProcShortName];
++		snprintf(name, sizeof(name), "%s", full);
++		return rgfx_serves_account(name);
++	};
++	for (const char *service :
++	     {"adid", "akd", "apsd", "avconferenced", "callservicesd", "fairplayd",
++	      "fairplaydeviceidentityd", "identityservicesd", "imagent"})
++		check(serves(service), service);
++	for (const char *other : {"", "ak", "akd2", "amfid", "fairplaydevice", "identityservice",
++	                          "kernel_task", "softwareupdated", "sysctl", "watchdogd", "WindowServer"})
++		check(!serves(other), other);
++
+ 	// The oid is looked at before any process: no other oid's read asks who reads.
+ 	struct Oid {
+ 		const char *oid_name;
+-- 
+2.56.1
+
