@@ -1,9 +1,9 @@
 diff --git a/package-lock.json b/package-lock.json
 new file mode 100644
-index 0000000..6d327a1
+index 0000000..3fee982
 --- /dev/null
 +++ b/package-lock.json
-@@ -0,0 +1,1769 @@
+@@ -0,0 +1,1787 @@
 +{
 +  "name": "source",
 +  "lockfileVersion": 3,
@@ -102,44 +102,62 @@ index 0000000..6d327a1
 +      }
 +    },
 +    "node_modules/@huggingface/tokenizers": {
-+      "version": "0.2.0",
-+      "resolved": "https://registry.npmjs.org/@huggingface/tokenizers/-/tokenizers-0.2.0.tgz",
-+      "integrity": "sha512-LidMHe1FpcSYH4vcSjXooda34pC0M8m1gmDOv7SQi6Iv+ib1zX7J3sHBCC9/3FPCkn2k1b55FneVqMRxrr99pg==",
++      "version": "0.3.0",
++      "resolved": "https://registry.npmjs.org/@huggingface/tokenizers/-/tokenizers-0.3.0.tgz",
++      "integrity": "sha512-QcDF5ptcpX7hy2UBY2cMfNXnixwlvnIfEb8KQQU+UrrpPJZ9DCCuD5aBYfhrAQB0Q/IL7R3aOOXKoCWEUUJkUA==",
 +      "dev": true,
 +      "license": "Apache-2.0"
 +    },
 +    "node_modules/@huggingface/transformers": {
-+      "version": "4.3.2",
-+      "resolved": "https://registry.npmjs.org/@huggingface/transformers/-/transformers-4.3.2.tgz",
-+      "integrity": "sha512-V3+dqf3iWlRYJ9I9GreM3zGQd0lAXnnoPeddmkOQYWAEE4l/+Fi6p7tx/qVUJlKQgLXGim2W76rTOzz+eC0i7g==",
++      "version": "4.4.0",
++      "resolved": "https://registry.npmjs.org/@huggingface/transformers/-/transformers-4.4.0.tgz",
++      "integrity": "sha512-QVUBzFXaUDpzPHCCNmSVSEUX/zWByHlJe4R0ci6uQaio0j8DAhHpzLjTESIfL6s5BMyIajmjTpc4YHPndVXOsw==",
 +      "dev": true,
 +      "license": "Apache-2.0",
 +      "dependencies": {
-+        "@huggingface/jinja": "^0.5.10",
-+        "@huggingface/tokenizers": "^0.2.0",
-+        "onnxruntime-node": "1.30.0",
-+        "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
-+        "sharp": "^0.35.4"
++        "@huggingface/jinja": "^0.5.13",
++        "@huggingface/tokenizers": "^0.3.0",
++        "onnxruntime-node": "1.31.1",
++        "onnxruntime-web": "1.31.1",
++        "sharp": "^0.35.6"
 +      }
 +    },
 +    "node_modules/@huggingface/transformers/node_modules/onnxruntime-common": {
-+      "version": "1.31.0-dev.20260911-2a43ec07e",
-+      "resolved": "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.31.0-dev.20260911-2a43ec07e.tgz",
-+      "integrity": "sha512-gBuF6U32YErKIAt+yD7DeGBpjRxhJ1uJwako6ygjokSZULDU6Pd+KWComX8Tumk1hYVHRxjPj7mdMnD0ryAPOw==",
++      "version": "1.31.1",
++      "resolved": "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.31.1.tgz",
++      "integrity": "sha512-F+nnYNiQtmNJ95V6R/isBJqiVpdANCrsMEg1OaF+Bkbl3GAtzWLR7Ng17Ld0QtYtYJyotOHPJzOQn1Y6PLZjpg==",
 +      "dev": true,
 +      "license": "MIT"
 +    },
++    "node_modules/@huggingface/transformers/node_modules/onnxruntime-node": {
++      "version": "1.31.1",
++      "resolved": "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.31.1.tgz",
++      "integrity": "sha512-ijnSghbDHVWaQ2nDPmVccPlCHI8kH1Mx1aJ4a/qzRP16bBcVs4E3EqZQKZCkhWnbqN1tuQWxagimFtDpbPYYQw==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "os": [
++        "win32",
++        "darwin",
++        "linux"
++      ],
++      "dependencies": {
++        "adm-zip": "^0.6.0",
++        "global-agent": "^4.1.3",
++        "onnxruntime-common": "1.31.1"
++      }
++    },
 +    "node_modules/@huggingface/transformers/node_modules/onnxruntime-web": {
-+      "version": "1.31.0-dev.20260914-8d85527a0",
-+      "resolved": "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.0-dev.20260914-8d85527a0.tgz",
-+      "integrity": "sha512-Iy7rtadoBgxS/LLvDr3QW38DB1PNXRnr0GJMcL0TAt7c9qjgVQl83UlGCVyeAnK2InpmW8Uc3PL8XIuqtDeF6g==",
++      "version": "1.31.1",
++      "resolved": "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz",
++      "integrity": "sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
 +        "flatbuffers": "^25.1.24",
 +        "guid-typescript": "^1.0.9",
 +        "long": "^5.2.3",
-+        "onnxruntime-common": "1.31.0-dev.20260911-2a43ec07e",
++        "onnxruntime-common": "1.31.1",
 +        "platform": "^1.3.6",
 +        "protobufjs": "^7.2.4"
 +      }
@@ -941,9 +959,9 @@ index 0000000..6d327a1
 +      }
 +    },
 +    "node_modules/adm-zip": {
-+      "version": "0.6.1",
-+      "resolved": "https://registry.npmjs.org/adm-zip/-/adm-zip-0.6.1.tgz",
-+      "integrity": "sha512-Xwrja8nx9e5o2N1my4DsKCeKpdrnACyr1wtbPxBDgGzKzKyE9kRtBFA8mWldI+RVlD7CBZNWY/wQ2+ydwOR6kQ==",
++      "version": "0.6.3",
++      "resolved": "https://registry.npmjs.org/adm-zip/-/adm-zip-0.6.3.tgz",
++      "integrity": "sha512-f3vcU7RXMwe4j+wyQuFDukdS7intYeaFXfvMf5SfnxjwCmCt3QafEGvrsQvOcyK9SWPyJGXlib4NzxMPKNa1Bg==",
 +      "devOptional": true,
 +      "license": "MIT",
 +      "engines": {
@@ -1351,16 +1369,16 @@ index 0000000..6d327a1
 +      "version": "1.30.0",
 +      "resolved": "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.30.0.tgz",
 +      "integrity": "sha512-7fdVWjAID1dVhH/G8qK3APARunV4VkBFoCQAP7qp4Wkab0mrorvmc+sqiT+mKXOzDqdjN5j+/Z9nb4gzNPWcyA==",
-+      "devOptional": true,
-+      "license": "MIT"
++      "license": "MIT",
++      "optional": true
 +    },
 +    "node_modules/onnxruntime-node": {
 +      "version": "1.30.0",
 +      "resolved": "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz",
 +      "integrity": "sha512-twhs1C2C/BFkz1yc5OY0KIU2GUq6DURO7hD4bx5Q2Qy3nAMJwRXW8xU3NVczE29VA9lolLOYepoD8fjTGOfIqw==",
-+      "devOptional": true,
 +      "hasInstallScript": true,
 +      "license": "MIT",
++      "optional": true,
 +      "os": [
 +        "win32",
 +        "darwin",
@@ -1676,7 +1694,7 @@ index 0000000..6d327a1
 +    },
 +    "packages/cli": {
 +      "name": "@cortexkit/magic-context",
-+      "version": "0.49.181",
++      "version": "0.49.182",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@clack/prompts": "^1.6.0",
@@ -1694,7 +1712,7 @@ index 0000000..6d327a1
 +    },
 +    "packages/pi-plugin": {
 +      "name": "@cortexkit/pi-magic-context",
-+      "version": "0.49.181",
++      "version": "0.49.182",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@cortexkit/subc-client": "0.11.1",
@@ -1732,7 +1750,7 @@ index 0000000..6d327a1
 +    },
 +    "packages/plugin": {
 +      "name": "@cortexkit/opencode-magic-context",
-+      "version": "0.49.181",
++      "version": "0.49.182",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@cortexkit/subc-client": "0.11.1",
@@ -1789,13 +1807,13 @@ index 206b28f..91fc5b3 100644
    "scripts": {
      "build": "bun scripts/check-bun.mjs && bun run --cwd packages/plugin build && bun run --cwd packages/pi-plugin build && bun run --cwd packages/cli build",
 diff --git a/packages/cli/package.json b/packages/cli/package.json
-index f0a3807..fce24ee 100644
+index aa02d3c..c78132d 100644
 --- a/packages/cli/package.json
 +++ b/packages/cli/package.json
 @@ -1,60 +1,55 @@
  {
 -    "name": "@cortexkit/magic-context",
--    "version": "0.49.181",
+-    "version": "0.49.182",
 -    "description": "Unified CLI for Magic Context — setup, doctor, and migration across OpenCode, Pi, and OMP",
 -    "keywords": [
 -        "opencode",
@@ -1853,7 +1871,7 @@ index f0a3807..fce24ee 100644
 -        "node": "^22.16.0 || >=24.0.0"
 -    }
 +  "name": "@cortexkit/magic-context",
-+  "version": "0.49.181",
++  "version": "0.49.182",
 +  "description": "Unified CLI for Magic Context \u2014 setup, doctor, and migration across OpenCode, Pi, and OMP",
 +  "keywords": [
 +    "opencode",
@@ -1907,13 +1925,13 @@ index f0a3807..fce24ee 100644
 +  }
  }
 diff --git a/packages/pi-plugin/package.json b/packages/pi-plugin/package.json
-index e0c423e..3d16d5e 100644
+index e12c776..749567f 100644
 --- a/packages/pi-plugin/package.json
 +++ b/packages/pi-plugin/package.json
 @@ -1,138 +1,94 @@
  {
 -	"name": "@cortexkit/pi-magic-context",
--	"version": "0.49.181",
+-	"version": "0.49.182",
 -	"type": "module",
 -	"description": "Pi and OMP coding agent extension for Magic Context — cross-session memory and context management",
 -	"main": "dist/index.js",
@@ -2049,7 +2067,7 @@ index e0c423e..3d16d5e 100644
 -		]
 -	}
 +  "name": "@cortexkit/pi-magic-context",
-+  "version": "0.49.181",
++  "version": "0.49.182",
 +  "type": "module",
 +  "description": "Pi and OMP coding agent extension for Magic Context \u2014 cross-session memory and context management",
 +  "main": "dist/index.js",
@@ -2142,12 +2160,12 @@ index e0c423e..3d16d5e 100644
 +  }
  }
 diff --git a/packages/plugin/package.json b/packages/plugin/package.json
-index 95770da..aca5e3b 100644
+index ee6af5c..a3ed8dd 100644
 --- a/packages/plugin/package.json
 +++ b/packages/plugin/package.json
 @@ -2,7 +2,7 @@
    "name": "@cortexkit/opencode-magic-context",
-   "version": "0.49.181",
+   "version": "0.49.182",
    "type": "module",
 -  "description": "OpenCode plugin for Magic Context — cross-session memory and context management",
 +  "description": "OpenCode plugin for Magic Context \u2014 cross-session memory and context management",
