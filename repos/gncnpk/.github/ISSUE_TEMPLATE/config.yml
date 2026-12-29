@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/gncnpk/nemesiis-honeypot/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.
+  - name: Published samples and IoCs
+    url: https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md
+    about: Check the observed samples before opening a detection report, it may already be covered.
