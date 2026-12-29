@@ -16,22 +16,22 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "mobilecli-${finalAttrs.version}-linux-amd64.zip";
-          hash = "sha256-nLVohIdJsGchsjBO391QGXX+G91uUP99FOvSpYtngVQ=";
+          hash = "sha256-F/wuFGod/RWq7cnA87ufT17AcnAiDFz46/E1VhQvT1g=";
         };
         aarch64-linux = {
           asset = "mobilecli-${finalAttrs.version}-linux-arm64.zip";
-          hash = "sha256-JO1phMolBJTIlNUrIMspNOotiLCbY+orPDcEH8YN4GA=";
+          hash = "sha256-MqUOmArVYM6s+OxlwGoeyfVEekdUY6rYE0vZzKDZZpQ=";
         };
         aarch64-darwin = {
           asset = "mobilecli-${finalAttrs.version}-macos-arm64.zip";
-          hash = "sha256-WUrYkMW2v6MBoqztSgyVoDg6G8k9v9DxsWbrEj8QIa4=";
+          hash = "sha256-H2IJ1iobTuU3hrUzMTRsEAbGdVZJeisDt/CAo5VYnJk=";
         };
       };
     };
   in
   {
     pname = "mobilecli";
-    version = "1.0.31";
+    version = "1.0.32";
 
     inherit (release) src passthru;
 
