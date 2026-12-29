@@ -41,7 +41,6 @@ let
       version
       vscodeSrc
       vscodeVersion
-      meta
       ;
   };
 
@@ -52,7 +51,7 @@ let
   rust-app = callPackage ./rust-app.nix (
     common
     // {
-      inherit libghostty-vt;
+      inherit libghostty-vt meta;
     }
   );
 
