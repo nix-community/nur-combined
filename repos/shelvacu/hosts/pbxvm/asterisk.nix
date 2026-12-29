@@ -299,6 +299,7 @@ in
           ; a generic SIP phone and every Cisco softkey stays dead -- and the
           ; secondary lines never authenticate at all.
           cisco=yes
+          allowtransfer=yes
           directmedia=no
           ; 'qualify' is deprecated in this chan_sip; 'yes' means the 2000ms default.
           maxqualify=yes
