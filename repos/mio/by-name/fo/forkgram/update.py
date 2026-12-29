@@ -10,6 +10,8 @@ dependencies no longer match, so update them all here:
   * nix-update bumps the app version and source hash;
   * the pinned-deps block in package.nix is regenerated from the new
     prepare.py (revision, snapshot version and source hash);
+  * the Qt title-bar patch pin is refreshed from the new source's
+    ThirdParty/patches submodule and Qt version;
   * the vendored Cargo.lock files are regenerated from the pinned revisions;
   * fixed-output hashes are read back from Nix, so none of this needs a full
     desktop-app build.
@@ -17,6 +19,8 @@ dependencies no longer match, so update them all here:
 Patches still have to be rebased by hand; the script prints what to build.
 """
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -30,6 +34,17 @@ PKG_REL = "by-name/fo/forkgram/package.nix"
 ATTR = "forkgram.unwrapped"
 BEGIN = "  # BEGIN pinned-deps\n"
 END = "  # END pinned-deps\n"
+
+# Forkgram's Qt patches live in its ThirdParty/patches submodule. 0027 keeps
+# NSWindowStyleMaskFullSizeContentView when Qt rebuilds the window style mask.
+QT_PATCHES_SUBMODULE = "Telegram/ThirdParty/patches"
+QT_PATCH_REPO = "desktop-app/patches"
+QT_PATCH_FILE = "0027-preserve-fullsizecontentview-style-mask.patch"
+QT_PATCH_REV = re.compile(r'(?m)^  qtPatchesRev = "([^"]+)";')
+QT_PATCH_QT = re.compile(r'(?m)^  qtPatchesQt = "([^"]+)";')
+QT_PATCH_HASH = re.compile(
+    r'(?ms)^(  qtbaseTitlePatch = fetchurl \{.*?^    hash = )"([^"]+)"'
+)
 
 # Pin name in package.nix -> upstream source. "stage" names the prepare.py
 # entry, whose git checkout gives the revision; "github" sources are fetched
@@ -131,14 +146,64 @@ def app_version(text: str) -> str:
     return VERSION.search(block).group(2)
 
 
-def commit_date(url: str, rev: str) -> str:
-    repo = url.removesuffix(".git").removeprefix("https://github.com/")
+def github_json(url: str):
     request = urllib.request.Request(
-        f"https://api.github.com/repos/{repo}/commits/{rev}",
+        url,
         headers={"Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)["commit"]["committer"]["date"][:10]
+        return json.load(response)
+
+
+def commit_date(url: str, rev: str) -> str:
+    repo = url.removesuffix(".git").removeprefix("https://github.com/")
+    return github_json(f"https://api.github.com/repos/{repo}/commits/{rev}")[
+        "commit"
+    ]["committer"]["date"][:10]
+
+
+def url_sri_sha256(url: str) -> str:
+    with urllib.request.urlopen(url, timeout=30) as response:
+        digest = hashlib.sha256(response.read()).digest()
+    return "sha256-" + base64.b64encode(digest).decode()
+
+
+def refresh_qt_patch_pin(pkg: Path, src: Path, version: str) -> bool:
+    """Move the Qt title-bar patch pin with the app source revision."""
+    text = read(pkg)
+    qt = re.search(
+        r"os\.environ\['QT'\] = '([^']+)'",
+        read(src / "Telegram/build/qt_version.py"),
+    )
+    if not qt:
+        raise SystemExit("could not find the Qt version in qt_version.py")
+    patch_dir = github_json(
+        "https://api.github.com/repos/forkgram/tdesktop/contents/"
+        f"{QT_PATCHES_SUBMODULE}?ref=v{version}"
+    )
+    rev = patch_dir["sha"]
+    qt_version = qt.group(1)
+    url = (
+        f"https://raw.githubusercontent.com/{QT_PATCH_REPO}/{rev}"
+        f"/qtbase_{qt_version}/{QT_PATCH_FILE}"
+    )
+    hash_ = url_sri_sha256(url)
+    rev_match = QT_PATCH_REV.search(text)
+    qt_match = QT_PATCH_QT.search(text)
+    hash_match = QT_PATCH_HASH.search(text)
+    if not (rev_match and qt_match and hash_match):
+        raise SystemExit(f"could not find the Qt patch pin in {pkg}")
+    if (
+        rev_match.group(1) == rev
+        and qt_match.group(1) == qt_version
+        and hash_match.group(2) == hash_
+    ):
+        return False
+    text = QT_PATCH_REV.sub(f'  qtPatchesRev = "{rev}";', text, count=1)
+    text = QT_PATCH_QT.sub(f'  qtPatchesQt = "{qt_version}";', text, count=1)
+    text = QT_PATCH_HASH.sub(lambda m: m.group(1) + f'"{hash_}"', text, count=1)
+    write(pkg, text)
+    return True
 
 
 def snapshot_version(previous: str, date: str) -> str:
@@ -280,7 +345,7 @@ def main() -> int:
     revisions = source_revisions(src)
     pins = parse_pins(read(pkg))
 
-    changed = False
+    changed = refresh_qt_patch_pin(pkg, src, app_version(read(pkg)))
     for name, url, _, _ in PINS:
         rev = revisions[name]
         if pins[name]["rev"] == rev and pins[name]["hash"] != FAKE_HASH:

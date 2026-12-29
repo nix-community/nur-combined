@@ -5,6 +5,7 @@
   telegram-desktop,
   fetchFromGitHub,
   fetchgit,
+  fetchurl,
   zbar,
   pango,
   tlottie,
@@ -49,6 +50,32 @@ let
           + " -Wno-error=lifetime-safety-intra-tu-suggestions -Wno-error=lifetime-safety-intra-tu-constructor-suggestions";
       };
   });
+
+  # Forkgram's Qt patches live in its ThirdParty/patches submodule
+  # (desktop-app/patches). 0027 keeps NSWindowStyleMaskFullSizeContentView when
+  # Qt rebuilds the window style mask from the flags. Nixpkgs' qtbase lacks it,
+  # so macOS draws the native title bar and Forkgram's custom title bar as two
+  # rows. ./update.py moves these pins with the app source.
+  qtPatchesRev = "cd9c2782daac50d674a02c696dae4d257a1ea4b2";
+  qtPatchesQt = "6.12.1";
+  qtbaseTitlePatch = fetchurl {
+    url = "https://raw.githubusercontent.com/desktop-app/patches/${qtPatchesRev}/qtbase_${qtPatchesQt}/0027-preserve-fullsizecontentview-style-mask.patch";
+    hash = "sha256-FVtzW3zLO8EhySAtYLfvSVbbP9gN5c9wpXGtOfF+LFM=";
+  };
+  forkgramQtbase =
+    if stdenv.hostPlatform.isDarwin then
+      nixpkgs_pkgs.qt6Packages.qtbase.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ qtbaseTitlePatch ];
+      })
+    else
+      nixpkgs_pkgs.qt6Packages.qtbase;
+  forkgramQtsvg = nixpkgs_pkgs.qt6Packages.qtsvg.override { qtbase = forkgramQtbase; };
+  forkgramQtshadertools = nixpkgs_pkgs.qt6Packages.qtshadertools.override {
+    qtbase = forkgramQtbase;
+  };
+  forkgramQtimageformats = nixpkgs_pkgs.qt6Packages.qtimageformats.override {
+    qtbase = forkgramQtbase;
+  };
 
   # Revisions Forkgram's Telegram/build/prepare/prepare.py checks out. ./update.py
   # regenerates the block below whenever it bumps the app source.
@@ -263,7 +290,12 @@ let
     export PATH="${cargo}/bin:${rustc}/bin:$PATH"
     exec ${cargo}/bin/cargo "$@"
   '';
-  unwrapped = telegram-desktop.unwrapped.overrideAttrs (
+  forkgramUnwrappedBase = telegram-desktop.unwrapped.override {
+    qtbase = forkgramQtbase;
+    qtsvg = forkgramQtsvg;
+    qtshadertools = forkgramQtshadertools;
+  };
+  unwrapped = forkgramUnwrappedBase.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-unwrapped";
       version = "7.5.4";
@@ -396,7 +428,15 @@ let
     }
   );
 in
-telegram-desktop.override {
-  pname = "forkgram";
-  inherit unwrapped;
-}
+telegram-desktop.override (
+  {
+    pname = "forkgram";
+    inherit unwrapped;
+    qtbase = forkgramQtbase;
+    qtsvg = forkgramQtsvg;
+    qtimageformats = forkgramQtimageformats;
+  }
+  // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+    qtwayland = nixpkgs_pkgs.qt6Packages.qtwayland.override { qtbase = forkgramQtbase; };
+  }
+)
