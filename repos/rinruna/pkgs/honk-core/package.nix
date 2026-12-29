@@ -10,6 +10,7 @@
   cmake,
   gitMinimal,
   iproute2,
+  llvmPackages,
   makeWrapper,
   ninja,
   nix-update-script,
@@ -40,15 +41,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   # crates/honk-ebpf is excluded from the workspace and pins its own toolchain
   # in crates/honk-ebpf/rust-toolchain.toml, so it has its own Cargo.lock and
-  # builds standalone. honk-core's build.rs embeds the resulting object.
+  # builds standalone. honk-core's build.rs embeds the resulting objects.
   honk-ebpf = stdenv.mkDerivation (finalAttrs': {
     pname = "honk-ebpf";
     inherit (finalAttrs) version src;
 
     __structuredAttrs = true;
     strictDeps = true;
-    # The output is an eBPF object: strip/patchelf/audit-tmpdir must not touch
-    # it. Skip the whole fixup phase rather than each individual step.
+    # The output is eBPF objects: strip/patchelf/audit-tmpdir must not touch
+    # them. Skip the whole fixup phase rather than each individual step.
     dontFixup = true;
 
     cargoRoot = "crates/honk-ebpf";
@@ -62,6 +63,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       cargo
       rustc
       bpf-linker
+      llvmPackages.llvm
     ];
 
     # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
@@ -92,9 +94,48 @@ rustPlatform.buildRustPackage (finalAttrs: {
     buildPhase = ''
       runHook preBuild
 
+      work=$(mktemp -d)
+      cp crates/honk-ebpf/Cargo.lock "$work/Cargo.lock"
+
       pushd crates/honk-ebpf
-      cargo build --offline --release -Zbuild-std=core --target bpfel-unknown-none
+      CARGO_RESOLVER_LOCKFILE_PATH="$work/Cargo.lock" cargo build --offline --release \
+        -Zbuild-std=core --target bpfel-unknown-none \
+        --bin honk-ebpf --bin honk-host --bin honk-tun
       popd
+
+      raw=crates/honk-ebpf/target/bpfel-unknown-none/release
+      bundle="$raw/prebuilt"
+      rm -rf "$bundle"
+      mkdir -p "$bundle"
+
+      # Match ci/ebpf-objects.sh: slim honk-host under 32 KiB and emit receipts.
+      if [ "$(wc -c < "$raw/honk-host")" -ge 32768 ]; then
+        llvm-objcopy --strip-debug "$raw/honk-host" "$bundle/honk-host"
+      else
+        cp "$raw/honk-host" "$bundle/honk-host"
+      fi
+      cp "$raw/honk-ebpf" "$raw/honk-tun" "$bundle/"
+
+      channel=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' crates/honk-ebpf/rust-toolchain.toml)
+      find crates/honk-ebpf/src \
+        crates/honk-ebpf/.cargo/config.toml \
+        crates/honk-ebpf/Cargo.toml \
+        crates/honk-ebpf/Cargo.lock \
+        crates/honk-ebpf/rust-toolchain.toml \
+        crates/honk-ebpf-common/src \
+        crates/honk-ebpf-common/Cargo.toml \
+        Cargo.toml \
+        crates/honk-core/build.rs \
+        ci/ebpf-objects.sh \
+        -type f -exec sha256sum '{}' + > "$work/input-files"
+      LC_ALL=C sort "$work/input-files" > "$work/input-hashes"
+      source_hash=$(sha256sum < "$work/input-hashes")
+      source_hash=''${source_hash%% *}
+      for name in honk-ebpf honk-host honk-tun; do
+        checksum=$(sha256sum "$bundle/$name")
+        checksum=''${checksum%% *}
+        printf 'honk-ebpf-v1\n%s\n%s\n%s\n%s\n' "$name" "$channel" "$source_hash" "$checksum" > "$bundle/$name.receipt"
+      done
 
       runHook postBuild
     '';
@@ -104,8 +145,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     checkPhase = ''
       runHook preCheck
 
-      # aya refuses objects without .BTF ("no BTF parsed for object")
-      readelf -S crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf | grep -q '\.BTF'
+      # Verify all legacy-tc objects with the upstream receipt/ELF checks.
+      HONK_EBPF_PREBUILT_DIR="$PWD/crates/honk-ebpf/target/bpfel-unknown-none/release/prebuilt" \
+        sh ci/ebpf-objects.sh verify legacy-tc
 
       runHook postCheck
     '';
@@ -113,7 +155,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     installPhase = ''
       runHook preInstall
 
-      install -Dm444 crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf $out/honk-ebpf
+      mkdir -p "$out/prebuilt"
+      for name in honk-ebpf honk-host honk-tun; do
+        install -Dm644 "crates/honk-ebpf/target/bpfel-unknown-none/release/prebuilt/$name" "$out/prebuilt/$name"
+        install -Dm644 "crates/honk-ebpf/target/bpfel-unknown-none/release/prebuilt/$name.receipt" "$out/prebuilt/$name.receipt"
+      done
 
       runHook postInstall
     '';
@@ -178,16 +224,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # boring-sys reaches cmake through cmake-rs, which forwards this to `cmake -G`.
   env.CMAKE_GENERATOR = "Ninja";
 
-  preBuild = ''
-    # honk-core's build.rs embeds the eBPF object and rejects one that is stale
-    # or not stamped with the toolchain pin of crates/honk-ebpf.
-    objDir=crates/honk-ebpf/target/bpfel-unknown-none/release
-    mkdir -p $objDir
-    cp ${finalAttrs.honk-ebpf}/honk-ebpf $objDir/honk-ebpf
-    channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' crates/honk-ebpf/rust-toolchain.toml)
-    printf %s "$channel" > $objDir/honk-ebpf.toolchain
-    touch $objDir/honk-ebpf $objDir/honk-ebpf.toolchain
-  '';
+  # build.rs validates the prebuilt eBPF objects and receipts in this directory.
+  env.HONK_EBPF_PREBUILT_DIR = "${finalAttrs.honk-ebpf}/prebuilt";
 
   # Ship the upstream unit for users enabling it through systemd.packages.
   # services.honkCore defines its own honk-core.service with NixOS paths.
