@@ -7,13 +7,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "zpp-bits";
-  version = "4.7.7";
+  version = "4.7.8";
 
   src = fetchFromGitHub {
     owner = "eyalz800";
     repo = "zpp_bits";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-3bC/Sgd90RpkRHh3XFVcLETdBZvmRdDmV6Q0aXzN39M=";
+    hash = "sha256-1X61sRm8uLROmOmtRbLh2CAKWWwUV+VODUo/vonT3TA=";
   };
 
   dontBuild = true;
