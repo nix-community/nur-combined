@@ -101,6 +101,13 @@ Vulkan window resizable. This package carries these code patches:
   picture, instead of resetting its run and falling back to blocking waits. It
   also keeps the small streaming-read table and the steady-copy table large
   enough for a race. Extends `test_rsx_draw_engine.c` to cover it.
+- `vk-split-layout-volume.patch` — makes Vulkan pipelines with volume
+  (`Texture3D`) shader declarations use the split descriptor layout, and
+  clears volume units from model-load pipelines on backends without 3D
+  textures. Without it a pipeline can use the shared layout while the shader
+  binds its textures one by one (binding 17 and up), which makes Mesa's Intel
+  Vulkan driver divide by zero when building the pipeline. It also bumps the
+  pipeline-list format so old cached records are discarded.
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard

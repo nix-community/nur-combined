@@ -1,0 +1,60 @@
+--- a/libs/video/rsx_materials_engine.inc
++++ b/libs/video/rsx_materials_engine.inc
+@@ -72,6 +72,7 @@
+     if (can < 0) return;
+     int ok = can;
+     if (rim) { if (!ok || !rsx_mset_rim(it, p, &d)) return; d.movement = 0; d.st.more[0] &= ~(u32)RSX_BE_RT_MV; }
++    const u32 vol = g.be->texture_create_3d && g.be->texture_upload_3d ? d.vol : 0u;   /* a backend without 3D textures declares and samples them as 2D (eng_volume_mask) */
+     if (ok) {
+         eng_mat_to(&d.st, &rs);
+         if (rim) RSX_RIM_STATE(&rs);
+@@ -79,10 +80,10 @@
+         for (u32 u = 0; u < 16u; u++) for (u32 k = 0; k < 3u; k++) dim[u][k] = d.unnorm >> u & 1u ? d.dim[u][k] : 0u;
+         rsx_vp_set_branch_bits(0);
+         ok = rsx_vp_decompile_compact_ex(it->vp, it->vp_instrs * 16u, 0, plan.mask, vs, CAP) > 0 &&
+-             rsx_fp_decompile_buffered_shadow_color_expand_vol_ex(it->fp, it->fp_size, it->fp_ctrl, d.cube, d.vol, d.shadows ? d.shadow : NULL, d.gamma, d.expands ? d.expand : NULL, ps, CAP, &n) > 0 && n == it->n_consts;
++             rsx_fp_decompile_buffered_shadow_color_expand_vol_ex(it->fp, it->fp_size, it->fp_ctrl, d.cube, vol, d.shadows ? d.shadow : NULL, d.gamma, d.expands ? d.expand : NULL, ps, CAP, &n) > 0 && n == it->n_consts;
+         if (ok && d.scaled) ok = eng_rs_apply_wpos(ps, CAP, d.grid_x, d.grid_y, 1.0f) >= 0;
+         else if (ok && (d.grid_x > 1u || d.grid_y > 1u)) ok = rsx_fp_apply_wpos_grid(ps, CAP, d.grid_x, d.grid_y) >= 0;
+-        ok = ok && rsx_fp_apply_unnorm_scale(ps, CAP, d.unnorm, (const u32 (*)[3])dim, d.cube, d.vol) >= 0 && (!d.srgb || rsx_fp_apply_srgb_output(ps, CAP) >= 0) &&
++        ok = ok && rsx_fp_apply_unnorm_scale(ps, CAP, d.unnorm, (const u32 (*)[3])dim, d.cube, vol) >= 0 && (!d.srgb || rsx_fp_apply_srgb_output(ps, CAP) >= 0) &&
+              (!rs.alpha_test_enable || rsx_fp_apply_alpha_test_buffered(ps, CAP, rs.alpha_func) >= 0) && (!d.movement || eng_mv_apply_shaders(vs, CAP, ps, CAP));
+     }
+     if (!ok) { InterlockedIncrement64(&s_emat.no_text); return; }
+--- a/libs/video/rsx_vulkan_backend.c
++++ b/libs/video/rsx_vulkan_backend.c
+@@ -7402,6 +7402,7 @@
+         if (nd && !lead0 && *d == ' ' && u < RSX_MAX_TEXTURES) mask |= 1u << u;
+     }
+     if (strstr(ps_hlsl, "SamplerComparisonState rsx_scmp")) mask |= VK_SI_SPLIT;   /* [scmp] its textures are declared one by one */
++    if (strstr(ps_hlsl, "Texture3D")) mask |= VK_SI_SPLIT;   /* [vol] volume units are declared one by one too, and the split layout has their bindings */
+     return mask;
+ }
+ 
+@@ -7717,7 +7718,7 @@
+         /* Written by this build's layout and render-state hash, or left out: a record from a
+          * build whose state struct or hash differs could otherwise build the wrong pipeline. */
+         const u64 pack = vk_pb_pack_take(&r);
+-        if (r.magic != 0x31425056u || r.topo >= VK_ENG_TOPOLOGIES || r.pad != (u32)sizeof r ||
++        if (r.magic != 0x32425056u || r.topo >= VK_ENG_TOPOLOGIES || r.pad != (u32)sizeof r ||
+             rsx_draw_engine_hash_render_state(&r.rs, 0xcbf29ce484222325ull) != r.rs_h)
+             continue;
+         if (!rsx_be_state_possible(&r.rs)) { wrong++; continue; }   /* no draw asks for it again */
+@@ -7844,7 +7845,7 @@
+     if (!s_pb.on || !s_pb.out || !P->vs_h || !P->ps_h || s_vk_in_prebuild) return;
+     vk_pb_rec r;
+     memset(&r, 0, sizeof r);
+-    r.magic = 0x31425056u;   /* "VPB1" */
++    r.magic = 0x32425056u;   /* "VPB2": the split-layout flag is now set for Texture3D shaders too */
+     r.pad = (u32)sizeof r;   /* the record's size: checked when read */
+     r.nslots = P->nslots; r.stride = P->stride; r.rt_count = P->rt_count | (P->mv ? RSX_BE_RT_MV : 0u);   /* [mv] */
+     r.cube_mask = P->cube_mask;
+@@ -8224,7 +8225,7 @@
+     n.topos = 1u << LIST; n.state = 3; n.model = 1; n.busy = 1;
+     if (most > VK_PB_ROOM / 2u) most = VK_PB_ROOM / 2u;
+     vk_pb_rec* const r = &n.r;
+-    r->magic = 0x31425056u; r->pad = (u32)sizeof *r; r->nslots = P->nslots; r->stride = P->stride; r->rt_count = P->rt_count | (P->mv ? RSX_BE_RT_MV : 0u); r->cube_mask = P->cube_mask;
++    r->magic = 0x32425056u; r->pad = (u32)sizeof *r; r->nslots = P->nslots; r->stride = P->stride; r->rt_count = P->rt_count | (P->mv ? RSX_BE_RT_MV : 0u); r->cube_mask = P->cube_mask;
+     r->topo = LIST; r->rt_fmt = (u32)P->rt_fmt; r->vs_h = P->vs_h; r->ps_h = P->ps_h; r->rs_h = P->rs_h; r->rs = *rs;
+     SDL_LockMutex(s_pb.mu);
+     const u32 k = vk_pb_slot_at(s_pb.idx, VK_PB_IDX, P->dkey)->used ? VK_PB_ROOM : vk_pb_place();
