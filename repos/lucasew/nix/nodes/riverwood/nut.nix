@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 {
   # Shared with whiterun (secondary upsmon) and HA (read-only user).
   sops.secrets.nut-upsmon-primary-password = {
@@ -58,9 +58,30 @@
 
   # nixpkgs starts upsd before the driver and does not restart it when
   # ups.conf changes, so it keeps the old socket path.
+  #
+  # nixpkgs also models upsdrv as a oneshot: if sms_ser fails at boot
+  # (e.g. udev has not created the usb-serial by-id symlink yet, or the
+  # UPS is disconnected), the unit stays failed and never retries. Track
+  # the driver as the main process and retry forever instead, like NUT's
+  # own nut-driver@.service does.
   systemd.services.upsdrv = {
     after = lib.mkForce [ "local-fs.target" ];
     before = [ "upsd.service" ];
+    unitConfig.StartLimitIntervalSec = 0;
+    serviceConfig = {
+      Type = lib.mkForce "forking";
+      RemainAfterExit = lib.mkForce false;
+      PIDFile = "/var/lib/nut/sms_ser-itaipu2.pid";
+      Restart = "always";
+      RestartSec = "15s";
+      # A crash or unclean shutdown can leave a stale PID file behind
+      # (and the old PID can be reused on the next boot).
+      ExecStartPre = lib.mkForce (
+        "${pkgs.coreutils}/bin/rm -f "
+        + "/var/lib/nut/sms_ser-itaipu2.pid /var/lib/nut/sms_ser-itaipu2"
+      );
+      ExecStop = lib.mkForce "-${config.power.ups.package}/bin/upsdrvctl -u root stop itaipu2";
+    };
   };
   systemd.services.upsd = {
     after = [ "upsdrv.service" ];

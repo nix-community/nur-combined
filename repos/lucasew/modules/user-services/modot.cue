@@ -55,7 +55,8 @@ file: home: {
 				let restartSec = svc.restartSec | *5
 				let description = svc.description | *name
 				let restartPolicy = [if keepAlive {"always"}, "no"][0]
-				
+				let unitPath = "\(runtime.home)/.config/systemd/user/\(name).service"
+
 				".config/systemd/user/\(name).service": {
 					type: "text"
 					values: content: """
@@ -72,22 +73,14 @@ file: home: {
 						WantedBy=default.target
 						""" + "\n"
 				}
-				
+
+				// systemd only honors .wants entries that are symlinks to the unit.
 				".config/systemd/user/default.target.wants/\(name).service": {
-					type: "text"
-					values: content: """
-						[Unit]
-						Description=\(description)
-						After=network.target
-
-						[Service]
-						ExecStart=\(cmdStr)
-						Restart=\(restartPolicy)
-						RestartSec=\(restartSec)
-
-						[Install]
-						WantedBy=default.target
-						""" + "\n"
+					type: "link"
+					values: target: {
+						kind: "link"
+						link: unitPath
+					}
 				}
 			}
 		}
