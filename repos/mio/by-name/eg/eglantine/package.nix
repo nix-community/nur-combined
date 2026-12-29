@@ -4,12 +4,12 @@
   fetchFromGitHub,
 }:
 let
-  version = "1.1.0";
+  version = "1.2.1";
   src = fetchFromGitHub {
     owner = "Eglantine-Community";
     repo = "Eglantine";
     tag = "v${version}";
-    hash = "sha256-zOQ7r5HCpWV2fmFC07AyzuEgv7nmFg91Fcz9vaBbt4o=";
+    hash = "sha256-lTeYyEhDXZ0F8DxNE9QJWXoSXjQ/EYGufJ7EcCO8HNg=";
   };
   tools = import ./build-eden-emulator.nix { inherit lib pkgs; };
 in

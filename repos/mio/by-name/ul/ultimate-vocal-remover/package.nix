@@ -11,7 +11,39 @@
 
 let
   py = python312Packages.override {
-    overrides = _: super: {
+    overrides = self: super: {
+      # Make build-host packages resolve through this overridden set.
+      python = super.python // {
+        pythonOnBuildForHost = super.python.pythonOnBuildForHost // {
+          pkgs = self;
+        };
+      };
+      # The nixpkgs 3.12 package set now ships sphinx 9.2, which requires Python 3.13+.
+      # Keep 9.1.0, which supports Python 3.12; its docs are not built for this app.
+      sphinx = super.sphinx.overridePythonAttrs (old: rec {
+        version = "9.1.0";
+        src = fetchFromGitHub {
+          owner = "sphinx-doc";
+          repo = "sphinx";
+          tag = "v${version}";
+          postFetch = ''
+            # Change ä to æ in file names, since ä can be encoded multiple ways on different
+            # filesystems, leading to different hashes on different platforms.
+            cd "$out"
+            mv tests/roots/test-images/{testimäge,testimæge}.png
+            sed -i 's/testimäge/testimæge/g' tests/{test_build*.py,roots/test-images/index.rst}
+          '';
+          hash = "sha256-PgqjCeyHOhWtZjyzSZyvsPT0Q7yRyNDiW3x1fQq0K+8=";
+        };
+        doCheck = false;
+        meta = (old.meta or { }) // {
+          problems = builtins.removeAttrs (old.meta.problems or { }) [ "unsupportedPython" ];
+        };
+      });
+      # tox 4.67.9 requires typing-extensions at runtime; the 3.12 package set omits it.
+      tox = super.tox.overridePythonAttrs (old: {
+        dependencies = (old.dependencies or [ ]) ++ [ super."typing-extensions" ];
+      });
       terminado = super.terminado.overridePythonAttrs (_: {
         doCheck = false;
       });
@@ -53,14 +85,14 @@ let
 
   matchering = py.buildPythonPackage rec {
     pname = "matchering";
-    version = "2.0.6";
+    version = "2.1.0";
     pyproject = true;
 
     src = fetchFromGitHub {
       owner = "sergree";
       repo = "matchering";
       rev = "refs/tags/${version}";
-      hash = "sha256-9oSIzQ1GNdj76hJy4U1yPkS6dgdkhEvZBko6eYZMvYo=";
+      hash = "sha256-hTKZPWcf/LCl2x4s446yLIgw4aBB+7ihX9pyTmXyXOM=";
     };
 
     build-system = [ py.setuptools ];

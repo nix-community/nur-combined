@@ -24,13 +24,23 @@ trap 'rm -rf "$tmp"' EXIT
 git -C "$tmp" init -q
 git -C "$tmp" fetch -q --depth=1 "$url" "$rev"
 date=$(git -C "$tmp" log -1 --format=%cs FETCH_HEAD)
-base=$(git -C "$tmp" show FETCH_HEAD:CHANGELOG.md | python3 -c '
+if git -C "$tmp" cat-file -e FETCH_HEAD:CHANGELOG.md 2>/dev/null; then
+    base=$(git -C "$tmp" show FETCH_HEAD:CHANGELOG.md | python3 -c '
 import re, sys
 match = re.search(r"^## \[([0-9]+(?:\.[0-9]+)*)\]", sys.stdin.read(), re.M)
 if not match:
     raise SystemExit("update.sh: no released version in CHANGELOG.md")
 print(match.group(1))
 ')
+else
+    base=$(git -C "$tmp" show FETCH_HEAD:README.md | python3 -c '
+import re, sys
+match = re.search(r"releases/tag/v([0-9]+(?:\.[0-9]+)*)", sys.stdin.read())
+if not match:
+    raise SystemExit("update.sh: no released version in README.md")
+print(match.group(1))
+')
+fi
 
 tree=$(nix eval --impure --raw --expr \
     "builtins.fetchTree { type = \"git\"; url = \"$url\"; rev = \"$rev\"; }")

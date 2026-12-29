@@ -19,16 +19,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flectar-mail";
-  version = "0.1.0-beta.2-unstable-2026-12-28";
+  version = "0.1.0-beta.2-unstable-2026-12-29";
 
   src = fetchFromGitHub {
     owner = "flectar";
     repo = "mail";
-    rev = "6830bd2c94409041706acbaeddb98de706c04a45";
-    hash = "sha256-PlXFD2zE6qF+Vy57VCGRtq46q6/sPPTO0Xhsz93rdzs=";
+    rev = "4684d73f8802f8a3652e506d6fe95d5b594eac9e";
+    hash = "sha256-sX2osWMvQSEEPFfMxboixfTkTtcTzuS2wIrzbTaHBB8=";
   };
 
-  cargoHash = "sha256-2CZkcRqWq/7t6B0tLHXZziAKVuCARCksswpwb8j7mJw=";
+  cargoHash = "sha256-LQ6narRjjGuFxXDubCMEp6mle88fGZ4YQWpnp2gVAZM=";
 
   nativeBuildInputs = [
     pkg-config

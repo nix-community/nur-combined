@@ -1,0 +1,16 @@
+diff --git a/apps/bogdy/src/native.rs b/apps/bogdy/src/native.rs
+--- a/apps/bogdy/src/native.rs
++++ b/apps/bogdy/src/native.rs
+@@ -63,7 +63,11 @@
+ /// lies beside it.
+ pub(crate) fn start(game: &Path, console: Option<crate::Console>, log: Option<&Path>) -> Result<()> {
+     let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned())).context("this program's folder")?;
+-    let folder = beside.join("native");
++    let folder = std::env::var_os("BOGDY_NATIVE_HOME")
++        .filter(|value| !value.is_empty())
++        .map(PathBuf::from)
++        .unwrap_or_else(|| beside.join("native"));
++    std::fs::create_dir_all(&folder).with_context(|| format!("making {}", folder.display()))?;
+     if parts::PARTS.is_empty() && !folder.is_dir() {
+         bail!("this build of bogdy.exe was made without the game's Windows program");
+     }

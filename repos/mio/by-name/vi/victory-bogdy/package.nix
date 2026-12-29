@@ -30,12 +30,21 @@
 }:
 
 let
-  version = "3.1.1-unstable-2026-12-26";
-  commit = "9c754c5c0b7545d3c94b0201a4ad3a4f6b80067c";
+  version = "3.2.0-unstable-2026-12-28";
+  commit = "cfc193715699ce0116f261140bd9c8db2b2b7aa1";
 
   src = fetchgit {
     url = "https://oak.radicle.garden/rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk.git";
     rev = commit;
+    hash = "sha256-+bo5W8pq6sbCZ9AULM4ake5Im99Esp9344TdOmOXuTU=";
+  };
+
+  # Upstream 3.2.0 removed the Linux scripts. Keep them pinned to the last
+  # revision that shipped them; the new bogdy.exe still accepts their CLI and
+  # environment.
+  legacyLinuxSrc = fetchgit {
+    url = "https://oak.radicle.garden/rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk.git";
+    rev = "9c754c5c0b7545d3c94b0201a4ad3a4f6b80067c";
     hash = "sha256-LthvUlsftIl14+qOF1/xcqF5AW9seRrGc9TidSxkGJA=";
   };
 
@@ -87,36 +96,73 @@ let
         install -m644 fil3585cb2ea5db13cc0838f8d06b5c9679 "$out/d3dcompiler_47.dll"
       '';
 
+  mingwRustFlags = lib.concatMapStringsSep " " (arg: "-C link-arg=${arg}") [
+    "${mingw.windows.mcfgthreads}/lib/libmcfgthread.a"
+    "-l:libssp.a"
+    "-luuid"
+    "-lntdll"
+    "-lkernel32"
+    "-ladvapi32"
+    "-lmsvcrt"
+  ];
+
+  nativeBuild = mingw.rustPlatform.buildRustPackage {
+    pname = "victory-bogdy-native-windows";
+    inherit version src;
+
+    cargoRoot = "native";
+    buildAndTestSubdir = "native";
+    cargoLock.lockFile = "${src}/native/Cargo.lock";
+
+    patches = [ ./native-mingw.patch ];
+
+    cargoBuildFlags = [
+      "-p"
+      "bogdy-native"
+    ];
+
+    CXXSTDLIB_STATIC = "1";
+    RUSTFLAGS = mingwRustFlags;
+
+    doCheck = false;
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out"
+      dll=$(find target -name bogdy_native.dll -type f | head -1)
+      exe=$(find target -name bogdy-native.exe -type f | head -1)
+      test -n "$dll"
+      test -n "$exe"
+      install -Dm755 "$dll" "$out/bogdy_native.dll"
+      install -Dm755 "$exe" "$out/bogdy-native.exe"
+      runHook postInstall
+    '';
+  };
+
   windowsBuild = mingw.rustPlatform.buildRustPackage {
     pname = "victory-bogdy-windows";
     inherit version src;
 
     cargoLock.lockFile = "${src}/Cargo.lock";
 
-    patches = [ ./mingw.patch ];
+    patches = [
+      ./mingw.patch
+      ./native-dir.patch
+    ];
 
     cargoBuildFlags = [
       "-p"
       "bogdy"
-      "--features"
-      "release-logs"
     ];
 
     nativeBuildInputs = [ directx-shader-compiler ];
 
     CXXSTDLIB_STATIC = "1";
-    RUSTFLAGS = lib.concatMapStringsSep " " (arg: "-C link-arg=${arg}") [
-      "${mingw.windows.mcfgthreads}/lib/libmcfgthread.a"
-      "-l:libssp.a"
-      "-luuid"
-      "-lntdll"
-      "-lkernel32"
-      "-ladvapi32"
-      "-lmsvcrt"
-    ];
+    RUSTFLAGS = mingwRustFlags;
 
     env = {
       BOGDY_BUILD_ID = "${lib.substring 0 8 commit}-${version}";
+      BOGDY_NATIVE_DIR = "${nativeBuild}";
       DXC = "${directx-shader-compiler}/bin/dxc";
     };
 
@@ -149,15 +195,17 @@ let
       }
       ''
         runtime="$out/share/victory-bogdy"
-        mkdir -p "$runtime"/{D3D12,fsr,xess,scripts,linux}
+        mkdir -p "$runtime"/{D3D12,fsr,xess,scripts,linux,shader-replace,shader-replace-amd}
 
         install -m755 ${windowsBuild}/bin/bogdy.exe "$runtime/victory-amd.exe"
-        cp -r ${windowsBuild}/bin/shader-replace "$runtime/shader-replace"
-        cp -r ${windowsBuild}/bin/shader-replace-amd "$runtime/shader-replace-amd"
 
-        install -m644 ${src}/scripts/engine-switches.txt "$runtime/scripts/engine-switches.txt"
-        install -m644 ${src}/linux/common.sh ${src}/linux/env_amd.sh ${src}/linux/play.sh \
-          ${src}/linux/setup.sh ${src}/linux/README.md "$runtime/linux/"
+        install -m644 ${legacyLinuxSrc}/scripts/engine-switches.txt "$runtime/scripts/engine-switches.txt"
+        # Newer bogdy.exe reads this folder's location from BOGDY_NATIVE_HOME; keep it through env_amd's switch filter.
+        grep -qxF BOGDY_NATIVE_HOME "$runtime/scripts/engine-switches.txt" ||
+          echo BOGDY_NATIVE_HOME >> "$runtime/scripts/engine-switches.txt"
+        install -m644 ${legacyLinuxSrc}/linux/common.sh ${legacyLinuxSrc}/linux/env_amd.sh \
+          ${legacyLinuxSrc}/linux/play.sh ${legacyLinuxSrc}/linux/setup.sh \
+          ${legacyLinuxSrc}/linux/README.md "$runtime/linux/"
         chmod 755 "$runtime/linux/play.sh" "$runtime/linux/setup.sh"
 
         unzip -p ${d3d12Package} build/native/bin/x64/D3D12Core.dll > "$runtime/D3D12/D3D12Core.dll"
@@ -170,7 +218,7 @@ let
         unzip -p ${xess} bin/libxell.dll > "$runtime/xess/libxell.dll"
         install -m644 ${d3dcompiler}/d3dcompiler_47.dll "$runtime/d3dcompiler_47.dll"
 
-        install -m644 ${src}/LICENSE ${src}/NOTICE.md ${src}/THIRD_PARTY_NOTICES.txt "$runtime/"
+        install -m644 ${src}/LICENSE ${src}/NOTICE.md ${src}/THIRD-PARTY-NOTICES.md "$runtime/"
       '';
 
   runtimeInputs = [
@@ -192,6 +240,9 @@ let
     name = "victory-bogdy";
     runtimeInputs = runtimeInputs;
     text = ''
+      native=''${XDG_DATA_HOME:-$HOME/.local/share}/VIctoryBogdy/native
+      BOGDY_NATIVE_HOME="Z:$(printf '%s' "$native" | sed 's|/|\\|g')"
+      export BOGDY_NATIVE_HOME
       exec bash ${linuxRuntime}/share/victory-bogdy/linux/play.sh "$@"
     '';
   };
@@ -241,6 +292,7 @@ if stdenv.hostPlatform.isLinux then
     passthru = {
       inherit
         windowsBuild
+        nativeBuild
         src
         updateScript
         ;

@@ -14,6 +14,7 @@
   dotnetCorePackages,
   file,
   zstd,
+  zlib,
   sdl3,
   libopus,
   libvpx,
@@ -38,8 +39,8 @@
 
 let
   pname = "kalamar";
-  version = "0.5.0-unstable-2026-12-22";
-  rev = "c86b1bb16dca1ad4f522216e9d762368b32f50f8";
+  version = "0.6.0-unstable-2026-12-28";
+  rev = "854d015de73a7fc10f2e1883b72da459dc65fdd7";
   target = "splatoon3-v1201";
   # recomp/targets.py for splatoon3-v1201 (content-meta 2883584).
   expectedMainSha256 = "f2edc4d27fa4c9e3cec058451b52b191a33554c87b0d045447421c8cb79da2dc";
@@ -48,7 +49,7 @@ let
     owner = "CyriacFR";
     repo = "Kalamar";
     inherit rev;
-    hash = "sha256-p9vvSOjINnzVWx7OihTxYPIPTd1IiLyv859c66C8udc=";
+    hash = "sha256-J1MgYLf12nnF+zM68Qfb/hJDRd34m/+GKI/piUfP67Y=";
   };
 
   hactoolSrc = fetchFromGitHub {
@@ -214,63 +215,61 @@ let
     '';
   };
 
-  xlate = clangStdenv.mkDerivation {
-    pname = "${pname}-xlate";
-    inherit version;
+  xlate = clangStdenv.mkDerivation (
+    dotnetCorePackages.addNuGetDeps
+      {
+        nugetDeps = ../../re/recompia/nuget-deps.json;
+      }
+      {
+        pname = "${pname}-xlate";
+        inherit version;
 
-    __noChroot = stdenv.hostPlatform.isDarwin;
-    dontPatchShebangs = true;
-    dontFixup = true;
+        __noChroot = stdenv.hostPlatform.isDarwin;
+        dontPatchShebangs = true;
+        dontFixup = true;
 
-    nativeBuildInputs = [
-      pythonEnv
-      dotnetCorePackages.sdk_10_0
-      git
-      llvmPackages.clang
-      llvmPackages.lld
-    ];
+        nativeBuildInputs = [
+          pythonEnv
+          dotnetCorePackages.sdk_10_0
+          git
+          llvmPackages.clang
+          llvmPackages.lld
+        ];
+        buildInputs = [ zlib ];
 
-    dontConfigure = true;
-    dontUnpack = true;
+        dontConfigure = true;
+        dontUnpack = true;
 
-    # NativeAOT links with the host clang.
-    buildPhase = ''
-      runHook preBuild
-      export HOME="$TMPDIR/home"
-      export DOTNET_CLI_TELEMETRY_OPTOUT=1
-      export DOTNET_NOLOGO=1
-      mkdir -p "$HOME"
-      cp -a --reflink=auto ${src}/engine "$PWD/engine"
-      chmod -R u+w engine
-      ${lib.optionalString stdenv.hostPlatform.isDarwin "patch -p1 < ${./darwin-support.patch}"}
-      cd engine
-      ${lib.optionalString stdenv.hostPlatform.isDarwin "export PATH=\"/usr/bin:$PATH\""}
-      ${lib.optionalString stdenv.hostPlatform.isDarwin "export LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib:/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/swift:/usr/lib\${LIBRARY_PATH:+:$LIBRARY_PATH}\""}
-      cat > nuget.config <<'NUGET'
-      <?xml version="1.0" encoding="utf-8"?>
-      <configuration>
-        <packageSources>
-          <clear />
-          <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-        </packageSources>
-      </configuration>
-      NUGET
-      ${pythonEnv}/bin/python tools/build_xlate.py --out "$PWD/xlate-out" ${lib.optionalString stdenv.hostPlatform.isDarwin "--llvm /usr"}
-      test -x xlate-out/totk_xlate
-      test -f xlate-out/totk_xlate.id
-      runHook postBuild
-    '';
+        # NativeAOT links with the host clang.
+        buildPhase = ''
+          runHook preBuild
+          export HOME="$TMPDIR/home"
+          export DOTNET_CLI_TELEMETRY_OPTOUT=1
+          export DOTNET_NOLOGO=1
+          mkdir -p "$HOME"
+          cp -a --reflink=auto ${src}/engine "$PWD/engine"
+          chmod -R u+w engine
+          ${lib.optionalString stdenv.hostPlatform.isDarwin "patch -p1 < ${./darwin-support.patch}"}
+          cd engine
+          ${lib.optionalString stdenv.hostPlatform.isDarwin "export PATH=\"/usr/bin:$PATH\""}
+          ${lib.optionalString stdenv.hostPlatform.isDarwin "export LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib:/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/swift:/usr/lib\${LIBRARY_PATH:+:$LIBRARY_PATH}\""}
+          ${pythonEnv}/bin/python tools/build_xlate.py --out "$PWD/xlate-out" ${lib.optionalString stdenv.hostPlatform.isDarwin "--llvm /usr"}
+          test -x xlate-out/totk_xlate
+          test -f xlate-out/totk_xlate.id
+          runHook postBuild
+        '';
 
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out"
-      xl=$(find . -path '*/xlate-out/totk_xlate' -type f | head -1)
-      xi=$(find . -path '*/xlate-out/totk_xlate.id' -type f | head -1)
-      install -Dm755 "$xl" "$out/totk_xlate"
-      install -Dm644 "$xi" "$out/totk_xlate.id"
-      runHook postInstall
-    '';
-  };
+        installPhase = ''
+          runHook preInstall
+          mkdir -p "$out"
+          xl=$(find . -path '*/xlate-out/totk_xlate' -type f | head -1)
+          xi=$(find . -path '*/xlate-out/totk_xlate.id' -type f | head -1)
+          install -Dm755 "$xl" "$out/totk_xlate"
+          install -Dm644 "$xi" "$out/totk_xlate.id"
+          runHook postInstall
+        '';
+      }
+  );
 
   nativeCompiled = clangStdenv.mkDerivation {
     pname = "${pname}-native";

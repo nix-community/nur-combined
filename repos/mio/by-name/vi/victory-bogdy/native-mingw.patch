@@ -1,0 +1,16 @@
+diff --git a/native/crates/bogdy-pc/build.rs b/native/crates/bogdy-pc/build.rs
+--- a/native/crates/bogdy-pc/build.rs
++++ b/native/crates/bogdy-pc/build.rs
+@@ -224,7 +224,11 @@
+         .args(["--crate-type", "cdylib", "--crate-name", "bogdy_nvngx", "--edition", "2021"])
+         .args(["-C", "opt-level=2", "-C", "panic=abort", "-C", "strip=symbols", "-C", "target-feature=+crt-static"])
+         // (A debug record would name this machine's folders in the program.)
+-        .args(["-C", "link-arg=/DEBUG:NONE"])
++        .args(if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
++            vec!["-C", "link-arg=/DEBUG:NONE"]
++        } else {
++            vec![]
++        })
+         .arg("--target")
+         .arg(var("TARGET"))
+         .arg("-o")

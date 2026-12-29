@@ -39,12 +39,12 @@ let
   isDarwin = stdenvNoCC.hostPlatform.isDarwin;
   isx86_64 = stdenvNoCC.hostPlatform.isx86_64;
 
-  version = "0.1.0-unstable-2026-12-28";
+  version = "0.1.0-unstable-2026-12-29";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
-    tag = "v20261228-2325";
+    tag = "v20261229-1406";
     fetchSubmodules = true;
-    hash = "sha256-3lDIiAOqwihw418PNANiCKXpPS0rv8fDduU77vAi/BI=";
+    hash = "sha256-JR0XukAmMRI6z5lvitlChAGd29iQrPqhEF4CKcWJLhI=";
   };
 
   # Python with ps3recomp tool dependencies for the lift pipeline.

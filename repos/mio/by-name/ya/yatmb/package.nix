@@ -30,13 +30,13 @@
 }:
 
 let
-  version = "0.6.7";
+  version = "0.6.9";
 
   src = fetchFromGitHub {
     owner = "STS78721";
     repo = "YATMB";
     tag = version;
-    hash = "sha256-4vRhsV8cwHidOboH1HNk+pueRG0xoEC2CSODq+PAQwM=";
+    hash = "sha256-URjBwRhAar7ik4BdbEbmOVlAqIAJ9weZEt5ijsLuZoI=";
   };
 
   rustTools = rustPlatform.buildRustPackage {

@@ -50,6 +50,11 @@ let
 
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
+  # Runtime-loaded, never linked: the emulator dlopens it and falls back to its own rumble when it
+  # is absent. Packaged here so the store carries the exact version the vendored header describes,
+  # and so the binaries can reference its store path directly.
+  renhdrum = pkgs.callPackage ./renhdrum.nix { };
+
   pgoBintools = lib.optional (pgo && !isDarwin) llvmPackages_23.bintools;
   pgoLinkerFlags = lib.optionals (pgo && !isDarwin) [
     "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld"
@@ -131,7 +136,9 @@ let
       inherit version patches;
       # Their test suite is not ours to run, and nixpkgs' one is written for the
       # version nixpkgs ships: zstd's wants a static library we never ask for.
+      # Version checks also compare against the real release version.
       doCheck = false;
+      doInstallCheck = false;
       src = pkgs.fetchFromGitHub {
         inherit
           owner
@@ -244,6 +251,10 @@ let
       # which does not apply to anything we build. Left to CPM it compiles from
       # source and insists on autoconf.
       libusb1
+
+      # RenHDrum is a runtime-only dependency: keeping it an input puts it in the build closure,
+      # while the configure-time path below makes the binaries reference it directly.
+      renhdrum
     ]
     ++ lib.optionals (!isDarwin) [
       gamemodePinned
@@ -260,7 +271,7 @@ buildEdenEmulator (
     nativeBuildInputs = nativeDeps;
     buildInputs = deps;
 
-    stdenv = if pgo then llvmPackages_23.stdenv else pkgs.stdenv;
+    stdenv = if isDarwin && !pgo then pkgs.stdenv else llvmPackages_23.stdenv;
 
     extraNativeBuildInputs = pgoBintools;
 
@@ -278,6 +289,11 @@ buildEdenEmulator (
       # is the manifest's `package` field, or the entry key when absent. With
       # force_system set, a find_package miss is a FATAL_ERROR naming the
       # package, and a hit logs "Using system package <name>@<version>".
+      # Ships dist/72-eglantine-input.rules into $out/lib/udev/rules.d, so a NixOS host can add
+      # the package to services.udev.packages and get raw pad access (HD Rumble over Bluetooth
+      # needs it; the kernel drivers keep the hidraw nodes root-only otherwise).
+      "-DYUZU_INSTALL_UDEV_RULES=ON"
+
       "-DSDL3_FORCE_SYSTEM=ON"
       "-Denet_FORCE_SYSTEM=ON"
       "-Dnlohmann_json_FORCE_SYSTEM=ON"
@@ -293,9 +309,16 @@ buildEdenEmulator (
       "-DZLIB_FORCE_SYSTEM=ON"
 
       # Matching upstream's build-linux.yml, which has always passed this for
-      # the Linux release. discord-rpc comes from cpmfile.json like everything
-      # else, so this costs a link step, not a new input.
+      # the Linux release. The IPC client lives in-tree, so this costs a
+      # compile step, not a new input.
       "-DUSE_DISCORD_PRESENCE=ON"
+
+      # RenHDrum is opened at runtime, so nothing links it and no RPATH entry points at it (the
+      # fixup phase prunes entries no DT_NEEDED library needs). Name the installed library at
+      # configure time: the binary references the store path directly, which is how it finds it
+      # and what keeps the package in the closure.
+      "-DENABLE_RENHDRUM=ON"
+      "-DRENHDRUM_LIBRARY_PATH=${renhdrum}/lib/librenhdrum${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}"
 
       # Nix deviations:
       # 1. QT6 is found through the setup hook,
@@ -304,8 +327,8 @@ buildEdenEmulator (
       #    not a workflow input (checking env vars is impure)
       # 3. SDL3 is built from source for Nix's reproducibility reasons
       #    (not downloaded, but Cachix is integrated in CI)
-      # 4. Nixpkgs currently ships GCC 16, which is stricter than
-      #    Ubuntu's GCC 13, so -Werror is disabled to avoid build failures
+      # 4. Clang diagnostics and third-party warning flags differ from CI, so
+      #    -Werror is disabled for the Nix package
       # 5. FFmpeg is the nixpkgs build, not upstream's bundled static one.
       #    Upstream bundles 9.0.2 because its tar.gz linked Ubuntu's
       #    libavcodec.so.60 (absent on users' machines), needed libva 2.20
@@ -394,6 +417,9 @@ buildEdenEmulator (
       '')
     ];
 
+    # Nothing links librenhdrum, so the fixup phase adds no RPATH entry for it. The configure-time
+    # path above makes the binaries reference its store path directly, which is both how it finds
+    # the library and what keeps it in the closure.
     # simple Nix-specific install rules
     postInstall = lib.optionalString isDarwin ''
       mkdir -p $out/Applications $out/bin
