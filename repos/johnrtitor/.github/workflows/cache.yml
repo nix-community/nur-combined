@@ -1,0 +1,99 @@
+name: Cache
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+      - ".gitignore"
+  workflow_dispatch:
+  workflow_run:
+    workflows: [update-flake-lock]
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+env:
+  CACHIX_CACHE_NAME: "johnrtitor"
+  REQUIRED_PACKAGES: cachix nushell
+
+jobs:
+  prepare-matrix:
+    name: Prepare Cache Matrix
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.set-matrix.outputs.targets }}
+      has_targets: ${{ steps.set-matrix.outputs.has_targets }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup nix
+        uses: DeterminateSystems/determinate-nix-action@main
+
+      - name: Install Nushell
+        run: nix profile add nixpkgs#nushell
+
+      - name: Filter cache targets
+        id: set-matrix
+        run: nu .github/scripts/filter-cache-matrix.nu "${{ env.CACHIX_CACHE_NAME }}"
+
+  build:
+    name: Cache ${{ matrix.target.name }}
+    needs: prepare-matrix
+    if: needs.prepare-matrix.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.prepare-matrix.outputs.targets) }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions
+
+      - name: Setup nix (with space reclamation)
+        if: matrix.target.large_build == true
+        uses: ./.github/actions/setup-nix
+
+      - name: Setup nix (determinate)
+        if: matrix.target.large_build != true
+        uses: DeterminateSystems/determinate-nix-action@main
+
+      - name: Setup magic nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - uses: actions/checkout@v7
+
+      - name: Install required packages
+        run: |
+          for PKG in $REQUIRED_PACKAGES; do
+            nix profile add "nixpkgs#$PKG"
+          done
+
+      - name: Build target and push to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+        run: nu ./.github/scripts/build-and-cache.nu '${{ toJSON(matrix.target) }}'
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cache-logs-${{ strategy.job-index }}-${{ matrix.target.name || 'unknown' }}
+          path: |
+            build.log
+            errors.log
+            success.txt
+            failures.txt
+            logs/
+          retention-days: 7
+          if-no-files-found: ignore

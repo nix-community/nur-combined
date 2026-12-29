@@ -1,0 +1,537 @@
+diff --git a/docs/webviews.md b/docs/webviews.md
+index eee0a578af1..208168df6bd 100644
+--- a/docs/webviews.md
++++ b/docs/webviews.md
+@@ -76,7 +76,7 @@ Three more rules sit outside `serve`:
+ - Plain `http` loads only from loopback on WebKit (`app/src/webview.rs::HTTP_LOOPBACK_ONLY_RULES`), which is what Chromium allows in an https page.
+ - The Linux proxy answers connections of its own user (`app/src/webview/linux.rs::is_own_connection`), or falls back to a per-proxy `Proxy-Authorization` token when a transparent local proxy rewrites the loopback socket UID (`app/src/webview/linux.rs::proxy_credentials`): any local user can reach a loopback port.
+ - Cut, Copy, Paste, Select All, Undo and Redo on WebKit run the view's own editing actions (`Webview::edit_command`). The host page's `execCommand` would need a clipboard setting that every page in the webview would get. They run in the webview whose context menu ran them, else in the one that has the keyboard (`run_in_webview`, upstream's `overrideCommandForWebview`): index.html prevents their keys but Select All's in the page and forwards them as `did-keydown`, and WebKit leaves Cmd+A to the app, so without that the keys do nothing in a webview. Undo and Redo reach it after the editor, the explorer, a custom editor and a notebook decline them, as upstream's priorities order them; a webview panel that is not a custom editor declines them in `custom_text_editor_undo`. WKWebView does not answer `undo:` and `redo:` (sending them throws), so the port runs its `undoManager`.
+-- GTK on Wayland has a connection of its own that never has the keyboard, so the compositor neither offers it the selection nor takes its own: WebKit's Copy and Paste reached only GTK's clipboard inside the process. GPUI's clipboard goes into GTK's before each paste, and what the page copies there goes to GPUI's (`app/src/webview/linux/clipboard.rs`). On X11 GTK's clipboard is the X selection and none of this runs. On GNOME's Wayland GTK runs on Xwayland instead when it can (`app/src/webview/linux.rs::gdk_backends`), as Mutter cancels the contents GTK is given.
++- GTK on Wayland has a connection of its own that never has the keyboard, so the compositor neither offers it the selection nor takes its own: WebKit's Copy and Paste reached only GTK's clipboard inside the process. GPUI's clipboard goes into GTK's before each paste, and what the page copies there goes to GPUI's (`app/src/webview/linux/clipboard.rs`). GTK's CLIPBOARD never gets contents without targets: Hyprland takes GTK's selection, and an empty one would empty the desktop's clipboard. On X11 GTK's clipboard is the X selection and none of this runs. On GNOME's Wayland GTK runs on Xwayland instead when it can (`app/src/webview/linux.rs::gdk_backends`), as Mutter cancels the contents GTK is given.
+ 
+ ## Lifetime
+ 
+diff --git a/native/crates/app/src/webview/linux/clipboard.rs b/native/crates/app/src/webview/linux/clipboard.rs
+index 890dd67fb1a..f6a9073cb0c 100644
+--- a/native/crates/app/src/webview/linux/clipboard.rs
++++ b/native/crates/app/src/webview/linux/clipboard.rs
+@@ -8,15 +8,18 @@
+ //! which GTK's connection never receives (Weston's `weston_seat_set_selection` drops a serial older than the current
+ //! selection's): WebKit's Copy reached GTK's own clipboard and no other program. GTK keeps that clipboard in the process
+ //! all the same, and serves WebKit's Paste from it, so the views keep GTK's CLIPBOARD filled with GPUI's (`Mirror`),
+-//! which has the keyboard, right before each paste (`paste`), and hand GPUI what WebKit copies there (`Mirror`'s drop).
++//! which has the keyboard, right before each paste (`paste`), and hand GPUI what WebKit copies there (`Holder`).
++//! Other compositors (Hyprland) do take GTK's `set_selection`, whatever its serial: whatever GTK's CLIPBOARD is given
++//! replaces the desktop's selection there, so it is never given contents without targets, which would empty the
++//! clipboard of every program (rscode#1528).
+ //! On X11 GTK's connection reads and owns the X selection as any client does, and none of this runs (`bridged`).
+ 
+ use std::cell::{Cell, RefCell};
+ use std::rc::{Rc, Weak};
+ 
+-use gpui::{App, ClipboardEntry, ClipboardItem};
++use gpui::{App, ClipboardEntry, ClipboardItem, Image, ImageFormat};
++use gtk::gdk;
+ use gtk::prelude::*;
+-use gtk::{gdk, glib};
+ 
+ use super::{Offscreen, pump};
+ 
+@@ -27,16 +30,45 @@ thread_local! {
+     static REPLACING: Cell<bool> = const { Cell::new(false) };
+     /// `bridged`, once GTK has a display.
+     static BRIDGED: Cell<Option<bool>> = const { Cell::new(None) };
+-    /// Whether `sync` has put a first `Mirror` in GTK's CLIPBOARD.
+-    static CLAIMED: Cell<bool> = const { Cell::new(false) };
++    /// Whose contents GTK's CLIPBOARD had at the last `sync`.
++    static HOLDER: Cell<Holder> = const { Cell::new(Holder::Nobody) };
+ }
+ 
+ #[derive(Default)]
+ struct Pending {
+     pastes: Vec<Weak<Offscreen>>,
+-    /// What replaced a `Mirror`: the text, or `None` for contents without text, which `sync` replaces with a `Mirror`
+-    /// again to see the next copy.
+-    copied: Option<Option<String>>,
++    /// What the page copied: its text, else its image.
++    copied: Option<ClipboardItem>,
++}
++
++/// Whose contents GTK's CLIPBOARD has, of this process's: GDK forgets them when another program takes the selection
++/// (`wl_data_source.cancelled`), and GTK never reads that program's.
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum Holder {
++    /// None of the process's: nothing was copied here yet, or another program has the selection. Also the page's when
++    /// they gave nothing to read, so that the next look reads them again: GTK does not tell when the page replaces its
++    /// own contents.
++    Nobody,
++    Mirror,
++    /// The page's, already read.
++    Page,
++}
++
++impl Holder {
++    /// The holder once GDK says whether the process owns the CLIPBOARD, and whether the page copied since the last look.
++    /// A `Mirror` that was replaced or cancelled left `Nobody` (`Mirror`'s drop), so only the page can own it then.
++    fn look(self, owned: bool) -> (Self, bool) {
++        match (self, owned) {
++            (_, false) => (Holder::Nobody, false),
++            (Holder::Nobody, true) => (Holder::Page, true),
++            (holder, true) => (holder, false),
++        }
++    }
++
++    /// The holder after reading what the page copied, which gave a text or an image or not.
++    fn read(gave: bool) -> Self {
++        if gave { Holder::Page } else { Holder::Nobody }
++    }
+ }
+ 
+ /// Whether GTK's clipboard is apart from GPUI's: GDK on Wayland (`gdk::Display`'s type), whatever GPUI runs on.
+@@ -62,60 +94,88 @@ pub(super) fn paste(view: &Rc<Offscreen>) {
+     pump::nudge_pump();
+ }
+ 
+-/// Run by `pump_gtk` after GTK's events, with the `App`: hands GPUI the text the page copied, and fills GTK's CLIPBOARD
+-/// with GPUI's before each pending paste. Before any of that, puts a first `Mirror` in GTK's CLIPBOARD once a view
+-/// exists, so the page's first copy is seen too.
++fn gtk_clipboard() -> gtk::Clipboard {
++    gtk::Clipboard::get(&gdk::Atom::intern("CLIPBOARD"))
++}
++
++/// Run by `pump_gtk` after GTK's events, with the `App`: hands GPUI what the page copied, and fills GTK's CLIPBOARD
++/// with GPUI's before each pending paste. GTK sends no `owner-change` for its own process's change on Wayland, so each
++/// run looks whether the page took the CLIPBOARD (`Holder::look`), which asks GDK's own record and no compositor.
+ pub(super) fn sync(cx: &mut App) {
++    let (holder, page_copied) = HOLDER.get().look(gdk::selection_owner_get(&gdk::Atom::intern("CLIPBOARD")).is_some());
++    HOLDER.set(holder);
++    if page_copied {
++        read_page_copy();
++    }
+     let (pastes, copied) = PENDING.with(|pending| {
+         let mut pending = pending.borrow_mut();
+         (std::mem::take(&mut pending.pastes), pending.copied.take())
+     });
+-    match copied {
+-        Some(Some(text)) => {
+-            let item = ClipboardItem::new_string(text);
++    let mirrored = copied.is_some_and(|item| {
++        // GPUI offers other programs no image.
++        if item.text().is_some() {
+             cx.write_to_clipboard(item.clone());
+-            Mirror::set(Offer::of(Some(&item)));
+         }
+-        Some(None) => Mirror::set(Offer::Empty),
+-        None if !CLAIMED.get() && !super::live_views().is_empty() => Mirror::set(Offer::Empty),
+-        None => {}
+-    }
++        // In place of the page's contents, so that its next copy is seen and GPUI can read this one.
++        Mirror::set(item, cx)
++    });
+     for view in pastes {
+         let Some(view) = view.upgrade() else { continue };
+-        Mirror::set(Offer::of(cx.read_from_clipboard().as_ref()));
+-        view.paste_from_gtk();
+-        pump::nudge_pump();
++        // GPUI still reads the offer from before a copy of this run. Without a text or an image to paste, GTK's CLIPBOARD
++        // may still have an earlier paste's or another page's.
++        if mirrored || cx.read_from_clipboard().is_some_and(|item| Mirror::set(item, cx)) {
++            view.paste_from_gtk();
++            pump::nudge_pump();
++        }
+     }
+ }
+ 
+-/// What GTK's CLIPBOARD offers of GPUI's: its text, else its image in the image's own format, else nothing. GPUI reads
+-/// a Wayland selection's text before its image, so an offer of both is its text here.
++/// Reads what the page put in GTK's CLIPBOARD, its text, else its image, for `sync` to hand GPUI. The process's own
++/// contents answer at once, inside each request.
++fn read_page_copy() {
++    fn copied(item: Option<ClipboardItem>) {
++        HOLDER.set(Holder::read(item.is_some()));
++        if item.is_some() {
++            PENDING.with(|pending| pending.borrow_mut().copied = item);
++            pump::nudge_pump();
++        }
++    }
++    gtk_clipboard().request_text(|clipboard, text| match page_text(text) {
++        Some(item) => copied(Some(item)),
++        None => clipboard.request_contents(&gdk::Atom::intern("image/png"), |_, selection| {
++            let png = selection.data();
++            copied((!png.is_empty()).then(|| ClipboardItem { entries: vec![ClipboardEntry::Image(Image::from_bytes(ImageFormat::Png, png))] }));
++        }),
++    });
++}
++
++/// An empty text (`navigator.clipboard.writeText('')`) makes no `Mirror`: held as the page's, it would hide the next copy.
++fn page_text(text: Option<&str>) -> Option<ClipboardItem> {
++    text.filter(|text| !text.is_empty()).map(|text| ClipboardItem::new_string(text.to_owned()))
++}
++
++/// What GTK's CLIPBOARD offers of GPUI's: its text, else its image in the image's own format. GPUI reads a Wayland
++/// selection's text before its image, so an offer of both is its text here. There is no offer of nothing (rscode#1528).
+ #[derive(Debug, PartialEq)]
+ enum Offer {
+-    Empty,
+     Text(String),
+     Image { mime: &'static str, bytes: Vec<u8> },
+ }
+ 
+ impl Offer {
+-    fn of(item: Option<&ClipboardItem>) -> Self {
+-        let Some(item) = item else { return Offer::Empty };
++    fn of(item: &ClipboardItem) -> Option<Self> {
+         if let Some(text) = item.text() {
+-            return Offer::Text(text);
++            return Some(Offer::Text(text));
+         }
+-        item.entries()
+-            .iter()
+-            .find_map(|entry| match entry {
+-                ClipboardEntry::Image(image) => Some(Offer::Image { mime: image.format.mime_type(), bytes: image.bytes.clone() }),
+-                _ => None,
+-            })
+-            .unwrap_or(Offer::Empty)
++        item.entries().iter().find_map(|entry| match entry {
++            ClipboardEntry::Image(image) => Some(Offer::Image { mime: image.format.mime_type(), bytes: image.bytes.clone() }),
++            _ => None,
++        })
+     }
+ 
+     /// The targets GTK offers for it: GTK's text targets (`gtk_target_list_add_text_targets`) or the image's MIME type.
+     fn targets(&self) -> Vec<&'static str> {
+         match self {
+-            Offer::Empty => Vec::new(),
+             Offer::Text(_) => vec!["UTF8_STRING", "text/plain;charset=utf-8", "TEXT", "STRING", "COMPOUND_TEXT", "text/plain"],
+             Offer::Image { mime, .. } => vec![mime],
+         }
+@@ -123,27 +183,34 @@ impl Offer {
+ }
+ 
+ /// GTK's CLIPBOARD contents as `sync` sets them. GTK drops them when anything else in the process sets the CLIPBOARD,
+-/// WebKit's Copy or a page's `execCommand('copy')` or `navigator.clipboard`: the drop reads what was set, for the next
+-/// `sync` to hand GPUI. GTK sends no `owner-change` for its own process's change on Wayland.
++/// WebKit's Copy or a page's `execCommand('copy')` or `navigator.clipboard`, and when the compositor cancels them for
++/// another program's: the next `sync` tells the two apart (`Holder::look`).
+ struct Mirror {
+     offer: Offer,
+ }
+ 
+ impl Mirror {
+-    fn set(offer: Offer) {
+-        let targets: Vec<gtk::TargetEntry> = offer.targets().into_iter().map(|target| gtk::TargetEntry::new(target, gtk::TargetFlags::empty(), 0)).collect();
++    /// Gives GTK's CLIPBOARD the text or the image of `item`; false when it has neither or GTK refuses.
++    fn set(item: ClipboardItem, cx: &App) -> bool {
++        let Some(offer) = Offer::of(&item) else { return false };
++        // Where the compositor takes GTK's selection, GPUI is offered it too and reads `item` for this target: asking
++        // GTK would wait 4 s for this very thread to write it.
++        let mark = cx.mirror_clipboard(item);
++        let targets: Vec<gtk::TargetEntry> = offer.targets().into_iter().chain(mark.as_deref()).map(|target| gtk::TargetEntry::new(target, gtk::TargetFlags::empty(), 0)).collect();
+         let mirror = Mirror { offer };
+         REPLACING.set(true);
+-        if !gtk::Clipboard::get(&gdk::Atom::intern("CLIPBOARD")).set_with_data(&targets, move |_, selection, _| mirror.serve(selection)) {
++        let set = gtk_clipboard().set_with_data(&targets, move |_, selection, _| mirror.serve(selection));
++        REPLACING.set(false);
++        if set {
++            HOLDER.set(Holder::Mirror);
++        } else {
+             eprintln!("[webview] GTK took no clipboard contents: the views' copies stay in GTK");
+         }
+-        REPLACING.set(false);
+-        CLAIMED.set(true);
++        set
+     }
+ 
+     fn serve(&self, selection: &gtk::SelectionData) {
+         match &self.offer {
+-            Offer::Empty => {}
+             Offer::Text(text) => {
+                 selection.set_text(text);
+             }
+@@ -154,17 +221,10 @@ impl Mirror {
+ 
+ impl Drop for Mirror {
+     fn drop(&mut self) {
+-        if REPLACING.get() {
+-            return;
++        if !REPLACING.get() {
++            HOLDER.set(Holder::Nobody);
++            pump::nudge_pump();
+         }
+-        // GTK drops the contents in the middle of the new owner's set: what it set is readable once that returns. The
+-        // process's own contents answer at once, inside `request_text`.
+-        glib::idle_add_local_once(|| {
+-            gtk::Clipboard::get(&gdk::Atom::intern("CLIPBOARD")).request_text(|_, text| {
+-                PENDING.with(|pending| pending.borrow_mut().copied = Some(text.map(str::to_owned)));
+-                pump::nudge_pump();
+-            });
+-        });
+     }
+ }
+ 
+@@ -172,7 +232,7 @@ impl Drop for Mirror {
+ mod tests {
+     use gpui::{ClipboardEntry, ClipboardItem, Image, ImageFormat};
+ 
+-    use super::{Offer, is_wayland};
++    use super::{Holder, Offer, is_wayland, page_text};
+ 
+     #[test]
+     fn only_gdks_wayland_display_has_a_clipboard_apart_from_gpuis() {
+@@ -182,15 +242,44 @@ mod tests {
+ 
+     #[test]
+     fn gtk_offers_gpuis_text_else_its_image_in_its_own_format_else_nothing() {
+-        assert_eq!(Offer::of(None), Offer::Empty);
+         let text = ClipboardItem::new_string("a\nb".into());
+-        assert_eq!(Offer::of(Some(&text)), Offer::Text("a\nb".into()));
+-        assert!(Offer::of(Some(&text)).targets().contains(&"UTF8_STRING"));
+-        assert!(Offer::of(Some(&text)).targets().contains(&"text/plain;charset=utf-8"));
++        assert_eq!(Offer::of(&text), Some(Offer::Text("a\nb".into())));
++        assert!(Offer::of(&text).unwrap().targets().contains(&"UTF8_STRING"));
++        assert!(Offer::of(&text).unwrap().targets().contains(&"text/plain;charset=utf-8"));
+         // WSLg's Weston offers a Windows image (CF_DIB) as image/bmp only.
+         let image = ClipboardItem { entries: vec![ClipboardEntry::Image(Image::from_bytes(ImageFormat::Bmp, b"BM".to_vec()))] };
+-        assert_eq!(Offer::of(Some(&image)), Offer::Image { mime: "image/bmp", bytes: b"BM".to_vec() });
+-        assert_eq!(Offer::of(Some(&image)).targets(), vec!["image/bmp"]);
+-        assert!(Offer::Empty.targets().is_empty());
++        assert_eq!(Offer::of(&image), Some(Offer::Image { mime: "image/bmp", bytes: b"BM".to_vec() }));
++        assert_eq!(Offer::of(&image).unwrap().targets(), vec!["image/bmp"]);
++        // Contents without targets would empty the desktop's clipboard (rscode#1528).
++        assert_eq!(Offer::of(&ClipboardItem { entries: Vec::new() }), None);
++    }
++
++    #[test]
++    fn another_programs_copy_is_no_copy_of_the_pages() {
++        // Before any copy, and after another program's cancelled the views' or the page's contents.
++        for holder in [Holder::Nobody, Holder::Mirror, Holder::Page] {
++            assert_eq!(holder.look(false), (Holder::Nobody, false));
++        }
++    }
++
++    #[test]
++    fn a_pages_copy_is_seen_once_and_the_views_own_contents_never() {
++        assert_eq!(Holder::Nobody.look(true), (Holder::Page, true));
++        assert_eq!(Holder::Page.look(true), (Holder::Page, false));
++        assert_eq!(Holder::Mirror.look(true), (Holder::Mirror, false));
++    }
++
++    #[test]
++    fn a_text_copied_after_an_empty_one_is_seen() {
++        let after_empty = Holder::read(page_text(Some("")).is_some());
++        assert_eq!(after_empty.look(true), (Holder::Page, true));
++        assert_eq!(page_text(Some("a")), Some(ClipboardItem::new_string("a".into())));
++    }
++
++    #[test]
++    fn a_text_copied_after_contents_without_text_or_image_is_seen() {
++        let (_, copied) = Holder::read(false).look(true);
++        assert!(copied);
++        assert_eq!(Holder::read(true).look(true), (Holder::Page, false));
+     }
+ }
+diff --git a/native/vendor/gpui-fast/crates/gpui/src/app.rs b/native/vendor/gpui-fast/crates/gpui/src/app.rs
+index 1fe615fc719..37b642a7640 100644
+--- a/native/vendor/gpui-fast/crates/gpui/src/app.rs
++++ b/native/vendor/gpui-fast/crates/gpui/src/app.rs
+@@ -2148,6 +2148,15 @@ impl App {
+         self.platform.write_clipboard_format(format, data, beside_text)
+     }
+ 
++    /// Keeps `item`, which the app is about to put on the clipboard through another connection of its own to the
++    /// display server, and returns the MIME type to offer beside it: an offer with that type is read as `item`, as this
++    /// thread cannot wait for data it has to write itself. `None` where the platform has no such connection. Only
++    /// available on Linux.
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
++    pub fn mirror_clipboard(&self, item: ClipboardItem) -> Option<String> {
++        self.platform.mirror_clipboard(item)
++    }
++
+     /// Reads the clipboard's data under the MIME type (on Windows the clipboard format) `format`. Only available on
+     /// Linux and Windows.
+     #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
+diff --git a/native/vendor/gpui-fast/crates/gpui/src/platform.rs b/native/vendor/gpui-fast/crates/gpui/src/platform.rs
+index f68095f8d12..3eec621e4b9 100644
+--- a/native/vendor/gpui-fast/crates/gpui/src/platform.rs
++++ b/native/vendor/gpui-fast/crates/gpui/src/platform.rs
+@@ -597,6 +597,10 @@ pub trait Platform: 'static {
+     fn read_from_primary(&self) -> Option<ClipboardItem>;
+     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     fn write_to_primary(&self, item: ClipboardItem);
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
++    fn mirror_clipboard(&self, _item: ClipboardItem) -> Option<String> {
++        None
++    }
+     #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
+     fn write_clipboard_format(&self, _format: &str, _data: Vec<u8>, _beside_text: bool) {}
+     #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))]
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/display_connection.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/display_connection.rs
+index 785662421a2..8013a545d8c 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/display_connection.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/display_connection.rs
+@@ -190,6 +190,10 @@ impl DisplayConnection {
+         dispatch!(self, connection => connection.read_from_clipboard(), headless => None)
+     }
+ 
++    pub(crate) fn mirror_clipboard(&self, item: ClipboardItem) -> Option<String> {
++        dispatch!(self, connection => connection.mirror_clipboard(item), headless => None)
++    }
++
+     pub(crate) fn write_clipboard_format(&self, format: &str, data: Vec<u8>, beside_text: bool) {
+         dispatch!(self, connection => connection.write_clipboard_format(format, data, beside_text), headless => ())
+     }
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
+index 887e2bb37e7..64919245aea 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
+@@ -1171,6 +1171,10 @@ impl Platform for LinuxPlatform {
+         self.connection.borrow().read_from_primary()
+     }
+ 
++    fn mirror_clipboard(&self, item: ClipboardItem) -> Option<String> {
++        self.connection.borrow().mirror_clipboard(item)
++    }
++
+     fn write_clipboard_format(&self, format: &str, data: Vec<u8>, beside_text: bool) {
+         self.connection.borrow().write_clipboard_format(format, data, beside_text)
+     }
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
+index 68163da18a4..32d7e63b954 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
+@@ -1474,6 +1474,10 @@ impl WaylandConnection {
+         self.own_clipboard(Some(item), Vec::new());
+     }
+ 
++    pub(crate) fn mirror_clipboard(&self, item: gpui::ClipboardItem) -> Option<String> {
++        Some(self.0.borrow_mut().clipboard.mirror(item))
++    }
++
+     pub(crate) fn write_clipboard_format(&self, format: &str, data: Vec<u8>, beside_text: bool) {
+         let contents = match beside_text {
+             true => self.0.borrow().clipboard.contents().cloned(),
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/clipboard.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/clipboard.rs
+index d29a2026643..0f195d3e4b8 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/clipboard.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/clipboard.rs
+@@ -31,6 +31,9 @@ pub(crate) struct Clipboard {
+     /// Data under other MIME types, offered beside `contents`.
+     formats: Vec<(String, Vec<u8>)>,
+     primary_contents: Option<ClipboardItem>,
++    /// What the app last put on the clipboard through its other connection (GTK's), and the MIME type that names it.
++    mirror: Option<(String, ClipboardItem)>,
++    mirrors: u64,
+ 
+     // External clipboard
+     cached_read: Option<ClipboardItem>,
+@@ -147,6 +150,8 @@ impl Clipboard {
+             contents: None,
+             formats: Vec::new(),
+             primary_contents: None,
++            mirror: None,
++            mirrors: 0,
+ 
+             cached_read: None,
+             current_offer: None,
+@@ -160,6 +165,14 @@ impl Clipboard {
+         self.formats = formats;
+     }
+ 
++    /// `App::mirror_clipboard`: a type of its own for each item, so an offer is never read as another item.
++    pub(super) fn mirror(&mut self, item: ClipboardItem) -> String {
++        self.mirrors += 1;
++        let mime = format!("mirror/{}-{}", std::process::id(), self.mirrors);
++        self.mirror = Some((mime.clone(), item));
++        mime
++    }
++
+     pub(super) fn contents(&self) -> Option<&ClipboardItem> {
+         self.contents.as_ref()
+     }
+@@ -217,6 +230,14 @@ impl Clipboard {
+             return self.contents.clone();
+         }
+ 
++        // This thread would have to write what it waits for below. Cached, as the next mirror is there before its offer.
++        if let Some((mime, item)) = &self.mirror
++            && offer.has_mime_type(mime)
++        {
++            self.cached_read = Some(item.clone());
++            return self.cached_read.clone();
++        }
++
+         let item = offer
+             .read_text(&self.connection)
+             .or_else(|| offer.read_image(&self.connection))?;
+@@ -283,3 +304,29 @@ impl Clipboard {
+             .unwrap();
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use std::os::unix::net::UnixStream;
++
++    use wayland_client::Proxy;
++
++    use super::*;
++
++    #[test]
++    fn a_second_read_before_the_next_offer_gives_the_mirrored_item_again() {
++        let (socket, _server) = UnixStream::pair().unwrap();
++        let connection = Connection::from_socket(socket).unwrap();
++        let event_loop = calloop::EventLoop::<()>::try_new().unwrap();
++        let mut clipboard = Clipboard::new(connection.clone(), event_loop.handle());
++        let copied = ClipboardItem::new_string("copied".into());
++        let mut offer = DataOffer::new(WlDataOffer::inert(connection.backend().downgrade()));
++        offer.add_mime_type(TEXT_MIME_TYPES[0].into());
++        offer.add_mime_type(clipboard.mirror(copied.clone()));
++        clipboard.set_offer(Some(offer));
++
++        assert_eq!(clipboard.read(), Some(copied.clone()));
++        clipboard.mirror(copied.clone());
++        assert_eq!(clipboard.read(), Some(copied));
++    }
++}
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
+index f9abb33fa16..04d91ae41a5 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
+@@ -1898,6 +1898,11 @@ impl X11Client {
+         state.clipboard_item.replace(item);
+     }
+ 
++    /// The X11 clipboard serves selection requests on a thread of its own, and GTK on X11 needs no mirror.
++    pub(crate) fn mirror_clipboard(&self, _item: gpui::ClipboardItem) -> Option<String> {
++        None
++    }
++
+     pub(crate) fn write_clipboard_format(&self, format: &str, data: Vec<u8>, beside_text: bool) {
+         let mut state = self.0.borrow_mut();
+         let text = match beside_text {
+diff --git a/port/ledger/done.md b/port/ledger/done.md
+index f63c193ea89..ec5ee0eeba3 100644
+--- a/port/ledger/done.md
++++ b/port/ledger/done.md
+@@ -115,7 +115,7 @@ The closed rows of the Work table of port/ledger.md; the status legend is there.
+ | M23 Linux | Webview resize under client-side decorations | done | [linux S] On a Wayland compositor without server-side decorations, a shown webview was resized to its own size on every GPUI frame, because GTK's reported size leaves the client-side decorations out: a full-page relayout, a full upload and a second GPUI frame for each frame, idle included. `Offscreen::show` now resizes the view only when the size it gives changes (port/notes.md milestone 23, "Offscreen webview size under client-side decorations"). | `cargo test -p app a_view_is_resized_only_when_the_size_it_is_given_changes` on Linux; the app idle with a webview shown under headless Weston and sway: main-thread wakeups and CPU before and after |
+ | M23 Linux | Debian package | done | [linux S] rscode#383 `port/tools/linux/package-linux` also writes `RSCode-<display version>-linux-<arch>.deb` (`port/tools/linux/deb`), laid out as VS Code 1.150.0's `.deb` without the Microsoft apt repository and the Copilot command; `Depends` from dpkg-shlibdeps plus ca-certificates, curl and xdg-utils, and linux.yml uploads it (port/notes.md milestone 23, "Debian package"). Not checked: arm64, a desktop session's menu entry and URL handler. | `bun test port/tools/linux/deb.test.ts`; the released 1.150.0.1 x64 folder packaged on ubuntu:24.04, installed with `apt install` on clean Ubuntu 24.04 and Debian 13, `port/tools/linux/smoke` with `APP=/usr/share/rscode/rscode` as a non-root user passes, `apt remove` leaves no `/usr/bin/rscode` |
+ | M23 Linux | RPM package | done | [linux S] rscode#610 `port/tools/linux/package-linux` also writes `RSCode-<display version>-linux-<arch>.rpm` (`port/tools/linux/rpm`, the spec `port/tools/linux/code.spec.template`), laid out as VS Code 1.150.0's `.rpm` without the yum repository and the Copilot command; `Requires` from rpm's find-requires plus ca-certificates, curl, xdg-utils and libvulkan, and linux.yml uploads it (port/notes.md milestone 23, "RPM package"). Not checked: x64, `port/tools/linux/smoke` on Fedora, a desktop session's menu entry and URL handler. | `bun test port/tools/linux/rpm.test.ts`; the released 1.150.0.1 arm64 folder packaged in the trixie container, installed with `dnf install` on clean Fedora 44 and Fedora 46 (pulls `openssl3-libs` there), on 46 `rscode --version` as a non-root user prints 1.150.0.1, `rpm -e` leaves no `/usr/bin/rscode` |
+-| M23 Linux | Webview clipboard on Wayland | done | [linux S] rscode#864, its Paste half: with GTK on Wayland, Paste in a webview (Ctrl+V, the context menu's Paste) pasted nothing another program copied, and a webview's Copy never reached other programs, as the compositor offers and takes the selection only for the client with the keyboard, which GTK's connection never is. GPUI's clipboard goes into GTK's before each paste, and what a page copies there goes to GPUI's; X11 is unchanged (port/notes.md milestone 23, "Webview clipboard on GDK Wayland"). Gap: Copy Image hands over text only. | `cargo test -p app webview::linux::clipboard` on Linux: `only_gdks_wayland_display_has_a_clipboard_apart_from_gpuis`, `gtk_offers_gpuis_text_else_its_image_in_its_own_format_else_nothing`; a nested Weston session (GTK on Wayland) driving a webview's paste and copy |
++| M23 Linux | Webview clipboard on Wayland | done | [linux S] rscode#864, its Paste half: with GTK on Wayland, Paste in a webview (Ctrl+V, the context menu's Paste) pasted nothing another program copied, and a webview's Copy never reached other programs, as the compositor offers and takes the selection only for the client with the keyboard, which GTK's connection never is. GPUI's clipboard goes into GTK's before each paste, and what a page copies there goes to GPUI's; X11 is unchanged (port/notes.md milestone 23, "Webview clipboard on GDK Wayland"). rscode#1528: an open webview no longer empties the desktop's clipboard on Hyprland. Gap: Copy Image hands over text only. | `cargo test -p app webview::linux::clipboard` on Linux: `only_gdks_wayland_display_has_a_clipboard_apart_from_gpuis`, `gtk_offers_gpuis_text_else_its_image_in_its_own_format_else_nothing`, `another_programs_copy_is_no_copy_of_the_pages`, `a_pages_copy_is_seen_once_and_the_views_own_contents_never`, `a_text_copied_after_contents_without_text_or_image_is_seen`; a nested Weston session (GTK on Wayland) driving a webview's paste and copy; a nested Hyprland session for rscode#1528 |
+ | M23 Linux | app/src/app_icon.rs:83 | done | [linux S] RSCode's icon on the Windows taskbar for Wayland windows under WSLg: WSLg's weston reads no icon from a Wayland window and keys its desktop files by the file name's last dot component, compared with the whole app id, so `com.rokartur.rscode` showed WSL's Tux. On Wayland with `/mnt/wslg` present the windows' app id is that last component, `rscode` (docs/platform.md, WSLg; notes.md Branding). | `cargo test -p app app_icon` on Linux: `on_wslg_wayland_the_app_id_is_the_key_wslg_gives_the_desktop_file`; live on WSL2/WSLg, weston.log's lookup of `rscode` finds the desktop file's entry and icon |
+ | M24 Windows | app/src/update/install/tests.rs:80 | done | [windows S] rscode#184 the app's tests compile for Windows, so the runner rows can run them: 15 errors in Unix-only test code (`std::os::unix` permissions in terminal/completion_service, workbench/readonly, explorer_actions, text_files; `libc::SIGKILL` in terminal_contrib; `check_writable` in update/install). The exthost and storage tests compile. | windows.yml run 48877909576 (a49c8af5a76), x64 and arm64: `cargo test -p app -p exthost -p files` green (app 3987 passed, 29 ignored; exthost 98; files 103, 2 ignored) |
+ | M24 Windows | app/src/webview.rs:11 | done | [windows L] rscode#189 webviews through WebView2 (webview2-com, decision "Windows webview") as child windows of GPUI's HWND (webview/windows.rs), with the host page, resource scheme and message bridge `webview.rs` shares with macOS and Linux: panels and views, editor insets, notebook outputs, extension details, release notes. The WebView2 runtime ships with Windows 10 and 11. GPUI's DirectComposition target is not topmost (vendored `gpui_windows`, port/notes.md milestone 24 "Webview"). Built, not yet run on Windows. | windows.yml run 48877909576 (a49c8af5a76), x64 and arm64: `FIXTURE=webview-tests` smoke 10/10 ok; `cargo test -p app webview` in the test step |
+diff --git a/port/notes.md b/port/notes.md
+index 78a6e2b95b0..c2e10dc6b59 100644
+--- a/port/notes.md
++++ b/port/notes.md
+@@ -1172,7 +1172,7 @@ Findings of the files, workspace and SCM rows (ui-pairs in `port/fixtures/ui-pai
+ - Offscreen webview transparency: the `gtk::OffscreenWindow` in `app/src/webview/linux.rs::Offscreen::new` takes the screen's RGBA visual and is app-paintable, so its surface keeps the transparent page's alpha and GPUI draws the editor behind it, as the transparent iframe shows upstream; with the default visual and the theme's window background, every transparent page (the Markdown preview) showed Adwaita's light gray under a dark theme.
+ - Offscreen webview size under client-side decorations (`webview/linux.rs` `Offscreen::show`, `resize_to`): on a Wayland compositor without server-side decorations (Weston and sway, for two) GTK 3 decorates even an offscreen window on the client, and `gtk_window_get_size` leaves the decorations' margins out: 751x879 for a view given 803x931. `show` compared that report with the size it gives, so every GPUI frame resized the view to the size it already had, GTK's relayout damaged the whole page, and the upload of that damage asked GPUI for one more frame: each frame GPUI drew, a caret blink included, cost a second frame and a full readback. `show` now compares with the size it last gave the view. Where GTK reports the size it was given, a view is resized as before.
+ - Clipboard formats (rscode#179; `app/src/clipboard.rs`, Chromium's Linux clipboard writer): Electron's `writeBuffer` offers each format as its own MIME type, so Explorer's Copy owns CLIPBOARD with `code/file-list` alone and an HTML copy adds `text/html` (after Chromium's content-type `<meta>`) beside the text. GPUI's X11 selection owner and Wayland data source offered text only, and a second owner would take CLIPBOARD from GPUI's, so the vendored gpui_linux gains `App::write_clipboard_format` (alone, or beside the text the app wrote last) and `read_clipboard_format`: X11 interns the MIME type as a target atom beside `UTF8_STRING`; Wayland offers it on the data source and answers its `send` with the bytes, and reads its own through the `pid/<n>` MIME type. It extends GPUI's own owners (the X11 one is arboard's, which already serves a list of targets) rather than adding a new one. Checked under Xvfb with xclip: the targets, the file list both ways and the HTML; under headless sway the read of another app's list, as GPUI gets no input serial there to own the selection.
+-- Webview clipboard on GDK Wayland (the Paste half of rscode#864; `webview/linux/clipboard.rs`): GTK's Wayland connection is not GPUI's, and none of its surfaces ever has the keyboard, the views being offscreen windows. A compositor offers the selection only to the client with the keyboard focus (Weston's `weston_seat_send_selection`) and takes `wl_data_device.set_selection` only with the serial of a recent input of that client (Weston's `weston_seat_set_selection` drops an older one), so WebKit's Paste, from a key or the context menu, pasted nothing another program copied, and its Copy reached only GTK's clipboard inside the process. GTK still keeps that clipboard and serves WebKit's Paste from it, so right before each paste the views fill GTK's CLIPBOARD with GPUI's (its text, else its image in the image's own MIME type), and when GTK drops those contents because WebKit's Copy, `execCommand('copy')` or `navigator.clipboard` replaced them, the views read the new text and hand it to GPUI's clipboard (GTK sends no `owner-change` for its own process's change on Wayland). It runs only under `GdkWaylandDisplay`: on X11, GPUI's session or GTK on Xwayland, GTK's clipboard is the X selection, as before. Gap: an image a page copies (WebKit's Copy Image) reaches GPUI's clipboard as text only. On GNOME the bridge is not enough: Mutter answers GTK's `set_selection` with `wl_data_source.cancelled` (traced with `WAYLAND_DEBUG=1` in a GTK 3 script, about 9 ms later), GTK drops the contents, and a later read finds none. So `gdk_backends` puts GDK on Xwayland first there, with Wayland as the fallback. Not on other compositors: wlroots (`xwayland/selection/outgoing.c`) refuses an X client the selection unless an Xwayland surface has the focus, and GPUI's window is a Wayland one. Phosh and Budgie name GNOME in `XDG_CURRENT_DESKTOP` too but run on wlroots compositors (phoc, labwc), so they keep GDK's choice.
++- Webview clipboard on GDK Wayland (the Paste half of rscode#864; `webview/linux/clipboard.rs`): GTK's Wayland connection is not GPUI's, and none of its surfaces ever has the keyboard, the views being offscreen windows. A compositor offers the selection only to the client with the keyboard focus (Weston's `weston_seat_send_selection`) and takes `wl_data_device.set_selection` only with the serial of a recent input of that client (Weston's `weston_seat_set_selection` drops an older one), so WebKit's Paste, from a key or the context menu, pasted nothing another program copied, and its Copy reached only GTK's clipboard inside the process. GTK still keeps that clipboard and serves WebKit's Paste from it, so right before each paste the views fill GTK's CLIPBOARD with GPUI's (its text, else its image in the image's own MIME type), and when WebKit's Copy, `execCommand('copy')` or `navigator.clipboard` sets it, the views read the new text and hand it to GPUI's clipboard. GTK sends no `owner-change` for its own process's change on Wayland, so `sync` asks GDK whether the process owns the CLIPBOARD (`gdk_selection_owner_get`, a field of GDK's, no request) and compares it with whose contents it last knew there (`Holder`): GDK forgets the owner when another program's copy cancels GTK's source, so that copy is not taken for a page's. The views used to see a page's first copy by keeping empty contents in GTK's CLIPBOARD from the first webview on, and put them back after each copy GTK could not read. GDK publishes contents without targets as a selection without MIME types, and Hyprland takes GTK's `set_selection` where Weston drops it, so every copy in any program was replaced by nothing within a millisecond until RSCode quit (rscode#1528); `Offer` has no empty variant now. There the contents a paste gives GTK do take the selection, and GPUI, offered them back, would wait 4 s (`PIPE_READ_TIMEOUT`) for its own thread to write them: they carry a target of their own (`App::mirror_clipboard`), which the vendored gpui_linux keeps with the item they were made from and reads as that item (`Clipboard::read`). Such a paste leaves only the text or the image of another program's copy on the clipboard, not its other formats. It runs only under `GdkWaylandDisplay`: on X11, GPUI's session or GTK on Xwayland, GTK's clipboard is the X selection, as before. A page's copy without text is read as an image; one with neither (HTML alone) is read again on each run of `sync` until the page copies something else, as GTK does not tell when a page replaces its own contents. A paste without a text or an image in GPUI's clipboard does nothing, rather than paste what GTK still has. Gap: an image a page copies beside a text (WebKit's Copy Image gives the address) reaches GPUI's clipboard as text only, and one alone reaches other programs only where the compositor takes GTK's selection. On GNOME the bridge is not enough: Mutter answers GTK's `set_selection` with `wl_data_source.cancelled` (traced with `WAYLAND_DEBUG=1` in a GTK 3 script, about 9 ms later), GTK drops the contents, and a later read finds none. So `gdk_backends` puts GDK on Xwayland first there, with Wayland as the fallback. Not on other compositors: wlroots (`xwayland/selection/outgoing.c`) refuses an X client the selection unless an Xwayland surface has the focus, and GPUI's window is a Wayland one. Phosh and Budgie name GNOME in `XDG_CURRENT_DESKTOP` too but run on wlroots compositors (phoc, labwc), so they keep GDK's choice.
+ - Updates follow updateService.linux.ts: a found build waits in AvailableForDownload (no metered deferral, no Squirrel read-only check) and Download opens product.json `downloadUrl`, else the update's url, and goes back to Idle. `downloadUrl` is the latest release's page (Artur), as upstream points it at its download page: the feed's url is the archive, which does not upgrade a `.deb`, `.rpm` or AppImage install. The running build counts as installed when its executable sits beside `resources/app`.
+ - Accessibility signal sounds run `pw-play`, else `paplay` (both decode mp3 through libsndfile 1.1 or later), one process per sound file, killed when the sound replays.
+ - The `code` shell command on Linux links `~/.local/bin/<applicationName>` to the archive's `bin/<applicationName>` without a privilege prompt (upstream has the command on macOS only; a Linux package puts it on PATH itself). Proxy `<local>` adds the request's host to `--noproxy` when it has no dot, curl has no such rule. Machine info reads `/proc/cpuinfo`, `/proc/meminfo` and the cpufreq `scaling_cur_freq`.

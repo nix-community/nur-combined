@@ -20,6 +20,7 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   rust-anything = pkgs.callPackage ./pkgs/rust-anything { };
+  rscode = pkgs.callPackage ./pkgs/rscode { };
   opera = pkgs.callPackage ./pkgs/opera { };
   microcode-amd-platomav = pkgs.callPackage ./pkgs/microcode-amd-platomav { };
   plasma-xdg-menu-schemas = pkgs.callPackage ./pkgs/plasma-xdg-menu-schemas { };

@@ -1,0 +1,141 @@
+{
+  "version": "1.151.0.6",
+  "rscode": {
+    "owner": "rokartur",
+    "repo": "rscode",
+    "rev": "v1.151.0.6",
+    "hash": "sha256-jhO/Wiyg673R6WSGbaibWx/McXlorxULx6cQ8uHuZSM="
+  },
+  "vscode": {
+    "owner": "microsoft",
+    "repo": "vscode",
+    "rev": "1.151.0",
+    "hash": "sha256-qoab07xOqJYPA8OUUTD8/nuc67XXk2rbUr5X48epXbE="
+  },
+  "ghostty": {
+    "owner": "ghostty-org",
+    "repo": "ghostty",
+    "rev": "573c4a21e02311ae87844af26b6a7a179f82858e",
+    "hash": "sha256-/l6pAeGSLe2+ttGl/GvJJzXdHP8rg6wPhuKeyQ42QAo="
+  },
+  "cargoHash": "sha256-V1t6efrnjMy0sZVi7PqxI808vjmvBxJBXJlQS2BLXM8=",
+  "pnpmDeps": {
+    "rootHash": "sha256-eLKi6mDp525fg4BIdAm2CYC3X4U5M3UkQZn9gVvWpwA=",
+    "buildHash": "sha256-n8MpbCHedAftNa7Vd08NYaDtgKv/hG1NRkc1U1AGhww="
+  },
+  "tsrs": {
+    "version": "7.1.0",
+    "x86_64-linux": {
+      "url": "https://registry.npmjs.org/@tsrs/linux-x64-gnu/-/linux-x64-gnu-7.1.0.tgz",
+      "hash": "sha512-V7kG7ZCcySzxBL5pGMbUhJjCkKvWqWLsnLijMHaaXMxTRl233RS2uezDWQEQPfn+fBtPSXDMCDmifLVh9G0Tvg=="
+    },
+    "aarch64-linux": {
+      "url": "https://registry.npmjs.org/@tsrs/linux-arm64-gnu/-/linux-arm64-gnu-7.1.0.tgz",
+      "hash": "sha512-/Ej76GLto1RIHJsQIKnkCqis0aIVi6BK0Y5WE+ZOAXCTlHiOOZFoQJP4BelIF5hM3wcO430xw/SkemjiuILPJw=="
+    }
+  },
+  "extensions": {
+    "x86_64-linux": [
+      {
+        "name": "ms-vscode.js-debug-companion-1.1.3.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/js-debug-companion/1.1.3/file/ms-vscode.js-debug-companion-1.1.3.vsix",
+        "hash": "sha256-c4CokHh0UvFLLbeDXfqU3lOMrzWOvCY/nUbdaKxS3pM="
+      },
+      {
+        "name": "ms-vscode.js-debug-1.151.0.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/js-debug/1.151.0/file/ms-vscode.js-debug-1.151.0.vsix",
+        "hash": "sha256-0hkuHcBHUzCzBvY34oYYmYH1SrSYZV50ak2BqjdYpKE="
+      },
+      {
+        "name": "ms-vscode.vscode-js-profile-table-1.0.11.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/vscode-js-profile-table/1.0.11/file/ms-vscode.vscode-js-profile-table-1.0.11.vsix",
+        "hash": "sha256-qWKh5qO690yTVLf0f6lubW8EI6Y7/1XX+Xa2E0p0iuk="
+      },
+      {
+        "name": "tombi-toml.tombi-1.11.4.vsix",
+        "url": "https://open-vsx.org/api/tombi-toml/tombi/linux-x64/1.11.4/file/tombi-toml.tombi-1.11.4@linux-x64.vsix",
+        "hash": "sha256-Og7X6sGSdK4yofZScKVaSu5ZOMxLjiyteZRTaLrNQyQ="
+      },
+      {
+        "name": "christian-kohler.path-intellisense-2.8.0.vsix",
+        "url": "https://open-vsx.org/api/christian-kohler/path-intellisense/2.8.0/file/christian-kohler.path-intellisense-2.8.0.vsix",
+        "hash": "sha256-qFbkQ29Nm0sD1YHsEPgm/nnutss09eudWwE/2BeuuUA="
+      },
+      {
+        "name": "unifiedjs.vscode-mdx-2.0.3.vsix",
+        "url": "https://open-vsx.org/api/unifiedjs/vscode-mdx/2.0.3/file/unifiedjs.vscode-mdx-2.0.3.vsix",
+        "hash": "sha256-+xXouAvULRHaTCWCN5zV4ShqvExqsrcGIWszbSZGQAY="
+      }
+    ],
+    "aarch64-linux": [
+      {
+        "name": "ms-vscode.js-debug-companion-1.1.3.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/js-debug-companion/1.1.3/file/ms-vscode.js-debug-companion-1.1.3.vsix",
+        "hash": "sha256-c4CokHh0UvFLLbeDXfqU3lOMrzWOvCY/nUbdaKxS3pM="
+      },
+      {
+        "name": "ms-vscode.js-debug-1.151.0.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/js-debug/1.151.0/file/ms-vscode.js-debug-1.151.0.vsix",
+        "hash": "sha256-0hkuHcBHUzCzBvY34oYYmYH1SrSYZV50ak2BqjdYpKE="
+      },
+      {
+        "name": "ms-vscode.vscode-js-profile-table-1.0.11.vsix",
+        "url": "https://open-vsx.org/api/ms-vscode/vscode-js-profile-table/1.0.11/file/ms-vscode.vscode-js-profile-table-1.0.11.vsix",
+        "hash": "sha256-qWKh5qO690yTVLf0f6lubW8EI6Y7/1XX+Xa2E0p0iuk="
+      },
+      {
+        "name": "tombi-toml.tombi-1.11.4.vsix",
+        "url": "https://open-vsx.org/api/tombi-toml/tombi/linux-arm64/1.11.4/file/tombi-toml.tombi-1.11.4@linux-arm64.vsix",
+        "hash": "sha256-G8QsXe0ikbnLO1qGsYeHyKHnpio8rTfrVPwPLytakJY="
+      },
+      {
+        "name": "christian-kohler.path-intellisense-2.8.0.vsix",
+        "url": "https://open-vsx.org/api/christian-kohler/path-intellisense/2.8.0/file/christian-kohler.path-intellisense-2.8.0.vsix",
+        "hash": "sha256-qFbkQ29Nm0sD1YHsEPgm/nnutss09eudWwE/2BeuuUA="
+      },
+      {
+        "name": "unifiedjs.vscode-mdx-2.0.3.vsix",
+        "url": "https://open-vsx.org/api/unifiedjs/vscode-mdx/2.0.3/file/unifiedjs.vscode-mdx-2.0.3.vsix",
+        "hash": "sha256-+xXouAvULRHaTCWCN5zV4ShqvExqsrcGIWszbSZGQAY="
+      }
+    ]
+  },
+  "ghosttyZigDeps": [
+    {
+      "name": "aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b",
+      "storeName": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
+      "url": "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz",
+      "hash": "sha256-y+cDh/3se6m9rqTCjx6koJp3HuwD/YFlv/H5rp9gTao="
+    },
+    {
+      "name": "uucode-1fb73433bba5d93366c57f23ff2e9d7939746500",
+      "storeName": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
+      "url": "https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz",
+      "hash": "sha256-nldPW3LAf0Jusx4mBIYPIroPxfnMtE70TjISpekAGCg="
+    },
+    {
+      "name": "highway-66486a10623fa0d72fe91260f96c892e41aceb06",
+      "storeName": "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE",
+      "url": "https://deps.files.ghostty.org/highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz",
+      "hash": "sha256-h9T4iT704I8iSXNgj/6/lCaKgTgLp5wS6IQZaMgKohI="
+    },
+    {
+      "name": "wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930",
+      "storeName": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
+      "url": "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz",
+      "hash": "sha256-F4d9NG95iGUdbGLkWy47BchoCaZELF40YSN0sqlxmhw="
+    },
+    {
+      "name": "translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56",
+      "storeName": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+      "url": "https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz",
+      "hash": "sha256-40RDO8zhR1lSnljqYA5n18OYRrF3WxIviNt8tNrVhZE="
+    }
+  ],
+  "typescript": {
+    "owner": "microsoft",
+    "repo": "TypeScript",
+    "rev": "715a8bf8d11b6ffac48be74167ea8caefa09e7a7",
+    "hash": "sha256-eDmXyLuA/30415aMy6TuY5Ibe4Qutivu0eZDBFXjRuQ="
+  }
+}

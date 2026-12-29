@@ -10,6 +10,7 @@
 | Attribute | Description |
 |---|---|
 | `rust-anything` | MCP server for rewriting apps to Rust, one piece at a time |
+| `rscode` | VS Code, rebuilt in Rust (RSCode), built from source |
 | `opera` | Opera browser (unfree), latest stable with an update script |
 | `microcode-amd-platomav` | AMD CPU microcode image from platomav's CPUMicrocodes (unfree) |
 | `plasma-xdg-menu-schemas` | XDG menu definitions from Plasma Workspace |

@@ -1,0 +1,20 @@
+# Build/cache target overrides.
+# Packages not listed here use defaults:
+#   build_channels = ["nixos-unstable", "nixpkgs-unstable", "nixos-26.11"]
+#   cache = false
+#   large_build = false
+#
+# Channels (nixpkgs nixPath tarballs, used by CI):
+#   - nixos-unstable
+#   - nixpkgs-unstable
+#   - nixos-26.11
+#
+# cache = true means the cache workflow will build+push this package via:
+#   nix build .#<name>  (flake.lock pinned nixpkgs)
+#
+# Example:
+[[targets]]
+name = "rscode"
+build_channels = ["nixos-unstable", "nixos-26.11"]
+cache = true
+large_build = true
