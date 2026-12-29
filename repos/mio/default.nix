@@ -226,6 +226,6 @@ else
   // {
     inherit patched;
     lib = base.lib // {
-      inherit (base) fetchurlAria2;
+      inherit (base) fetchurlAria2 fetchrns;
     };
   }

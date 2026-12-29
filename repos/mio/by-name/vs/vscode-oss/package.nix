@@ -2,13 +2,13 @@
   lib,
   stdenv,
   fetchurl,
-  fetchzip,
   fetchPnpmDeps,
   pnpm_12,
   pnpmConfigHook,
   nodejs_24,
   node-gyp,
-  electron_43-bin,
+  electron_43,
+  zip,
   buildVscode,
   writableTmpDirAsHomeHook,
   cctools,
@@ -22,6 +22,8 @@
   ripgrep,
   runCommand,
   libsecret,
+  libpulseaudio,
+  flac,
   libx11,
   libxkbfile,
   vscode-extensions,
@@ -48,36 +50,24 @@ let
   vscodeRev = "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d";
   vscodeDate = "2026-12-19T00:41:15Z";
 
-  electronVersion = "43.8.13";
-  electronDistTag =
-    {
-      aarch64-darwin = "darwin-arm64";
-      aarch64-linux = "linux-arm64";
-      x86_64-linux = "linux-x64";
-    }
-    .${hostPlatform.system};
-  electronDistHash =
-    {
-      aarch64-darwin = "sha256-gu12suPhyMZw4TXggapuO3IBXnKzgpzIhCfCcuVInV4=";
-      aarch64-linux = "sha256-BkgKM0jv4UXAIGmzRp/5PylYAr0KcUo0HuZwOQkb+BA=";
-      x86_64-linux = "sha256-7v/kwHkQdEo1SK33GOVKgnXAZ8Ztc0kBeIlnRmgwrRE=";
-    }
-    .${hostPlatform.system};
-  electron = {
-    inherit electronVersion;
-    version = electronVersion;
-    src = fetchurl {
-      url = "https://github.com/electron/electron/releases/download/v${electronVersion}/electron-v${electronVersion}-${electronDistTag}.zip";
-      hash = electronDistHash;
-    };
-    headers = fetchzip {
-      url = "https://artifacts.electronjs.org/headers/dist/v${electronVersion}/node-v${electronVersion}-headers.tar.gz";
-      hash = "sha256-uBPi6d/lsCINFbzrF+7xQejnQFFnYa/Dl8CetYlmpxY=";
-    };
-  };
+  # nixpkgs builds Electron from source on Linux and uses its prebuilt binary
+  # on platforms without a source build (Darwin). The VS Code packaging expects
+  # an Electron release zip, so repack the source-built tree on Linux.
+  electron = electron_43;
+  electronVersion = electron.version;
+  electron-dist-zip =
+    if electron ? src then
+      electron.src
+    else
+      runCommand "electron-v${electron.version}-${platform}-${arch}.zip" { nativeBuildInputs = [ zip ]; }
+        ''
+          cp -r ${electron.dist} electron-dist
+          chmod -R u+w electron-dist
+          (cd electron-dist && zip -0Xqr "$out" .)
+        '';
   electron-d-ts = fetchurl {
     url = "https://github.com/electron/electron/releases/download/v${electronVersion}/electron.d.ts";
-    hash = "sha256-1DL9VpCgU8jg2C9SiXTQ222+OO64Z/35Vqy45wGxF7Q=";
+    hash = "sha256-86sz6a4rXPCa52C4aWjc7yCKYdymEHGPIFcFNEsNSPc=";
   };
 
   src = fetchurl {
@@ -191,7 +181,7 @@ let
       VSCODE_NIX_SKIP_PNPM_INSTALL = "1";
       VSCODE_NIX_SKIP_POSTINSTALL = "1";
       VSCODE_NIX_ELECTRON_VERSION = electronVersion;
-      VSCODE_NIX_ELECTRON_SRC = "${electron.src}";
+      VSCODE_NIX_ELECTRON_SRC = "${electron-dist-zip}";
       VSCODE_NIX_ELECTRON_TYPES = "${electron-d-ts}";
       VSCODE_NIX_JS_DEBUG_VSIX = "${jsDebug}";
       VSCODE_NIX_JS_DEBUG_COMPANION_VSIX = "${jsDebugCompanion}";
@@ -314,13 +304,17 @@ let
       export pnpm_config_store_dir="$REMOTE_STORE"
       (cd remote && pnpm rebuild --reporter append-only @parcel/watcher @vscode/fs-copyfile kerberos node-pty)
 
+      # Match the Nix Electron version used for native builds and packaging.
+      jq --arg version "${electronVersion}" '.nativeBuild.target = $version' package.json > package.json.tmp
+      mv package.json.tmp package.json
+
       # Stage the Electron archive and type definitions in the places the build
       # expects them, avoiding network access in @electron/get and electronTypes.
       mkdir -p .build/typings
       cp "${electron-d-ts}" .build/typings/electron.d.ts
       electronCacheDir="${cache-dir}/electron/$(printf 'https://github.com/electron/electron/releases/download/v${electronVersion}' | sha256sum | cut -f1 -d' ')"
       mkdir -p "$electronCacheDir"
-      ln -sfn "${electron.src}" "$electronCacheDir/electron-v${electronVersion}-${platform}-${arch}.zip"
+      ln -sfn "${electron-dist-zip}" "$electronCacheDir/electron-v${electronVersion}-${platform}-${arch}.zip"
 
       # Stage the built-in marketplace extensions as local VSIX files.
       mkdir -p .build/builtInExtensions
@@ -417,6 +411,13 @@ in
 }).overrideAttrs
   (old: {
     __noChroot = hostPlatform.isDarwin;
+    buildInputs =
+      (old.buildInputs or [ ])
+      ++ lib.optionals hostPlatform.isLinux [
+        # Needed by the source-built Electron binary's DT_NEEDED entries.
+        libpulseaudio
+        flac
+      ];
     postFixup =
       (old.postFixup or "")
       + ''
