@@ -3,11 +3,11 @@
 { fetchurl, stdenv }:
 
 let
-  version = "1.3.10";
+  version = "1.3.11";
   sources = {
     "x86_64-linux" = {
-      url = "https://github.com/Chevey339/kelivo/releases/download/v1.3.10/Kelivo_linux_1.3.10%2B95-NoImpeller.tar.gz";
-      hash = "sha256-XNd4OD7TmgNnq0rxCefkRIc9IpxIjw5qC95cCP58qGQ=";
+      url = "https://github.com/Chevey339/kelivo/releases/download/v1.3.11/Kelivo_linux_1.3.11%2B96-NoImpeller.tar.gz";
+      hash = "sha256-Ugi5eh51GnVAgjUIBeAnOsJwKXk3OrGmElfK7eDZgik=";
     };
   };
   source =
