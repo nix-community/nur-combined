@@ -1,0 +1,315 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:24:48 +0800
+Subject: [PATCH] pan/bi: Fold constants into the offsets of global accesses
+
+LOAD and STORE of Valhall add a signed 16-bit constant to their address,
+which was only used for spills. A new pass takes the constants that the
+address of a global access adds off it and gives them to the access, so
+that accesses near one another share one address.
+
+Shaders without 64-bit integers add to the low half of the address and its
+carry to the high half, which made four instructions of each access that is
+not at the start of a buffer. The pass knows that form too.
+
+Totals of 806 shaders of a macOS guest's desktop on a Mali-G720:
+Instrs: 498866 -> 479884 (-3.81%)
+Load/store cycles: 41713 -> 36656 (-12.12%)
+Fills: 25776 -> 20863 (-19.06%)
+---
+ .../compiler/bifrost/bifrost_compile.c        |  12 ++
+ src/panfrost/compiler/bifrost/bifrost_nir.c   |   9 +
+ src/panfrost/compiler/meson.build             |   1 +
+ src/panfrost/compiler/pan_nir.h               |   2 +
+ .../compiler/pan_nir_opt_global_offset.c      | 196 ++++++++++++++++++
+ 5 files changed, 220 insertions(+)
+ create mode 100644 src/panfrost/compiler/pan_nir_opt_global_offset.c
+
+diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
+index 54d2b46..ebb7a36 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
+@@ -972,6 +972,11 @@ bi_emit_load(bi_builder *b, nir_intrinsic_instr *instr, enum bi_seg seg,
+              enum va_memory_access mem_access)
+ {
+    int16_t offset = 0;
++   if (instr->intrinsic == nir_intrinsic_load_global_offset) {
++      assert(nir_src_as_uint(instr->src[1]) == 0);
++      offset = nir_intrinsic_base(instr);
++   }
++
+    unsigned bits = instr->num_components * instr->def.bit_size;
+    bi_index dest = bi_def_index(&instr->def);
+    bi_index addr_lo, addr_hi;
+@@ -993,6 +998,11 @@ bi_emit_store(bi_builder *b, nir_intrinsic_instr *instr, enum bi_seg seg,
+           BITFIELD_MASK(instr->num_components));
+ 
+    int16_t offset = 0;
++   if (instr->intrinsic == nir_intrinsic_store_global_offset) {
++      assert(nir_src_as_uint(instr->src[2]) == 0);
++      offset = nir_intrinsic_base(instr);
++   }
++
+    bi_index addr_lo, addr_hi;
+    bi_addr_split(b, &instr->src[1], &addr_lo, &addr_hi);
+ 
+@@ -1631,10 +1641,12 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
+ 
+    case nir_intrinsic_load_global:
+    case nir_intrinsic_load_global_constant:
++   case nir_intrinsic_load_global_offset:
+       bi_emit_load(b, instr, BI_SEG_NONE, va_memory_access_from_nir(instr));
+       break;
+ 
+    case nir_intrinsic_store_global:
++   case nir_intrinsic_store_global_offset:
+    case nir_intrinsic_store_global_psiz_pan: {
+       bi_instr *I = bi_emit_store(b, instr, BI_SEG_NONE,
+                                   va_memory_access_from_nir(instr));
+diff --git a/src/panfrost/compiler/bifrost/bifrost_nir.c b/src/panfrost/compiler/bifrost/bifrost_nir.c
+index c4e6f50..a79a24b 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_nir.c
++++ b/src/panfrost/compiler/bifrost/bifrost_nir.c
+@@ -1501,6 +1501,15 @@ bifrost_compile_shader_nir(nir_shader *nir,
+       bifrost_handle_unified_idvs_shader(nir);
+    }
+ 
++   if (arch >= 9 && !bi_use_kraid(nir, arch)) {
++      bool progress = false;
++      NIR_PASS(progress, nir, pan_nir_opt_global_offset);
++      if (progress) {
++         NIR_PASS(_, nir, nir_opt_cse);
++         NIR_PASS(_, nir, nir_opt_dce);
++      }
++   }
++
+    bi_optimize_late(nir, arch, info);
+ 
+    /* Lower constants to scalar but then immediately fold so we get minimum-
+diff --git a/src/panfrost/compiler/meson.build b/src/panfrost/compiler/meson.build
+index 9c72754..29bfe29 100644
+--- a/src/panfrost/compiler/meson.build
++++ b/src/panfrost/compiler/meson.build
+@@ -23,6 +23,7 @@ libpanfrost_compiler_files = files(
+   'pan_nir_lower_vertex_id.c',
+   'pan_nir_lower_vs_inputs.c',
+   'pan_nir_lower_vs_outputs.c',
++  'pan_nir_opt_global_offset.c',
+   'pan_nir_opt_push_ubo.c',
+   'pan_nir_resize_varying_io.c',
+   'pan_nir_xfb.c',
+diff --git a/src/panfrost/compiler/pan_nir.h b/src/panfrost/compiler/pan_nir.h
+index 934a155..7be4c79 100644
+--- a/src/panfrost/compiler/pan_nir.h
++++ b/src/panfrost/compiler/pan_nir.h
+@@ -347,6 +347,8 @@ bool pan_nir_opt_var_tex(nir_shader *nir, unsigned arch);
+ 
+ bool pan_nir_lower_mem_to_global(nir_shader *nir);
+ 
++bool pan_nir_opt_global_offset(nir_shader *nir);
++
+ nir_alu_type
+ pan_unpacked_type_for_format(const struct util_format_description *desc);
+ 
+diff --git a/src/panfrost/compiler/pan_nir_opt_global_offset.c b/src/panfrost/compiler/pan_nir_opt_global_offset.c
+new file mode 100644
+index 0000000..34c0956
+--- /dev/null
++++ b/src/panfrost/compiler/pan_nir_opt_global_offset.c
+@@ -0,0 +1,196 @@
++/*
++ * Copyright 2026 the Mesa contributors
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "compiler/nir/nir_builder.h"
++#include "pan_nir.h"
++
++/* On Valhall, LOAD and STORE add a signed 16-bit constant to their address.
++ *
++ * This pass takes the constants that the address of a global access adds off
++ * it, and gives the low bits of their sum to the access. Accesses near one
++ * another then share one address, whose arithmetic each of them would repeat.
++ *
++ * A shader may add the constant to the low half of the address alone and its
++ * carry to the high half, as one does that makes no use of 64-bit integers.
++ * That is one 64-bit addition here.
++ */
++
++/* Whether s is the carry of the addition of a and c, whose sum is sum. */
++static bool
++is_carry(nir_scalar s, nir_scalar sum, nir_scalar a, nir_scalar c)
++{
++   if (!nir_scalar_is_alu(s) || nir_scalar_alu_op(s) != nir_op_b2i32)
++      return false;
++
++   nir_scalar less = nir_scalar_chase_alu_src(s, 0);
++   if (!nir_scalar_is_alu(less) || nir_scalar_alu_op(less) != nir_op_ult ||
++       !nir_scalar_equal(nir_scalar_chase_alu_src(less, 0), sum))
++      return false;
++
++   nir_scalar than = nir_scalar_chase_alu_src(less, 1);
++   return nir_scalar_equal(than, a) || nir_scalar_equal(than, c);
++}
++
++/* Matches s = x + #c, for 32 or 64 bits. */
++static bool
++is_add_const(nir_scalar s, nir_scalar *x, nir_scalar *c)
++{
++   if (!nir_scalar_is_alu(s) || nir_scalar_alu_op(s) != nir_op_iadd)
++      return false;
++
++   for (unsigned i = 0; i < 2; i++) {
++      *c = nir_scalar_chase_alu_src(s, i);
++      if (nir_scalar_is_const(*c)) {
++         *x = nir_scalar_chase_alu_src(s, 1 - i);
++         return true;
++      }
++   }
++
++   return false;
++}
++
++/* Matches lo and hi, the halves of x + #c with x in two halves too. */
++static bool
++is_add_const_2x32(nir_scalar lo, nir_scalar hi, nir_scalar x[2], nir_scalar *c)
++{
++   if (!is_add_const(lo, &x[0], c) || !nir_scalar_is_alu(hi) ||
++       nir_scalar_alu_op(hi) != nir_op_iadd)
++      return false;
++
++   for (unsigned i = 0; i < 2; i++) {
++      if (is_carry(nir_scalar_chase_alu_src(hi, i), lo, x[0], *c)) {
++         x[1] = nir_scalar_chase_alu_src(hi, 1 - i);
++         return true;
++      }
++   }
++
++   return false;
++}
++
++/* An address is base + offset, the base in one part or in its two halves. */
++struct split_address {
++   nir_scalar base[2];
++   unsigned parts;
++   uint64_t offset;
++};
++
++static struct split_address
++split_address(nir_def *addr)
++{
++   struct split_address a = {
++      .base[0] = nir_scalar_resolved(addr, 0),
++      .parts = 1,
++   };
++   nir_scalar x[2], c;
++
++   while (is_add_const(a.base[0], &x[0], &c)) {
++      a.offset += nir_scalar_as_uint(c);
++      a.base[0] = x[0];
++   }
++
++   if (!nir_scalar_is_alu(a.base[0]))
++      return a;
++
++   nir_scalar lo, hi;
++   nir_op op = nir_scalar_alu_op(a.base[0]);
++   if (op == nir_op_pack_64_2x32_split) {
++      lo = nir_scalar_chase_alu_src(a.base[0], 0);
++      hi = nir_scalar_chase_alu_src(a.base[0], 1);
++   } else if (op == nir_op_pack_64_2x32) {
++      nir_alu_src *src = &nir_def_as_alu(a.base[0].def)->src[0];
++      lo = nir_scalar_resolved(src->src.ssa, src->swizzle[0]);
++      hi = nir_scalar_resolved(src->src.ssa, src->swizzle[1]);
++   } else {
++      return a;
++   }
++
++   if (is_add_const_2x32(lo, hi, x, &c)) {
++      a.offset += nir_scalar_as_uint(c);
++      a.base[0] = x[0];
++      a.base[1] = x[1];
++      a.parts = 2;
++   }
++
++   return a;
++}
++
++/* Builds base + add right after the base is known, for every access to share. */
++static nir_def *
++build_base(nir_builder *b, const struct split_address *a, uint64_t add)
++{
++   nir_instr *def = nir_def_instr(a->base[0].def);
++   if (a->parts == 2 && nir_def_instr(a->base[1].def)->index > def->index)
++      def = nir_def_instr(a->base[1].def);
++
++   b->cursor = nir_after_instr_and_phis(def);
++
++   nir_def *base = nir_mov_scalar(b, a->base[0]);
++   if (a->parts == 2)
++      base = nir_pack_64_2x32_split(b, base, nir_mov_scalar(b, a->base[1]));
++
++   return nir_iadd_imm(b, base, add);
++}
++
++static bool
++opt_global_offset(nir_builder *b, nir_intrinsic_instr *intr, void *data)
++{
++   bool load;
++
++   switch (intr->intrinsic) {
++   case nir_intrinsic_load_global:
++   case nir_intrinsic_load_global_constant:
++      load = true;
++      break;
++   case nir_intrinsic_store_global:
++      load = false;
++      break;
++   default:
++      return false;
++   }
++
++   const struct split_address a = split_address(intr->src[load ? 0 : 1].ssa);
++   if (!a.offset)
++      return false;
++
++   const int64_t low = (int16_t)a.offset;
++   nir_def *addr = build_base(b, &a, a.offset - low);
++
++   b->cursor = nir_before_instr(&intr->instr);
++   nir_def *zero = nir_imm_int(b, 0);
++   enum gl_access_qualifier access = nir_intrinsic_access(intr);
++
++   if (load) {
++      if (intr->intrinsic == nir_intrinsic_load_global_constant)
++         access |= ACCESS_NON_WRITEABLE | ACCESS_CAN_REORDER;
++
++      nir_def_replace(
++         &intr->def,
++         nir_load_global_offset(b, intr->def.num_components,
++                                intr->def.bit_size, addr, zero, .base = low,
++                                .access = access,
++                                .align_mul = nir_intrinsic_align_mul(intr),
++                                .align_offset = nir_intrinsic_align_offset(intr),
++                                .range = ~0));
++   } else {
++      nir_store_global_offset(b, intr->src[0].ssa, addr, zero, .base = low,
++                              .write_mask = nir_intrinsic_write_mask(intr),
++                              .access = access,
++                              .align_mul = nir_intrinsic_align_mul(intr),
++                              .align_offset = nir_intrinsic_align_offset(intr));
++      nir_instr_remove(&intr->instr);
++   }
++
++   return true;
++}
++
++bool
++pan_nir_opt_global_offset(nir_shader *nir)
++{
++   nir_foreach_function_impl(impl, nir)
++      nir_metadata_require(impl, nir_metadata_instr_index);
++
++   return nir_shader_intrinsics_pass(nir, opt_global_offset,
++                                     nir_metadata_control_flow, NULL);
++}

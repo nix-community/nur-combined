@@ -1,0 +1,273 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:24:48 +0800
+Subject: [PATCH] panvk: Synchronize pilot shaders, and move only what pays
+
+A pilot shader reads on the compute subqueue what its fragment shader would
+have read, so a barrier for fragment shaders now holds that subqueue too.
+The fragment job invalidates the read-only caches after the pilots: the FAUs
+that a pilot loads lie next to those it stores, whose old values stayed in
+the cache. It waits only if a draw of the render pass launched a pilot, be it
+in a secondary command buffer.
+
+The cost of an instruction is weighed by how often it runs, so that work in
+a branch that is seldom taken stays there and work in a loop leaves it.
+Moves and vectors, which only name registers, cost nothing. Textures stay
+where they need derivatives, as they are lowered already and cannot become
+nir_texop_txd: dEQP-VK.binding_model.descriptor_copy.* crashed.
+---
+ src/compiler/nir/nir.h                        |  5 +++
+ src/compiler/nir/nir_opt_preamble.c           |  2 +-
+ src/panfrost/compiler/pan_nir_opt_pilot.c     | 37 ++++++++++++++-
+ src/panfrost/vulkan/csf/panvk_vX_cmd_buffer.c | 20 +++++++--
+ src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c   | 45 ++++++++++++++-----
+ src/panfrost/vulkan/panvk_cmd_draw.h          |  3 ++
+ 6 files changed, 94 insertions(+), 18 deletions(-)
+
+diff --git a/src/compiler/nir/nir.h b/src/compiler/nir/nir.h
+index 727baa5..9847b60 100644
+--- a/src/compiler/nir/nir.h
++++ b/src/compiler/nir/nir.h
+@@ -7391,6 +7391,11 @@ typedef struct nir_opt_preamble_options {
+    /* True if load_workgroup_size is supported in the preamble. */
+    bool load_workgroup_size_allowed;
+ 
++   /* True if textures are lowered so far that they no longer take derivatives.
++    * nir_texop_tex, which only moves as a nir_texop_txd, then stays.
++    */
++   bool txd_lowered;
++
+    /* size/align/class for load/store_preamble.
+     *
+     * Defs with class "general" will always be allocated as general. Other
+diff --git a/src/compiler/nir/nir_opt_preamble.c b/src/compiler/nir/nir_opt_preamble.c
+index dc19009..cc7b232 100644
+--- a/src/compiler/nir/nir_opt_preamble.c
++++ b/src/compiler/nir/nir_opt_preamble.c
+@@ -276,7 +276,7 @@ can_move_instr(nir_instr *instr, opt_preamble_ctx *ctx)
+        * to txd, though, because it's a common case.
+        */
+       if (nir_tex_instr_has_implicit_derivative(tex) &&
+-          tex->op != nir_texop_tex) {
++          (tex->op != nir_texop_tex || ctx->options->txd_lowered)) {
+          return false;
+       }
+ 
+diff --git a/src/panfrost/compiler/pan_nir_opt_pilot.c b/src/panfrost/compiler/pan_nir_opt_pilot.c
+index a912d23..aa51ed6 100644
+--- a/src/panfrost/compiler/pan_nir_opt_pilot.c
++++ b/src/panfrost/compiler/pan_nir_opt_pilot.c
+@@ -36,12 +36,37 @@ pilot_def_size(nir_def *def, unsigned *size, unsigned *alignment,
+    *class = nir_preamble_class_general;
+ }
+ 
++/* How often an instruction runs for each run of its shader, as a guess: an arm
++ * of an if every other time, a loop ten times.
++ */
+ static float
+-pilot_instr_cost(nir_instr *instr, const void *data)
++frequency(const nir_instr *instr)
++{
++   float times = 1.0;
++
++   for (const nir_cf_node *node = instr->block->cf_node.parent; node;
++        node = node->parent) {
++      if (node->type == nir_cf_node_if)
++         times *= 0.5;
++      else if (node->type == nir_cf_node_loop)
++         times *= 10.0;
++   }
++
++   return times;
++}
++
++static float
++instr_cost(nir_instr *instr)
+ {
+    switch (instr->type) {
+    case nir_instr_type_alu: {
+       nir_alu_instr *alu = nir_instr_as_alu(instr);
++
++      /* These only name registers. */
++      if (nir_op_is_vec_or_mov(alu->op) || alu->op == nir_op_pack_64_2x32 ||
++          alu->op == nir_op_pack_64_2x32_split)
++         return 0.0;
++
+       if (alu->def.bit_size == 64 || alu->src[0].src.ssa->bit_size == 64)
+          return 10.0;
+ 
+@@ -57,6 +82,7 @@ pilot_instr_cost(nir_instr *instr, const void *data)
+       case nir_intrinsic_load_ubo:
+       case nir_intrinsic_load_global:
+       case nir_intrinsic_load_global_constant:
++      case nir_intrinsic_load_global_offset:
+       case nir_intrinsic_load_ssbo:
+          return 20.0;
+       default:
+@@ -73,6 +99,12 @@ pilot_instr_cost(nir_instr *instr, const void *data)
+    }
+ }
+ 
++static float
++pilot_instr_cost(nir_instr *instr, const void *data)
++{
++   return frequency(instr) * instr_cost(instr);
++}
++
+ static float
+ pilot_rewrite_cost(nir_def *def, const void *data)
+ {
+@@ -100,7 +132,7 @@ pilot_rewrite_cost(nir_def *def, const void *data)
+    /* We want rewrites to always cost something or else we'll pull constants
+     * and undefs into the pilot shader.
+     */
+-   return needs_mov ? dwords * 2.0 : 1.0;
++   return frequency(nir_def_instr(def)) * (needs_mov ? dwords * 2.0 : 1.0);
+ }
+ 
+ static bool
+@@ -174,6 +206,7 @@ pan_nir_opt_pilot(nir_shader *nir, struct pan_nir_opt_pilot_params *p)
+ 
+    const nir_opt_preamble_options preamble_opts = {
+       .subgroup_size_uniform = true,
++      .txd_lowered = true,
+       .def_size = pilot_def_size,
+       .preamble_storage_size = {
+          [nir_preamble_class_general] = p->fau_pilot_data_space_B,
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_buffer.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_buffer.c
+index 7f1b9cb..6afc0cb 100644
+--- a/src/panfrost/vulkan/csf/panvk_vX_cmd_buffer.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_cmd_buffer.c
+@@ -343,6 +343,11 @@ add_execution_dependency(uint32_t wait_masks[static PANVK_SUBQUEUE_COUNT],
+          dst_subqueues |= BITFIELD_BIT(i);
+    }
+ 
++   /* Pilot shaders read for fragment shaders on the compute subqueue. */
++   if (PANVK_DEBUG(PILOT) &&
++       (dst_stages & VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT))
++      dst_subqueues |= BITFIELD_BIT(PANVK_SUBQUEUE_COMPUTE);
++
+    const bool dst_host = dst_stages & VK_PIPELINE_STAGE_2_HOST_BIT;
+ 
+    /* nothing to wait */
+@@ -471,6 +476,10 @@ collect_cs_deps(struct panvk_cmd_buffer *cmdbuf, const VkDependencyInfo *info,
+          deps->needs_fb_barrier = true;
+          wait_masks[PANVK_SUBQUEUE_FRAGMENT] &=
+             ~BITFIELD_BIT(PANVK_SUBQUEUE_FRAGMENT);
++
++         /* Pilot shaders read no attachment. */
++         wait_masks[PANVK_SUBQUEUE_COMPUTE] &=
++            ~BITFIELD_BIT(PANVK_SUBQUEUE_FRAGMENT);
+       }
+ 
+       /* From the Vulkan 1.4.335 spec:
+@@ -486,10 +495,13 @@ collect_cs_deps(struct panvk_cmd_buffer *cmdbuf, const VkDependencyInfo *info,
+          assert(!(wait_masks[i] & BITFIELD_BIT(PANVK_SUBQUEUE_FRAGMENT)));
+ 
+       /* skip the tiler subqueue self-wait because we use the same
+-       * scoreboard slot for the idvs jobs
++       * scoreboard slot for the idvs jobs, unless pilot shaders are to see
++       * what these wrote
+        */
+-      wait_masks[PANVK_SUBQUEUE_VERTEX_TILER] &=
+-         ~BITFIELD_BIT(PANVK_SUBQUEUE_VERTEX_TILER);
++      if (!(wait_masks[PANVK_SUBQUEUE_COMPUTE] &
++            BITFIELD_BIT(PANVK_SUBQUEUE_VERTEX_TILER)))
++         wait_masks[PANVK_SUBQUEUE_VERTEX_TILER] &=
++            ~BITFIELD_BIT(PANVK_SUBQUEUE_VERTEX_TILER);
+    }
+ 
+    for (uint32_t i = 0; i < PANVK_SUBQUEUE_COUNT; i++) {
+@@ -1207,6 +1219,8 @@ panvk_per_arch(CmdExecuteCommands)(VkCommandBuffer commandBuffer,
+       primary->state.gfx.render.suspended =
+          secondary->state.gfx.render.suspended;
+ 
++      primary->state.gfx.render.pilots |= secondary->state.gfx.render.pilots;
++
+       /* Inherit the occlusion query state so that if the secondary contains
+        * begin/end, but the renderpass ends in the primary, the primary can
+        * correctly detect that an oq has ended in EndRendering. */
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+index b320584..2eb54d1 100644
+--- a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+@@ -692,6 +692,37 @@ launch_pilot(struct panvk_cmd_buffer *cmdbuf,
+ #endif
+ 
+    ++cmdbuf->state.cs[PANVK_SUBQUEUE_COMPUTE].relative_sync_point;
++   cmdbuf->state.gfx.render.pilots = true;
++}
++
++/* Make the fragment job wait for the pilot shaders of its draws. */
++static void
++wait_for_pilots(struct panvk_cmd_buffer *cmdbuf)
++{
++   const struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
++   const struct panvk_rendering_state *render = &cmdbuf->state.gfx.render;
++
++   if (!PANVK_DEBUG(PILOT))
++      return;
++
++   /* Draws recorded in another command buffer may have launched some. */
++   if (!render->pilots && !inherits_render_ctx(cmdbuf) &&
++       !(render->flags & VK_RENDERING_RESUMING_BIT))
++      return;
++
++   const struct panvk_cs_deps deps = {
++      .src[PANVK_SUBQUEUE_COMPUTE] = {
++         .wait_sb_mask = dev->csf.sb.all_iters_mask,
++         /* The FAUs that a pilot shader is given lie next to those it stores,
++          * so loading the former leaves old values of the latter in a
++          * read-only cache, which the fragment shader's would come from. */
++         .cache_flush.others = MALI_CS_OTHER_FLUSH_MODE_INVALIDATE,
++      },
++      .dst[PANVK_SUBQUEUE_FRAGMENT] = {
++         .wait_subqueue_mask = BITFIELD_BIT(PANVK_SUBQUEUE_COMPUTE),
++      },
++   };
++   panvk_per_arch(emit_barrier)(cmdbuf, deps);
+ }
+ 
+ static bool
+@@ -5869,18 +5900,7 @@ issue_fragment_jobs(struct panvk_cmd_buffer *cmdbuf)
+    struct cs_builder *b = panvk_get_cs_builder(cmdbuf, PANVK_SUBQUEUE_FRAGMENT);
+    bool has_oq_chain = cmdbuf->state.gfx.render.oq.chain != 0;
+ 
+-   /* Wait on any pilot shaders */
+-   if (PANVK_DEBUG(PILOT)) {
+-      const struct panvk_cs_deps deps = {
+-         .src[PANVK_SUBQUEUE_COMPUTE] = {
+-            .wait_sb_mask = dev->csf.sb.all_iters_mask,
+-         },
+-         .dst[PANVK_SUBQUEUE_FRAGMENT] = {
+-            .wait_subqueue_mask = BITFIELD_BIT(PANVK_SUBQUEUE_COMPUTE),
+-         },
+-      };
+-      panvk_per_arch(emit_barrier)(cmdbuf, deps);
+-   }
++   wait_for_pilots(cmdbuf);
+ 
+    /* Now initialize the fragment bits. */
+    cs_update_frag_ctx(b) {
+@@ -6263,6 +6283,7 @@ panvk_per_arch(CmdEndRendering2KHR)(
+     * draws. */
+    cmdbuf->state.gfx.render.flags = 0;
+    cmdbuf->state.gfx.render.suspended = suspending;
++   cmdbuf->state.gfx.render.pilots = false;
+ 
+    /* If we're not suspending, we need to resolve attachments. */
+    if (!suspending)
+diff --git a/src/panfrost/vulkan/panvk_cmd_draw.h b/src/panfrost/vulkan/panvk_cmd_draw.h
+index 90c1406..ddfbfc6 100644
+--- a/src/panfrost/vulkan/panvk_cmd_draw.h
++++ b/src/panfrost/vulkan/panvk_cmd_draw.h
+@@ -114,6 +114,9 @@ struct panvk_rendering_state {
+    /* True if the last render pass was suspended. */
+    bool suspended;
+ 
++   /* True if a pilot shader was launched for a draw of the render pass. */
++   bool pilots;
++
+    /* Blocks that can patch to flip the provoking vertex mode if we need to
+     * emit FBDs/TDs before we know which mode the application is using */
+    struct cs_maybe *maybe_set_tds_provoking_vertex;

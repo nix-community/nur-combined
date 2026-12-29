@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:24:48 +0800
+Subject: [PATCH] pan/bi, nir/algebraic: Recognize open-coded packing and
+ saturation
+
+A shader that packs two 16-bit values through 32-bit integers, or that
+spells out the saturation which SPIR-V leaves undefined for a conversion of
+a float to an integer, now gets the one instruction that does it.
+
+F32_TO_S32 and F32_TO_U32 saturate, and make zero of NaN. That was checked
+on a Mali-G720 with all 2^32 values.
+
+A compute shader that converts an image to YCbCr goes from 388 to 246
+instructions, and its pass over 3840x2160 pixels from 4.1 to 2.4 ms.
+---
+ src/compiler/nir/nir_opt_algebraic.py                |  5 +++++
+ src/panfrost/compiler/bifrost/bifrost_compile.c      |  2 ++
+ .../compiler/bifrost/bifrost_nir_algebraic.py        | 12 ++++++++++++
+ 3 files changed, 19 insertions(+)
+
+diff --git a/src/compiler/nir/nir_opt_algebraic.py b/src/compiler/nir/nir_opt_algebraic.py
+index 8242a77..0a9456f 100644
+--- a/src/compiler/nir/nir_opt_algebraic.py
++++ b/src/compiler/nir/nir_opt_algebraic.py
+@@ -2223,7 +2223,12 @@ optimizations.extend([
+    (('ior', ('ishl', ('u2u32', 'a@8'), 24), ('ior', ('ishl', ('u2u32', 'b@8'), 16), ('ior', ('ishl', ('u2u32', 'c@8'), 8), ('u2u32', 'd@8')))),
+     ('pack_32_4x8', ('vec4', d, c, b, a)), 'options->has_pack_32_4x8'),
+ 
++   # Open-coded packing
+    (('ior', ('ishl', a, 16), ('u2u32', 'b@16')), ('pack_32_2x16_split', b, ('u2u16', a)), '!options->lower_pack_32_2x16_split && !options->lower_pack_split'),
++   (('ior', ('ishl', a, 16), ('pack_32_2x16_split', b, 0)), ('pack_32_2x16_split', b, ('u2u16', a)), '!options->lower_pack_32_2x16_split && !options->lower_pack_split'),
++   (('ior', ('ishl', a, 16), ('pack_32_2x16', ('vec2', b, 0))), ('pack_32_2x16_split', b, ('u2u16', a)), '!options->lower_pack_32_2x16_split && !options->lower_pack_split'),
++   (('u2u16', ('pack_32_2x16_split', a, b)), a),
++   (('u2u16', ('pack_32_2x16', a)), 'a.x'),
+ 
+    # Mixed 16-bit/8-bit loads vectorized to 8-bit vector load and then lowered to 32-bit
+    (('ior', ('u2u16', ('unpack_32_4x8', a)), ('ishl', ('u2u16', ('unpack_32_4x8.y', a)), 8)),
+diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
+index ebb7a36..15f8d86 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
+@@ -3047,6 +3047,7 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+    }
+ 
+    case nir_op_f2i32:
++   case nir_op_f2i32_sat:
+    case nir_op_f2i32_rtne: {
+       /* v11 removed F16_TO_S32 */
+       assert(src_sz == 32 || (b->shader->arch < 11 && src_sz == 16));
+@@ -3084,6 +3085,7 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+       break;
+ 
+    case nir_op_f2u32:
++   case nir_op_f2u32_sat:
+    case nir_op_f2u32_rtne: {
+       /* v11 removed F16_TO_U32 */
+       assert(src_sz == 32 || (b->shader->arch < 11 && src_sz == 16));
+diff --git a/src/panfrost/compiler/bifrost/bifrost_nir_algebraic.py b/src/panfrost/compiler/bifrost/bifrost_nir_algebraic.py
+index 6d2e4e5..580271b 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_nir_algebraic.py
++++ b/src/panfrost/compiler/bifrost/bifrost_nir_algebraic.py
+@@ -80,6 +80,18 @@ algebraic_late = [
+     (('f2i32', 'a@16'), ('f2i32', ('f2f32', a)), 'gpu_arch >= 11'),
+     (('f2u32', 'a@16'), ('f2u32', ('f2f32', a)), 'gpu_arch >= 11'),
+ 
++    # The conversions to 32-bit integers saturate, and make zero of NaN. Drop
++    # what spells that out around one, as a shader does where its language asks
++    # for it and SPIR-V has the conversion undefined there.
++    (('bcsel_pan', ('ult_pan', 0x7f800000, ('iand', 'a@32', 0x7fffffff)), 0,
++      ('bcsel_pan', ('fge_pan', a, 2147483648.0), 0x7fffffff,
++       ('f2i32', ('fmin', ('fmax', a, -2147483648.0), 2147483520.0)))),
++     ('f2i32_sat', a), '!is_kraid'),
++    (('bcsel_pan', ('ult_pan', 0x7f800000, ('iand', 'a@32', 0x7fffffff)), 0,
++      ('bcsel_pan', ('fge_pan', a, 4294967296.0), 0xffffffff,
++       ('f2u32', ('fmin', ('fmax', a, 0.0), 4294967040.0)))),
++     ('f2u32_sat', a), '!is_kraid'),
++
+     # TODO: these could be handled in the backend for lighter register pressure
+     (('f2u16', a), ('u2u16', ('f2u32', a)), 'is_kraid'),
+     (('f2i16', a), ('u2u16', ('f2i32', a)), 'is_kraid'),

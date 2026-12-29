@@ -43,6 +43,14 @@ stdenv.mkDerivation (finalAttrs: {
     ./tiler-oom.patch
     # Upstream takes minutes to compile a shader that needs many spills.
     ./register-allocation.patch
+    # Shaders of macOS guests take fewer instructions.
+    ./robust-image-access.patch
+    ./global-access-offsets.patch
+    ./integer-conversions.patch
+    # https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47362, which
+    # PANVK_DEBUG=pilot enables, and what it lacks.
+    ./pilot-shaders.patch
+    ./pilot-shaders-fixes.patch
   ];
 
   # nixpkgs keeps Clang apart from LLVM.

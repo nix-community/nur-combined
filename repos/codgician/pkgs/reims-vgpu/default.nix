@@ -1,6 +1,7 @@
 {
   lib,
   rustPlatform,
+  applyPatches,
   fetchFromGitHub,
   fetchpatch2,
   cmake,
@@ -44,11 +45,14 @@ rustPlatform.buildRustPackage {
     hash = "sha256-BJrAUjxDIhbgY2KuPDOhqjTznbd01ANy3NE5NmW/fdw=";
   };
 
-  metal2vulkan = fetchFromGitHub {
-    owner = "steelbrain";
-    repo = "metal2vulkan";
-    rev = metal2vulkanRev;
-    hash = "sha256-XS3sOc/kQML3GJS3CVFDCDUUA/SodfSLWuG3aVlthvo=";
+  metal2vulkan = applyPatches {
+    src = fetchFromGitHub {
+      owner = "steelbrain";
+      repo = "metal2vulkan";
+      rev = metal2vulkanRev;
+      hash = "sha256-XS3sOc/kQML3GJS3CVFDCDUUA/SodfSLWuG3aVlthvo=";
+    };
+    patches = [ ./metal2vulkan-two-plane-textures.patch ];
   };
 
   patches = [
@@ -60,6 +64,7 @@ rustPlatform.buildRustPackage {
     })
     ./encode-444.patch
     ./high-performance-screen-sharing.patch
+    ./surfaces-in-place.patch
   ];
 
   cargoHash = "sha256-mAkWMtKllDVYBKjZzhkYTwyzsp1sUca4hP2cmjVp24g=";

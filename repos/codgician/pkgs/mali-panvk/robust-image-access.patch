@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:24:48 +0800
+Subject: [PATCH] panvk: Leave robust image access to the hardware from v12 on
+
+With robustImageAccess2 a texel fetch and an image load are given their
+bounds checks in the shader, for hardware that returns something else than
+zeros for a texel outside of the image. From v12 on it returns zeros, so the
+checks, a texture size query and some comparisons per access, are left out.
+
+Tested with dEQP-VK.robustness.* on a Mali-G720.
+---
+ src/panfrost/vulkan/panvk_vX_shader.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 8a8bf66..6a58762 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -1067,7 +1067,9 @@ panvk_lower_nir(struct panvk_device *dev, nir_shader *nir,
+    NIR_PASS(_, nir, nir_vk_lower_ycbcr_tex, lookup_ycbcr_conversion,
+             &ycbcr_state);
+ 
+-   if (rs->images == VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_ROBUST_IMAGE_ACCESS_2) {
++   /* From v12 on the hardware does all that robustImageAccess2 asks for. */
++   if (PAN_ARCH < 12 &&
++       rs->images == VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_ROBUST_IMAGE_ACCESS_2) {
+       NIR_PASS(_, nir, nir_lower_robust_access, is_robust_image_intr, NULL);
+       NIR_PASS(_, nir, nir_shader_tex_pass, lower_robust_txf, nir_metadata_control_flow, NULL);
+    }

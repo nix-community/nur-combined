@@ -1,0 +1,2031 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:43:28 +0800
+Subject: [PATCH] Builder: a selection may ask the driver to keep its branch
+
+`FunctionBuilder::if_costly` is `if_` whose `OpSelectionMerge` carries `DontFlatten`: a driver that
+counts a costly instruction (an integer division, a texel fetch of a held texture) as one runs both
+arms of a short selection and selects a value. The hint is part of `Merge::Selection`
+(`Flattening`), so the roll keeps it, and two runs that differ in it are not rolled into one.
+
+Nothing asks for it yet: no module's words change.
+---
+ .../src/spirv/builder/constructs.rs           | 35 +++++++++++++++++--
+ .../src/spirv/builder/constructs/tests.rs     | 27 +++++++++++---
+ crates/metal2vulkan/src/spirv/interp/sched.rs |  2 +-
+ crates/metal2vulkan/src/spirv/ir/edit.rs      |  3 +-
+ crates/metal2vulkan/src/spirv/ir/mod.rs       |  6 ++--
+ crates/metal2vulkan/src/spirv/ir/module.rs    | 28 ++++++++++++++-
+ crates/metal2vulkan/src/spirv/roll/mod.rs     | 33 ++++++++++++-----
+ .../metal2vulkan/src/spirv/serialize/mod.rs   |  5 +--
+ crates/metal2vulkan/src/spirv/sink/mod.rs     |  2 +-
+ crates/metal2vulkan/src/spirv/verify/cfg.rs   |  6 ++--
+ crates/metal2vulkan/src/spirv/verify/tests.rs | 17 ++++++---
+ 11 files changed, 130 insertions(+), 34 deletions(-)
+
+diff --git a/crates/metal2vulkan/src/spirv/builder/constructs.rs b/crates/metal2vulkan/src/spirv/builder/constructs.rs
+index 487e2842d..c1cbba570 100644
+--- a/crates/metal2vulkan/src/spirv/builder/constructs.rs
++++ b/crates/metal2vulkan/src/spirv/builder/constructs.rs
+@@ -34,7 +34,8 @@ use crate::spirv::builder::function::{operand, FunctionBuilder};
+ use crate::spirv::error::{BResult, BuildError, ControlRule, Dangling, OperandRule};
+ use crate::spirv::ids::{BlockId, FuncId, TypeId, Value, VarId};
+ use crate::spirv::ir::{
+-    BinOp, Inst, LoopMeta, MemAccess, Merge, Phi, Terminator, Type, Unrolling, ValueOrigin,
++    BinOp, Flattening, Inst, LoopMeta, MemAccess, Merge, Phi, Terminator, Type, Unrolling,
++    ValueOrigin,
+ };
+ 
+ /// An arm of `if_`/`switch_`: runs with the arm's first block open and says how it ends.
+@@ -160,6 +161,28 @@ impl FunctionBuilder<'_> {
+         c: Value,
+         t: ArmFn<'_, C>,
+         f: Option<ArmFn<'_, C>>,
++    ) -> BResult<Merged> {
++        self.selection(ctx, c, (t, f), Flattening::Driver)
++    }
++
++    /// [`if_`](Self::if_) whose arms cost more than a branch: the driver is asked to run only the
++    /// one taken ([`Flattening::DontFlatten`]).
++    pub fn if_costly<C>(
++        &mut self,
++        ctx: &mut C,
++        c: Value,
++        t: ArmFn<'_, C>,
++        f: Option<ArmFn<'_, C>>,
++    ) -> BResult<Merged> {
++        self.selection(ctx, c, (t, f), Flattening::DontFlatten)
++    }
++
++    fn selection<C>(
++        &mut self,
++        ctx: &mut C,
++        c: Value,
++        (t, f): (ArmFn<'_, C>, Option<ArmFn<'_, C>>),
++        flattening: Flattening,
+     ) -> BResult<Merged> {
+         const OP: crate::spv::Op = crate::spv::Op::BranchConditional;
+         let header = self.open_construct()?;
+@@ -175,7 +198,10 @@ impl FunctionBuilder<'_> {
+         };
+         let m = self.module().new_block(func)?;
+         self.terminate(
+-            Some(Merge::Selection { merge: m }),
++            Some(Merge::Selection {
++                merge: m,
++                flattening,
++            }),
+             Terminator::CondBranch {
+                 cond: c,
+                 t: tb,
+@@ -319,7 +345,10 @@ impl FunctionBuilder<'_> {
+         let db = self.module().new_block(func)?;
+         let m = self.module().new_block(func)?;
+         self.terminate(
+-            Some(Merge::Selection { merge: m }),
++            Some(Merge::Selection {
++                merge: m,
++                flattening: Flattening::Driver,
++            }),
+             Terminator::Switch {
+                 sel,
+                 default: db,
+diff --git a/crates/metal2vulkan/src/spirv/builder/constructs/tests.rs b/crates/metal2vulkan/src/spirv/builder/constructs/tests.rs
+index a03b47f4b..c5c778707 100644
+--- a/crates/metal2vulkan/src/spirv/builder/constructs/tests.rs
++++ b/crates/metal2vulkan/src/spirv/builder/constructs/tests.rs
+@@ -8,8 +8,8 @@ use crate::spirv::builder::{FunctionBuilder, ModuleBuilder};
+ use crate::spirv::error::{BuildError, ControlRule, Dangling, EntryRule, OperandRule};
+ use crate::spirv::ids::{BlockId, TypeId, Value, VarId};
+ use crate::spirv::ir::{
+-    BinOp, Block, ConstBits, Constant, DerivOp, ExecMode, ExecModel, LoopMeta, MemAccess, Merge,
+-    Terminator, Type, TypedModule, ValueOrigin,
++    BinOp, Block, ConstBits, Constant, DerivOp, ExecMode, ExecModel, Flattening, LoopMeta,
++    MemAccess, Merge, Terminator, Type, TypedModule, ValueOrigin,
+ };
+ 
+ use crate::spv::Op;
+@@ -158,7 +158,8 @@ fn if_merges_fall_through_values_by_phi_in_arm_order() {
+     });
+     let (header, phi, one, two, merge) = out.expect("ran");
+     let h = blk(&m, header);
+-    assert_eq!(h.merge, Some(Merge::Selection { merge }));
++    let flattening = Flattening::Driver;
++    assert_eq!(h.merge, Some(Merge::Selection { merge, flattening }));
+     let Terminator::CondBranch { t: tb, f: fb, .. } = h.term else {
+         panic!("header ends in a conditional branch: {:?}", h.term);
+     };
+@@ -227,7 +228,7 @@ fn arms_that_exit_add_no_phi_incoming() {
+         .blocks()
+         .iter()
+         .filter_map(|b| match b.merge {
+-            Some(Merge::Selection { merge }) => Some(merge),
++            Some(Merge::Selection { merge, .. }) => Some(merge),
+             _ => None,
+         })
+         .collect();
+@@ -235,6 +236,21 @@ fn arms_that_exit_add_no_phi_incoming() {
+     assert_eq!(blk(&m, merges[0]).term, Terminator::Unreachable);
+ }
+ 
++#[test]
++fn if_costly_asks_the_driver_to_keep_the_branch() {
++    let mut out = None;
++    let m = build_compute(|f, t| {
++        let c = truth(f, t);
++        let header = f.current_block().expect("open");
++        f.if_costly(&mut (), c, empty(), Some(empty())).expect("if");
++        out = Some((header, f.current_block().expect("merge")));
++    });
++    let (header, merge) = out.expect("ran");
++    let flattening = Flattening::DontFlatten;
++    let selection = Some(Merge::Selection { merge, flattening });
++    assert_eq!(blk(&m, header).merge, selection);
++}
++
+ #[test]
+ fn if_without_else_branches_false_to_the_merge() {
+     let mut out = None;
+@@ -417,7 +433,8 @@ fn switch_targets_one_fresh_block_per_case_and_merges_by_phi() {
+     });
+     let (header, vals, merge) = out.expect("ran");
+     let h = blk(&m, header);
+-    assert_eq!(h.merge, Some(Merge::Selection { merge }));
++    let flattening = Flattening::Driver;
++    assert_eq!(h.merge, Some(Merge::Selection { merge, flattening }));
+     let Terminator::Switch { default, cases, .. } = &h.term else {
+         panic!("switch");
+     };
+diff --git a/crates/metal2vulkan/src/spirv/interp/sched.rs b/crates/metal2vulkan/src/spirv/interp/sched.rs
+index 8b6260655..bc7ae5f53 100644
+--- a/crates/metal2vulkan/src/spirv/interp/sched.rs
++++ b/crates/metal2vulkan/src/spirv/interp/sched.rs
+@@ -409,7 +409,7 @@ fn structured_order(m: &TypedModule, entry: Option<BlockId>, order: &mut [u32])
+                 s.push(merge);
+                 s.push(cont);
+             }
+-            Some(crate::spirv::ir::Merge::Selection { merge }) => s.push(merge),
++            Some(crate::spirv::ir::Merge::Selection { merge, .. }) => s.push(merge),
+             None => {}
+         }
+         match &blk.term {
+diff --git a/crates/metal2vulkan/src/spirv/ir/edit.rs b/crates/metal2vulkan/src/spirv/ir/edit.rs
+index b7bee30d0..5accae681 100644
+--- a/crates/metal2vulkan/src/spirv/ir/edit.rs
++++ b/crates/metal2vulkan/src/spirv/ir/edit.rs
+@@ -441,8 +441,9 @@ impl TypedModule {
+                 }
+             }
+             b.merge = match b.merge {
+-                Some(Merge::Selection { merge }) => Some(Merge::Selection {
++                Some(Merge::Selection { merge, flattening }) => Some(Merge::Selection {
+                     merge: block(merge),
++                    flattening,
+                 }),
+                 Some(Merge::Loop { merge, cont }) => Some(Merge::Loop {
+                     merge: block(merge),
+diff --git a/crates/metal2vulkan/src/spirv/ir/mod.rs b/crates/metal2vulkan/src/spirv/ir/mod.rs
+index c30fae56b..9c2483b4b 100644
+--- a/crates/metal2vulkan/src/spirv/ir/mod.rs
++++ b/crates/metal2vulkan/src/spirv/ir/mod.rs
+@@ -16,9 +16,9 @@ pub use inst::{
+     TexelMemory, UnOp,
+ };
+ pub use module::{
+-    Block, Decl, EntryPoint, ExecMode, ExecModel, Function, GlobalKind, GlobalVar, Inst, InstNode,
+-    Interpolation, IoDecor, LocalVar, LoopMeta, MemAccess, MemoryWrite, Merge, Phi, PushMember,
+-    Sampling, Terminator, TypedModule, Unrolling, ValueDef, ValueOrigin,
++    Block, Decl, EntryPoint, ExecMode, ExecModel, Flattening, Function, GlobalKind, GlobalVar,
++    Inst, InstNode, Interpolation, IoDecor, LocalVar, LoopMeta, MemAccess, MemoryWrite, Merge, Phi,
++    PushMember, Sampling, Terminator, TypedModule, Unrolling, ValueDef, ValueOrigin,
+ };
+ pub use types::{
+     natural_layout, Dim, ImageType, ImageUsage, IoDir, LayoutRule, Shape, StorageClass,
+diff --git a/crates/metal2vulkan/src/spirv/ir/module.rs b/crates/metal2vulkan/src/spirv/ir/module.rs
+index e44c02092..6773f9638 100644
+--- a/crates/metal2vulkan/src/spirv/ir/module.rs
++++ b/crates/metal2vulkan/src/spirv/ir/module.rs
+@@ -1223,7 +1223,10 @@ pub struct Phi {
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Merge {
+     /// `OpSelectionMerge`.
+-    Selection { merge: BlockId },
++    Selection {
++        merge: BlockId,
++        flattening: Flattening,
++    },
+     /// `OpLoopMerge`. Only `FunctionBuilder::loop_` creates one, and it records a [`LoopMeta`].
+     Loop { merge: BlockId, cont: BlockId },
+ }
+@@ -1433,6 +1436,29 @@ impl Unrolling {
+     }
+ }
+ 
++/// What a selection's `OpSelectionMerge` asks of the driver's flattening: its `SelectionControl`,
++/// a hint the driver may leave.
++#[non_exhaustive]
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
++pub enum Flattening {
++    /// Nothing (`None`): the driver decides.
++    #[default]
++    Driver,
++    /// `DontFlatten`: a selection written so that only the arm taken runs, where a driver that
++    /// counts a costly instruction (an integer division) as one would run both.
++    DontFlatten,
++}
++
++impl Flattening {
++    /// The `SelectionControl` bits.
++    pub const fn control(self) -> u32 {
++        match self {
++            Flattening::Driver => 0,
++            Flattening::DontFlatten => 0x2,
++        }
++    }
++}
++
+ /// The execution models the translator emits.
+ #[non_exhaustive]
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+diff --git a/crates/metal2vulkan/src/spirv/roll/mod.rs b/crates/metal2vulkan/src/spirv/roll/mod.rs
+index 77f34aad2..3fd14a446 100644
+--- a/crates/metal2vulkan/src/spirv/roll/mod.rs
++++ b/crates/metal2vulkan/src/spirv/roll/mod.rs
+@@ -80,9 +80,9 @@ use crate::budget::Meter;
+ use crate::error::{invariant, Error};
+ use crate::spirv::ids::{BlockId, ConstId, FuncId, TypeId, Value, VarId};
+ use crate::spirv::ir::{
+-    BinOp, Block, ConstBits, Constant, Contraction, GlobalKind, GlobalVar, Inst, InstNode,
+-    LocalVar, LoopMeta, MemAccess, Merge, Phi, Shape, StorageClass, Terminator, Type, TypedModule,
+-    Unrolling, ValueOrigin,
++    BinOp, Block, ConstBits, Constant, Contraction, Flattening, GlobalKind, GlobalVar, Inst,
++    InstNode, LocalVar, LoopMeta, MemAccess, Merge, Phi, Shape, StorageClass, Terminator, Type,
++    TypedModule, Unrolling, ValueOrigin,
+ };
+ 
+ /// The entry's inlined size, in instructions ([`weights`]), above which runs are rolled:
+@@ -478,7 +478,7 @@ fn inst_key(m: &TypedModule, node: &InstNode) -> Result<u64, Error> {
+ fn tail_shape(sp: &Spine, b: &Block, at: usize, h: &mut Fnv) {
+     let rel = |t: BlockId| sp.pos(t).map_or(i64::MIN, |p| p as i64 - at as i64);
+     match b.merge {
+-        Some(Merge::Selection { merge }) => (1u8, rel(merge), 0i64).hash(h),
++        Some(Merge::Selection { merge, flattening }) => (1u8, rel(merge), flattening).hash(h),
+         Some(Merge::Loop { merge, cont }) => (2u8, rel(merge), rel(cont)).hash(h),
+         None => (0u8, 0i64, 0i64).hash(h),
+     }
+@@ -622,7 +622,7 @@ fn spine(
+             // spine block, inside the sequence's construct and not another arm's start.
+             let next = match (&b.merge, &b.term) {
+                 (
+-                    Some(Merge::Selection { merge }),
++                    Some(Merge::Selection { merge, .. }),
+                     Terminator::CondBranch { .. } | Terminator::Switch { .. },
+                 ) => Some(*merge),
+                 (None, Terminator::Branch(t)) if sp.pos(*t) == Some(lp + 1) => {
+@@ -1820,8 +1820,17 @@ fn verify(
+             }
+             match (bj.merge, b0.merge) {
+                 (None, None) => {}
+-                (Some(Merge::Selection { merge: x }), Some(Merge::Selection { merge: y })) => {
+-                    if !same_target(x, y) {
++                (
++                    Some(Merge::Selection {
++                        merge: x,
++                        flattening: fx,
++                    }),
++                    Some(Merge::Selection {
++                        merge: y,
++                        flattening: fy,
++                    }),
++                ) => {
++                    if !same_target(x, y) || fx != fy {
+                         return Ok(None);
+                     }
+                 }
+@@ -2509,7 +2518,10 @@ fn apply(m: &mut TypedModule, plan: &Plan) -> Result<(), Error> {
+     )?;
+     {
+         let eb = block_mut(m, plan.e)?;
+-        eb.merge = Some(Merge::Selection { merge: x });
++        eb.merge = Some(Merge::Selection {
++            merge: x,
++            flattening: Flattening::Driver,
++        });
+         eb.term = Terminator::CondBranch {
+             cond: done,
+             t: brk,
+@@ -2920,7 +2932,10 @@ fn split_by_trip(
+     }
+     {
+         let bl = block_mut(m, b)?;
+-        bl.merge = Some(Merge::Selection { merge: y });
++        bl.merge = Some(Merge::Selection {
++            merge: y,
++            flattening: Flattening::Driver,
++        });
+         bl.term = Terminator::Switch {
+             sel: iv,
+             default,
+diff --git a/crates/metal2vulkan/src/spirv/serialize/mod.rs b/crates/metal2vulkan/src/spirv/serialize/mod.rs
+index bb0233b48..0a6281dd7 100644
+--- a/crates/metal2vulkan/src/spirv/serialize/mod.rs
++++ b/crates/metal2vulkan/src/spirv/serialize/mod.rs
+@@ -1603,8 +1603,9 @@ impl Ser<'_> {
+             }
+         }
+         match b.merge {
+-            Some(Merge::Selection { merge }) => {
+-                w.inst(Op::SelectionMerge, &[self.ids.block(merge)?, 0])?
++            Some(Merge::Selection { merge, flattening }) => {
++                let merge = self.ids.block(merge)?;
++                w.inst(Op::SelectionMerge, &[merge, flattening.control()])?
+             }
+             Some(Merge::Loop { merge, cont }) => {
+                 // What the loop asks of the driver's unrolling (`Unrolling`).
+diff --git a/crates/metal2vulkan/src/spirv/sink/mod.rs b/crates/metal2vulkan/src/spirv/sink/mod.rs
+index ca50ca2a6..2450a4780 100644
+--- a/crates/metal2vulkan/src/spirv/sink/mod.rs
++++ b/crates/metal2vulkan/src/spirv/sink/mod.rs
+@@ -146,7 +146,7 @@ fn spine(m: &TypedModule, first: BlockId) -> Vec<BlockId> {
+     let mut at = first;
+     while let Some(block) = m.blocks.get(at.index()) {
+         let next = match (block.merge, &block.term) {
+-            (Some(Merge::Selection { merge }), _) => merge,
++            (Some(Merge::Selection { merge, .. }), _) => merge,
+             (None, Terminator::Branch(to)) => match m.blocks.get(to.index()).map(|b| b.merge) {
+                 Some(Some(Merge::Loop { merge, .. })) => merge,
+                 Some(_) if entered.get(to.index()) == Some(&1) => *to,
+diff --git a/crates/metal2vulkan/src/spirv/verify/cfg.rs b/crates/metal2vulkan/src/spirv/verify/cfg.rs
+index c9f1106eb..9deeef51c 100644
+--- a/crates/metal2vulkan/src/spirv/verify/cfg.rs
++++ b/crates/metal2vulkan/src/spirv/verify/cfg.rs
+@@ -74,7 +74,7 @@ impl Layout {
+             let from = BlockId::new(i as u32);
+             let f = func_of(m, b.func)?;
+             let merge_targets = match b.merge {
+-                Some(Merge::Selection { merge }) => [Some(merge), None],
++                Some(Merge::Selection { merge, .. }) => [Some(merge), None],
+                 Some(Merge::Loop { merge, cont }) => [Some(merge), Some(cont)],
+                 None => [None, None],
+             };
+@@ -562,10 +562,10 @@ fn collect_constructs(ctx: &FnCtx<'_>, cons: &mut ModuleConstructs) -> Result<()
+         let blk = block_of(ctx.m, *b)?;
+         let (merge, cont, kind) = match (blk.merge, &blk.term) {
+             (None, _) => continue,
+-            (Some(Merge::Selection { merge }), Terminator::Switch { .. }) => {
++            (Some(Merge::Selection { merge, .. }), Terminator::Switch { .. }) => {
+                 (merge, None, Kind::Switch)
+             }
+-            (Some(Merge::Selection { merge }), _) => (merge, None, Kind::If),
++            (Some(Merge::Selection { merge, .. }), _) => (merge, None, Kind::If),
+             (Some(Merge::Loop { merge, cont }), _) => (merge, Some(cont), Kind::Loop),
+         };
+         let start = u32::try_from(p).unwrap_or(NONE);
+diff --git a/crates/metal2vulkan/src/spirv/verify/tests.rs b/crates/metal2vulkan/src/spirv/verify/tests.rs
+index 6252ebeeb..c947938ed 100644
+--- a/crates/metal2vulkan/src/spirv/verify/tests.rs
++++ b/crates/metal2vulkan/src/spirv/verify/tests.rs
+@@ -12,9 +12,9 @@ use crate::spirv::builder::{FunctionBuilder, ModuleBuilder};
+ use crate::spirv::ids::{BlockId, FuncId, GlobalId, TypeId, Value};
+ use crate::spirv::ir::{
+     natural_layout, AtomicOp, BinOp, Block, ConstBits, Constant, ConvOp, DerivOp, Dim, ExecMode,
+-    ExecModel, ImageOperands, ImageType, ImageUsage, Inst, InstNode, IoDir, LayoutRule, MemAccess,
+-    Merge, Scope, Semantics, StorageClass, Terminator, Type, TypedModule, UnOp, ValueDef,
+-    ValueOrigin,
++    ExecModel, Flattening, ImageOperands, ImageType, ImageUsage, Inst, InstNode, IoDir, LayoutRule,
++    MemAccess, Merge, Scope, Semantics, StorageClass, Terminator, Type, TypedModule, UnOp,
++    ValueDef, ValueOrigin,
+ };
+ use crate::spirv::testing::{assert_valid, committed_profiles};
+ 
+@@ -513,11 +513,18 @@ fn a_merge_declaration_fits_its_terminator() {
+     assert_eq!(v, Violation::MergeTerminator(lm));
+ }
+ 
++fn selection(merge: BlockId) -> Merge {
++    Merge::Selection {
++        merge,
++        flattening: Flattening::Driver,
++    }
++}
++
+ #[test]
+ fn a_block_merges_one_construct() {
+     let k0 = kernel();
+     let (e, m2) = (k0.at(0), k0.at(7));
+-    let v = tampered(|k| k.block(e).merge = Some(Merge::Selection { merge: m2 }));
++    let v = tampered(|k| k.block(e).merge = Some(selection(m2)));
+     assert_eq!(v, Violation::SharedMerge(m2));
+ }
+ 
+@@ -538,7 +545,7 @@ fn a_continue_target_lies_inside_its_loop() {
+ fn constructs_nest() {
+     let k0 = kernel();
+     let (e, c1, m1) = (k0.at(0), k0.at(5), k0.at(3));
+-    let v = tampered(|k| k.block(e).merge = Some(Merge::Selection { merge: c1 }));
++    let v = tampered(|k| k.block(e).merge = Some(selection(c1)));
+     assert_eq!(v, Violation::ConstructNesting(m1));
+ }
+ 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:43:28 +0800
+Subject: [PATCH] Two-plane textures: the conversion runs in `f32`, and only
+ where a texture needs it
+
+A read, a pixel fetch and a sample of a texture held as its planes converted in 32-bit integers,
+and a site whose format, sampler or texture is read at run time computed every case and selected
+one. A Mali-G720 multiplies integers in its unit for special functions, not in the one for `f32`
+multiply-adds, and PanVK flattens short selections, so every pixel of a video paid for all of it.
+
+- Codes, chroma sums and converted sums are whole numbers, or whole parts of a power of two, below
+  2^24: `f32` holds each of them exactly, fused or not, so the values stay Metal's, bit for bit
+  (`the_conversion_in_floats_is_the_one_in_integers_at_every_code`: every code of 8 and 10 bits,
+  both ranges, three matrices, against `bind::ycbcr_convert`).
+- What only some textures or samplers need is computed in a branch: the full range's luma, a mirrored
+  or repeated address, a border, an `_sRGB` twin's filter, the codes of an `RGB*_2P` format.
+- A sample at the fragment's implicit level through a slot is in a branch too: one texture for the
+  whole call keeps the derivatives' control flow uniform. Through a handle the planes are still
+  sampled whatever the texture is, and the rest is in a branch.
+
+The pass in which macOS draws a 4K 10-bit video over the lock screen took 21.1 ms on a Mali-G720
+(PanVK) and takes 13.1 with the branches; with the driver's own compiler improved, 7.8, and 6.8 with
+the conversion in `f32`.
+
+Verified: the 132 device tests of two-plane textures on lavapipe, and on PanVK all but three, which
+fail there without this change too.
+---
+ crates/metal2vulkan/src/cache/mod.rs          |   2 +-
+ .../metal2vulkan/src/lower/sampler/planes.rs  |  24 +-
+ .../metal2vulkan/src/lower/texture/planes.rs  | 967 +++++++++---------
+ 3 files changed, 519 insertions(+), 474 deletions(-)
+
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index 2954e612c..0e93fcd6b 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -58,7 +58,7 @@ mod tests;
+ /// unchanged version, and its bless records the version. Independent of the crate's version and of
+ /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
+ /// history.
+-pub const SEMANTICS_VERSION: u32 = 2701;
++pub const SEMANTICS_VERSION: u32 = 2702;
+ 
+ /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
+ /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
+diff --git a/crates/metal2vulkan/src/lower/sampler/planes.rs b/crates/metal2vulkan/src/lower/sampler/planes.rs
+index 9329f22b2..ba3d133b2 100644
+--- a/crates/metal2vulkan/src/lower/sampler/planes.rs
++++ b/crates/metal2vulkan/src/lower/sampler/planes.rs
+@@ -10,8 +10,8 @@
+ //! (`planes::gathered`), exactly. The sampler's filters, address modes and border colour are its
+ //! word's (`metal::sampler::SamplerWord`), known for a constexpr sampler and read for any other. A
+ //! pixel fetch reads Metal's texel at the texel it fetches (`planes::texel`), exactly. A sample at
+-//! the fragment's implicit level computes Metal's value beside the device's and selects one
+-//! (`planes::chosen`), its derivatives in uniform control flow; a gather, a pixel fetch and a
++//! the fragment's implicit level takes its planes' samples beside the device's, their derivatives
++//! in uniform control flow, and computes Metal's value in a branch; a gather, a pixel fetch and a
+ //! sample at an explicit level or by gradients take no implicit derivative and compute Metal's
+ //! value only in a branch taken where the texture is held as its planes (`planes::branched`). A
+ //! bicubic sample runs Metal's bicubic filter over Metal's texel at each tap ([`filtered`]). An
+@@ -22,6 +22,7 @@
+ //! as `BGR10_XR`'s (`lower::texture::extended_unorm`).
+ 
+ use crate::lower::emit::EmitCx;
++use crate::lower::texture::chroma::Bound;
+ use crate::lower::texture::planes::{self, Axis, Flag, SamplerFlags};
+ use crate::metal::sampler::SamplerWord;
+ use crate::metal::{SamplerAddressMode, SamplerBorderColor};
+@@ -63,18 +64,20 @@ pub(super) fn sampled(
+     let Some(held) = planes::held(cx, fb, bound(s))? else {
+         return Ok(native);
+     };
+-    let access = (parts, sample, gather, native);
+     let (coord, ops) = sample;
+     // A sample at the fragment's implicit level takes the derivatives of its coordinate, which
+-    // need uniform control flow: both values are computed and one chosen, and an
+-    // `RGB10A8_2P_XR10` texture's alpha plane is sampled beside them at the site's coordinate with
+-    // its operands.
+-    if gather.is_none() && ops.lod.is_none() && ops.grad.is_none() {
++    // need uniform control flow. A branch on a slot's texture, one for the whole call, keeps it so.
++    // A handle's may differ from one invocation to the next: its planes are sampled whatever the
++    // texture is, an `RGB10A8_2P_XR10` texture's alpha plane among them at the site's coordinate
++    // with its operands.
++    let implicit = gather.is_none() && ops.lod.is_none() && ops.grad.is_none();
++    let mixed = implicit && matches!(bound(s), Bound::Handle(_));
++    let access = (parts, sample, gather, (native, mixed));
++    if mixed {
+         let chroma = planes::chroma_image(cx, fb, bound(s))?;
+         let si = fb.sampled_image(chroma, parts.sampler)?;
+         let plane = fb.sample(si, coord, None, false, &ops)?;
+         let v = metal_value(cx, fb, &held, s, access)?;
+-        let v = planes::chosen(fb, &held, v, native)?;
+         return planes::with_alpha(fb, &held, plane, v);
+     }
+     let alpha = held.clone();
+@@ -101,13 +104,14 @@ pub(super) fn sampled(
+ /// Metal's value (a `vec4` of `f32`) of sampling `s` of a texture held as its planes `held`,
+ /// through `parts` at `sample`'s coordinate with its operands: the gathered component of each
+ /// footprint texel where `gather` names one, else the sample, whose device sample of the luma plane
+-/// is `native`.
++/// is `native`'s, and whose site is in no branch of its own where `native` says so
++/// (`planes::sampled`).
+ fn metal_value(
+     cx: &mut EmitCx<'_>,
+     fb: &mut FunctionBuilder<'_>,
+     held: &planes::Held,
+     s: &Sampling,
+-    (parts, sample, gather, native): (Parts, (SValue, ImageOperands), Option<u32>, SValue),
++    (parts, sample, gather, native): (Parts, (SValue, ImageOperands), Option<u32>, (SValue, bool)),
+ ) -> BResult<SValue> {
+     let chroma = planes::chroma_image(cx, fb, bound(s))?;
+     let flags = sampler_flags(cx, fb, s)?;
+diff --git a/crates/metal2vulkan/src/lower/texture/planes.rs b/crates/metal2vulkan/src/lower/texture/planes.rs
+index 9adcf475c..5341fc9be 100644
+--- a/crates/metal2vulkan/src/lower/texture/planes.rs
++++ b/crates/metal2vulkan/src/lower/texture/planes.rs
+@@ -21,15 +21,18 @@
+ //! **Metal's texel** (`bind::ycbcr_convert`, measured): luma code `Y` of the texel; chroma the
+ //! `9 / 3 / 3 / 1` filter of the four nearest chroma texels, the nearer column and row weighted 3,
+ //! each clamped to the plane, `C = (S + 8) >> 4` (on an axis the plane does not halve, the texel's
+-//! own pair). A `YCBCR*` format then converts in integers by the range and matrix, the codes
+-//! counted as 10-bit, each channel `v / 2048`, alpha 1; an `RGB*_2P` format reads the codes
++//! own pair). A `YCBCR*` format then converts by the range and matrix, the codes counted as
++//! 10-bit, each channel `v / 2048`, alpha 1; an `RGB*_2P` format reads the codes
+ //! themselves, red `Cr`, green `Y` and blue `Cb`, each `code / 255` or `code / 1023` for 8 or
+ //! 10 bits, alpha 1, whatever the range and matrix.
+ //!
+ //! **A read** ([`read`]) and a pixel fetch compute it exactly: the luma fetch the access makes,
+ //! four chroma fetches, the codes of the device's values (a byte's `floor(255 v + 1/2)`, a 16-bit
+-//! word's `floor(65535 v + 1/2) >> 6`, each within far less than half a step of `k / 255` or `k /
+-//! 65535` on every device), and the conversion in integers or each code's value correctly rounded.
++//! word's top 10 bits, `floor(65535 v / 64 + 1/128)`, each within far less than half a step of `k /
++//! 255` or `k / 65535` on every device), and the conversion or each code's value correctly rounded.
++//! Codes, chroma sums and converted sums are `f32`s that hold each of them exactly, so that every
++//! step is a multiply-add of a device's widest units, where an integer product would go through a
++//! narrower one ([`converted_sums`]).
+ //!
+ //! **A sample** ([`sampled`]) through a sampler whose filters are both nearest reads Metal's texel
+ //! at the texel the coordinate selects, exactly, as a read does. Any other sample takes the
+@@ -65,8 +68,9 @@
+ //! its planes, its format's shape ([`shape_bits`]: bytes, chroma rows and columns whole, codes
+ //! read) and the surface's range and matrix ([`marked`]). A property every format held as its
+ //! planes shares is known at compile time; one they differ in is read. A sample at the fragment's
+-//! implicit level there computes Metal's value and the device's own and selects one ([`chosen`]),
+-//! so the derivatives it takes stay in uniform control flow. Every other `float` 2D access, which
++//! implicit level there takes the device's own sample and its planes' whatever the texture is, so
++//! the derivatives they take stay in uniform control flow, and computes Metal's value from them,
++//! or from the texels it fetches, in a branch ([`sampled`]). Every other `float` 2D access, which
+ //! takes no implicit derivative (a read, a pixel fetch, a gather, a sample at an explicit level or
+ //! by gradients, as every sample outside a fragment function is), computes Metal's value only in a
+ //! branch taken where the texture is held as its planes ([`branched`]): a texture not held so runs
+@@ -87,7 +91,7 @@ use crate::pipeline::sym::{
+ };
+ use crate::spirv::builder::constructs::{ArmEnd, ArmFn, Merged};
+ use crate::spirv::builder::{FunctionBuilder, ModuleBuilder};
+-use crate::spirv::error::BResult;
++use crate::spirv::error::{BResult, Dangling};
+ use crate::spirv::ids::{GlobalId, Value as SValue};
+ use crate::spirv::ir::{
+     BinOp, Constant, ConvOp, GlslOp, ImageOperands, ImageQuery, MemAccess, StorageClass,
+@@ -680,31 +684,12 @@ pub(crate) fn chroma_image(
+     fb.load(p, MemAccess::default())
+ }
+ 
+-/// The coefficients of `range` and `matrix` (`coefficients`), green's negated where not `float`:
+-/// green's two coefficients are negative for every range and matrix, so the integer form selects
+-/// their magnitudes and [`converted_codes`] subtracts the green term from the luma term, on every
+-/// device. The floating-point filter keeps the signed coefficients and its order of operations.
+-fn selected_coefficients(range: YCbCrRange, matrix: YCbCrMatrix, float: bool) -> [(i32, i32); 3] {
+-    let mut c = coefficients(range, matrix);
+-    if !float {
+-        let (kb, kr) = c[1];
+-        c[1] = (-kb, -kr);
+-    }
+-    c
+-}
+-
+-/// The `(kb, kr)` of red, green and blue as two three-lane vectors, of the range `full` selects
+-/// and the matrix `matrix` (`TextureWord::YCBCR_MATRIX`'s value: 0 BT.601, 1 BT.709, 2 BT.2020).
+-/// Only integer green uses magnitudes (see [`selected_coefficients`]).
+-fn weights(fb: &mut FunctionBuilder<'_>, held: &Held, float: bool) -> BResult<[SValue; 2]> {
+-    let elem = match float {
+-        true => fb.f32_ty()?,
+-        false => i32_ty(fb)?,
+-    };
+-    let bits = |v: i32| match float {
+-        true => u64::from((v as f32).to_bits()),
+-        false => u64::from(v as u32),
+-    };
++/// The `(kb, kr)` of red, green and blue over 4096, as two three-lane vectors, of the range `full`
++/// selects and the matrix `matrix` (`TextureWord::YCBCR_MATRIX`'s value: 0 BT.601, 1 BT.709, 2
++/// BT.2020).
++fn weights(fb: &mut FunctionBuilder<'_>, held: &Held) -> BResult<[SValue; 2]> {
++    let elem = fb.f32_ty()?;
++    let bits = |v: i32| u64::from((v as f32 / 4096.0).to_bits());
+     let one = fb.u32_value(1)?;
+     let two = fb.u32_value(2)?;
+     let is709 = fb.binary(BinOp::IEqual, held.matrix, one)?;
+@@ -716,7 +701,7 @@ fn weights(fb: &mut FunctionBuilder<'_>, held: &Held, float: bool) -> BResult<[S
+     let mut weight = |blue: bool| -> BResult<SValue> {
+         let mut of_range = |range| -> BResult<SValue> {
+             let mut of = |matrix| -> BResult<SValue> {
+-                let c = selected_coefficients(range, matrix, float);
++                let c = coefficients(range, matrix);
+                 let v = c.map(|(kb, kr)| bits(if blue { kb } else { kr }));
+                 lanes(fb, elem, &v)
+             };
+@@ -757,9 +742,25 @@ fn either(
+     }
+ }
+ 
+-/// The `u32` constant `a` where `flag` holds, else `b`.
+-fn pick(fb: &mut FunctionBuilder<'_>, flag: Flag, a: u32, b: u32) -> BResult<SValue> {
+-    either(fb, flag, 1, |fb| fb.u32_value(a), |fb| fb.u32_value(b))
++/// `yes`'s value where `flag` holds, else `no`'s, each computed in a branch taken only there
++/// (`if_costly`): for work that takes no implicit derivative, which would need uniform control
++/// flow, and that costs more than a branch.
++pub(super) fn taken(
++    fb: &mut FunctionBuilder<'_>,
++    flag: Flag,
++    yes: impl FnOnce(&mut FunctionBuilder<'_>) -> BResult<SValue>,
++    no: impl FnOnce(&mut FunctionBuilder<'_>) -> BResult<SValue>,
++) -> BResult<SValue> {
++    let c = match flag {
++        Flag::Known(true) => return yes(fb),
++        Flag::Known(false) => return no(fb),
++        Flag::Read(c) => c,
++    };
++    let yes: ArmFn<'_, ()> = Box::new(move |fb, _| Ok(ArmEnd::FallThrough(vec![yes(fb)?])));
++    let no: ArmFn<'_, ()> = Box::new(move |fb, _| Ok(ArmEnd::FallThrough(vec![no(fb)?])));
++    let Merged(merged) = fb.if_costly(&mut (), c, yes, Some(no))?;
++    // Both arms hand back one value, which the merge gives.
++    merged.first().copied().ok_or(Dangling::Value(c).into())
+ }
+ 
+ /// The `f32` constant `a` where `flag` holds, else `b`.
+@@ -774,94 +775,106 @@ fn pick_f(fb: &mut FunctionBuilder<'_>, flag: Flag, a: f32, b: f32) -> BResult<S
+     )
+ }
+ 
+-/// The 10-bit codes (`u32`s) of codes `c` of a format whose codes are bytes where `eight`: `c << 2`
+-/// there, `c` itself else.
+-fn as_ten(fb: &mut FunctionBuilder<'_>, eight: Flag, c: SValue) -> BResult<SValue> {
+-    match eight {
+-        Flag::Known(false) => Ok(c),
+-        _ => {
+-            let by = pick(fb, eight, 2, 0)?;
+-            fb.binary(BinOp::ShiftLeftLogical, c, by)
+-        }
++/// `x a + b` of `f32`s.
++fn scaled(fb: &mut FunctionBuilder<'_>, x: SValue, a: SValue, b: SValue) -> BResult<SValue> {
++    let x = fb.binary(BinOp::FMul, x, a)?;
++    fb.binary(BinOp::FAdd, x, b)
++}
++
++/// The factor and the addend of the video range's luma term ([`luma`]).
++const VIDEO: (f32, f32) = (9576.0 / 4096.0, (2048.0 - 9576.0 * 64.0) / 4096.0);
++
++/// The luma term `(L + 2048) / 4096` (an `f32`) of `y`, a 10-bit code `Y << u` (an `f32`) of a
++/// format whose codes are bytes where `eight` (`u = 10 - b`): `L = 9576 (y - 64)` of the video
++/// range, `L = 256 q` of the full one with `q = 32768 Y / m = 32 y + 32 y / m` and
++/// `m = 2^b - 1`, where `whole` rounded as Metal rounds it, `q = floor((32768 Y + floor(m / 2)) /
++/// m)`. The second part's thousandths are whole, so half a one more, `1/2` in all, leaves its
++/// floor as it is, and keeps it from an error of the division's.
++fn luma(
++    fb: &mut FunctionBuilder<'_>,
++    held: &Held,
++    eight: Flag,
++    y: SValue,
++    whole: bool,
++) -> BResult<SValue> {
++    let f = fb.f32_ty()?;
++    let kf = |fb: &mut FunctionBuilder<'_>, v: f32| lanes(fb, f, &[u64::from(v.to_bits())]);
++    let full = Flag::Read(held.full);
++    if whole {
++        return taken(
++            fb,
++            full,
++            |fb| {
++                let part = pick_f(fb, eight, 32.0 / 255.0, 32.0 / 1023.0)?;
++                let half = kf(fb, 0.5)?;
++                let part = scaled(fb, y, part, half)?;
++                let part = fb.glsl(GlslOp::Floor, &[part])?;
++                let sixteenth = kf(fb, 1.0 / 16.0)?;
++                let part = scaled(fb, part, sixteenth, half)?;
++                let two = kf(fb, 2.0)?;
++                scaled(fb, y, two, part)
++            },
++            |fb| {
++                let (a, b) = (kf(fb, VIDEO.0)?, kf(fb, VIDEO.1)?);
++                scaled(fb, y, a, b)
++            },
++        );
+     }
++    let a = pick_f(fb, eight, 2.0 + 2.0 / 255.0, 2.0 + 2.0 / 1023.0)?;
++    let video = kf(fb, VIDEO.0)?;
++    let a = either(fb, full, 1, |_| Ok(a), |_| Ok(video))?;
++    let b = pick_f(fb, full, 0.5, VIDEO.1)?;
++    scaled(fb, y, a, b)
+ }
+ 
+-/// The converted sums (an `ivec3`) of luma code `y` and chroma codes `cb` and `cr`
+-/// (`u32`s, bytes where `eight`, else 10-bit): the codes counted as 10-bit, `(c << u)` with
+-/// `u = 10 - b`; the luma term of the range, `9576 ((Y << u) - 64)` or
+-/// `256 floor((32768 Y + floor(m / 2)) / m)` with `m = 2^b - 1`; the sums
+-/// `T = L + kb Cb' + kr Cr'` in integers, green's as `L - (|kb| Cb' + |kr| Cr')`
+-/// ([`selected_coefficients`]), `Cb' = (Cb << u) - 512` (`bind::ycbcr_convert`).
++/// The converted sums (a `vec3` of `f32`), each channel's `(T + 2048) / 4096` with
++/// `T = L + kb Cb' + kr Cr'`, of the luma term `l` ([`luma`]) and `Cb'` and `Cr'` (`f32`s, 10-bit
++/// codes less 512). Of whole codes every sum is exact in `f32`, fused or not, but where a channel's
++/// passes 2048 to clamp there: `T` counts 4096ths of it, the luma's within `9576 * 959`, and a
++/// product within `17615 * 512`, both under `2^24`; and of red's and blue's two products one stays
++/// under `2^13`.
+ fn converted_sums(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+-    eight: Flag,
+-    [y, cb, cr]: [SValue; 3],
++    l: SValue,
++    [cb, cr]: [SValue; 2],
+ ) -> BResult<SValue> {
+-    let i = i32_ty(fb)?;
+-    let iv3 = fb.module().ty(SType::Vector { elem: i, len: 3 })?;
+-    let ki = |fb: &mut FunctionBuilder<'_>, v: i32| lanes(fb, i, &[u64::from(v as u32)]);
+-    let y10 = as_ten(fb, eight, y)?;
+-    let yi = fb.convert(ConvOp::Bitcast, y10, i)?;
+-    let k64 = ki(fb, 64)?;
+-    let video = fb.binary(BinOp::ISub, yi, k64)?;
+-    let k9576 = ki(fb, 9576)?;
+-    let video = fb.binary(BinOp::IMul, video, k9576)?;
+-    let k32768 = fb.u32_value(32768)?;
+-    let half = pick(fb, eight, 127, 511)?;
+-    let top = pick(fb, eight, 255, 1023)?;
+-    let full = fb.binary(BinOp::IMul, y, k32768)?;
+-    let full = fb.binary(BinOp::IAdd, full, half)?;
+-    let full = fb.binary(BinOp::UDiv, full, top)?;
+-    let full = fb.convert(ConvOp::Bitcast, full, i)?;
+-    let k256 = ki(fb, 256)?;
+-    let full = fb.binary(BinOp::IMul, full, k256)?;
+-    let l = fb.select(held.full, full, video)?;
+-    let k512 = ki(fb, 512)?;
+-    let cb = as_ten(fb, eight, cb)?;
+-    let cbi = fb.convert(ConvOp::Bitcast, cb, i)?;
+-    let cbi = fb.binary(BinOp::ISub, cbi, k512)?;
+-    let cr = as_ten(fb, eight, cr)?;
+-    let cri = fb.convert(ConvOp::Bitcast, cr, i)?;
+-    let cri = fb.binary(BinOp::ISub, cri, k512)?;
+-    let [kb, kr] = weights(fb, held, false)?;
+-    let l = fb.composite_construct(iv3, &[l; 3])?;
+-    let cbi = fb.composite_construct(iv3, &[cbi; 3])?;
+-    let cri = fb.composite_construct(iv3, &[cri; 3])?;
+-    let b = fb.binary(BinOp::IMul, kb, cbi)?;
+-    let r = fb.binary(BinOp::IMul, kr, cri)?;
+-    // Green subtracts the sum of its magnitudes' products where red and blue add theirs: the
+-    // same sum, exact in `i32`. |Cb'| and |Cr'| are at most 512 and a lane's two coefficient
+-    // magnitudes sum to at most 17615 (green's to at most 9904), so a chroma sum is within
+-    // 17615 * 512 and the luma term within 9576 * 959, far inside `i32`.
+-    let chroma = fb.binary(BinOp::IAdd, b, r)?;
+-    let added = fb.binary(BinOp::IAdd, l, chroma)?;
+-    let subtracted = fb.binary(BinOp::ISub, l, chroma)?;
+-    fb.vector_shuffle(added, subtracted, &[0, 4, 2])
++    let [kb, kr] = weights(fb, held)?;
++    let l = splat(fb, l, 3)?;
++    let cb = splat(fb, cb, 3)?;
++    let cr = splat(fb, cr, 3)?;
++    let t = scaled(fb, cb, kb, l)?;
++    scaled(fb, cr, kr, t)
+ }
+ 
+-/// Metal's converted texel (a `vec4` of `f32`) of codes `ycbcr` ([`converted_sums`]): each channel
+-/// `clamp((T + 2048) >> 12, 0, 2048) / 2048`, alpha 1 (`bind::ycbcr_convert`).
+-fn converted_codes(
++/// [`converted_sums`] of luma code `y` and chroma codes `cb` and `cr` (whole `f32`s, bytes where
++/// `eight`, else 10-bit), counted as 10-bit codes.
++fn code_sums(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+     eight: Flag,
+-    ycbcr: [SValue; 3],
++    [y, cb, cr]: [SValue; 3],
+ ) -> BResult<SValue> {
+-    let i = i32_ty(fb)?;
+     let f = fb.f32_ty()?;
+-    let fv3 = fb.module().ty(SType::Vector { elem: f, len: 3 })?;
++    let ten = pick_f(fb, eight, 4.0, 1.0)?;
++    let y = fb.binary(BinOp::FMul, y, ten)?;
++    let l = luma(fb, held, eight, y, true)?;
++    let centre = lanes(fb, f, &[u64::from((-512.0f32).to_bits())])?;
++    let cb = scaled(fb, cb, ten, centre)?;
++    let cr = scaled(fb, cr, ten, centre)?;
++    converted_sums(fb, held, l, [cb, cr])
++}
++
++/// The texel (a `vec4` of `f32`) of a converted color on the grid of 2048 to the unit (a `vec3` of
++/// `f32`): each channel's `clamp(v, 0, 2048) / 2048`, alpha 1.
++fn from_grid(fb: &mut FunctionBuilder<'_>, v: SValue) -> BResult<SValue> {
++    let f = fb.f32_ty()?;
+     let fv4 = fb.module().ty(SType::Vector { elem: f, len: 4 })?;
+-    let t = converted_sums(fb, held, eight, ycbcr)?;
+-    let half = lanes(fb, i, &[2048; 3])?;
+-    let t = fb.binary(BinOp::IAdd, t, half)?;
+-    let twelve = lanes(fb, i, &[12; 3])?;
+-    let v = fb.binary(BinOp::ShiftRightArithmetic, t, twelve)?;
+-    let lo = lanes(fb, i, &[0; 3])?;
+-    let v = fb.glsl(GlslOp::SClamp, &[v, lo, half])?;
+-    let v = fb.convert(ConvOp::ConvertSToF, v, fv3)?;
+     let step = lanes(fb, f, &[u64::from((1.0f32 / 2048.0).to_bits()); 3])?;
+     let v = fb.binary(BinOp::FMul, v, step)?;
++    let lo = lanes(fb, f, &[0; 3])?;
++    let hi = lanes(fb, f, &[u64::from(1.0f32.to_bits()); 3])?;
++    let v = fb.glsl(GlslOp::FClamp, &[v, lo, hi])?;
+     let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
+     let red = fb.composite_extract(v, &[0])?;
+     let green = fb.composite_extract(v, &[1])?;
+@@ -869,8 +882,21 @@ fn converted_codes(
+     fb.composite_construct(fv4, &[red, green, blue, one])
+ }
+ 
++/// Metal's converted texel (a `vec4` of `f32`) of codes `ycbcr` ([`code_sums`]): each channel
++/// `clamp((T + 2048) >> 12, 0, 2048) / 2048`, alpha 1 (`bind::ycbcr_convert`).
++fn converted_codes(
++    fb: &mut FunctionBuilder<'_>,
++    held: &Held,
++    eight: Flag,
++    ycbcr: [SValue; 3],
++) -> BResult<SValue> {
++    let v = code_sums(fb, held, eight, ycbcr)?;
++    let v = fb.glsl(GlslOp::Floor, &[v])?;
++    from_grid(fb, v)
++}
++
+ /// The texel (a `vec4` of `f32`) of codes `ycbcr` of an `_sRGB` twin: each channel's encoded step
+-/// `q = clamp((T + 512) >> 10, 0, 8192)` ([`converted_sums`]) decoded between the curve's `knots`
++/// `q = clamp((T + 512) >> 10, 0, 8192)` ([`code_sums`]) decoded between the curve's `knots`
+ /// to a linear step of `1 / 8192`, `16 K[i] + (K[i + 1] - K[i]) f` over 16 rounded to nearest even
+ /// (`bind::ycbcr_convert`, **sRGB**); alpha 1. Where `held.tile`, as Metal's tile holds it where a
+ /// pass loads it: that step rounded to the nearest a `half` holds, a tie up, a multiple of 4 from
+@@ -890,17 +916,21 @@ fn encoded_codes(
+     let one = k(fb, 1)?;
+     let two = k(fb, 2)?;
+     let four = k(fb, 4)?;
+-    let ten = k(fb, 10)?;
+-    let half = k(fb, 512)?;
+-    let top = k(fb, 8192)?;
+     let unit = lanes(fb, f, &[u64::from((1.0f32 / 8192.0).to_bits())])?;
+-    let t = converted_sums(fb, held, eight, ycbcr)?;
++    let t = code_sums(fb, held, eight, ycbcr)?;
++    // `(T + 512) / 1024` of the sum's `(T + 2048) / 4096`.
++    let step = lanes(fb, f, &[u64::from(4.0f32.to_bits()); 3])?;
++    let less = lanes(fb, f, &[u64::from((-1.5f32).to_bits()); 3])?;
++    let q = scaled(fb, t, step, less)?;
++    let q = fb.glsl(GlslOp::Floor, &[q])?;
++    let lo = lanes(fb, f, &[0; 3])?;
++    let hi = lanes(fb, f, &[u64::from(8192.0f32.to_bits()); 3])?;
++    let q = fb.glsl(GlslOp::FClamp, &[q, lo, hi])?;
++    let iv3 = fb.module().ty(SType::Vector { elem: i, len: 3 })?;
++    let steps = fb.convert(ConvOp::ConvertFToS, q, iv3)?;
+     let mut channels = Vec::with_capacity(4);
+     for lane in 0..3 {
+-        let t = fb.composite_extract(t, &[lane])?;
+-        let t = fb.binary(BinOp::IAdd, t, half)?;
+-        let q = fb.binary(BinOp::ShiftRightArithmetic, t, ten)?;
+-        let q = fb.glsl(GlslOp::SClamp, &[q, zero, top])?;
++        let q = fb.composite_extract(steps, &[lane])?;
+         let j = fb.binary(BinOp::ShiftRightArithmetic, q, four)?;
+         let last = k(fb, 511)?;
+         let j = fb.glsl(GlslOp::SMin, &[j, last])?;
+@@ -946,8 +976,9 @@ fn encoded_codes(
+ }
+ 
+ /// Metal's texel (a `vec4` of `f32`) of a format that reads its codes (`RGB*_2P`), of luma code
+-/// `y` and chroma codes `cb` and `cr` (`u32`s, bytes where `eight`, else 10-bit): red `Cr`, green
+-/// `Y` and blue `Cb`, each `code / (2^b - 1)` correctly rounded (`words::unorm_values`), alpha 1.
++/// `y` and chroma codes `cb` and `cr` (whole `f32`s, bytes where `eight`, else 10-bit): red `Cr`,
++/// green `Y` and blue `Cb`, each `code / (2^b - 1)` correctly rounded (`words::unorm_values`),
++/// alpha 1.
+ fn codes_texel(
+     fb: &mut FunctionBuilder<'_>,
+     eight: Flag,
+@@ -955,22 +986,15 @@ fn codes_texel(
+ ) -> BResult<SValue> {
+     let u = fb.uint_ty(32)?;
+     let uv4 = fb.module().ty(SType::Vector { elem: u, len: 4 })?;
++    let [y, cb, cr] = [y, cb, cr].map(|c| fb.convert(ConvOp::ConvertFToU, c, u));
++    let (y, cb, cr) = (y?, cb?, cr?);
+     let of = |fb: &mut FunctionBuilder<'_>, bits: u32| -> BResult<SValue> {
+         // The alpha lane's code is the top code, whose value is 1.
+         let top = fb.u32_value((1 << bits) - 1)?;
+         let c = fb.composite_construct(uv4, &[cr, y, cb, top])?;
+         super::words::unorm_values(fb, c, [bits; 4])
+     };
+-    match eight {
+-        Flag::Known(true) => of(fb, 8),
+-        Flag::Known(false) => of(fb, 10),
+-        Flag::Read(e) => {
+-            let a = of(fb, 8)?;
+-            let b = of(fb, 10)?;
+-            let e = splat(fb, e, 4)?;
+-            fb.select(e, a, b)
+-        }
+-    }
++    taken(fb, eight, |fb| of(fb, 8), |fb| of(fb, 10))
+ }
+ 
+ /// The texel (a `vec4` of `f32`) of a format that reads its codes (`RGB*_2P`), of the sampled
+@@ -1007,33 +1031,21 @@ fn codes_values(
+ }
+ 
+ /// The converted texel (a `vec4` of `f32`) of the sampled values `y`, `cb` and `cr` (`f32`s, the
+-/// device's values of the planes' bytes where `eight`, else of their 16-bit words): each the
+-/// 10-bit code `1020 v` of a byte or `65535 v / 64` of a word, the conversion of
+-/// [`converted_codes`] in floats with nothing rounded, `clamp((T + 2048) / 4096, 0, 2048) / 2048`
+-/// (module docs).
++/// device's values of the planes' bytes where `eight`, else of their 16-bit words): the conversion
++/// of [`converted_codes`] with nothing rounded, `clamp((T + 2048) / 4096, 0, 2048) / 2048` (module
++/// docs).
+ fn converted_values(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+     eight: Flag,
+     ycbcr: [SValue; 3],
+ ) -> BResult<SValue> {
+-    let f = fb.f32_ty()?;
+-    let fv4 = fb.module().ty(SType::Vector { elem: f, len: 4 })?;
+     let v = converted_sum(fb, held, eight, ycbcr)?;
+-    let half = lanes(fb, f, &[u64::from(2048.0f32.to_bits()); 3])?;
+-    let lo = lanes(fb, f, &[0; 3])?;
+-    let v = fb.glsl(GlslOp::FClamp, &[v, lo, half])?;
+-    let step = lanes(fb, f, &[u64::from((1.0f32 / 2048.0).to_bits()); 3])?;
+-    let v = fb.binary(BinOp::FMul, v, step)?;
+-    let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
+-    let red = fb.composite_extract(v, &[0])?;
+-    let green = fb.composite_extract(v, &[1])?;
+-    let blue = fb.composite_extract(v, &[2])?;
+-    fb.composite_construct(fv4, &[red, green, blue, one])
++    from_grid(fb, v)
+ }
+ 
+-/// The conversion of [`converted_values`] before its clamp (a `vec3` of `f32`): each channel's
+-/// `(T + 2048) / 4096`, on the grid's scale of 2048 to the unit, affine in `y`, `cb` and `cr`.
++/// The conversion of [`converted_values`] before its clamp ([`converted_sums`]), affine in `y`,
++/// `cb` and `cr`: each the 10-bit code `1020 v` of a byte or `65535 v / 64` of a word.
+ fn converted_sum(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+@@ -1041,50 +1053,19 @@ fn converted_sum(
+     [y, cb, cr]: [SValue; 3],
+ ) -> BResult<SValue> {
+     let f = fb.f32_ty()?;
+-    let fv3 = fb.module().ty(SType::Vector { elem: f, len: 3 })?;
+-    let kf = |fb: &mut FunctionBuilder<'_>, v: f32| lanes(fb, f, &[u64::from(v.to_bits())]);
+     let code = pick_f(fb, eight, 1020.0, 65535.0 / 64.0)?;
+     let y = fb.binary(BinOp::FMul, y, code)?;
+-    let cb = fb.binary(BinOp::FMul, cb, code)?;
+-    let cr = fb.binary(BinOp::FMul, cr, code)?;
+-    let k64 = kf(fb, 64.0)?;
+-    let video = fb.binary(BinOp::FSub, y, k64)?;
+-    let k9576 = kf(fb, 9576.0)?;
+-    let video = fb.binary(BinOp::FMul, video, k9576)?;
+-    // `256 · 32768 Y / m` of the code `Y` of `b` bits, from its 10-bit code `Y << u`.
+-    let scale = pick_f(
+-        fb,
+-        eight,
+-        256.0 * 32768.0 / 1020.0,
+-        256.0 * 32768.0 / 1023.0,
+-    )?;
+-    let full = fb.binary(BinOp::FMul, y, scale)?;
+-    let l = fb.select(held.full, full, video)?;
+-    let k512 = kf(fb, 512.0)?;
+-    let cb = fb.binary(BinOp::FSub, cb, k512)?;
+-    let cr = fb.binary(BinOp::FSub, cr, k512)?;
+-    let [kb, kr] = weights(fb, held, true)?;
+-    let l = fb.composite_construct(fv3, &[l; 3])?;
+-    let cb = fb.composite_construct(fv3, &[cb; 3])?;
+-    let cr = fb.composite_construct(fv3, &[cr; 3])?;
+-    let b = fb.binary(BinOp::FMul, kb, cb)?;
+-    let r = fb.binary(BinOp::FMul, kr, cr)?;
+-    let t = fb.binary(BinOp::FAdd, l, b)?;
+-    let t = fb.binary(BinOp::FAdd, t, r)?;
+-    let half = lanes(fb, f, &[u64::from(2048.0f32.to_bits()); 3])?;
+-    let t = fb.binary(BinOp::FAdd, t, half)?;
+-    let unit = lanes(fb, f, &[u64::from((1.0f32 / 4096.0).to_bits()); 3])?;
+-    fb.binary(BinOp::FMul, t, unit)
++    let l = luma(fb, held, eight, y, false)?;
++    let centre = lanes(fb, f, &[u64::from((-512.0f32).to_bits())])?;
++    let cb = scaled(fb, cb, code, centre)?;
++    let cr = scaled(fb, cr, code, centre)?;
++    converted_sums(fb, held, l, [cb, cr])
+ }
+ 
+ /// The texel (a `vec4` of `f32`) of the sampled values `y`, `cb` and `cr` (`f32`s, the device's
+ /// samples of the luma plane and of the chroma plane's two lanes) of the site's format: its codes'
+ /// values ([`codes_values`]) or converted ([`converted_values`]).
+-pub(crate) fn sampled_texel(
+-    fb: &mut FunctionBuilder<'_>,
+-    held: &Held,
+-    ycbcr: [SValue; 3],
+-) -> BResult<SValue> {
++fn sampled_texel(fb: &mut FunctionBuilder<'_>, held: &Held, ycbcr: [SValue; 3]) -> BResult<SValue> {
+     let codes = held.flag(fb, reads_codes, |_| true)?;
+     either(
+         fb,
+@@ -1201,136 +1182,158 @@ fn class(
+     Ok(Class { clamp, lone })
+ }
+ 
++/// How far a texel index `i` (an `f32`) lies past an axis's edge: past it, where `lone` holds
++/// ([`Class`]), outside `[0, last]`, the texel is the border colour.
++#[derive(Clone, Copy)]
++struct Past {
++    lone: Flag,
++    i: SValue,
++    last: SValue,
++}
++
++impl Past {
++    /// Whether the texel is the border colour.
++    fn bordered(self, fb: &mut FunctionBuilder<'_>) -> BResult<Flag> {
++        if let Flag::Known(false) = self.lone {
++            return Ok(self.lone);
++        }
++        let f = fb.f32_ty()?;
++        let zero = lanes(fb, f, &[0])?;
++        let below = fb.binary(BinOp::FOrdLessThan, self.i, zero)?;
++        let past = fb.binary(BinOp::FOrdGreaterThan, self.i, self.last)?;
++        let outside = fb.binary(BinOp::LogicalOr, below, past)?;
++        self.lone.and(fb, Flag::Read(outside))
++    }
++}
++
+ /// The texel (a `u32`) a texel index `i` (an `f32` holding an integer) reads on axis `axis` of
+-/// [`Class`] `class` and `n` texels (a `u32`, and `nf` as an `f32`), and whether it lies past a
+-/// border edge whose texels are the border colour: clamped to the edge (clamp to edge, a border
+-/// mode, and where the axis clamps), mirrored then clamped (mirror clamp to edge), wrapped
+-/// (repeat), or mirrored every other period (mirrored repeat), in integers. `i` is held within
+-/// 2^24 texels of the texture, so it converts, and the texel is within the texture whatever `i`.
++/// [`Class`] `class` and `n` texels (a `u32`, and `nf` as an `f32`), and how far the index lies
++/// past the edge: clamped to the edge (clamp to edge, a border mode, and where the axis clamps),
++/// or, in a branch taken for these modes alone, mirrored then clamped (mirror clamp to edge),
++/// wrapped (repeat), or mirrored every other period (mirrored repeat), in integers. `i` is held
++/// within 2^24 texels of the texture there, so it converts, and the texel is within the texture
++/// whatever `i`.
+ fn texel_index(
+     fb: &mut FunctionBuilder<'_>,
+     (axis, class): (Axis, Class),
+     i: SValue,
+     (n, nf): (SValue, SValue),
+-) -> BResult<(SValue, Flag)> {
++) -> BResult<(SValue, Past)> {
+     let f = fb.f32_ty()?;
+     let kf = |fb: &mut FunctionBuilder<'_>, v: f32| lanes(fb, f, &[u64::from(v.to_bits())]);
+     let zero = kf(fb, 0.0)?;
+     let one = kf(fb, 1.0)?;
+     let last = fb.binary(BinOp::FSub, nf, one)?;
+-    let below = fb.binary(BinOp::FOrdLessThan, i, zero)?;
+-    let far = kf(fb, 16_777_216.0)?;
+-    let near = kf(fb, -16_777_216.0)?;
+-    let within_far = fb.glsl(GlslOp::FClamp, &[i, near, far])?;
+-    let i32_ = i32_ty(fb)?;
+-    let u32_ = fb.uint_ty(32)?;
+-    let k = fb.convert(ConvOp::ConvertFToS, within_far, i32_)?;
+-    let bits = fb.convert(ConvOp::Bitcast, k, u32_)?;
+-    // `-1 - k` where `k` is negative.
+-    let flipped = fb.unary(UnOp::Not, bits)?;
+-    let none = lanes(fb, i32_, &[0])?;
+-    let negative = fb.binary(BinOp::SLessThan, k, none)?;
+-    let unit = fb.u32_value(1)?;
+-    let top = fb.binary(BinOp::ISub, n, unit)?;
+-    // `k mod m`, at least 0, of a period of `m` texels.
+-    let wrap = |fb: &mut FunctionBuilder<'_>, m: SValue| -> BResult<SValue> {
+-        let up = fb.binary(BinOp::UMod, bits, m)?;
+-        let down = fb.binary(BinOp::UMod, flipped, m)?;
+-        let end = fb.binary(BinOp::ISub, m, unit)?;
+-        let down = fb.binary(BinOp::ISub, end, down)?;
+-        fb.select(negative, down, up)
++    let past = Past {
++        lone: class.lone,
++        i,
++        last,
+     };
+-    let top_i = fb.convert(ConvOp::Bitcast, top, i32_)?;
+-    let edged = fb.glsl(GlslOp::SClamp, &[k, none, top_i])?;
+-    let edged = fb.convert(ConvOp::Bitcast, edged, u32_)?;
++    let u32_ = fb.uint_ty(32)?;
++    let edged = fb.glsl(GlslOp::FClamp, &[i, zero, last])?;
++    let edged = fb.convert(ConvOp::ConvertFToU, edged, u32_)?;
+     if let Flag::Known(true) = class.clamp {
+-        return Ok((edged, Flag::Known(false)));
++        return Ok((edged, past));
+     }
+-    let mirrored = fb.select(negative, flipped, bits)?;
+-    let mirrored = fb.glsl(GlslOp::UMin, &[mirrored, top])?;
+-    let wrapped = wrap(fb, n)?;
+-    let twice = fb.binary(BinOp::IAdd, n, n)?;
+-    let j = wrap(fb, twice)?;
+-    let first = fb.binary(BinOp::ULessThan, j, n)?;
+-    let end = fb.binary(BinOp::ISub, twice, unit)?;
+-    let back = fb.binary(BinOp::ISub, end, j)?;
+-    let swung = fb.select(first, j, back)?;
+     let is = |fb: &mut FunctionBuilder<'_>, mode: SamplerAddressMode| -> BResult<SValue> {
+         let m = fb.u32_value(mode.as_raw())?;
+         fb.binary(BinOp::IEqual, axis.mode, m)
+     };
+     let mirror_clamp = is(fb, SamplerAddressMode::MirrorClampToEdge)?;
+-    let at = fb.select(mirror_clamp, mirrored, edged)?;
+     let repeat = is(fb, SamplerAddressMode::Repeat)?;
+-    let at = fb.select(repeat, wrapped, at)?;
+     let mirror_repeat = is(fb, SamplerAddressMode::MirrorRepeat)?;
+-    let at = fb.select(mirror_repeat, swung, at)?;
+-    let at = either(fb, class.clamp, 1, |_| Ok(edged), |_| Ok(at))?;
+-    let outside = match class.lone {
+-        Flag::Known(false) => Flag::Known(false),
+-        lone => {
+-            let past = fb.binary(BinOp::FOrdGreaterThan, i, last)?;
+-            let o = fb.binary(BinOp::LogicalOr, below, past)?;
+-            lone.and(fb, Flag::Read(o))?
+-        }
++    let moves = fb.binary(BinOp::LogicalOr, repeat, mirror_repeat)?;
++    let moves = Flag::Read(fb.binary(BinOp::LogicalOr, moves, mirror_clamp)?);
++    let open = class.clamp.not(fb)?;
++    let moves = moves.and(fb, open)?;
++    let moved = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++        let far = kf(fb, 16_777_216.0)?;
++        let near = kf(fb, -16_777_216.0)?;
++        let within_far = fb.glsl(GlslOp::FClamp, &[i, near, far])?;
++        let i32_ = i32_ty(fb)?;
++        let k = fb.convert(ConvOp::ConvertFToS, within_far, i32_)?;
++        let bits = fb.convert(ConvOp::Bitcast, k, u32_)?;
++        // `-1 - k` where `k` is negative.
++        let flipped = fb.unary(UnOp::Not, bits)?;
++        let none = lanes(fb, i32_, &[0])?;
++        let negative = fb.binary(BinOp::SLessThan, k, none)?;
++        let unit = fb.u32_value(1)?;
++        // `k mod m`, at least 0, of a period of `m` texels.
++        let wrap = |fb: &mut FunctionBuilder<'_>, m: SValue| -> BResult<SValue> {
++            let up = fb.binary(BinOp::UMod, bits, m)?;
++            let down = fb.binary(BinOp::UMod, flipped, m)?;
++            let end = fb.binary(BinOp::ISub, m, unit)?;
++            let down = fb.binary(BinOp::ISub, end, down)?;
++            fb.select(negative, down, up)
++        };
++        let top = fb.binary(BinOp::ISub, n, unit)?;
++        let mirrored = fb.select(negative, flipped, bits)?;
++        let mirrored = fb.glsl(GlslOp::UMin, &[mirrored, top])?;
++        let wrapped = wrap(fb, n)?;
++        let twice = fb.binary(BinOp::IAdd, n, n)?;
++        let j = wrap(fb, twice)?;
++        let first = fb.binary(BinOp::ULessThan, j, n)?;
++        let end = fb.binary(BinOp::ISub, twice, unit)?;
++        let back = fb.binary(BinOp::ISub, end, j)?;
++        let swung = fb.select(first, j, back)?;
++        let at = fb.select(repeat, wrapped, mirrored)?;
++        fb.select(mirror_repeat, swung, at)
+     };
+-    Ok((at, outside))
++    Ok((taken(fb, moves, moved, |_| Ok(edged))?, past))
+ }
+ 
+-/// One axis of a sample of a texture held as its planes (module docs, **Addressing**): whether
+-/// it clamps to the edge, the coordinate each plane is sampled at, the texel a nearest sample
+-/// reads, whether that texel is past the edge where the texture's texels there are the border
+-/// colour, and the weight of a linear sample's taps within the texture where they may not all be,
+-/// on the luma plane's grid and on the chroma plane's.
+-struct Addressed {
+-    clamp: Flag,
+-    luma: SValue,
+-    chroma: SValue,
+-    at: SValue,
+-    outside: Flag,
+-    weight: Option<(SValue, SValue)>,
++/// One axis of a sample of a texture held as its planes: the coordinate `u` (an `f32`, normalized,
++/// any texel offset moved into it), its count of luma texels (a `u32`, and as an `f32`) and of
++/// chroma texels (an `f32`), and how it addresses a texel past its edge.
++#[derive(Clone, Copy)]
++struct Along {
++    axis: Axis,
++    class: Class,
++    u: SValue,
++    n: SValue,
++    nf: SValue,
++    nc: SValue,
++}
++
++impl Along {
++    /// The coordinate that a linear sample takes a plane of `m` texels (an `f32`) at (module docs,
++    /// **Addressing**): within its edge texels' centres where the axis clamps.
++    fn within(&self, fb: &mut FunctionBuilder<'_>, m: SValue) -> BResult<SValue> {
++        if let Flag::Known(false) = self.class.clamp {
++            return Ok(self.u);
++        }
++        let f = fb.f32_ty()?;
++        let half = lanes(fb, f, &[u64::from(0.5f32.to_bits())])?;
++        let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
++        let lo = fb.binary(BinOp::FDiv, half, m)?;
++        let hi = fb.binary(BinOp::FSub, one, lo)?;
++        let c = fb.glsl(GlslOp::FClamp, &[self.u, lo, hi])?;
++        either(fb, self.class.clamp, 1, |_| Ok(c), |_| Ok(self.u))
++    }
++
++    /// The texel `floor(u n)` that a nearest sample reads ([`texel_index`]).
++    fn nearest(&self, fb: &mut FunctionBuilder<'_>) -> BResult<(SValue, Past)> {
++        let t = fb.binary(BinOp::FMul, self.u, self.nf)?;
++        let i = fb.glsl(GlslOp::Floor, &[t])?;
++        texel_index(fb, (self.axis, self.class), i, (self.n, self.nf))
++    }
+ }
+ 
+-/// [`Addressed`] of the coordinate `u` (an `f32`, normalized, any texel offset moved into it) on
+-/// an axis `axis` of `n` luma texels (a `u32`, and `nf` as an `f32`) and `nc` chroma texels (an
+-/// `f32`), of a texture whose chroma plane is subsampled where `subsampled` and whose texels are
+-/// its codes where `codes`.
+-fn addressed(
++/// The weight of a linear sample's taps within the texture on axis `along`, on the luma plane's
++/// grid and on the chroma plane's, of a texture whose chroma plane is subsampled where
++/// `subsampled`: 1 where the axis's texels past its edge are not the border colour.
++fn weights_within(
+     fb: &mut FunctionBuilder<'_>,
+-    axis: Axis,
+-    (subsampled, codes): (Flag, Flag),
+-    u: SValue,
+-    (n, nf, nc): (SValue, SValue, SValue),
+-) -> BResult<Addressed> {
++    along: &Along,
++    subsampled: Flag,
++) -> BResult<(SValue, SValue)> {
+     let f = fb.f32_ty()?;
+     let kf = |fb: &mut FunctionBuilder<'_>, v: f32| lanes(fb, f, &[u64::from(v.to_bits())]);
+-    let class = class(fb, axis, (subsampled, codes))?;
+     let half = kf(fb, 0.5)?;
+     let one = kf(fb, 1.0)?;
+-    // The coordinate of a plane of `m` texels within its edge texels' centres.
+-    let within = |fb: &mut FunctionBuilder<'_>, m: SValue| -> BResult<SValue> {
+-        let lo = fb.binary(BinOp::FDiv, half, m)?;
+-        let hi = fb.binary(BinOp::FSub, one, lo)?;
+-        fb.glsl(GlslOp::FClamp, &[u, lo, hi])
+-    };
+-    let luma = match class.clamp {
+-        Flag::Known(false) => u,
+-        clamp => {
+-            let c = within(fb, nf)?;
+-            either(fb, clamp, 1, |_| Ok(c), |_| Ok(u))?
+-        }
+-    };
+-    let chroma = match class.clamp {
+-        Flag::Known(false) => u,
+-        clamp => {
+-            let c = within(fb, nc)?;
+-            either(fb, clamp, 1, |_| Ok(c), |_| Ok(u))?
+-        }
+-    };
+-    // The nearest texel `floor(u n)`.
+-    let t = fb.binary(BinOp::FMul, u, nf)?;
+-    let i = fb.glsl(GlslOp::Floor, &[t])?;
+-    let (at, outside) = texel_index(fb, (axis, class), i, (n, nf))?;
++    let Along {
++        u, nf, nc, class, ..
++    } = *along;
+     // The weight within a plane of `m` texels of a linear sample's two taps `floor(u m - 1/2)` and
+     // the one after, weighted `1 - f` and `f`.
+     let inside = |fb: &mut FunctionBuilder<'_>, m: SValue| -> BResult<SValue> {
+@@ -1352,30 +1355,18 @@ fn addressed(
+         let c = fb.select(second, fraction, zero)?;
+         fb.binary(BinOp::FAdd, a, c)
+     };
+-    let weight = match class.lone {
+-        Flag::Known(false) => None,
+-        lone => {
+-            let w = inside(fb, nf)?;
+-            let w = either(fb, lone, 1, |_| Ok(w), |_| Ok(one))?;
+-            // A 4:4:4 texture's chroma taps are its luma taps.
+-            let wc = match subsampled {
+-                Flag::Known(false) => w,
+-                _ => {
+-                    let wc = inside(fb, nc)?;
+-                    either(fb, lone, 1, |_| Ok(wc), |_| Ok(one))?
+-                }
+-            };
+-            Some((w, wc))
+-        }
+-    };
+-    Ok(Addressed {
+-        clamp: class.clamp,
+-        luma,
+-        chroma,
+-        at,
+-        outside,
+-        weight,
+-    })
++    if let Flag::Known(false) = class.lone {
++        return Ok((one, one));
++    }
++    let w = inside(fb, nf)?;
++    let w = either(fb, class.lone, 1, |_| Ok(w), |_| Ok(one))?;
++    // A 4:4:4 texture's chroma taps are its luma taps.
++    if let Flag::Known(false) = subsampled {
++        return Ok((w, w));
++    }
++    let wc = inside(fb, nc)?;
++    let wc = either(fb, class.lone, 1, |_| Ok(wc), |_| Ok(one))?;
++    Ok((w, wc))
+ }
+ 
+ /// The texel offset of operands `ops` as a `vec2` of `f32`, where they have one.
+@@ -1391,12 +1382,13 @@ fn offset_of(fb: &mut FunctionBuilder<'_>, ops: &ImageOperands) -> BResult<Optio
+ }
+ 
+ /// Metal's texel (a `vec4` of `f32`) at `at` (a `uvec2`) of the texture held as its planes
+-/// `planes`, or the border colour `k` (an `f32`, 0 or 1) with alpha 1 where `outside`.
++/// `planes`, or the border colour `k` (an `f32`, 0 or 1) with alpha 1 where either axis's `past`
++/// says so, which is asked in a branch taken only where an axis has a border.
+ fn texel_or_border(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+     planes: Planes,
+-    (at, outside): (SValue, Flag),
++    (at, [s, t]): (SValue, [Past; 2]),
+     k: SValue,
+ ) -> BResult<SValue> {
+     let zero = fb.u32_value(0)?;
+@@ -1406,16 +1398,21 @@ fn texel_or_border(
+     };
+     let luma = fb.fetch(planes.luma, at, &level)?;
+     let exact = texel(fb, held, (luma, planes.chroma), at)?;
+-    match outside {
+-        Flag::Known(false) => Ok(exact),
+-        _ => {
++    let borders = s.lone.or(fb, t.lone)?;
++    taken(
++        fb,
++        borders,
++        |fb| {
++            let (s, t) = (s.bordered(fb)?, t.bordered(fb)?);
++            let outside = s.or(fb, t)?;
+             let f = fb.f32_ty()?;
+             let fv4 = fb.module().ty(SType::Vector { elem: f, len: 4 })?;
+             let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
+             let colour = fb.composite_construct(fv4, &[k, k, k, one])?;
+             either(fb, outside, 4, |_| Ok(colour), |_| Ok(exact))
+-        }
+-    }
++        },
++        |_| Ok(exact),
++    )
+ }
+ 
+ /// A gather (a `vec4` of `f32`) of component `component` of the texture held as its planes
+@@ -1448,7 +1445,7 @@ pub(crate) fn gathered(
+     // Each axis's two texels, `floor(u n - 1/2)` and the one after, with the offset.
+     let [s_axis, t_axis] = flags.axes;
+     let along =
+-        |fb: &mut FunctionBuilder<'_>, axis: Axis, lane: u32| -> BResult<[(SValue, Flag); 2]> {
++        |fb: &mut FunctionBuilder<'_>, axis: Axis, lane: u32| -> BResult<[(SValue, Past); 2]> {
+             let c = fb.composite_extract(coord, &[lane])?;
+             let n = fb.composite_extract(size, &[lane])?;
+             let nf = fb.composite_extract(luma_size, &[lane])?;
+@@ -1473,10 +1470,9 @@ pub(crate) fn gathered(
+     let [t0, t1] = along(fb, t_axis, 1)?;
+     let k = pick_f(fb, flags.white, 1.0, 0.0)?;
+     let mut lanes_out = Vec::with_capacity(4);
+-    for ((x, x_out), (y, y_out)) in [(s0, t1), (s1, t1), (s1, t0), (s0, t0)] {
++    for ((x, x_past), (y, y_past)) in [(s0, t1), (s1, t1), (s1, t0), (s0, t0)] {
+         let at = fb.composite_construct(uv2, &[x, y])?;
+-        let outside = x_out.or(fb, y_out)?;
+-        let v = texel_or_border(fb, held, planes, (at, outside), k)?;
++        let v = texel_or_border(fb, held, planes, (at, [x_past, y_past]), k)?;
+         lanes_out.push(fb.composite_extract(v, &[component])?);
+     }
+     fb.composite_construct(fv4, &lanes_out)
+@@ -1488,14 +1484,17 @@ pub(crate) fn gathered(
+ /// **Addressing**): a nearest sample's Metal texel ([`texel`]) at the texel the coordinate selects,
+ /// or the border colour past a border edge; a linear sample's planes' samples at each axis's
+ /// coordinate, converted ([`sampled_texel`]), with the border's share where the taps reach past
+-/// a border edge.
++/// a border edge. Where the site is not in a branch taken for textures held as their planes alone
++/// (`mixed`), as one that may read a different texture in each invocation is not, the planes'
++/// samples are taken here, in uniform control flow, for their implicit derivatives, all else in
++/// branches, and the value is `native` for another texture.
+ pub(crate) fn sampled(
+     fb: &mut FunctionBuilder<'_>,
+     held: &Held,
+     planes: Planes,
+     (coord, ops): (SValue, ImageOperands),
+     flags: SamplerFlags,
+-    native: SValue,
++    (native, mixed): (SValue, bool),
+ ) -> BResult<SValue> {
+     let f = fb.f32_ty()?;
+     let u = fb.uint_ty(32)?;
+@@ -1522,65 +1521,93 @@ pub(crate) fn sampled(
+     let subsampled = held.flag(fb, |f| f.subsampling.halved() != [false, false], |_| true)?;
+     let codes_read = held.flag(fb, reads_codes, |_| true)?;
+     let [s_axis, t_axis] = flags.axes;
+-    let along = |fb: &mut FunctionBuilder<'_>, axis: Axis, lane: u32| -> BResult<Addressed> {
+-        let c = fb.composite_extract(moved, &[lane])?;
+-        let n = fb.composite_extract(size, &[lane])?;
+-        let nf = fb.composite_extract(luma_size, &[lane])?;
+-        let nc = fb.composite_extract(chroma_size, &[lane])?;
+-        addressed(fb, axis, (subsampled, codes_read), c, (n, nf, nc))
++    let along = |fb: &mut FunctionBuilder<'_>, axis: Axis, lane: u32| -> BResult<Along> {
++        Ok(Along {
++            axis,
++            class: class(fb, axis, (subsampled, codes_read))?,
++            u: fb.composite_extract(moved, &[lane])?,
++            n: fb.composite_extract(size, &[lane])?,
++            nf: fb.composite_extract(luma_size, &[lane])?,
++            nc: fb.composite_extract(chroma_size, &[lane])?,
++        })
+     };
+     let s = along(fb, s_axis, 0)?;
+     let t = along(fb, t_axis, 1)?;
+-    let k = pick_f(fb, flags.white, 1.0, 0.0)?;
+-    let nearest = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
+-        let at = fb.composite_construct(uv2, &[s.at, t.at])?;
+-        let outside = s.outside.or(fb, t.outside)?;
+-        texel_or_border(fb, held, planes, (at, outside), k)
+-    };
+-    let linear = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++    // An `_sRGB` twin's linear sample mixes four of Metal's texels, as its curve does not commute
++    // with the planes' filters.
++    let srgb = held.flag(fb, reads_srgb, |_| true)?;
++    // The planes' samples, unless no sample here reads them.
++    let filters = !matches!(
++        (flags.nearest, srgb),
++        (Flag::Known(true), _) | (_, Flag::Known(true))
++    );
++    let samples = |fb: &mut FunctionBuilder<'_>| -> BResult<[SValue; 3]> {
+         // Where neither axis clamps, the luma plane's sample is the device's own.
+-        let y = match (s.clamp, t.clamp) {
+-            (Flag::Known(false), Flag::Known(false)) => fb.composite_extract(native, &[0])?,
++        let x = match (s.class.clamp, t.class.clamp) {
++            (Flag::Known(false), Flag::Known(false)) => native,
+             _ => {
+-                let at = fb.composite_construct(fv2, &[s.luma, t.luma])?;
++                let at = [s.within(fb, s.nf)?, t.within(fb, t.nf)?];
++                let at = fb.composite_construct(fv2, &at)?;
+                 let si = fb.sampled_image(planes.luma, planes.sampler)?;
+-                let x = fb.sample(si, at, None, false, &ops)?;
+-                fb.composite_extract(x, &[0])?
++                fb.sample(si, at, None, false, &ops)?
+             }
+         };
+-        let at = fb.composite_construct(fv2, &[s.chroma, t.chroma])?;
++        let at = [s.within(fb, s.nc)?, t.within(fb, t.nc)?];
++        let at = fb.composite_construct(fv2, &at)?;
+         let si = fb.sampled_image(planes.chroma, planes.sampler)?;
+         let c = fb.sample(si, at, None, false, &ops)?;
+-        let cb = fb.composite_extract(c, &[0])?;
+-        let cr = fb.composite_extract(c, &[1])?;
+-        let weights = match (s.weight, t.weight) {
+-            (None, None) => return sampled_texel(fb, held, [y, cb, cr]),
+-            (Some(w), None) | (None, Some(w)) => w,
+-            (Some((a, ac)), Some((b, bc))) => (
+-                fb.binary(BinOp::FMul, a, b)?,
+-                fb.binary(BinOp::FMul, ac, bc)?,
+-            ),
++        Ok([
++            fb.composite_extract(x, &[0])?,
++            fb.composite_extract(c, &[0])?,
++            fb.composite_extract(c, &[1])?,
++        ])
++    };
++    let ahead = match filters && mixed {
++        true => Some(samples(fb)?),
++        false => None,
++    };
++    let k = pick_f(fb, flags.white, 1.0, 0.0)?;
++    let nearest = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++        let (x, x_past) = s.nearest(fb)?;
++        let (y, y_past) = t.nearest(fb)?;
++        let at = fb.composite_construct(uv2, &[x, y])?;
++        texel_or_border(fb, held, planes, (at, [x_past, y_past]), k)
++    };
++    let blended =
++        |fb: &mut FunctionBuilder<'_>| filtered(fb, held, planes, (moved, size), flags, k);
++    let linear = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++        let ycbcr = match ahead {
++            Some(ycbcr) => ycbcr,
++            None => samples(fb)?,
+         };
+-        either(
+-            fb,
+-            codes_read,
+-            4,
+-            |fb| {
+-                let eight = held.eight(fb, reads_codes)?;
+-                codes_values(fb, eight, [y, cb, cr])
+-            },
+-            |fb| {
+-                let eight = held.eight(fb, |f| !reads_codes(f))?;
+-                converted_bordered(fb, held, (eight, subsampled), [y, cb, cr], (weights, k))
+-            },
+-        )
++        // A texture of codes has no border texel: it clamps under both border modes.
++        let bordered = s.class.lone.or(fb, t.class.lone)?;
++        let converts = codes_read.not(fb)?;
++        let bordered = bordered.and(fb, converts)?;
++        let border = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++            let (a, ac) = weights_within(fb, &s, subsampled)?;
++            let (b, bc) = weights_within(fb, &t, subsampled)?;
++            let w = fb.binary(BinOp::FMul, a, b)?;
++            let wc = fb.binary(BinOp::FMul, ac, bc)?;
++            let eight = held.eight(fb, |f| !reads_codes(f))?;
++            converted_bordered(fb, held, (eight, subsampled), ycbcr, ((w, wc), k))
++        };
++        taken(fb, bordered, border, |fb| sampled_texel(fb, held, ycbcr))
+     };
+-    // An `_sRGB` twin's linear sample mixes four of Metal's texels, as its curve does not commute
+-    // with the planes' filters.
+-    let srgb = held.flag(fb, reads_srgb, |_| true)?;
+-    let mixed = |fb: &mut FunctionBuilder<'_>| filtered(fb, held, planes, (moved, size), flags, k);
+-    let any = |fb: &mut FunctionBuilder<'_>| either(fb, srgb, 4, mixed, linear);
+-    either(fb, flags.nearest, 4, nearest, any)
++    let test = match mixed {
++        true => Flag::Read(held.test),
++        false => Flag::Known(true),
++    };
++    taken(
++        fb,
++        test,
++        |fb| {
++            taken(fb, flags.nearest, nearest, |fb| {
++                taken(fb, srgb, blended, linear)
++            })
++        },
++        |_| Ok(native),
++    )
+ }
+ 
+ /// A linear sample (a `vec4` of `f32`) of the texture held as its planes `planes`, of `size` (a
+@@ -1611,12 +1638,11 @@ fn filtered(
+     let ((s0, s1, fs), (t0, t1, ft)) = (along_s?, along_t?);
+     let fs = splat(fb, fs, 4)?;
+     let ft = splat(fb, ft, 4)?;
+-    let row = |fb: &mut FunctionBuilder<'_>, (y, y_out): (SValue, Flag)| -> BResult<SValue> {
++    let row = |fb: &mut FunctionBuilder<'_>, (y, y_past): (SValue, Past)| -> BResult<SValue> {
+         let mut texels = [k; 2];
+-        for (texel, (x, x_out)) in texels.iter_mut().zip([s0, s1]) {
++        for (texel, (x, x_past)) in texels.iter_mut().zip([s0, s1]) {
+             let at = fb.composite_construct(uv2, &[x, y])?;
+-            let outside = x_out.or(fb, y_out)?;
+-            *texel = texel_or_border(fb, held, planes, (at, outside), k)?;
++            *texel = texel_or_border(fb, held, planes, (at, [x_past, y_past]), k)?;
+         }
+         fb.glsl(GlslOp::FMix, &[texels[0], texels[1], fs])
+     };
+@@ -1634,7 +1660,7 @@ fn taps(
+     axis: Axis,
+     u: SValue,
+     (n, nf): (SValue, SValue),
+-) -> BResult<((SValue, Flag), (SValue, Flag), SValue)> {
++) -> BResult<((SValue, Past), (SValue, Past), SValue)> {
+     let f = fb.f32_ty()?;
+     let half = lanes(fb, f, &[u64::from(0.5f32.to_bits())])?;
+     let one = lanes(fb, f, &[u64::from(1.0f32.to_bits())])?;
+@@ -1651,37 +1677,21 @@ fn taps(
+     Ok((first, second, weight))
+ }
+ 
+-/// The codes (`u32`s, or a `uvecN` of `n` lanes) of the device's values `v` (`f32`s or a `vecN`):
+-/// a byte's `floor(255 v + 1/2)` where `eight`, else a 16-bit word's top 10 bits,
+-/// `floor(65535 v + 1/2) >> 6`.
++/// The codes (whole `f32`s, or a `vecN` of `n` lanes) of the device's values `v` (`f32`s or a
++/// `vecN`): a byte's `floor(255 v + 1/2)` where `eight`, else a 16-bit word's top 10 bits,
++/// `floor(65535 v / 64 + 1/128)`, half a word's step past the word over 64.
+ fn codes(fb: &mut FunctionBuilder<'_>, v: SValue, n: u8, eight: Flag) -> BResult<SValue> {
+-    let f = fb.f32_ty()?;
+-    let u = fb.uint_ty(32)?;
+-    let uty = match n {
+-        1 => u,
+-        _ => fb.module().ty(SType::Vector { elem: u, len: n })?,
+-    };
+-    let each = |fb: &mut FunctionBuilder<'_>, elem, bits: u64| {
+-        lanes(fb, elem, &vec![bits; usize::from(n)])
+-    };
+-    let words = either(
+-        fb,
+-        eight,
+-        n,
+-        |fb| each(fb, f, u64::from(255.0f32.to_bits())),
+-        |fb| each(fb, f, u64::from(65535.0f32.to_bits())),
+-    )?;
+-    let half = each(fb, f, u64::from(0.5f32.to_bits()))?;
+-    let scaled = fb.binary(BinOp::FMul, v, words)?;
+-    let nudged = fb.binary(BinOp::FAdd, scaled, half)?;
+-    let word = fb.convert(ConvOp::ConvertFToU, nudged, uty)?;
+-    match eight {
+-        Flag::Known(true) => Ok(word),
+-        _ => {
+-            let six = either(fb, eight, n, |fb| each(fb, u, 0), |fb| each(fb, u, 6))?;
+-            fb.binary(BinOp::ShiftRightLogical, word, six)
++    let mut each = |b: f32, w: f32| -> BResult<SValue> {
++        let k = pick_f(fb, eight, b, w)?;
++        match n {
++            1 => Ok(k),
++            _ => splat(fb, k, n),
+         }
+-    }
++    };
++    let scale = each(255.0, 65535.0 / 64.0)?;
++    let nudge = each(1.0 / 2.0, 1.0 / 128.0)?;
++    let code = scaled(fb, v, scale, nudge)?;
++    fb.glsl(GlslOp::Floor, &[code])
+ }
+ 
+ /// The chroma plane's columns (or rows) texel `t` (a `u32`) reads on an axis of `n` chroma
+@@ -1693,27 +1703,27 @@ fn chroma_axis(
+     n: SValue,
+     halved: Flag,
+ ) -> BResult<[SValue; 2]> {
+-    let halves = |fb: &mut FunctionBuilder<'_>| -> BResult<[SValue; 2]> {
+-        let one = fb.u32_value(1)?;
+-        let zero = fb.u32_value(0)?;
+-        let c = fb.binary(BinOp::ShiftRightLogical, t, one)?;
+-        let parity = fb.binary(BinOp::BitwiseAnd, t, one)?;
+-        let odd = fb.binary(BinOp::INotEqual, parity, zero)?;
+-        let last = fb.binary(BinOp::ISub, n, one)?;
+-        let up = fb.binary(BinOp::IAdd, c, one)?;
+-        let next = fb.glsl(GlslOp::UMin, &[up, last])?;
+-        let floor = fb.glsl(GlslOp::UMax, &[c, one])?;
+-        let prev = fb.binary(BinOp::ISub, floor, one)?;
+-        Ok([c, fb.select(odd, next, prev)?])
++    let (zero, one) = (fb.u32_value(0)?, fb.u32_value(1)?);
++    // 1 where the plane halves the axis, else 0.
++    let by = match halved {
++        Flag::Known(false) => return Ok([t, t]),
++        halved => either(fb, halved, 1, |_| Ok(one), |_| Ok(zero))?,
+     };
+-    match halved {
+-        Flag::Known(true) => halves(fb),
+-        Flag::Known(false) => Ok([t, t]),
+-        Flag::Read(h) => {
+-            let [c, d] = halves(fb)?;
+-            Ok([fb.select(h, c, t)?, fb.select(h, d, t)?])
+-        }
+-    }
++    let c = fb.binary(BinOp::ShiftRightLogical, t, by)?;
++    // `c + 2 (t & 1) - 1` there, else `c`, as an `i32`: it may be 1 before the plane or past it.
++    let twice = fb.binary(BinOp::ShiftLeftLogical, t, one)?;
++    let two = fb.binary(BinOp::ShiftLeftLogical, by, one)?;
++    let odd = fb.binary(BinOp::BitwiseAnd, twice, two)?;
++    let d = fb.binary(BinOp::IAdd, c, odd)?;
++    let d = fb.binary(BinOp::ISub, d, by)?;
++    let i = i32_ty(fb)?;
++    let u = fb.uint_ty(32)?;
++    let last = fb.binary(BinOp::ISub, n, one)?;
++    let last = fb.convert(ConvOp::Bitcast, last, i)?;
++    let first = lanes(fb, i, &[0])?;
++    let d = fb.convert(ConvOp::Bitcast, d, i)?;
++    let d = fb.glsl(GlslOp::SClamp, &[d, first, last])?;
++    Ok([c, fb.convert(ConvOp::Bitcast, d, u)?])
+ }
+ 
+ /// Metal's texel at `at` (a `uvec2` within the texture) of the texture whose luma plane's value
+@@ -1764,27 +1774,30 @@ pub(crate) fn texel(
+             )?;
+             let [x0, x1] = chroma_axis(fb, x, w, columns)?;
+             let [y0, y1] = chroma_axis(fb, row, h, rows)?;
+-            // The nearer texel weighted 9, the two beside it 3, the farther 1; the sum from 8, which
+-            // rounds it.
+-            let mut sum = lanes(fb, u, &[8; 2])?;
+-            for (column, line, weight) in [(x0, y0, 9), (x1, y0, 3), (x0, y1, 3), (x1, y1, 1)] {
++            // The nearer texel weighted 9, the two beside it 3, the farther 1, of 16; the sum from
++            // a half, whose floor rounds it. Every sum is whole sixteenths below 2^10, exact.
++            let f = fb.f32_ty()?;
++            let mut sum = lanes(fb, f, &[u64::from(0.5f32.to_bits()); 2])?;
++            for (column, line, weight) in [
++                (x0, y0, 9.0f32),
++                (x1, y0, 3.0),
++                (x0, y1, 3.0),
++                (x1, y1, 1.0),
++            ] {
+                 let site = fb.composite_construct(uv2, &[column, line])?;
+                 let c = pair(fb, site)?;
+-                let k = lanes(fb, u, &[weight; 2])?;
+-                let c = fb.binary(BinOp::IMul, c, k)?;
+-                sum = fb.binary(BinOp::IAdd, sum, c)?;
++                let k = lanes(fb, f, &[u64::from((weight / 16.0).to_bits()); 2])?;
++                sum = scaled(fb, c, k, sum)?;
+             }
+-            let four = lanes(fb, u, &[4; 2])?;
+-            fb.binary(BinOp::ShiftRightLogical, sum, four)?
++            fb.glsl(GlslOp::Floor, &[sum])?
+         }
+     };
+     let cb = fb.composite_extract(c, &[0])?;
+     let cr = fb.composite_extract(c, &[1])?;
+     let codes_read = held.flag(fb, reads_codes, |_| true)?;
+-    either(
++    taken(
+         fb,
+         codes_read,
+-        4,
+         |fb| {
+             let eight = held.eight(fb, reads_codes)?;
+             codes_texel(fb, eight, [y, cb, cr])
+@@ -1796,10 +1809,9 @@ pub(crate) fn texel(
+                 (Flag::Known(false), _) | (_, None) => {
+                     converted_codes(fb, held, eight, [y, cb, cr])
+                 }
+-                (srgb, Some(knots)) => either(
++                (srgb, Some(knots)) => taken(
+                     fb,
+                     srgb,
+-                    4,
+                     |fb| encoded_codes(fb, held, eight, ([y, cb, cr], knots)),
+                     |fb| converted_codes(fb, held, eight, [y, cb, cr]),
+                 ),
+@@ -1824,31 +1836,19 @@ pub(crate) fn branched<'a, 'c>(
+         Ok(ArmEnd::FallThrough(vec![v]))
+     });
+     let device: ArmFn<'a, EmitCx<'c>> = Box::new(move |_, _| Ok(ArmEnd::FallThrough(vec![native])));
+-    let Merged(merged) = fb.if_(cx, test, planes, Some(device))?;
++    let Merged(merged) = fb.if_costly(cx, test, planes, Some(device))?;
+     match merged[..] {
+         [v] => Ok(v),
+         _ => Err(cx.fail("a plane access without its merged value")),
+     }
+ }
+ 
+-/// `converted` (a `vec4`) where `held`'s test holds, else `native`: for a sample at the
+-/// fragment's implicit level, whose derivatives need both computed in uniform control flow.
+-pub(crate) fn chosen(
+-    fb: &mut FunctionBuilder<'_>,
+-    held: &Held,
+-    converted: SValue,
+-    native: SValue,
+-) -> BResult<SValue> {
+-    let test = splat(fb, held.test, 4)?;
+-    fb.select(test, converted, native)
+-}
+-
+ /// `v` (a `vec4` of `f32`) with its alpha the second plane's `plane` (the plane's `vec4`, its
+ /// byte's value in every lane) where `held`'s texture is `RGB10A8_2P_XR10`, else `v`: Metal reads
+ /// that format's alpha from its alpha plane, a byte over 255, and its red, green and blue from
+ /// its color plane, which `extended_unorm` decodes and whose alpha lane it leaves for this. For a
+ /// sample at the fragment's implicit level, whose alpha plane's sample is taken in uniform control
+-/// flow ([`chosen`]); an access that takes no implicit derivative reads the plane in a branch
++/// flow; an access that takes no implicit derivative reads the plane in a branch
+ /// ([`alpha_branched`]).
+ pub(crate) fn with_alpha(
+     fb: &mut FunctionBuilder<'_>,
+@@ -1886,7 +1886,7 @@ pub(crate) fn alpha_branched<'a, 'c>(
+         Ok(ArmEnd::FallThrough(vec![v]))
+     });
+     let other: ArmFn<'a, EmitCx<'c>> = Box::new(move |_, _| Ok(ArmEnd::FallThrough(vec![v])));
+-    let Merged(merged) = fb.if_(cx, held.alpha, alpha, Some(other))?;
++    let Merged(merged) = fb.if_costly(cx, held.alpha, alpha, Some(other))?;
+     match merged[..] {
+         [v] => Ok(v),
+         _ => Err(cx.fail("an alpha plane read without its merged value")),
+@@ -1937,22 +1937,63 @@ mod tests {
+     use crate::metal::format::ycbcr_format;
+     use crate::metal::PixelFormat;
+ 
++    /// The conversion's `f32`s ([`super::luma`], [`super::converted_sums`]) are the integers of
++    /// Metal's (`bind::ycbcr_convert`) at every code, whether a device fuses a product into its sum
++    /// or rounds between them.
+     #[test]
+-    fn only_integer_green_subtracts_the_magnitudes_of_its_weights() {
+-        use super::{coefficients, selected_coefficients, YCbCrMatrix, YCbCrRange};
+-        for range in [YCbCrRange::Full, YCbCrRange::Video] {
+-            for matrix in [YCbCrMatrix::Bt601, YCbCrMatrix::Bt709, YCbCrMatrix::Bt2020] {
+-                let signed = coefficients(range, matrix);
+-                assert_eq!(selected_coefficients(range, matrix, true), signed);
+-                let integer = selected_coefficients(range, matrix, false);
+-                assert_eq!(integer[0], signed[0]);
+-                assert_eq!(integer[2], signed[2]);
+-                let (b, r) = integer[1];
+-                let (kb, kr) = signed[1];
+-                assert!(b > 0 && r > 0 && b + r <= 9904);
+-                for cb in [-512, 0, 511] {
+-                    for cr in [-512, 0, 511] {
+-                        assert_eq!(-(b * cb + r * cr), kb * cb + kr * cr);
++    fn the_conversion_in_floats_is_the_one_in_integers_at_every_code() {
++        use crate::bind::ycbcr_convert::{ycbcr_read, YCbCrCodes};
++        use crate::metal::format::{YCbCrMatrix, YCbCrRange};
++        let every = |bits: u32| (0..1u16 << bits).collect::<Vec<_>>();
++        let few = |bits: u32| {
++            let last = (1u16 << bits) - 1;
++            let mut few: Vec<_> = (0..last).step_by(usize::from(last) / 14).collect();
++            few.extend([last / 2, last / 2 + 1, last]);
++            few
++        };
++        for (pf, fused) in [PixelFormat::YCBCR104202P, PixelFormat::YCBCR84202P]
++            .into_iter()
++            .flat_map(|pf| [(pf, false), (pf, true)])
++        {
++            let sum = |x: f32, a: f32, b: f32| match fused {
++                true => x.mul_add(a, b),
++                false => x * a + b,
++            };
++            let format = ycbcr_format(pf).expect("a two-plane format");
++            let codes = YCbCrCodes::of(format).expect("codes that convert");
++            let bits = codes.bits;
++            let ten = f32::from(1u16 << (10 - bits));
++            let part = 32.0 / ((1u32 << bits) - 1) as f32;
++            for range in [YCbCrRange::Video, YCbCrRange::Full] {
++                let luma = |y: u16| {
++                    let y = f32::from(y) * ten;
++                    match range {
++                        YCbCrRange::Video => sum(y, super::VIDEO.0, super::VIDEO.1),
++                        YCbCrRange::Full => {
++                            sum(y, 2.0, sum(sum(y, part, 0.5).floor(), 1.0 / 16.0, 0.5))
++                        }
++                    }
++                };
++                for matrix in [YCbCrMatrix::Bt601, YCbCrMatrix::Bt709, YCbCrMatrix::Bt2020] {
++                    let weights = super::coefficients(range, matrix)
++                        .map(|(kb, kr)| [kb as f32 / 4096.0, kr as f32 / 4096.0]);
++                    let check = |y: u16, cb: u16, cr: u16| {
++                        let [b, r] = [cb, cr].map(|c| sum(f32::from(c), ten, -512.0));
++                        let v = weights.map(|[kb, kr]| {
++                            let v = sum(r, kr, sum(b, kb, luma(y)));
++                            v.floor().clamp(0.0, 2048.0) as u16
++                        });
++                        let want = ycbcr_read(codes, (range, matrix), [y, cb, cr]);
++                        assert_eq!(v, want, "{pf:?} {range:?} {matrix:?} {y} {cb} {cr}");
++                    };
++                    for c in every(bits) {
++                        for &a in &few(bits) {
++                            for &b in &few(bits) {
++                                check(c, a, b);
++                                check(a, c, b);
++                                check(a, b, c);
++                            }
++                        }
+                     }
+                 }
+             }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:43:29 +0800
+Subject: [PATCH] Extended range: a texture of another format skips the decode
+
+Each `float` or `half` access of a sampled image mapped every lane to an `XR` format's value and
+selected it where the texture's word named such a format, so a fragment that samples an ordinary
+texture paid for the decode at each site. The decode is now in a branch taken only where the word
+names one (`Decode::named`).
+---
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ .../src/lower/texture/extended_unorm.rs       | 68 +++++++++++--------
+ 2 files changed, 40 insertions(+), 30 deletions(-)
+
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index 0e93fcd6b..ef8eaf6a1 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -58,7 +58,7 @@ mod tests;
+ /// unchanged version, and its bless records the version. Independent of the crate's version and of
+ /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
+ /// history.
+-pub const SEMANTICS_VERSION: u32 = 2702;
++pub const SEMANTICS_VERSION: u32 = 2703;
+ 
+ /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
+ /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
+diff --git a/crates/metal2vulkan/src/lower/texture/extended_unorm.rs b/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
+index 430d38f8a..bebbbab85 100644
+--- a/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
++++ b/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
+@@ -8,12 +8,12 @@
+ //! texture's word (`TextureWord`): a slot's from its resource ID, a heap element's from the bits
+ //! its handle carries ([`HANDLE_EXTENDED`], with `planes::HANDLE_PLANES` for `RGB10A8_2P_XR10`,
+ //! and `HANDLE_WORD`; [`handle_marks`]). So each `float` or `half` sample,
+-//! gather and read of a sampled image keeps the device's value, maps each of its lanes to Metal's
+-//! value as below, and selects the mapped lane where the word names one of these formats and the
+-//! lane holds a channel's code ([`decoded`]). The site adds no block: its arithmetic runs on every
+-//! texture, and the word's test, the lanes' flags and each lane's constants (the binding's
+-//! decode) are made once per texture slot in the function's first block, a heap element's at its
+-//! site. Under `LoweringInputs::no_extended_slots` a slot is bound to no texture of these formats,
++//! gather and read of a sampled image keeps the device's value, and where the word names one of
++//! these formats, in a branch taken only there, maps each of its lanes to Metal's value as below
++//! and selects the mapped lane where the lane holds a channel's code ([`decoded`]). The word's
++//! test, the lanes' flags and each lane's constants (the binding's decode) are made once per
++//! texture slot in the function's first block, a heap element's at its site. Under
++//! `LoweringInputs::no_extended_slots` a slot is bound to no texture of these formats,
+ //! and a site of it is the device's value alone, but at the slots the function is lowered for one
+ //! by name (a `RGB10A8_2P_XR10` texture's planes, a `BGR10_XR_sRGB` texture's transfer). Under
+ //! `LoweringInputs::no_extended_handles` the same holds of a site that reaches its texture through
+@@ -79,6 +79,7 @@ use crate::lower::arith::extended_range::signed_srgb_decode;
+ use crate::lower::arith::legal::{FloatFmt, Form, Held};
+ use crate::lower::arith::narrow;
+ use crate::lower::emit::EmitCx;
++use crate::lower::texture::planes;
+ use crate::metal::PixelFormat;
+ use crate::spirv::builder::constructs::{ArmEnd, ArmFn};
+ use crate::spirv::builder::FunctionBuilder;
+@@ -199,6 +200,9 @@ pub(crate) enum Word {
+ /// site for a heap element, whose handle is the site's.
+ #[derive(Clone, Debug)]
+ struct Decode {
++    /// Whether the word names a format of this module (a `bool`): where it does not, no lane is
++    /// mapped.
++    named: SValue,
+     /// Each lane the decode maps (`bool`s): a channel's code (module docs) of a texture whose
+     /// word names a format of this module.
+     mapped: SValue,
+@@ -219,7 +223,7 @@ struct Decode {
+ 
+ impl Decode {
+     fn parts(self) -> Vec<SValue> {
+-        let mut parts = vec![self.mapped, self.scale, self.low, self.high];
++        let mut parts = vec![self.named, self.mapped, self.scale, self.low, self.high];
+         parts.extend(self.nudge);
+         parts.extend(
+             self.srgb
+@@ -232,7 +236,7 @@ impl Decode {
+     /// The decode whose [`parts`](Self::parts) are `parts`, of `source`, at a site lowered for
+     /// the sRGB formats where `srgb`.
+     fn of(parts: &[SValue], source: Source, srgb: bool) -> Option<Decode> {
+-        let (&[mapped, scale, low, high], rest) = parts.split_first_chunk()?;
++        let (&[named, mapped, scale, low, high], rest) = parts.split_first_chunk()?;
+         let (nudge, srgb) = match (source, srgb, rest) {
+             (Source::Filtered, false, []) => (None, None),
+             (Source::Texel, false, &[nudge]) => (Some(nudge), None),
+@@ -241,6 +245,7 @@ impl Decode {
+             _ => return None,
+         };
+         Some(Decode {
++            named,
+             mapped,
+             scale,
+             low,
+@@ -481,9 +486,10 @@ fn heap_test(fb: &mut FunctionBuilder<'_>, h: SValue, srgb: bool) -> BResult<Tes
+ /// device's robustness bounds), each code lane is 0 where it says the read is outside, Metal's
+ /// out-of-bounds texel.
+ ///
+-/// Straight-line: the site computes the mapped value of every lane and selects it where the
+-/// binding's decode maps the lane (`Decode::mapped`), so it adds no block, branch or phi. A
+-/// slot's decode is made once per binding in the function's first block
++/// The site computes the mapped value of every lane, and selects it where the binding's decode
++/// maps the lane (`Decode::mapped`), in a branch taken only where the word names such a format, so
++/// another texture's value costs the branch alone. A slot's decode is made once per binding in the
++/// function's first block
+ /// ([`EmitCx::extended_decode`]); a heap element's at the site, from its handle. Where `half`, the
+ /// site's result is a `half`, which an sRGB texture's color value is rounded to here
+ /// ([`steps_as_half`]); the site's own narrowing rounds every other texture's.
+@@ -507,7 +513,7 @@ pub(crate) fn decoded(
+                 return Ok(x);
+             }
+             let srgb = slot.is_some_and(|s| s.xr_srgb);
+-            let count = 4 + u8::from(source == Source::Texel) + 2 * u8::from(srgb);
++            let count = 5 + u8::from(source == Source::Texel) + 2 * u8::from(srgb);
+             let key = (index, lanes.key(source), n, count);
+             let parts = cx.extended_decode(fb, key, |cx, fb| {
+                 let w = super::identity_word(cx, fb, index)?;
+@@ -525,24 +531,27 @@ pub(crate) fn decoded(
+             decode(fb, tested, (lanes, source), n)?
+         }
+     };
+-    let v = mapped(fb, &k, x)?;
+-    let v = match k.srgb {
+-        Some((srgb, alpha)) => {
+-            let linear = transfer(cx, fb, (n, half), srgb, v)?;
+-            fb.select(alpha, v, linear)?
+-        }
+-        None => v,
+-    };
+-    let v = match in_range {
+-        Some(f) => {
+-            let ok = f(fb)?;
+-            let ok = spread_bool(fb, ok, n)?;
+-            let zero = splat_f32(fb, n, 0.0)?;
+-            fb.select(ok, v, zero)?
+-        }
+-        None => v,
++    let value = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
++        let v = mapped(fb, &k, x)?;
++        let v = match k.srgb {
++            Some((srgb, alpha)) => {
++                let linear = transfer(cx, fb, (n, half), srgb, v)?;
++                fb.select(alpha, v, linear)?
++            }
++            None => v,
++        };
++        let v = match in_range {
++            Some(f) => {
++                let ok = f(fb)?;
++                let ok = spread_bool(fb, ok, n)?;
++                let zero = splat_f32(fb, n, 0.0)?;
++                fb.select(ok, v, zero)?
++            }
++            None => v,
++        };
++        fb.select(k.mapped, v, x)
+     };
+-    fb.select(k.mapped, v, x)
++    planes::taken(fb, planes::Flag::Read(k.named), value, |_| Ok(x))
+ }
+ 
+ /// The whole texels `texels` (each a `vec4` of `f32`), read of one texture whose word is `w`, each as
+@@ -926,6 +935,7 @@ fn decode(
+     let low = fb.select(alpha, lo, below)?;
+     let high = fb.select(alpha, hi, above)?;
+     Ok(Decode {
++        named: tested.named,
+         mapped,
+         scale,
+         low,

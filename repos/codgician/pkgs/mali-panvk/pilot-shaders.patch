@@ -1,0 +1,1142 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:24:48 +0800
+Subject: [PATCH] panvk: Add pilot shaders for fragment shaders on v10+ CSF
+
+Port of https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47362 at
+2a77f6d8fe469aa5ecb741aea6f0d47450309add, a draft by Faith Ekstrand and
+Daivik Bhatia, to this older tree. A pilot shader does the uniform work of a
+fragment shader once for each draw, in a compute job of one thread that
+stores its results in the FAUs of the draw. PANVK_DEBUG=pilot enables it.
+
+The pilot is split out after the constants of global accesses are folded, so
+that the main shader and the pilot share fewer and more useful addresses.
+---
+ src/compiler/nir/nir.h                        |   2 +
+ src/compiler/nir/nir_opt_preamble.c           |  29 ++-
+ src/compiler/nir/nir_sweep.c                  |  24 ++
+ .../compiler/bifrost/bifrost_compile.c        |  26 ++-
+ src/panfrost/compiler/bifrost/bifrost_nir.c   |  75 +++++--
+ src/panfrost/compiler/bifrost/compiler.h      |   3 +
+ src/panfrost/compiler/meson.build             |   1 +
+ src/panfrost/compiler/pan_compiler.h          |  37 +++-
+ src/panfrost/compiler/pan_nir.h               |  19 ++
+ src/panfrost/compiler/pan_nir_opt_pilot.c     | 205 ++++++++++++++++++
+ src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c   | 125 ++++++++++-
+ src/panfrost/vulkan/panvk_instance.c          |   1 +
+ src/panfrost/vulkan/panvk_instance.h          |   1 +
+ src/panfrost/vulkan/panvk_physical_device.c   |   5 +-
+ src/panfrost/vulkan/panvk_shader.h            |   3 +
+ .../vulkan/panvk_vX_nir_lower_descriptors.c   |  69 +++++-
+ src/panfrost/vulkan/panvk_vX_shader.c         |  42 +++-
+ 17 files changed, 634 insertions(+), 33 deletions(-)
+ create mode 100644 src/panfrost/compiler/pan_nir_opt_pilot.c
+
+diff --git a/src/compiler/nir/nir.h b/src/compiler/nir/nir.h
+index fe9551b..727baa5 100644
+--- a/src/compiler/nir/nir.h
++++ b/src/compiler/nir/nir.h
+@@ -7318,6 +7318,8 @@ bool nir_opt_load_skip_helpers(nir_shader *shader, nir_opt_load_skip_helpers_opt
+ 
+ void nir_sweep(nir_shader *shader);
+ 
++void nir_steal_function(nir_shader *nir, nir_function *f);
++
+ nir_intrinsic_op nir_intrinsic_from_system_value(gl_system_value val);
+ gl_system_value nir_system_value_from_intrinsic(nir_intrinsic_op intrin);
+ gl_system_value nir_system_value_from_instr(nir_instr *instr);
+diff --git a/src/compiler/nir/nir_opt_preamble.c b/src/compiler/nir/nir_opt_preamble.c
+index 8c9cdda..dc19009 100644
+--- a/src/compiler/nir/nir_opt_preamble.c
++++ b/src/compiler/nir/nir_opt_preamble.c
+@@ -165,7 +165,6 @@ can_move_intrinsic(nir_intrinsic_instr *instr, opt_preamble_ctx *ctx)
+    case nir_intrinsic_load_fb_layers_v3d:
+    case nir_intrinsic_load_fep_w_v3d:
+    case nir_intrinsic_load_tcs_num_patches_amd:
+-   case nir_intrinsic_load_sample_positions_pan:
+    case nir_intrinsic_load_pipeline_stat_query_enabled_amd:
+    case nir_intrinsic_load_prim_gen_query_enabled_amd:
+    case nir_intrinsic_load_prim_xfb_query_enabled_amd:
+@@ -235,6 +234,7 @@ can_move_intrinsic(nir_intrinsic_instr *instr, opt_preamble_ctx *ctx)
+    case nir_intrinsic_load_constant_agx:
+    case nir_intrinsic_bindless_image_agx:
+    case nir_intrinsic_bindless_sampler_agx:
++   case nir_intrinsic_lea_buf_pan:
+       return can_move_srcs(&instr->instr, ctx);
+ 
+    /* Image/SSBO loads can be moved if they are CAN_REORDER and their
+@@ -242,6 +242,7 @@ can_move_intrinsic(nir_intrinsic_instr *instr, opt_preamble_ctx *ctx)
+     */
+    case nir_intrinsic_image_load:
+    case nir_intrinsic_image_samples_identical:
++   case nir_intrinsic_image_texel_address:
+    case nir_intrinsic_bindless_image_load:
+    case nir_intrinsic_image_heap_load:
+    case nir_intrinsic_load_global_bounded:
+@@ -278,6 +279,16 @@ can_move_instr(nir_instr *instr, opt_preamble_ctx *ctx)
+           tex->op != nir_texop_tex) {
+          return false;
+       }
++
++      /* pan_nir_opt_var_tex() can fold a varying load into the texture. The
++       * varying is still read per pixel, so the result isn't uniform even
++       * though none of the texture's sources are per-pixel.
++       */
++      if (nir_tex_instr_src_index(tex, nir_tex_src_var_handle_pan) >= 0 ||
++          nir_tex_instr_src_index(tex, nir_tex_src_var_buf_offset_pan) >= 0) {
++         return false;
++      }
++
+       return can_move_srcs(instr, ctx);
+    }
+    case nir_instr_type_alu:
+@@ -816,7 +827,7 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
+ 
+    if (num_candidates == 0) {
+       free(ctx.states);
+-      return false;
++      return nir_no_progress(impl);
+    }
+ 
+    def_state **candidates = malloc(sizeof(*candidates) * num_candidates);
+@@ -883,7 +894,7 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
+    if (num_candidates == 0) {
+       free(ctx.states);
+       free(candidates);
+-      return false;
++      return nir_no_progress(impl);
+    }
+ 
+    /* Step 4: Figure out which candidates we're going to replace and assign an
+@@ -943,6 +954,13 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
+    if (analyze_speculation_for_cf_list(&ctx, &impl->body))
+       analyze_reconstructed(&ctx, impl);
+ 
++   if (!BITSET_TEST_RANGE(ctx.reconstructed_defs, 0, impl->ssa_alloc)) {
++      free(ctx.states);
++      free(ctx.reconstructed_defs);
++      _mesa_set_destroy(ctx.reconstructed_ifs, NULL);
++      return nir_no_progress(impl);
++   }
++
+    /* Step 5: Actually do the replacement. */
+    struct hash_table *remap_table =
+       _mesa_pointer_hash_table_create(NULL);
+@@ -983,11 +1001,10 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
+       }
+    }
+ 
+-   nir_progress(true, impl, nir_metadata_control_flow);
+-
+    ralloc_free(remap_table);
+    free(ctx.states);
+    free(ctx.reconstructed_defs);
+    _mesa_set_destroy(ctx.reconstructed_ifs, NULL);
+-   return true;
++
++   return nir_progress(true, impl, nir_metadata_control_flow);
+ }
+diff --git a/src/compiler/nir/nir_sweep.c b/src/compiler/nir/nir_sweep.c
+index 8a27279..98ef3ce 100644
+--- a/src/compiler/nir/nir_sweep.c
++++ b/src/compiler/nir/nir_sweep.c
+@@ -185,6 +185,30 @@ sweep_function(nir_shader *nir, nir_function *f)
+       sweep_impl(nir, f->impl);
+ }
+ 
++/** Steals a function from one shader into another.
++ *
++ * This knows nothing about dependencies so if this function calls other
++ * functions, you'll need a more complex pass that uses nir_function_clone()
++ * to steal them all.
++ */
++void
++nir_steal_function(nir_shader *nir, nir_function *f)
++{
++#ifndef NDEBUG
++   if (f->impl) {
++      nir_foreach_block(block, f->impl) {
++         nir_foreach_instr(instr, block) {
++            assert(instr->type != nir_instr_type_call);
++         }
++      }
++   }
++#endif
++   exec_node_remove(&f->node);
++   exec_list_push_tail(&nir->functions, &f->node);
++
++   sweep_function(nir, f);
++}
++
+ void
+ nir_sweep(nir_shader *nir)
+ {
+diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
+index 15f8d86..c4b385b 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
+@@ -4582,11 +4582,13 @@ bi_compile_variant_nir(nir_shader *nir,
+       bi_gather_stats(ctx, binary->size - offset, &stats->bifrost);
+    }
+ 
+-   if (ctx->arch >= 13)
+-      va_gather_hsr_info(ctx, pinfo);
++   if (idvs != BI_IDVS_PILOT) {
++      if (ctx->arch >= 13)
++         va_gather_hsr_info(ctx, pinfo);
+ 
+-   /* update info struct */
+-   pan_shader_update_info(pinfo, ctx->nir, ctx->arch);
++      /* update info struct */
++      pan_shader_update_info(pinfo, ctx->nir, ctx->arch);
++   }
+ 
+    if ((bifrost_debug & (BIFROST_DBG_SHADERDB|BIFROST_DBG_STATSFULL))
+        && !skip_internal) {
+@@ -4619,10 +4621,13 @@ bi_compile_variant(nir_shader *nir,
+ 
+    /* Software invariant: Only a secondary shader can appear at a nonzero
+     * offset, to keep the ABI simple. */
+-   assert((offset == 0) ^ (idvs == BI_IDVS_VARYING));
++   assert((offset == 0) ^ (idvs == BI_IDVS_VARYING || idvs == BI_IDVS_PILOT));
+ 
+-   struct pan_stats *stats =
+-      idvs == BI_IDVS_VARYING ? &info->stats_idvs_varying : &info->stats;
++   struct pan_stats *stats = &info->stats;
++   if (idvs == BI_IDVS_VARYING)
++      stats = &info->stats_idvs_varying;
++   else if (idvs == BI_IDVS_PILOT)
++      stats = &info->stats_pilot;
+ 
+    bi_context *ctx =
+       bi_compile_variant_nir(nir, inputs, binary, info, stats, idvs);
+@@ -4647,13 +4652,18 @@ bi_compile_variant(nir_shader *nir,
+ 
+    info->ubo_mask |= ctx->ubo_mask;
+    info->tls_size = MAX2(info->tls_size, ctx->info.tls_size);
+-   info->has_shader_clk_instr = ctx->info.has_ld_gclk_instr;
++   info->has_shader_clk_instr |= ctx->info.has_ld_gclk_instr;
+ 
+    if (idvs == BI_IDVS_VARYING) {
+       info->vs.secondary_enable = (binary->size > offset);
+       info->vs.secondary_offset = offset;
+       info->vs.secondary_preload = preload;
+       info->vs.secondary_work_reg_count = ctx->info.work_reg_count;
++   } else if (idvs == BI_IDVS_PILOT) {
++      info->pilot.enable = (binary->size > offset);
++      info->pilot.offset = offset;
++      info->pilot.preload = preload;
++      info->pilot.work_reg_count = ctx->info.work_reg_count;
+    } else {
+       info->preload = preload;
+       info->work_reg_count = ctx->info.work_reg_count;
+diff --git a/src/panfrost/compiler/bifrost/bifrost_nir.c b/src/panfrost/compiler/bifrost/bifrost_nir.c
+index a79a24b..dadf1c2 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_nir.c
++++ b/src/panfrost/compiler/bifrost/bifrost_nir.c
+@@ -309,7 +309,7 @@ bi_optimize_loop(nir_shader *nir, unsigned arch, bool allow_copies)
+ 
+ static void
+ bi_optimize_late(nir_shader *nir, unsigned arch,
+-                const struct pan_shader_info *info)
++                const struct pan_shader_info *info, bool use_kraid)
+ {
+    NIR_PASS(_, nir, nir_opt_shrink_stores, false /* shrink_image_store */);
+    bi_optimize_loop(nir, arch, false /* allow_copies */);
+@@ -336,7 +336,7 @@ bi_optimize_late(nir_shader *nir, unsigned arch,
+    /* Algebraic can materialize instructions with a bit_size that we need to lower */
+    NIR_PASS(_, nir, nir_lower_bit_size, bi_lower_bit_size,
+             &(struct lower_bit_size_opts) {
+-               .use_kraid = bi_use_kraid(nir, arch),
++               .use_kraid = use_kraid,
+                .arch = arch,
+             });
+ 
+@@ -371,7 +371,7 @@ bi_optimize_late(nir_shader *nir, unsigned arch,
+    while (late_algebraic_progress) {
+       late_algebraic_progress = false;
+       NIR_PASS(late_algebraic_progress, nir, bifrost_nir_lower_algebraic_late,
+-               arch, bi_use_kraid(nir, arch));
++               arch, use_kraid);
+       late_algebraic |= late_algebraic_progress;
+    }
+ 
+@@ -405,6 +405,23 @@ bi_optimize_late(nir_shader *nir, unsigned arch,
+    }
+ }
+ 
++/* Late optimizations, then scalarize and clean up, ready for the backend. */
++static void
++bi_finalize_nir(nir_shader *nir, unsigned arch,
++                const struct pan_shader_info *info, bool use_kraid)
++{
++   bi_optimize_late(nir, arch, info, use_kraid);
++
++   /* Lower constants to scalar but then immediately fold so we get minimum-
++    * width vectors instead of scalars
++    */
++   NIR_PASS(_, nir, nir_lower_load_const_to_scalar);
++   NIR_PASS(_, nir, nir_opt_constant_folding);
++   NIR_PASS(_, nir, nir_lower_phis_to_scalar, bi_vectorize_filter, &arch);
++   NIR_PASS(_, nir, nir_opt_copy_prop);
++   NIR_PASS(_, nir, nir_opt_dce);
++}
++
+ void
+ bifrost_preprocess_nir(nir_shader *nir, unsigned arch)
+ {
+@@ -1510,22 +1527,51 @@ bifrost_compile_shader_nir(nir_shader *nir,
+       }
+    }
+ 
+-   bi_optimize_late(nir, arch, info);
++   if (inputs->pilot.enable && nir->info.stage == MESA_SHADER_FRAGMENT) {
++      struct pan_nir_opt_pilot_params params = {
++         .arch = arch,
++         .fau_addr_offset_B = inputs->pilot.fau_addr_offset_B,
++         .fau_pilot_data_offset_B = inputs->fau.reserved * 4,
++         .fau_pilot_data_space_B = (PAN_MAX_PUSH - inputs->fau.reserved) * 4,
++      };
+ 
+-   /* Lower constants to scalar but then immediately fold so we get minimum-
+-    * width vectors instead of scalars
++      if (pan_nir_opt_pilot(nir, &params))
++         info->pilot.fau_count = 2 * DIV_ROUND_UP(params.pilot_data_size_B, 8);
++   }
++
++   nir_shader *pilot = NULL;
++   nir_function_impl *entrypoint = nir_shader_get_entrypoint(nir);
++   if (entrypoint->preamble) {
++      pilot = nir_shader_create(nir, MESA_SHADER_COMPUTE, nir->options);
++
++      pilot->info = nir->info;
++      pilot->info.stage = MESA_SHADER_COMPUTE;
++      pilot->info.workgroup_size[0] = 1;
++      pilot->info.workgroup_size[1] = 1;
++      pilot->info.workgroup_size[2] = 1;
++      memset(&pilot->info.cs, 0, sizeof(pilot->info.cs));
++
++      nir_function *pilot_main = entrypoint->preamble;
++      nir_steal_function(pilot, pilot_main);
++      entrypoint->preamble = NULL;
++
++      pilot_main->is_preamble = false;
++      pilot_main->is_entrypoint = true;
++   }
++
++   bi_finalize_nir(nir, arch, info, bi_use_kraid(nir, arch));
++
++   /* The pilot is always compiled by the C backend, so it must not get
++    * Kraid's late lowering even when the main shader does.
+     */
+-   NIR_PASS(_, nir, nir_lower_load_const_to_scalar);
+-   NIR_PASS(_, nir, nir_opt_constant_folding);
+-   NIR_PASS(_, nir, nir_lower_phis_to_scalar, bi_vectorize_filter, &arch);
+-   NIR_PASS(_, nir, nir_opt_copy_prop);
+-   NIR_PASS(_, nir, nir_opt_dce);
++   if (pilot)
++      bi_finalize_nir(pilot, arch, info, false);
+ 
+    info->tls_size = nir->scratch_size;
+    info->stage = nir->info.stage;
+    info->fau.max = PAN_MAX_PUSH;
+-   info->fau.reserved = inputs->fau.reserved;
+-   info->fau.count = inputs->fau.reserved;
++   info->fau.reserved = inputs->fau.reserved + info->pilot.fau_count;
++   info->fau.count = info->fau.reserved;
+ 
+    if (bi_use_kraid(nir, arch)) {
+       if (inputs->fau.pushable_ubos) {
+@@ -1558,6 +1604,9 @@ bifrost_compile_shader_nir(nir_shader *nir,
+       bi_compile_variant(nir, inputs, binary, info, BI_IDVS_NONE);
+    }
+ 
++   if (pilot)
++      bi_compile_variant(pilot, inputs, binary, info, BI_IDVS_PILOT);
++
+    /* Based on the provided info, dump the binary/-ies. */
+    if (info->stage == MESA_SHADER_VERTEX && info->vs.idvs) {
+       enum bi_idvs_mode mode =
+diff --git a/src/panfrost/compiler/bifrost/compiler.h b/src/panfrost/compiler/bifrost/compiler.h
+index 0c82ece..7ca1458 100644
+--- a/src/panfrost/compiler/bifrost/compiler.h
++++ b/src/panfrost/compiler/bifrost/compiler.h
+@@ -1124,6 +1124,9 @@ enum bi_idvs_mode {
+ 
+    /* IDVS2 in use. Compiling a deferred shader (v12+) */
+    BI_IDVS_ALL = 3,
++
++   /* This is a pilot shader, and not a position or vertex shader */
++   BI_IDVS_PILOT = 4,
+ };
+ 
+ #define BI_MAX_REGS 64
+diff --git a/src/panfrost/compiler/meson.build b/src/panfrost/compiler/meson.build
+index 29bfe29..fc15e32 100644
+--- a/src/panfrost/compiler/meson.build
++++ b/src/panfrost/compiler/meson.build
+@@ -27,6 +27,7 @@ libpanfrost_compiler_files = files(
+   'pan_nir_opt_push_ubo.c',
+   'pan_nir_resize_varying_io.c',
+   'pan_nir_xfb.c',
++  'pan_nir_opt_pilot.c',
+ )
+ 
+ libpanfrost_compiler_c_args = [no_override_init_args, soong_compat_c_args]
+diff --git a/src/panfrost/compiler/pan_compiler.h b/src/panfrost/compiler/pan_compiler.h
+index c3b266d..6ee3a6e 100644
+--- a/src/panfrost/compiler/pan_compiler.h
++++ b/src/panfrost/compiler/pan_compiler.h
+@@ -65,6 +65,19 @@ struct pan_compile_inputs {
+       /* Whether the backend may promote immediates into the FAU */
+       bool promote_immediates;
+    } fau;
++
++   struct {
++      /* If enabled, builds a pilot shader that moves uniform work out of a
++       * fragment shader into a one-thread compute shader that writes its
++       * results into the FAU before the draw. Valhall and later only.
++       */
++      bool enable;
++
++      /* This is the byte offset in the FAU of the 64-bit address of the FAU
++       * buffer itself; the pilot uses it to find where to write.
++       */
++      uint32_t fau_addr_offset_B;
++   } pilot;
+ };
+ 
+ /* Every panfrost compilation pipeline should adhere to:
+@@ -439,7 +452,7 @@ struct pan_shader_info {
+    unsigned tls_size;
+    unsigned wls_size;
+ 
+-   struct pan_stats stats, stats_idvs_varying;
++   struct pan_stats stats, stats_idvs_varying, stats_pilot;
+ 
+    /* Bit mask of preloaded registers */
+    uint64_t preload;
+@@ -535,6 +548,28 @@ struct pan_shader_info {
+       } cs;
+    };
+ 
++   struct {
++      /* True if a pilot shader is used */
++      bool enable;
++      /* If the pilot shader is enabled, number of work registers used by
++       * the pilot shader
++       */
++      uint16_t work_reg_count;
++      /* If the pilot shader is enabled, the pilot shader's offset in the
++       * program binary.
++       */
++      uint32_t offset;
++      /* If the pilot shader is enabled, bit mask of preloaded registers
++       * used by the pilot shader
++       */
++      uint64_t preload;
++
++      /* If the pilot shader is enabled, number of 32-bit FAU words used by
++       * the pilot shader
++       */
++      uint32_t fau_count;
++   } pilot;
++
+    /* Does the shader contains a barrier? or (for fragment shaders) does it
+     * require helper invocations, which demand the same ordering guarantees
+     * of the hardware? These notions are unified in the hardware, so we
+diff --git a/src/panfrost/compiler/pan_nir.h b/src/panfrost/compiler/pan_nir.h
+index 7be4c79..c0e8c9a 100644
+--- a/src/panfrost/compiler/pan_nir.h
++++ b/src/panfrost/compiler/pan_nir.h
+@@ -360,6 +360,25 @@ bool pan_nir_lower_framebuffer(nir_shader *shader,
+ 
+ bool pan_nir_lower_fs_outputs(nir_shader *shader, bool skip_atest,
+                               unsigned fragcolor_nr_cbufs);
++struct pan_nir_opt_pilot_params {
++   unsigned arch;
++
++   /* Offset in the FAU where the address to the FAU memory lives. This is
++    * used for writing FAUs from the pilot shader.
++    */
++   uint32_t fau_addr_offset_B;
++
++   /* Offset in the FAU where the pilot data should go */
++   uint32_t fau_pilot_data_offset_B;
++
++   /* Amount of space in the FAU available for pilot data */
++   uint32_t fau_pilot_data_space_B;
++
++   /* Amount of actual pilot data consumed.  This is an output parameter */
++   uint32_t pilot_data_size_B;
++};
++
++bool pan_nir_opt_pilot(nir_shader *nir, struct pan_nir_opt_pilot_params *p);
+ 
+ uint32_t pan_nir_collect_noperspective_varyings_fs(nir_shader *s);
+ 
+diff --git a/src/panfrost/compiler/pan_nir_opt_pilot.c b/src/panfrost/compiler/pan_nir_opt_pilot.c
+new file mode 100644
+index 0000000..a912d23
+--- /dev/null
++++ b/src/panfrost/compiler/pan_nir_opt_pilot.c
+@@ -0,0 +1,205 @@
++/*
++ * Copyright (C) 2025-2026 Collabora, Ltd.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice (including the next
++ * paragraph) shall be included in all copies or substantial portions of the
++ * Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
++ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE.
++ */
++
++#include "compiler/nir/nir_builder.h"
++#include "panfrost/model/pan_model.h"
++#include "pan_nir.h"
++
++static void
++pilot_def_size(nir_def *def, unsigned *size, unsigned *alignment,
++               nir_preamble_class *class)
++{
++   unsigned bit_size = def->bit_size == 1 ? 32 : def->bit_size;
++   unsigned bits = bit_size * def->num_components;
++   *size = align(bits / 8, 4);
++   *alignment = 4;
++   *class = nir_preamble_class_general;
++}
++
++static float
++pilot_instr_cost(nir_instr *instr, const void *data)
++{
++   switch (instr->type) {
++   case nir_instr_type_alu: {
++      nir_alu_instr *alu = nir_instr_as_alu(instr);
++      if (alu->def.bit_size == 64 || alu->src[0].src.ssa->bit_size == 64)
++         return 10.0;
++
++      /* Shrug */
++      return 2.0;
++   }
++
++   case nir_instr_type_tex:
++      return 20.0;
++
++   case nir_instr_type_intrinsic:
++      switch (nir_instr_as_intrinsic(instr)->intrinsic) {
++      case nir_intrinsic_load_ubo:
++      case nir_intrinsic_load_global:
++      case nir_intrinsic_load_global_constant:
++      case nir_intrinsic_load_ssbo:
++         return 20.0;
++      default:
++         /* Assume it's a sysval or something */
++         return 0.0;
++      }
++
++   case nir_instr_type_load_const:
++   case nir_instr_type_undef:
++      return 0.0;
++
++   default:
++      return 1.0;
++   }
++}
++
++static float
++pilot_rewrite_cost(nir_def *def, const void *data)
++{
++   unsigned bit_size = def->bit_size == 1 ? 32 : def->bit_size;
++   unsigned bits = bit_size * def->num_components;
++   unsigned dwords = DIV_ROUND_UP(bits, 32);
++
++   bool needs_mov = false;
++   nir_foreach_use(use, def) {
++      nir_instr *parent_instr = nir_src_use_instr(use);
++      switch (parent_instr->type) {
++      case nir_instr_type_tex:
++      case nir_instr_type_intrinsic:
++         needs_mov = true;
++         break;
++      default:
++         break;
++      }
++   }
++
++   /* It's not a mov but booleans require a conversion */
++   if (def->bit_size == 1)
++      needs_mov = true;
++
++   /* We want rewrites to always cost something or else we'll pull constants
++    * and undefs into the pilot shader.
++    */
++   return needs_mov ? dwords * 2.0 : 1.0;
++}
++
++static bool
++pilot_avoid_instr(const nir_instr *instr, const void *data)
++{
++   return false;
++}
++
++static bool
++lower_pilot_intr(nir_builder *b, nir_intrinsic_instr *intr, void *data)
++{
++   const struct pan_nir_opt_pilot_params *p = data;
++
++   switch (intr->intrinsic) {
++   case nir_intrinsic_load_subgroup_size: {
++      b->cursor = nir_before_instr(&intr->instr);
++      unsigned sg_size = pan_subgroup_size(p->arch);
++      nir_def_replace(&intr->def, nir_imm_int(b, sg_size));
++      return true;
++   }
++
++   case nir_intrinsic_load_preamble: {
++      b->cursor = nir_before_instr(&intr->instr);
++
++      uint32_t offset = p->fau_pilot_data_offset_B + nir_intrinsic_base(intr);
++      assert(offset % 4 == 0);
++
++      unsigned bit_size = intr->def.bit_size == 1 ? 32 : intr->def.bit_size;
++      unsigned bits = bit_size * intr->def.num_components;
++      nir_def *val = nir_load_push_constant(b,
++         DIV_ROUND_UP(bits, 32), 32, nir_imm_int(b, offset));
++
++      val = nir_bitcast_vector(b, val, bit_size);
++      val = nir_trim_vector(b, val, intr->def.num_components);
++
++      if (intr->def.bit_size == 1)
++         val = nir_b2b1(b, val);
++
++      nir_def_replace(&intr->def, val);
++      return true;
++   }
++
++   case nir_intrinsic_store_preamble: {
++      b->cursor = nir_before_instr(&intr->instr);
++
++      nir_def *val = intr->src[0].ssa;
++      if (val->bit_size == 1)
++         val = nir_b2b32(b, val);
++
++      nir_def *push_const_buf = nir_load_push_constant(
++         b, 1, 64, nir_imm_int(b, p->fau_addr_offset_B));
++
++      uint32_t offset = p->fau_pilot_data_offset_B + nir_intrinsic_base(intr);
++
++      nir_store_global(b, val, nir_iadd_imm(b, push_const_buf, offset),
++                       .align_mul = 4);
++
++      nir_instr_remove(&intr->instr);
++      return true;
++   }
++
++   default:
++      return false;
++   }
++}
++
++bool
++pan_nir_opt_pilot(nir_shader *nir, struct pan_nir_opt_pilot_params *p)
++{
++   bool progress = false;
++
++   const nir_opt_preamble_options preamble_opts = {
++      .subgroup_size_uniform = true,
++      .def_size = pilot_def_size,
++      .preamble_storage_size = {
++         [nir_preamble_class_general] = p->fau_pilot_data_space_B,
++      },
++      .instr_cost_cb = pilot_instr_cost,
++      .rewrite_cost_cb = pilot_rewrite_cost,
++      .avoid_instr_cb = pilot_avoid_instr,
++   };
++   NIR_PASS(progress, nir, nir_opt_preamble, &preamble_opts,
++            &p->pilot_data_size_B);
++   if (!progress)
++      return false;
++
++   /* nir_opt_preamble() can create a preamble that stores nothing, e.g. when
++    * no candidate fits in the remaining FAU space. That pilot would do no
++    * useful work, so drop it instead of launching an empty compute job.
++    */
++   if (p->pilot_data_size_B == 0) {
++      nir_function_impl *entrypoint = nir_shader_get_entrypoint(nir);
++      exec_node_remove(&entrypoint->preamble->node);
++      entrypoint->preamble = NULL;
++      return false;
++   }
++
++   NIR_PASS(progress, nir, nir_shader_intrinsics_pass, lower_pilot_intr,
++            nir_metadata_control_flow, p);
++
++   return progress;
++}
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+index 57ea547..b320584 100644
+--- a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+@@ -592,6 +592,108 @@ prepare_fs_driver_set(struct panvk_cmd_buffer *cmdbuf)
+    return VK_SUCCESS;
+ }
+ 
++static bool
++fs_push_uniforms_dirty(struct panvk_cmd_buffer *cmdbuf,
++                       const struct panvk_shader_variant *fs)
++{
++   if (fs_user_dirty(cmdbuf))
++      return true;
++
++   if (gfx_state_dirty(cmdbuf, FS_PUSH_UNIFORMS))
++      return true;
++
++   if (fs && fs->info.pilot.enable && gfx_state_dirty(cmdbuf, DESC_STATE))
++      return true;
++
++   return false;
++}
++
++static void
++launch_pilot(struct panvk_cmd_buffer *cmdbuf,
++             const struct panvk_shader_variant *s,
++             struct panvk_shader_desc_state *desc_state,
++             uint64_t push_uniforms)
++{
++   if (!s->info.pilot.enable)
++      return;
++
++   const struct pan_compute_dim job_size = { 1, 1, 1 };
++
++   struct cs_builder *b = panvk_get_cs_builder(cmdbuf, PANVK_SUBQUEUE_COMPUTE);
++   cs_update_compute_ctx(b) {
++      cs_move64_to(b, cs_sr_reg64(b, COMPUTE, SRT_2),
++                   desc_state->res_table);
++
++      uint64_t fau_ptr = push_uniforms | ((uint64_t)s->fau.total_count << 56);
++      cs_move64_to(b, cs_sr_reg64(b, COMPUTE, FAU_2), fau_ptr);
++
++      cs_move64_to(b, cs_sr_reg64(b, COMPUTE, SPD_2),
++                   panvk_priv_mem_dev_addr(s->pilot_spd));
++
++      /* TSD_2 is set in update_tls() */
++
++      struct mali_compute_size_workgroup_packed wg_size;
++      pan_pack(&wg_size, COMPUTE_SIZE_WORKGROUP, cfg) {
++         cfg.workgroup_size_x = 1;
++         cfg.workgroup_size_y = 1;
++         cfg.workgroup_size_z = 1;
++         cfg.allow_merging_workgroups = true;
++      }
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, WG_SIZE), wg_size.opaque[0]);
++
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_OFFSET_X), 0);
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_OFFSET_Y), 0);
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_OFFSET_Z), 0);
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_SIZE_X), job_size.x);
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_SIZE_Y), job_size.y);
++      cs_move32_to(b, cs_sr_reg32(b, COMPUTE, JOB_SIZE_Z), job_size.z);
++   }
++
++   cs_next_iter_sb(cmdbuf, PANVK_SUBQUEUE_COMPUTE,
++                   cs_scratch_reg_tuple(b, 0, 2));
++
++   const struct cs_tracing_ctx *tracing_ctx =
++      &cmdbuf->state.cs[PANVK_SUBQUEUE_COMPUTE].tracing;
++   cs_trace_run_compute(b, tracing_ctx, cs_scratch_reg_tuple(b, 0, 4),
++                        1, MALI_TASK_AXIS_X, cs_shader_res_sel(2, 2, 2, 2));
++
++#if PAN_ARCH >= 11
++   struct cs_index sync_addr = cs_scratch_reg64(b, 0);
++   struct cs_index add_val = cs_scratch_reg64(b, 2);
++
++   cs_load64_to(b, sync_addr, cs_subqueue_ctx_reg(b),
++                offsetof(struct panvk_cs_subqueue_context, syncobjs));
++
++   cs_add_imm64(b, sync_addr, sync_addr,
++                PANVK_SUBQUEUE_COMPUTE * sizeof(struct panvk_cs_sync64));
++   cs_move64_to(b, add_val, 1);
++   panvk_instr_sync64_add(cmdbuf, PANVK_SUBQUEUE_COMPUTE, true,
++                          MALI_CS_SYNC_SCOPE_CSG, add_val, sync_addr,
++                          cs_defer_indirect());
++#else
++   struct cs_index sync_addr = cs_scratch_reg64(b, 0);
++   struct cs_index iter_sb = cs_scratch_reg32(b, 2);
++   struct cs_index cmp_scratch = cs_scratch_reg32(b, 3);
++   struct cs_index add_val = cs_scratch_reg64(b, 4);
++
++   cs_load_to(b, cs_scratch_reg_tuple(b, 0, 3), cs_subqueue_ctx_reg(b),
++              BITFIELD_MASK(3),
++              offsetof(struct panvk_cs_subqueue_context, syncobjs));
++
++   cs_add_imm64(b, sync_addr, sync_addr,
++                PANVK_SUBQUEUE_COMPUTE * sizeof(struct panvk_cs_sync64));
++   cs_move64_to(b, add_val, 1);
++
++   cs_match_iter_sb(b, x, iter_sb, cmp_scratch) {
++      panvk_instr_sync64_add(cmdbuf, PANVK_SUBQUEUE_COMPUTE, true,
++                             MALI_CS_SYNC_SCOPE_CSG, add_val, sync_addr,
++                             cs_defer(SB_WAIT_ITER(x), SB_ID(DEFERRED_SYNC)));
++   }
++#endif
++
++   ++cmdbuf->state.cs[PANVK_SUBQUEUE_COMPUTE].relative_sync_point;
++}
++
+ static bool
+ fs_desc_dirty(struct panvk_cmd_buffer *cmdbuf)
+ {
+@@ -803,6 +905,8 @@ update_tls(struct panvk_cmd_buffer *cmdbuf)
+       panvk_shader_only_variant(get_fs(cmdbuf));
+    struct cs_builder *b =
+       panvk_get_cs_builder(cmdbuf, PANVK_SUBQUEUE_VERTEX_TILER);
++   struct cs_builder *cs_b =
++      panvk_get_cs_builder(cmdbuf, PANVK_SUBQUEUE_COMPUTE);
+ 
+    if (!cmdbuf->state.gfx.tsd) {
+       if (!state->desc.gpu) {
+@@ -823,6 +927,10 @@ update_tls(struct panvk_cmd_buffer *cmdbuf)
+          cs_move64_to(b, cs_sr_reg64(b, IDVS, TSD_0), state->desc.gpu);
+ #endif
+       }
++
++      cs_update_compute_ctx(cs_b) {
++         cs_move64_to(cs_b, cs_sr_reg64(cs_b, COMPUTE, TSD_2), state->desc.gpu);
++      }
+    }
+ 
+    state->info.tls.size =
+@@ -2294,7 +2402,7 @@ prepare_push_uniforms(struct panvk_cmd_buffer *cmdbuf,
+       }
+    }
+ 
+-   if (fs_user_dirty(cmdbuf) || gfx_state_dirty(cmdbuf, FS_PUSH_UNIFORMS)) {
++   if (fs_push_uniforms_dirty(cmdbuf, fs)) {
+       uint64_t fau_ptr = 0;
+ 
+       if (fs) {
+@@ -2307,6 +2415,8 @@ prepare_push_uniforms(struct panvk_cmd_buffer *cmdbuf,
+ 
+          fau_ptr = cmdbuf->state.gfx.fs.push_uniforms |
+                    ((uint64_t)fs->fau.total_count << 56);
++
++         launch_pilot(cmdbuf, fs, &cmdbuf->state.gfx.fs.desc, push_uniforms.gpu);
+       }
+ 
+       cs_update_vt_ctx(b)
+@@ -5759,6 +5869,19 @@ issue_fragment_jobs(struct panvk_cmd_buffer *cmdbuf)
+    struct cs_builder *b = panvk_get_cs_builder(cmdbuf, PANVK_SUBQUEUE_FRAGMENT);
+    bool has_oq_chain = cmdbuf->state.gfx.render.oq.chain != 0;
+ 
++   /* Wait on any pilot shaders */
++   if (PANVK_DEBUG(PILOT)) {
++      const struct panvk_cs_deps deps = {
++         .src[PANVK_SUBQUEUE_COMPUTE] = {
++            .wait_sb_mask = dev->csf.sb.all_iters_mask,
++         },
++         .dst[PANVK_SUBQUEUE_FRAGMENT] = {
++            .wait_subqueue_mask = BITFIELD_BIT(PANVK_SUBQUEUE_COMPUTE),
++         },
++      };
++      panvk_per_arch(emit_barrier)(cmdbuf, deps);
++   }
++
+    /* Now initialize the fragment bits. */
+    cs_update_frag_ctx(b) {
+ #if PAN_ARCH >= 14
+diff --git a/src/panfrost/vulkan/panvk_instance.c b/src/panfrost/vulkan/panvk_instance.c
+index e711743..7f0628c 100644
+--- a/src/panfrost/vulkan/panvk_instance.c
++++ b/src/panfrost/vulkan/panvk_instance.c
+@@ -56,6 +56,7 @@ static const struct debug_control panvk_debug_options[] = {
+    {"no_extended_va_range", PANVK_DEBUG_NO_EXTENDED_VA_RANGE},
+    {"hsr_prepass", PANVK_DEBUG_HSR_PREPASS},
+    {"no_crc", PANVK_DEBUG_NO_CRC},
++   {"pilot", PANVK_DEBUG_PILOT},
+    {NULL, 0},
+ };
+ 
+diff --git a/src/panfrost/vulkan/panvk_instance.h b/src/panfrost/vulkan/panvk_instance.h
+index 4b9a528..bdfcb50 100644
+--- a/src/panfrost/vulkan/panvk_instance.h
++++ b/src/panfrost/vulkan/panvk_instance.h
+@@ -35,6 +35,7 @@ enum panvk_debug_flags {
+    PANVK_DEBUG_NO_EXTENDED_VA_RANGE = 1 << 17,
+    PANVK_DEBUG_HSR_PREPASS = 1 << 18,
+    PANVK_DEBUG_NO_CRC = 1 << 19,
++   PANVK_DEBUG_PILOT = 1 << 20,
+ };
+ 
+ extern uint64_t panvk_debug;
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+index 79c25a9..ae574fa 100644
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -196,6 +196,9 @@ init_shader_caches(struct panvk_physical_device *device,
+    _mesa_blake3_update(&blake3_ctx, &device->kmod.dev->props.gpu_id,
+                      sizeof(device->kmod.dev->props.gpu_id));
+ 
++   const bool pilot = PANVK_DEBUG(PILOT);
++   _mesa_blake3_update(&blake3_ctx, &pilot, sizeof(pilot));
++
+    unsigned char blake3[BLAKE3_KEY_LEN];
+    _mesa_blake3_final(&blake3_ctx, blake3);
+ 
+@@ -211,7 +214,7 @@ init_shader_caches(struct panvk_physical_device *device,
+    assert(len == sizeof(renderer) - 1);
+ 
+    char timestamp[BLAKE3_HEX_LEN];
+-   _mesa_blake3_format(timestamp, instance->driver_build_sha);
++   _mesa_blake3_format(timestamp, blake3);
+ 
+    const uint64_t driver_flags = pan_get_compiler_flags(pan_arch(gpu_id));
+ #if DETECT_OS_ANDROID
+diff --git a/src/panfrost/vulkan/panvk_shader.h b/src/panfrost/vulkan/panvk_shader.h
+index f27068b..f15ec4a 100644
+--- a/src/panfrost/vulkan/panvk_shader.h
++++ b/src/panfrost/vulkan/panvk_shader.h
+@@ -382,6 +382,8 @@ struct panvk_shader_fau_info {
+    BITSET_DECLARE(used_sysvals, MAX_SYSVAL_FAUS);
+    BITSET_DECLARE(used_push_consts, MAX_PUSH_CONST_FAUS);
+    uint32_t sysval_count;
++   uint32_t push_count;
++   uint32_t pilot_count;
+    uint32_t total_count;
+ };
+ 
+@@ -530,6 +532,7 @@ struct panvk_shader_variant {
+ #endif
+       } spds;
+    };
++   struct panvk_priv_mem pilot_spd;
+ #endif
+ 
+    const char *nir_str;
+diff --git a/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c b/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
+index 4eac567..58a2ef1 100644
+--- a/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
++++ b/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
+@@ -567,7 +567,7 @@ load_resource_deref_desc(nir_builder *b, nir_deref_instr *deref,
+       b, num_components, bit_size,
+       pan_nir_res_handle(b, VALHALL_RESOURCE_TABLE_IDX, set + 1, NULL),
+       set_offset, .range = ~0u, .align_mul = PANVK_DESCRIPTOR_SIZE,
+-      .align_offset = desc_offset);
++      .align_offset = desc_offset, .access = ACCESS_CAN_SPECULATE);
+ #endif
+ }
+ 
+@@ -1416,6 +1416,9 @@ static bool
+ collect_tex_desc_access(nir_builder *b, nir_tex_instr *tex,
+                         struct lower_desc_ctx *ctx)
+ {
++   /* We'll also set can_speculate here. */
++   tex->can_speculate = true;
++
+    bool recorded = false;
+    uint32_t plane = 0;
+    int sampler_src_idx =
+@@ -1438,6 +1441,9 @@ collect_tex_desc_access(nir_builder *b, nir_tex_instr *tex,
+       struct panvk_subdesc_info subdesc =
+          get_sampler_subdesc_info(binding_layout->type, plane);
+ 
++      if (binding_layout->flags & VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT)
++         tex->can_speculate = false;
++
+       record_binding(ctx, set, binding, subdesc, max_idx);
+       recorded = true;
+    }
+@@ -1457,6 +1463,9 @@ collect_tex_desc_access(nir_builder *b, nir_tex_instr *tex,
+       struct panvk_subdesc_info subdesc =
+          get_tex_subdesc_info(binding_layout->type, plane);
+ 
++      if (binding_layout->flags & VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT)
++         tex->can_speculate = false;
++
+       record_binding(ctx, set, binding, subdesc, max_idx);
+       recorded = true;
+    }
+@@ -1464,11 +1473,66 @@ collect_tex_desc_access(nir_builder *b, nir_tex_instr *tex,
+    return recorded;
+ }
+ 
++static bool
++mark_load_can_speculate(nir_intrinsic_instr *load,
++                        const struct lower_desc_ctx *ctx)
++{
++   assert(load->intrinsic == nir_intrinsic_load_deref);
++
++   /* If it's already marked CAN_SPECULATE, there's nothing to do */
++   enum gl_access_qualifier access = nir_intrinsic_access(load);
++   if (access & ACCESS_CAN_SPECULATE)
++      return false;
++
++   nir_deref_instr *deref = nir_src_as_deref(load->src[0]);
++   if (!nir_deref_mode_is_one_of(deref, nir_var_mem_ubo | nir_var_mem_ssbo))
++      return false;
++
++   if (nir_deref_mode_is(deref, nir_var_mem_ssbo) &&
++       ((access & ACCESS_VOLATILE) || !(access & ACCESS_CAN_REORDER)))
++      return false;
++
++   while (true) {
++      nir_deref_instr *parent = nir_deref_instr_parent(deref);
++      if (parent == NULL)
++         break;
++      deref = parent;
++   }
++   assert(deref->deref_type == nir_deref_type_cast);
++
++   nir_intrinsic_instr *desc_load = nir_src_as_intrinsic(deref->parent);
++   if (desc_load == NULL ||
++       desc_load->intrinsic != nir_intrinsic_load_vulkan_descriptor)
++      return false;
++
++   nir_intrinsic_instr *desc_index = nir_src_as_intrinsic(desc_load->src[0]);
++   if (desc_index == NULL ||
++       desc_index->intrinsic != nir_intrinsic_vulkan_resource_index)
++      return false;
++
++   unsigned set = nir_intrinsic_desc_set(desc_index);
++   unsigned binding = nir_intrinsic_binding(desc_index);
++   const struct panvk_descriptor_set_layout *set_layout =
++      get_set_layout(set, ctx);
++   const struct panvk_descriptor_set_binding_layout *bind_layout =
++      &set_layout->bindings[binding];
++
++   if (bind_layout->flags & VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT)
++      return false;
++
++   access |= ACCESS_CAN_SPECULATE;
++   nir_intrinsic_set_access(load, access);
++   return true;
++}
++
+ static bool
+ collect_intr_desc_access(nir_builder *b, nir_intrinsic_instr *intrin,
+                          struct lower_desc_ctx *ctx)
+ {
+    switch (intrin->intrinsic) {
++   case nir_intrinsic_load_deref:
++      return mark_load_can_speculate(intrin, ctx);
++
+    case nir_intrinsic_vulkan_resource_index: {
+       unsigned set, binding;
+ 
+@@ -1617,6 +1681,9 @@ panvk_per_arch(nir_lower_descriptors)(
+    create_copy_table(nir, &ctx);
+    upload_shader_desc_info(dev, desc_info, &ctx.desc_info);
+ 
++   /* Collect descriptor access.  This also marks texture and UBO/SSBO loads
++    * as can_speculate based on descriptor binding flags.
++    */
+    NIR_PASS(progress, nir, nir_shader_instructions_pass,
+             lower_descriptors_instr, nir_metadata_control_flow, &ctx);
+ 
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 6a58762..33013ef 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -54,6 +54,15 @@
+ #include "vk_shader.h"
+ #include "vk_util.h"
+ 
++static inline bool
++panvk_wants_pilot_shader(mesa_shader_stage stage, unsigned arch)
++{
++   if (!PANVK_DEBUG(PILOT))
++      return false;
++
++   return arch >= 10 && stage == MESA_SHADER_FRAGMENT;
++}
++
+ #define FAU_WORD_COUNT 64
+ 
+ struct panvk_lower_sysvals_context {
+@@ -884,6 +893,9 @@ lower_load_push_consts(nir_shader *nir, struct panvk_shader_variant *shader)
+       shader_use_sysval(shader, graphics, blend.constants);
+    }
+ 
++   if (panvk_wants_pilot_shader(nir->info.stage, PAN_ARCH))
++      shader_use_sysval(shader, common, push_uniforms);
++
+    progress = false;
+    NIR_PASS(progress, nir, nir_shader_intrinsics_pass, collect_push_constant,
+             nir_metadata_all, shader);
+@@ -901,8 +913,8 @@ lower_load_push_consts(nir_shader *nir, struct panvk_shader_variant *shader)
+    /* 32 FAUs (256 bytes) are reserved for API push constants */
+    assert(shader->fau.sysval_count <= FAU_WORD_COUNT - 32 &&
+           "too many sysval FAUs");
+-   shader->fau.total_count =
+-      shader->fau.sysval_count + BITSET_COUNT(shader->fau.used_push_consts);
++   shader->fau.push_count = BITSET_COUNT(shader->fau.used_push_consts);
++   shader->fau.total_count = shader->fau.sysval_count + shader->fau.push_count;
+    assert(shader->fau.total_count <= FAU_WORD_COUNT &&
+           "asking for more FAUs than the hardware has to offer");
+ 
+@@ -1706,6 +1718,13 @@ panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
+    input.fau.reserved = shader->fau.total_count * 2;
+    input.fau.promote_immediates = true;
+ 
++   if (panvk_wants_pilot_shader(nir->info.stage, PAN_ARCH)) {
++      input.pilot.enable = true;
++      input.pilot.fau_addr_offset_B =
++         shader_remapped_sysval_offset(shader,
++                                       sysval_offset(common, push_uniforms));
++   }
++
+    struct util_dynarray binary = UTIL_DYNARRAY_INIT;
+    pan_shader_compile(nir, &input, &binary, &shader->info);
+ 
+@@ -1713,6 +1732,7 @@ panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
+    /* FAU consts are pushed as 32bit values, but total_count is for 64bit
+     * ones. */
+    shader->fau.total_count = DIV_ROUND_UP(shader->info.fau.count, 2);
++   shader->fau.pilot_count = shader->info.pilot.fau_count / 2;
+ 
+    void *bin_ptr = util_dynarray_element(&binary, uint8_t, 0);
+    unsigned bin_size = util_dynarray_num_elements(&binary, uint8_t);
+@@ -2014,6 +2034,23 @@ panvk_shader_upload(struct panvk_device *dev,
+       }
+ #endif
+    }
++
++   if (shader->info.pilot.enable) {
++      shader->pilot_spd =
++         panvk_pool_alloc_desc(&dev->mempools.rw, SHADER_PROGRAM);
++      if (!panvk_priv_mem_check_alloc(shader->pilot_spd))
++         return panvk_error(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY);
++
++      panvk_priv_mem_write_desc(shader->pilot_spd, 0, SHADER_PROGRAM, cfg) {
++         cfg.stage = MALI_SHADER_STAGE_COMPUTE;
++         cfg.register_allocation =
++            pan_register_allocation(shader->info.pilot.work_reg_count);
++         cfg.binary = panvk_shader_variant_get_dev_addr(shader) +
++                      shader->info.pilot.offset;
++         cfg.preload.r48_r63 = (shader->info.pilot.preload >> 48);
++         cfg.flush_to_zero_mode = shader_ftz_mode(shader);
++      }
++   }
+ #endif
+ 
+    return VK_SUCCESS;
+@@ -2043,6 +2080,7 @@ panvk_shader_variant_destroy(struct panvk_shader_variant *shader)
+       panvk_pool_free_mem(&shader->spds.pos_triangles);
+ #endif
+    }
++   panvk_pool_free_mem(&shader->pilot_spd);
+ #endif
+ 
+ #if PAN_ARCH < 9
