@@ -7,22 +7,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "quien";
-  version = "0.12.0";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "retlehs";
     repo = "quien";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-HTTogbcBa/dOIZAl1sNCqZODlFk50N+94jDxQrWQwb8=";
+    hash = "sha256-9CRbkO/Dg3nOA/Kd95SlGcRZVaAG2LR4hwMeZL7rljs=";
   };
 
-  vendorHash = "sha256-7gP6eN+lF90kSltQMHkVTTanogEAtbLnENdZTF9f98c=";
-
-  # v0.12.0 was tagged with a Go patch release newer than nixpkgs' current
-  # toolchain. It does not rely on patch-release-specific language features.
-  postPatch = ''
-    substituteInPlace go.mod --replace-fail "go 1.26.4" "go 1.26.2"
-  '';
+  vendorHash = "sha256-OaVDmzR606f+KgIxcvg/o07QtxUhE0WOwR+mCm1CddE=";
 
   env.CGO_ENABLED = 0;
 
