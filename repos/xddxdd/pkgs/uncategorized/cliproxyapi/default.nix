@@ -6,12 +6,12 @@
 }:
 buildGo127Module (finalAttrs: {
   pname = "cliproxyapi";
-  version = "8.1.39";
+  version = "8.1.40";
   src = fetchFromGitHub {
     owner = "router-for-me";
     repo = "CLIProxyAPI";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-84smC19nJyt5rvFID8JclId+72/XskwQq9yA5+BIj6g=";
+    hash = "sha256-qYI3ngZYJUj23sP99yypUkN58TXFe+P5mn/6g2o92zc=";
   };
   __structuredAttrs = true;
   strictDeps = true;

@@ -7,16 +7,16 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "metapi";
-  version = "2.0.0-dev.2";
+  version = "2.0.0-dev.3";
   src = fetchFromGitHub {
     owner = "cita-777";
     repo = "metapi";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-wDAH1YnNjg21Oh1wZe9swo3z1D871JwK1VqMJuzy/iA=";
+    hash = "sha256-ArJ6BJRUUym6WAjulwKNMX2LFkZF3nKW9lA791BJrAo=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  npmDepsHash = "sha256-5pS+XJvo0D2pPyx0XrsaXiCCweUvpZktis7lMbYxNtE=";
+  npmDepsHash = "sha256-9RNmzZc4GnacvcmFJq+rA27D5+PfmYhkx0iZCXdxoIg=";
 
   npmFlags = [ "--ignore-scripts" ];
 

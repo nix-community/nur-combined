@@ -6,12 +6,12 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "bird-lgproxy-go";
-  version = "1.4.8";
+  version = "1.5.0";
   src = fetchFromGitHub {
     owner = "xddxdd";
     repo = "bird-lg-go";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-6nQmle8s5lG67DwnWri1cDZM99vKWHSMgBtOqC0b45U=";
+    hash = "sha256-wQiPdS1yPLfulyRIYS9mgOvnmwKSUc1tRjR40iXuxpk=";
   };
   __structuredAttrs = true;
   strictDeps = true;

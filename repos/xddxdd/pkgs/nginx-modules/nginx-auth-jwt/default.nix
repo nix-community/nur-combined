@@ -8,7 +8,7 @@
 
 mkNginxPlugin (finalAttrs: {
   pname = "nginx-auth-jwt";
-  version = "0.16.0";
+  version = "0.17.0";
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -17,7 +17,7 @@ mkNginxPlugin (finalAttrs: {
     repo = "nginx-auth-jwt";
     tag = finalAttrs.version;
     fetchSubmodules = true;
-    hash = "sha256-k0PBL3bfWDSlOEDz37x9s/oF2HUnlFaNd12vhVqRG7w=";
+    hash = "sha256-dUhaq2B0Hyw0+7U92IWPH3Jk0dkZrNF076HOhsY8c/I=";
   };
 
   buildInputs = [

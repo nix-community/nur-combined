@@ -6,16 +6,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "etherguard";
-  version = "0.3.5-f5";
+  version = "0.4.1";
   src = fetchFromGitHub {
     owner = "KusakabeShi";
     repo = "EtherGuard-VPN";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-67ocXHf+AN3nyPt4636ZJHGRqWSjkpTiDvU5243urBw=";
+    hash = "sha256-6pZdYcZIKhE+5jU1qU+meLvV/w8S/Mv0+suE9IPg8tE=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-9+zpQ/AhprMMfC4Om64GfQLgms6eluTOB6DdnSTNOlk=";
+  vendorHash = "sha256-Yc+SSMfWr1Tt5Izl3k/G7Ruw2rhGUgJ35og7GzmN0as=";
 
   passthru.updateScript = nix-update-script { };
   meta = {
