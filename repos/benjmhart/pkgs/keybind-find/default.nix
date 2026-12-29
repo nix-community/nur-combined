@@ -16,16 +16,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "keybind-find";
-  version = "1.5.5";
+  version = "1.6.0";
 
   src = fetchFromGitHub {
     owner = "Benjmhart";
     repo = "keybind-find";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Thao/TJUMVG0UpjZGG8R+L1MQDHFWtKL8Dogyg189Os=";
+    hash = "sha256-qLC27U1c8Pu1u+bEuSLTcRdxBi+PFSyVX+VRJGpUTts=";
   };
 
-  cargoHash = "sha256-bvgFuFiXFuFEPaKg3daNEgcK7HYtHMyM/4CZ9847uEc=";
+  cargoHash = "sha256-AhdJqh1sBgtGJ7u4qy9AK0m/p7I3wxiOanwVzkcBxVQ=";
 
   nativeBuildInputs = [
     installShellFiles
