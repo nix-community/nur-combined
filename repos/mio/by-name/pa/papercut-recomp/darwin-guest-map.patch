@@ -1,0 +1,28 @@
+diff --git a/runtime/platform/macos.c b/runtime/platform/macos.c
+index 001d5e8..3a6434b 100644
+--- a/runtime/platform/macos.c
++++ b/runtime/platform/macos.c
+@@ -93,7 +93,22 @@ bool plat_reserve_guest(uint64_t lo, uint64_t hi) {
+     // Everything readable/writable: macOS pages are 16K but the guest maps at 4K granularity.
+     // Untouched pages cost nothing.
+     mach_vm_address_t a = lo;
+-    return mach_vm_allocate(mach_task_self(), &a, hi - lo, VM_FLAGS_FIXED) == KERN_SUCCESS;
++    if (mach_vm_allocate(mach_task_self(), &a, hi - lo, VM_FLAGS_FIXED) == KERN_SUCCESS) {
++        unsetenv("PAPERCUT_MACOS_MAP_RETRIES");
++        return true;
++    }
++    // macOS's allocator places its zones (and a 12 GB PROT_NONE guarded range) at random addresses
++    // above 0x7000000000 before main; one can land on the guest window. Re-exec for a fresh address
++    // layout instead of failing the start.
++    const char *e = getenv("PAPERCUT_MACOS_MAP_RETRIES");
++    int tries = e ? atoi(e) : 0;
++    if (tries < 32) {
++        char buf[16];
++        snprintf(buf, sizeof buf, "%d", tries + 1);
++        setenv("PAPERCUT_MACOS_MAP_RETRIES", buf, 1);
++        plat_exec(NULL);
++    }
++    return false;
+ }
+ 
+ // Fresh zero pages over the whole window (the old ones are released at once).

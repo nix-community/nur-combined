@@ -13,6 +13,7 @@
   shaderc,
   vulkan-headers,
   vulkan-loader,
+  moltenvk,
   zlib,
   dejavu_fonts,
   nix-update-script,
@@ -37,6 +38,9 @@ let
   pname = "papercut-recomp";
   version = "0.2.8";
   stdenv = llvmPackages.stdenv;
+  buildIsDarwin = stdenv.hostPlatform.isDarwin;
+  sharedLibExt = if buildIsDarwin then ".dylib" else ".so";
+  gameLibName = "pcgame${sharedLibExt}";
 
   src = fetchFromGitHub {
     owner = "rydof";
@@ -59,9 +63,13 @@ let
     shaderc
     vulkan-loader
     zlib
-  ];
+  ]
+  ++ lib.optional buildIsDarwin moltenvk;
 
   runtimeLibPath = lib.makeLibraryPath (map lib.getLib runtimeLibraries);
+  darwinRpathFlags = lib.concatMapStringsSep " " (p: "-Wl,-rpath,${p}") (
+    lib.splitString ":" runtimeLibPath
+  );
 
   gameData = stdenv.mkDerivation {
     pname = "${pname}-game-data";
@@ -165,7 +173,8 @@ let
 
     installPhase = ''
       runHook preInstall
-      install -Dm755 build/pcgame.so "$out/pcgame.so"
+      install -Dm755 "build/${gameLibName}" "$out/${gameLibName}"
+      install -Dm644 build/pcgame.abi "$out/pcgame.abi"
       runHook postInstall
     '';
   };
@@ -180,6 +189,7 @@ stdenv.mkDerivation {
     ./nix-store-game.patch
     ./launcher-ui-scale.patch
     ./aoc-startup.patch
+    ./darwin-guest-map.patch
   ];
 
   nativeBuildInputs = [
@@ -198,7 +208,7 @@ stdenv.mkDerivation {
   dontConfigure = true;
   makeFlags = [
     "PYTHON=${generatorPython}/bin/python"
-    "LINUX_LDFLAGS=-Wl,-rpath,${runtimeLibPath}"
+    "LINUX_LDFLAGS=${if buildIsDarwin then darwinRpathFlags else "-Wl,-rpath,${runtimeLibPath}"}"
   ];
 
   buildPhase = ''
@@ -214,7 +224,15 @@ stdenv.mkDerivation {
   checkPhase = ''
     runHook preCheck
 
-    make $makeFlags test
+    ${lib.optionalString buildIsDarwin ''
+      # Upstream's macOS CI runs the import binding test, the host unit tests, and the
+      # FS service test (which exercises AOC mounting).
+      make $makeFlags test-hle-binding test-fs-service
+      ${generatorPython}/bin/python scripts/run_tests.py --suite core_hle,gfx_audio,input_vfs
+    ''}
+    ${lib.optionalString (!buildIsDarwin) ''
+      make $makeFlags test
+    ''}
 
     runHook postCheck
   '';
@@ -228,7 +246,8 @@ stdenv.mkDerivation {
       "$out/share/applications" "$out/share/icons/hicolor/256x256/apps"
 
     install -Dm755 build/papercut "$libexec/papercut"
-    ln -s ${gameLib}/pcgame.so "$libexec/pcgame.so"
+    ln -s ${gameLib}/${gameLibName} "$libexec/${gameLibName}"
+    ln -s ${gameLib}/pcgame.abi "$libexec/pcgame.abi"
 
     ln -s ${gameData}/exefs "$share/extracted/exefs"
     ln -s ${gameData}/romfs "$share/extracted/romfs"
@@ -250,7 +269,7 @@ stdenv.mkDerivation {
     export PAPERCUT_NVN_UI="\''${PAPERCUT_NVN_UI:-1}"
     export PAPERCUT_STORE_GAME="1"
     export PAPERCUT_GAME_DIR="$share/extracted"
-    export PAPERCUT_GAME_LIB="$libexec/pcgame.so"
+    export PAPERCUT_GAME_LIB="$libexec/${gameLibName}"
     export PAPERCUT_FONT_DIR="\''${PAPERCUT_FONT_DIR:-${dejavu_fonts}/share/fonts/truetype}"
     export PAPERCUT_AOC_BASE_ID="$aoc_base_id"
     # Readonly dump + recompiled library stay in the store; XDG holds only writable state.
@@ -258,8 +277,16 @@ stdenv.mkDerivation {
     EOF
     chmod +x "$out/bin/${pname}"
 
-    wrapProgram "$out/bin/${pname}" \
-      --prefix LD_LIBRARY_PATH : ${runtimeLibPath}
+    ${lib.optionalString buildIsDarwin ''
+      wrapProgram "$out/bin/${pname}" \
+        --set VK_ICD_FILENAMES "${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json" \
+        --set VK_DRIVER_FILES "${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json" \
+        --prefix DYLD_LIBRARY_PATH : ${runtimeLibPath}
+    ''}
+    ${lib.optionalString (!buildIsDarwin) ''
+      wrapProgram "$out/bin/${pname}" \
+        --prefix LD_LIBRARY_PATH : ${runtimeLibPath}
+    ''}
 
     install -Dm644 build/papercut.png \
       "$out/share/icons/hicolor/256x256/apps/${pname}.png"
@@ -286,13 +313,20 @@ stdenv.mkDerivation {
     test -x "$out/bin/${pname}"
     test -f "$out/share/${pname}/extracted/exefs/main"
     test -f "$out/share/${pname}/extracted/romfs/Data/globalgamemanagers"
-    test -f "$out/libexec/${pname}/pcgame.so"
+    test -f "$out/libexec/${pname}/${gameLibName}"
+    test -f "$out/libexec/${pname}/pcgame.abi"
 
-    if ldd "$out/libexec/${pname}/papercut" | grep -q 'not found'; then
-      echo "unresolved shared library in papercut" >&2
-      ldd "$out/libexec/${pname}/papercut" | grep 'not found' >&2
-      exit 1
-    fi
+    ${lib.optionalString buildIsDarwin ''
+      otool -L "$out/libexec/${pname}/papercut" | grep -q 'libSDL3'
+      otool -L "$out/libexec/${pname}/papercut" | grep -q 'libshaderc_shared'
+    ''}
+    ${lib.optionalString (!buildIsDarwin) ''
+      if ldd "$out/libexec/${pname}/papercut" | grep -q 'not found'; then
+        echo "unresolved shared library in papercut" >&2
+        ldd "$out/libexec/${pname}/papercut" | grep 'not found' >&2
+        exit 1
+      fi
+    ''}
 
     smoke=$(mktemp -d)
     PAPERCUT_DATA_ROOT="$smoke" "$out/bin/${pname}" --probe | grep -q "papercut --probe: layout-only mode"
@@ -309,7 +343,14 @@ stdenv.mkDerivation {
     if [ -d "$out/share/${pname}/extracted/aoc/1" ]; then
       grep -F 'mounted AOC index 1' "$smoke/papercut.log"
     fi
-    grep -F 'FATAL: SDL_Init' "$smoke/papercut.log"
+    ${lib.optionalString buildIsDarwin ''
+      # In the Nix sandbox AppKit has no window server and aborts inside SDL_VideoInit
+      # (Cocoa_RegisterApp) before SDL_Init can return an error.
+      grep -Eq 'FATAL: SDL_Init|Cocoa_RegisterApp|SDL_VideoInit' "$smoke/papercut.log"
+    ''}
+    ${lib.optionalString (!buildIsDarwin) ''
+      grep -F 'FATAL: SDL_Init' "$smoke/papercut.log"
+    ''}
     if grep -E 'cannot load|cannot open|Build Required|Select Extracted Folder' "$smoke/papercut.log"; then
       echo "install check: store game failed to load bundled assets" >&2
       cat "$smoke/papercut.log" >&2
@@ -334,10 +375,13 @@ stdenv.mkDerivation {
   };
 
   meta = {
-    description = "Static recompilation of Snipperclips (Nintendo Switch) for Linux, with the user's own dump prepared at build time";
+    description = "Static recompilation of Snipperclips (Nintendo Switch) for Linux and macOS, with the user's own dump prepared at build time";
     homepage = "https://github.com/rydof/PaperCutRecomp";
     license = lib.licenses.mit;
     mainProgram = pname;
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-darwin"
+    ];
   };
 }

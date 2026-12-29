@@ -1,8 +1,16 @@
 diff --git a/Makefile b/Makefile
-index bd4bbce..c0d899f 100644
+index 3c76d2b..efc70c0 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -39,17 +39,18 @@ PCGAME_LIB = build/pcgame$(SHLIB_EXT)
+@@ -21,6 +21,7 @@ else
+ PLATFORM := macos
+ EXE :=
+ SHLIB_EXT := .dylib
++SHLIB_LDFLAGS := -Wl,-undefined,dynamic_lookup
+ GC_LDFLAGS := -Wl,-dead_strip
+ BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
+ ifneq ($(BREW_PREFIX),)
+@@ -39,17 +40,18 @@ PCGAME_LIB = build/pcgame$(SHLIB_EXT)
  
  PYTHON ?= $(if $(wildcard tools/venv/bin/python),tools/venv/bin/python,python3)
  GEN ?= generated
@@ -24,7 +32,7 @@ index bd4bbce..c0d899f 100644
  GAME_CFLAGS ?= -O2 $(ARCH_FLAGS) -fPIC -fno-strict-aliasing -fwrapv
  # Unit tests link individual runtime files: compile probe hooks out so they need no runtime-wide stubs.
  TRACE_OFF = -DPAPERCUT_TRACE=0
-@@ -78,7 +79,7 @@ SHADERC_LIBS := $(shell pkg-config --libs shaderc 2>/dev/null)
+@@ -78,7 +80,7 @@ SHADERC_LIBS := $(shell pkg-config --libs shaderc 2>/dev/null)
  ifeq ($(strip $(SHADERC_LIBS)),)
  SHADERC_LIBS := -lshaderc_shared
  endif
@@ -33,7 +41,7 @@ index bd4bbce..c0d899f 100644
  GAME_C_SOURCES := $(shell find $(GEN) -type f -name '*.c' 2>/dev/null | sort)
  GAME_OBJECTS := $(patsubst $(GEN)/%.c,build/pcgame/%.o,$(GAME_C_SOURCES)) build/pcgame/gamelib_entry.o
  
-@@ -205,7 +206,7 @@ build/nvn/controller_icons.o: runtime/nvn/controller_atlas_map.h runtime/nvn/con
+@@ -206,7 +208,7 @@ build/nvn/controller_icons.o: runtime/nvn/controller_atlas_map.h runtime/nvn/con
  
  build/nvn/vulkan/vma.o: runtime/nvn/vulkan/vma.cpp
  	@mkdir -p $(dir $@)
@@ -42,7 +50,7 @@ index bd4bbce..c0d899f 100644
  
  FFX := third_party/FidelityFX
  FFX_SRC := $(FFX)/sdk/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp $(FFX)/sdk/src/backends/vk/ffx_vk.cpp \
-@@ -215,18 +216,18 @@ FFX_INC := -I$(FFX)/sdk/include -I$(FFX)/sdk/src/components -I$(FFX)/sdk/src/sha
+@@ -216,18 +218,18 @@ FFX_INC := -I$(FFX)/sdk/include -I$(FFX)/sdk/src/components -I$(FFX)/sdk/src/sha
  
  build/ffx/%.o: $(FFX)/sdk/src/%.cpp $(FFX)/ffx_compat.h
  	@mkdir -p $(dir $@)
@@ -64,7 +72,7 @@ index bd4bbce..c0d899f 100644
  NVN_OBJECTS := $(patsubst runtime/nvn/%.c,build/nvn/%.o,$(filter %.c,$(NVN_SOURCES))) build/nvn/vulkan/vma.o build/nvn/vulkan/fsr3.o
  endif
  
-@@ -239,7 +240,7 @@ UI_CXX_OBJECTS = $(patsubst %.cpp,build/ui/%.o,$(UI_CXX_SOURCES))
+@@ -240,7 +242,7 @@ UI_CXX_OBJECTS = $(patsubst %.cpp,build/ui/%.o,$(UI_CXX_SOURCES))
  
  build/ui/%.o: %.cpp
  	@mkdir -p $(dir $@)
@@ -73,8 +81,17 @@ index bd4bbce..c0d899f 100644
  
  papercut: $(PAPERCUT_BIN)
  
+@@ -257,7 +259,7 @@ launcher: papercut
+ pcgame: $(PCGAME_LIB)
+ 
+ $(PCGAME_LIB): $(GAME_OBJECTS)
+-	$(CC) -shared -o $@ $(GAME_OBJECTS) -lm
++	$(CC) -shared $(SHLIB_LDFLAGS) -o $@ $(GAME_OBJECTS) -lm
+ 	@awk '/#define PCGAME_ABI/{print $$3}' runtime/gamelib.h > $(dir $@)pcgame.abi
+ 
+ build/pcgame/%.o: $(GEN)/%.c runtime/gamelib.h runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/simd_softfma.h
 diff --git a/runtime/ui/paper_theme.cpp b/runtime/ui/paper_theme.cpp
-index 85d88e8..382e39a 100644
+index f06933e..8e07aed 100644
 --- a/runtime/ui/paper_theme.cpp
 +++ b/runtime/ui/paper_theme.cpp
 @@ -2,6 +2,8 @@
