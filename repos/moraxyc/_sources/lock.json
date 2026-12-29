@@ -216,15 +216,15 @@
       "fingerprint": "sha256-K/ydfckMqAkWgBYRA3GmlYgjn9xFu5HwlWPJImUnu9Q="
     },
     "cliproxyapi": {
-      "version": "8.1.39",
-      "rawVersion": "v8.1.39",
-      "date": "2026-12-27",
+      "version": "8.1.40",
+      "rawVersion": "v8.1.40",
+      "date": "2026-12-28",
       "src": {
         "fetcher": "github",
         "owner": "router-for-me",
         "repo": "cliproxyapi",
-        "rev": "v8.1.39",
-        "hash": "sha256-84smC19nJyt5rvFID8JclId+72/XskwQq9yA5+BIj6g="
+        "rev": "v8.1.40",
+        "hash": "sha256-qYI3ngZYJUj23sP99yypUkN58TXFe+P5mn/6g2o92zc="
       },
       "derived": {
         "vendorHash": {
@@ -234,19 +234,19 @@
       "fingerprint": "sha256-0ZOszgPQKtup+CvOCK4zA28HzJnx0SDYVVtsN6lPoR8="
     },
     "cpa-reductant": {
-      "version": "0.1.13",
-      "rawVersion": "v0.1.13",
-      "date": "2026-12-21",
+      "version": "0.1.14",
+      "rawVersion": "v0.1.14",
+      "date": "2026-12-29",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cpa-reductant",
-        "rev": "v0.1.13",
-        "hash": "sha256-e9B6z0jMtebY9MSWzZFxhN2QLvfCYhUTe4rgiN6ySyA="
+        "rev": "v0.1.14",
+        "hash": "sha256-nkI4W0NdrTx5F3ZLNiHzOCj5cGsEX3WW279Ev8nTIHo="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-n0ZuiSDZNjRV7mgjTpVkZfS6EnP6RX1fHYIO+Q29ZUE="
+          "hash": "sha256-tyHP675TejHmMWYv4v2tL+xRgS6rtv8TRvueUDVywvc="
         }
       },
       "artifacts": {
@@ -1453,15 +1453,15 @@
       "fingerprint": "sha256-2YVZK9SaKstbB8g+Fzhd3oIQeuoEzz5l9AUGzESdLWE="
     },
     "self-cliproxy-antigravity": {
-      "version": "0.17.0-unstable-2026-12-27",
-      "rawVersion": "ec8360f7c7e5f5a7062855936ea74e7df24b4625",
-      "date": "2026-12-27",
+      "version": "0.18.0-unstable-2026-12-29",
+      "rawVersion": "82715c695754f611c12a1acdefc0dc82ff6f65a0",
+      "date": "2026-12-29",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cliproxy-antigravity",
-        "rev": "ec8360f7c7e5f5a7062855936ea74e7df24b4625",
-        "hash": "sha256-ntCZ+h8TfNcac/HX6S3ppCkBTL5EoTYx6kIIpBAnJPk="
+        "rev": "82715c695754f611c12a1acdefc0dc82ff6f65a0",
+        "hash": "sha256-WD01xt9TMbCT0DvjxB6kFEZo3xbTLNNEJts3GoABOpw="
       },
       "derived": {
         "vendorHash": {
