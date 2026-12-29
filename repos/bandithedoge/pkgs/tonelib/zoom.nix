@@ -10,11 +10,12 @@ tonelib.mkToneLib {
   pname = "zoom";
   version = "4.3.1";
   src = fetchurl {
-    url = "https://www.tonelib.net/download/ToneLib-Zoom-amd64.deb";
+    url = "https://tonelib.vip/download/0129/ToneLib-Zoom-amd64.deb";
     sha256 = "sha256-4q2vM0/q7o/FracnO2xxnr27opqfVQoN7fsqTD9Tr/c=";
   };
 
   product = "Zoom";
+  id = "zoom";
 
   buildInputs = [
     gtk3

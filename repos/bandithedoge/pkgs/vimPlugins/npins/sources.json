@@ -61,9 +61,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "39d8c4f0d1b6f5ed6630cb946b2b700e76f37aa1",
-      "url": "https://github.com/carlos-algms/agentic.nvim/archive/39d8c4f0d1b6f5ed6630cb946b2b700e76f37aa1.tar.gz",
-      "hash": "sha256-n6ojRFdTP9/4dSjVSNYPdb9SFNPx3IId4DWt6A7jf08="
+      "revision": "cbc1fc974aca2891fe3e50c37e0f9458de3bef79",
+      "url": "https://github.com/carlos-algms/agentic.nvim/archive/cbc1fc974aca2891fe3e50c37e0f9458de3bef79.tar.gz",
+      "hash": "sha256-2FNRVbzJfrnrWTdGyFZ4x4MkDAup7vl+uwWKWkEs9Ts="
     },
     "better-comments.nvim": {
       "type": "Git",
@@ -412,9 +412,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "963e3af7e4ea205891637740ae42f4efa7dbd52b",
-      "url": "https://github.com/sudo-tee/opencode.nvim/archive/963e3af7e4ea205891637740ae42f4efa7dbd52b.tar.gz",
-      "hash": "sha256-K+2nN8+jc/sD1vVvqBAwbV5HYXV13VU2IQVFGOUQt+M="
+      "revision": "10c01c85fca1685e6e24585140e32122b289ef77",
+      "url": "https://github.com/sudo-tee/opencode.nvim/archive/10c01c85fca1685e6e24585140e32122b289ef77.tar.gz",
+      "hash": "sha256-eE6XeYCq4lUhEzBB7ATymtAfLoCSZZuit6P9jhtGlEs="
     },
     "org-bullets.nvim": {
       "type": "Git",
@@ -568,9 +568,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "cecd6b748107d9da1f7b4ca03ef95f1f71d93b8f",
-      "url": "https://github.com/luckasRanarison/tree-sitter-hypr/archive/cecd6b748107d9da1f7b4ca03ef95f1f71d93b8f.tar.gz",
-      "hash": "sha256-0zvb1XwqKuf8E5wLHOXBf/WwqNZeRhiyOh8bH+dxP4s="
+      "revision": "e4f30407068eb1d1a077822668bb3f2add888124",
+      "url": "https://github.com/luckasRanarison/tree-sitter-hypr/archive/e4f30407068eb1d1a077822668bb3f2add888124.tar.gz",
+      "hash": "sha256-1o6AMI9q8YRIAkvuwmR1vRTpzNTIgpKDKlut8ocWxmo="
     },
     "ucw.nvim": {
       "type": "Git",

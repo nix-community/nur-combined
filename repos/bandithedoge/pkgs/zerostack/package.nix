@@ -18,15 +18,15 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "zerostack";
-  version = "1.8.7";
+  version = "1.8.8";
   src = fetchFromGitHub {
     owner = "gi-dellav";
     repo = "zerostack";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-yF3i33Xrx/JzCfTZd+wSywfejwdoIRWepei18OYv5ds=";
+    hash = "sha256-wRMAZDmoQopPKzg5TB8RJNgmf3lOXzfXTsG1ITjqMqM=";
   };
 
-  cargoHash = "sha256-eKJiYeIfdGaHHazJ64WtOx9dthUE9QWHCixZPwYNP/Y=";
+  cargoHash = "sha256-hO3pC9r/oPoc4382jQw7/0zDhrdNym1FEReOdvEQUzM=";
   buildFeatures =
     lib.optional withAcp "acp"
     ++ lib.optional withAdvisor "advisor"

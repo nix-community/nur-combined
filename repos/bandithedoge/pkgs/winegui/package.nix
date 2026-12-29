@@ -6,18 +6,19 @@
 
   cmake,
   gtkmm4,
+  libadwaita,
   ninja,
   nlohmann_json,
   pkg-config,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "winegui";
-  version = "4.5.2";
+  version = "5.0.0";
   src = fetchFromGitHub {
     owner = "winegui";
     repo = "WineGUI";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-3N8/M9XSzHqjjHHkd58A6ZO4Nd3CAvL/XELhxU0VqsY=";
+    hash = "sha256-tQJFwikEEBOimFtm0cKfyftT6Zs4i/vr8E31pzVdNGc=";
   };
 
   nativeBuildInputs = [
@@ -28,6 +29,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     gtkmm4
+    libadwaita
     nlohmann_json
   ];
 

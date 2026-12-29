@@ -9,12 +9,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "spectralsuite";
-  version = "2.3.0";
+  version = "2.3.1";
   src = fetchFromGitHub {
     owner = "andrewreeman";
     repo = "SpectralSuite";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-EDmhwQT0NUFBTeX8AatMfK7CC+DrDHEkLXk/etS846Y=";
+    hash = "sha256-CiWhY/NO2AVmrwleQbPpvA2+/h7m40cza++sDjVPGYU=";
   };
 
   nativeBuildInputs = [ juceCmakeHook ];

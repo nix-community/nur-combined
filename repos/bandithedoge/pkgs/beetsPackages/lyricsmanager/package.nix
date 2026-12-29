@@ -6,7 +6,7 @@
   nix-update-script,
 }:
 python3Packages.buildPythonApplication {
-  pname = "beets-lyricsmanager";
+  pname = "beets-lyrics-manager";
   version = "0.0.3-unstable-2025-12-16";
   src = fetchFromGitHub {
     owner = "zytx";

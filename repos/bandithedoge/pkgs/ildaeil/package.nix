@@ -13,12 +13,12 @@
 }:
 stdenv.mkDerivation {
   pname = "ildaeil";
-  version = "1.3-unstable-2026-11-13";
+  version = "1.3-unstable-2026-12-25";
   src = fetchFromGitHub {
     owner = "DISTRHO";
     repo = "Ildaeil";
-    rev = "16a3cc6992127beff828e6c17f511132f26ea517";
-    hash = "sha256-x7C9a9GDXmmYpvmsIjcMJOtyFccn6UWrLPQ8bPcXgko=";
+    rev = "c5f94dcab7fe4e246f71c1488efaad025a354817";
+    hash = "sha256-E7jkcqucooss6npTQFYZhXUwf7yksnBoLhWhq+NxOko=";
     fetchSubmodules = true;
   };
 

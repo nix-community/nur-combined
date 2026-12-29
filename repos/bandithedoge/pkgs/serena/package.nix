@@ -4,7 +4,7 @@
   python3Packages,
 }:
 python3Packages.buildPythonApplication (finalAttrs: {
-  pname = "serena";
+  pname = "serena-agent";
   version = "2.1.0";
   src = fetchFromGitHub {
     owner = "oraios";
