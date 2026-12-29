@@ -59,6 +59,7 @@ jobs:
             "smarty4|--version stable -vr ^v?(4\.[0-9]+\.[0-9]+)$"
             "unflac|--version stable -vr ^([0-9]+\.[0-9]+)$"
             "respira|"
+            "enpal_webparser|--version stable -vr ^v?([0-9]+\.[0-9]+\.[0-9]+)$"
             "hl_l2370dn|--version skip"
             "mfc_l2710dn|--version skip"
           )
@@ -107,6 +108,7 @@ jobs:
           known=(
             "pkgs/unflac/default.nix|unflac"
             "pkgs/respira/default.nix|respira"
+            "pkgs/enpal_webparser/default.nix|enpal_webparser"
             "pkgs/hl_l2370dn/default.nix|hl_l2370dn"
             "pkgs/mfc_l2710dn/default.nix|mfc_l2710dn"
             "pkgs/self-service-password/default.nix|self-service-password"

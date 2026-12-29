@@ -32,6 +32,10 @@ rec {
 
   respira = pkgs.callPackage ./pkgs/respira { };
 
+  # Home Assistant custom component (domain: enpal_webparser), usable with
+  # services.home-assistant.customComponents.
+  enpal_webparser = pkgs.callPackage ./pkgs/enpal_webparser { };
+
   # Upstream source of Kalico, exposed separately so nix-update can bump the
   # version and hash (the `kalico` package itself builds from a prepared tree).
   kalico-src = import ./pkgs/kalico/source.nix { inherit (pkgs) fetchFromGitHub; };

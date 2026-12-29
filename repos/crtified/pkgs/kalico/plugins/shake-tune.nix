@@ -8,7 +8,7 @@
 let
   inherit (import ./builders.nix { inherit lib stdenv python3 git; }) mkPlugin;
 
-  version = "6.0.0";
+  version = "7.0.0";
 in
 mkPlugin {
   pname = "kalico-plugin-shake-tune";
@@ -18,7 +18,7 @@ mkPlugin {
     owner = "Frix-x";
     repo = "klippain-shaketune";
     rev = "v${version}";
-    hash = "sha256-ztgLp8PUJafUBt/PdlGj5x7ER5vxw4uIfh3/3Cbl8Ps=";
+    hash = "sha256-VDJw+dKQ+DwrvysYBXNcbndG5P++G6cKDnPgK7T3P7U=";
   };
 
   description = "Klipper Shake&Tune: Input shaper calibration and visualization for 3D printers";
