@@ -4,11 +4,11 @@
 
 let
   pname = "grab";
-  version = "1.1.13";
+  version = "1.1.14";
 
   src = fetchurl {
     url = "https://github.com/citruzss-sketch/grab-releases/releases/download/v${version}/grab-linux.AppImage";
-    hash = "sha256-jaGqbPdrq+KpPjh+VZ9WFqQPRYwlFpUd5hJQFXL0Ong=";
+    hash = "sha256-93BwgceyfC1cyz9xcj5vrjVWy/aFQDK6bi5fGeaoorY=";
   };
 
   appimageContents = appimageTools.extract {

@@ -2,11 +2,11 @@
 
 let
   pname = "paintdotjs";
-  version = "2.5.5";
+  version = "2.5.6";
 
   src = fetchurl {
     url = "https://github.com/LabyStudio/paintdotjs/releases/download/v${version}/paintdotjs-${version}-linux-x86_64.AppImage";
-    hash = "sha256-BTdIZVoPRDLLtM1D6dk7cnXZ93HBmDn1+ZZSfKggrAQ=";
+    hash = "sha256-W6Wjy6XFBb7FfGn+wHXynT3E7UUxJSOuqdnhX9mSa9I=";
   };
 
   appimageContents = appimageTools.extract {
