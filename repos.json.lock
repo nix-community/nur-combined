@@ -196,8 +196,8 @@
             "url": "https://github.com/Redrield/nurpkgs"
         },
         "Rhys-T": {
-            "rev": "41dd97dd1068392cc7c28f986e165087cb471285",
-            "sha256": "1iqsyl7l6nidv1bda5kz2a6j8q2idpjch04vf8fjzpr3pld691ii",
+            "rev": "9599829ba2c9e26eeb82128d685c780116251875",
+            "sha256": "12bw0l52ls1n1hczy9f9wlrd6idfrskqli962l63rh8g2gilcy3d",
             "url": "https://github.com/Rhys-T/nur-packages"
         },
         "RossSmyth": {
@@ -708,8 +708,8 @@
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
         "claymorwan": {
-            "rev": "71573253194506137c2df8f199065596bac044ee",
-            "sha256": "1f3q7ly2r34ncfd68m9l16dgdh8z5nvnxh9sh9yvvll1d7wh82pl",
+            "rev": "33ce5757068886002f66ce34e4074caa4d6b5d9b",
+            "sha256": "0hizz01pwilwvwsgfa6aimjg7z841yjg3831v4a9cgn6j6f2bqz7",
             "url": "https://github.com/claymorwan/nurpkgs"
         },
         "clefru": {
@@ -1185,8 +1185,8 @@
             "url": "https://github.com/glostis/nur-packages"
         },
         "gncnpk": {
-            "rev": "9f5da129f9ad1ed971f067db64a20beb52c8085b",
-            "sha256": "0bkdniqsm9nhnxg0h6isb6368xh48dksix5i9lv4p2fqz7g79ppd",
+            "rev": "2ad7d507a956388df885345c151a090f5793d74e",
+            "sha256": "0ya6akdgr2il8gr5ln4jwzggap9wh6pi6951m3xwck6zv7zy7089",
             "url": "https://github.com/gncnpk/nemesiis-honeypot"
         },
         "goblinkingdev": {
@@ -1923,8 +1923,8 @@
             "url": "https://github.com/minion3665/nurpkgs"
         },
         "mio": {
-            "rev": "62a977f1bfcdabd8a01073e3ec9c8fc82ecfa51f",
-            "sha256": "1cdy6mr634ksali79ivsc2wnj5pfyjlaj71w69xbabifw5hbps7v",
+            "rev": "7ec20c49d40072e8662e01f5021ff09e29622ef4",
+            "sha256": "0nir3n0jsa4b2asa33mj2c1d240dwnqqxl9c34q9m9iy7hi2ds1x",
             "url": "https://github.com/mio-aotearoa/nurpkgs"
         },
         "mirdukkkkk": {
@@ -3092,8 +3092,8 @@
             "url": "https://github.com/drmikecrowe/nur-packages"
         },
         "xyenon": {
-            "rev": "c90bdcd8014f693d53802916bb719cbc0b14db88",
-            "sha256": "03yivr5hkx3d9mv16j6j06lvg9xv8cpgwk6my6zxkf383f0qhq7i",
+            "rev": "aee40b500e41da640167194b73e95aeea4dc4fd3",
+            "sha256": "1ky2m94vygi5mq9sc0ngpws7vyj8ggf5d56zggdqwqvnsjgkdzy3",
             "url": "https://github.com/XYenon/nur-packages"
         },
         "yakkhini": {
