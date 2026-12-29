@@ -15,5 +15,6 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   drift = pkgs.callPackage ./pkgs/drift { };
+  nowplaying = pkgs.callPackage ./pkgs/nowplaying { };
   shcopy = pkgs.callPackage ./pkgs/shcopy { };
 }
