@@ -4,13 +4,14 @@ Subject: [PATCH] Build and run Project Tourline 5 on Linux with the Vulkan RSX b
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -34,6 +34,19 @@
-     set(PS3RECOMP_FFMPEG_INCLUDE "${GT5P_FFMPEG_DIR}/include")
- endif()
+@@ -36,6 +36,20 @@
  
+ # GT5 draws with the Direct3D 12 backend; the runtime's other renderers stay out of the build.
+ set(PS3RECOMP_RSX_D3D12_ONLY ON CACHE BOOL "Leave the runtime's other renderers out")
 +# Linux Vulkan port: enable the runtime's Vulkan RSX backend and system FFmpeg
 +# before configuring ps3recomp (mirrors MormonFTP GT5/linux and PGTA).
 +if(NOT WIN32)
++    set(PS3RECOMP_RSX_D3D12_ONLY OFF CACHE BOOL "" FORCE)
 +    set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
 +    find_package(PkgConfig REQUIRED)
 +    find_package(SDL2 REQUIRED)
@@ -24,7 +25,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  add_subdirectory(${PS3RECOMP_DIR} ps3recomp EXCLUDE_FROM_ALL)
  
  # =============================================================================
-@@ -188,11 +201,30 @@
+@@ -262,11 +276,30 @@
  # =============================================================================
  set(GENERATED_DIR "${CMAKE_SOURCE_DIR}/generated")
  
@@ -60,7 +61,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  endif()
  list(LENGTH GENERATED_SOURCES N_CHUNKS)
  message(STATUS "lifted PPU chunks: ${N_CHUNKS}")
-@@ -215,7 +247,7 @@
+@@ -334,7 +367,7 @@
              COMPILE_OPTIONS "/FI${GT5P_VM_INLINE_H}")
      else()
          set_source_files_properties(${GENERATED_SOURCES} PROPERTIES
@@ -69,7 +70,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      endif()
      message(STATUS "lifted PPU chunks: guest memory access inline")
  endif()
-@@ -393,13 +425,17 @@
+@@ -527,13 +560,17 @@
  
  target_include_directories(gt5p PRIVATE
      ${CMAKE_SOURCE_DIR}/src
@@ -89,7 +90,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  
  # Report identity only belongs to the export TU; never invalidate lifted code.
  # The release is named by the project version, with the commit beside it:
-@@ -840,7 +876,74 @@
+@@ -1041,7 +1078,75 @@
              COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dll}" "$<TARGET_FILE_DIR:gt5p>/${dll_name}")
      endforeach()
  else()
@@ -115,6 +116,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +        src/gt5p_settings_ui.cpp
 +        src/gt5p_fpshud.cpp
 +        src/gt5p_shaderbusy.cpp
++        src/gt5p_menu_sign.cpp
 +        src/gt5p_profview.cpp
 +        src/gt5p_mouse.cpp
 +        src/gt5p_garage_repair.cpp
@@ -943,10 +945,10 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
          }
      }
      /* GT5P_PEEK=<ea>[,<ea>...] (hex): with each dump, follow the pointer
-@@ -198,6 +207,28 @@ uint32_t cellGcmResolveIO(uint32_t offset);
- uint32_t cellGcmGetCurrentDisplayBufferId(void);
- }
+@@ -180,6 +189,30 @@ uint32_t cellGcmResolveIO(uint32_t offset);
+ int  cellGcm_take_flip_pending(void);
  
+ }
 +#if !defined(_WIN32)
 +/* Linux: Vulkan RSX backend under the D3D12 names the rest of this file uses. */
 +extern "C" int  rsx_vulkan_backend_init(unsigned width, unsigned height, const char* title);
@@ -961,18 +963,20 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
 +#define rsx_d3d12_backend_prewarm         rsx_linux_backend_prewarm
 +#define rsx_d3d12_backend_prepare_library rsx_linux_backend_prepare_library
 +#define rsx_d3d12_debug_dump_to           rsx_linux_backend_debug_dump_to
++#define rsx_d3d12_set_fg_base_fps         rsx_linux_backend_set_fg_base_fps
 +static inline unsigned rsx_linux_backend_failure(void) { return 0; }
 +static inline unsigned long long rsx_linux_backend_present_count(void) { return 0; }
 +static inline int rsx_linux_backend_present_suspended(void) { return 0; }
 +static inline void rsx_linux_backend_prewarm(void) {}
 +static inline void rsx_linux_backend_prepare_library(void) {}
 +static inline void rsx_linux_backend_debug_dump_to(FILE*) {}
++static inline void rsx_linux_backend_set_fg_base_fps(int) {}
 +#endif
 +
- /* RSX_LIVE_DRAW=1: draw through the live engine instead of rsx_d3d12_backend.
-  *
-  * The D3D12 backend presents a batch only when one of its draws targets a
-@@ -777,7 +802,9 @@
+
+ static int backend_init(const char* title)
+ {
+@@ -715,7 +748,9 @@
  extern "C" void cellSpurs_debug_dump_to(FILE*);
  extern "C" void cellGcm_debug_dump_to(FILE*);
  extern "C" void spurs_pm_debug_dump_to(FILE*);
@@ -982,7 +986,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  extern "C" void pad_debug_milestones_to(FILE*);
  extern "C" void gt5p_debug_main(FILE*);
  extern "C" volatile LONG g_rsx_shader_busy, g_rsx_shaders_pending, g_rsx_shaders_compiled, g_rsx_pipelines_built;
-@@ -790,16 +817,25 @@
+@@ -728,16 +763,25 @@
      fprintf(out, "Shaders: busy=%ld pending=%ld compiled=%ld pipelines=%ld preload_busy=%ld preload_total=%ld demand_total=%ld\n",
          g_rsx_shader_busy, g_rsx_shaders_pending, g_rsx_shaders_compiled, g_rsx_pipelines_built,
          g_rsx_shader_preload_busy, g_rsx_shader_preload_total, g_rsx_shader_demand_total);
@@ -1014,7 +1018,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
                  ppu_thread_prof_pc(i + 1), i + 1 < 64 && g_hle_inflight[i + 1] ? g_hle_inflight[i + 1] : "-",
                  i + 1 < 64 ? g_sc_inflight[i + 1] : 0);
              if (i == 0) { fprintf(out, "Main registers are listed above (not stored in the thread table)\n"); continue; }
-@@ -808,16 +844,21 @@
+@@ -746,16 +790,21 @@
                  (unsigned long long)c->lr, (unsigned long long)c->ctr, t->stack_addr, t->stack_size, c != &t->ctx);
              for (int r = 0; r < 32; r++) fprintf(out, "r%d=%016llX%s", r,
                  (unsigned long long)c->gpr[r], r % 4 == 3 ? "\n" : " ");
@@ -1045,7 +1049,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  }
  extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
  extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
-@@ -967,12 +1014,14 @@ static void stall_dump_check(unsigned long long presents_total, bool suspended =
+@@ -896,12 +945,14 @@ static void stall_dump_check(unsigned long long presents_total, bool suspended =
          stall_print_stack(tag, tid);
      }
      /* The game's frame thread and its simulation thread: where they are. The registers above can be old. */
@@ -1060,7 +1064,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
      /* The SPU lock-line lock's holder (Phase 32: every lane of a frozen race
       * waits on it). Its thread id matches a [THREAD] hosttid above. */
      { unsigned long long held = 0;
-@@ -973,8 +1014,10 @@
+@@ -939,8 +990,10 @@
  extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
  extern "C" volatile long g_rsx_gpu_n;
  
@@ -1071,7 +1075,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  extern "C" void gt5p_disc_shaders_run(void);
  extern "C" void gt5p_disc_pipelines_run(void);
  static HANDLE s_startup_ready;
-@@ -1097,7 +1140,11 @@
+@@ -1068,7 +1121,11 @@
              const ppu_thread_info* t = &g_ppu_threads[i];
              if (t->state != PPU_THREAD_STATE_FREE && t->host_thread &&
                  strcmp(t->name, "9qstY") == 0) {

@@ -24,8 +24,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "flectar";
     repo = "mail";
-    rev = "7f66bb82da4a2a3f7a77f67f9bad650817a48872";
-    hash = "sha256-euPTZDHc39hYBxTi+cLOPXYaCiKnNGKBV8KENck4Ik0=";
+    rev = "6830bd2c94409041706acbaeddb98de706c04a45";
+    hash = "sha256-PlXFD2zE6qF+Vy57VCGRtq46q6/sPPTO0Xhsz93rdzs=";
   };
 
   cargoHash = "sha256-2CZkcRqWq/7t6B0tLHXZziAKVuCARCksswpwb8j7mJw=";

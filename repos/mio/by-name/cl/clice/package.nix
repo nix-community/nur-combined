@@ -41,9 +41,9 @@ stdenv.mkDerivation (
         registryRev = "c5573009dbedc5bd16f6d8a26c18efea83807b9d";
       };
       x86_64-linux = {
-        version = "1.3.2026122108";
-        sourceHash = "sha256-yJAuDwgRRFZlnuzqj6+ppQL3hAcPjPe/eHlHV4J7inI=";
-        depsHash = "sha256-3dhGjFMthn3+eTioluQUBv0MhplotqAvF2M3zu83le0=";
+        version = "1.3.2026122809";
+        sourceHash = "sha256-pVGo/csbgCYWWSYbXFgBz/p/Eod36o7/cfmyDVtM9MI=";
+        depsHash = "sha256-iBqu/xP8W+vsW4aNHNisa66qwLR0FLsJiOvqNM5IF+8=";
       };
     };
     release =

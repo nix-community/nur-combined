@@ -5,12 +5,12 @@
   writeShellApplication,
 }:
 let
-  version = "3.5.1";
+  version = "3.6.3";
   src = fetchFromGitHub {
     owner = "InukaAsith";
     repo = "TwinDesk";
     tag = "v${version}";
-    hash = "sha256-fVEG4G7pHiaMUvCMmndFB2fNHskPrqLsioZi0oUsTr8=";
+    hash = "sha256-GZj7OA/ICVM9XTWlHcArITEfISSSTA8FUPLiFk7xsP0=";
   };
 
   updateScript = writeShellApplication {
@@ -31,15 +31,26 @@ let
       # npmDeps hash after the source bump.
       repo=$(git rev-parse --show-toplevel)
       pkg="$repo/by-name/tw/twindesk/package.nix"
-      sed -i -E 's|^      hash = "sha256-.*";|      hash = pkgs.lib.fakeHash;|' "$pkg"
       cd "$repo"
-      build_log=$(nix build .#twindesk 2>&1 || true)
+      # shellcheck disable=SC2016
+      build_log=$(nix build --impure --no-link --expr '
+        let
+          flake = builtins.getFlake (toString ./.);
+          pkgs = import flake.inputs.nixpkgs.outPath { };
+          src = flake.legacyPackages.''${builtins.currentSystem}.twindesk.src;
+        in
+        pkgs.fetchNpmDeps {
+          inherit src;
+          postPatch = "cp mac/package-lock.json package-lock.json";
+          hash = pkgs.lib.fakeHash;
+        }
+      ' 2>&1 || true)
       npm_hash=$(printf '%s\n' "$build_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
       if [ -z "$npm_hash" ]; then
         echo "twindesk: could not determine the npm dependency hash; set npmDeps hash by hand" >&2
         exit 1
       fi
-      sed -i -E "s|^      hash = pkgs[.]lib[.]fakeHash;|      hash = \"$npm_hash\";|" "$pkg"
+      sed -i -E "s|^      hash = \"sha256-.*\";|      hash = \"$npm_hash\";|" "$pkg"
     '';
   };
 
@@ -74,7 +85,7 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     npmDeps = pkgs.fetchNpmDeps {
       inherit src;
       postPatch = "cp mac/package-lock.json package-lock.json";
-      hash = "sha256-fyPAY2uxblesgX4QJdlDy3of+Decuw7vu6GYz2WDLCM=";
+      hash = "sha256-rPDtO/Kzeae6pram4gOX9/qYDVJEWYHFRDebI7hQqaw=";
     };
 
     nativeBuildInputs = [

@@ -9,7 +9,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "user-agent-switcher-firefox";
-  version = "1.4.120";
+  version = "1.4.121";
 
   extid = "user-agent-switcher@ninetailed.ninja";
 
@@ -18,7 +18,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "ntninja";
     repo = "user-agent-switcher";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-ixXcn8ouZ/28eL3QqQRy57258m0/yQy9kNGjIkjqqCg=";
+    hash = "sha256-IkFYNrSosZIoVnG0iZsoRwvfxMF48KXeUtZAAy2t8Yk=";
   };
 
   nativeBuildInputs = [ zip ];

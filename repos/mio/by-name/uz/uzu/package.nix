@@ -14,19 +14,18 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "uzu";
-  version = "0.7.16";
+  version = "0.7.19";
 
   src = fetchFromGitHub {
     owner = "trymirai";
     repo = "uzu";
     tag = finalAttrs.version;
-    hash = "sha256-OU19xWR3H+FZKKTd0fcxvSlCVDsQpkAsLEHNyhqY89w=";
+    hash = "sha256-EIVU2XWGWkVyeoNKvgp2dFCEMowwIhfMXSeWnu6oEug=";
   };
 
   cargoLock = {
     lockFile = "${finalAttrs.src}/Cargo.lock";
     outputHashes = {
-      "naga-30.0.1" = "sha256-MIXPaeILV901hB5835Bcb8HP+AFaXdINlZzK56ysusI=";
       "shader-slang-0.1.0" = "sha256-3gI5Wy2VcIHxIDUXZYTqDfEtuNs0zGy8fuD6RDCrOeI=";
     };
   };
