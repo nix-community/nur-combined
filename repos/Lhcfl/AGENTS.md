@@ -78,7 +78,7 @@ $ nix develop -c nvfetcher build
 
 - **纯数据/主题/字体**：`stdenvNoCC.mkDerivation`，`dontConfigure = true;`
   `dontBuild = true;`，在 `installPhase` 里用 `install` / `cp` 放到 `$out` 下。
-  参考 `pkgs/everforest-medium-yazi`、`pkgs/ximosong`。
+  参考 `pkgs/yazi-everforest-medium`、`pkgs/ximosong`。
 - **脚本**：`writeShellApplication`（bash）或 `writers.writeNuBin`（nu），
   把运行时命令列进 `runtimeInputs`。参考 `pkgs/chromium-markdown-reader`、
   `pkgs/show-tray-items`。

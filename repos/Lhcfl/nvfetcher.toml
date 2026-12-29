@@ -1,6 +1,6 @@
 # 戏墨宋 SC 的桌面 OTF 和水墨标题体分别放在两个 release asset 里，
 # 所以拆成两条，共用同一个上游版本。
-[everforest-medium-yazi]
+[yazi-everforest-medium]
 # 上游没有 tag，直接跟踪默认分支的最新 commit。
 src.git = "https://github.com/Chromium-3-Oxide/everforest-medium.yazi"
 fetch.github = "Chromium-3-Oxide/everforest-medium.yazi"
