@@ -81,6 +81,7 @@ jobs:
           - { package: ghost-downloader-3, system: x86_64-linux, runner: ubuntu-latest }
           - { package: ipgw, system: x86_64-linux, runner: ubuntu-latest }
           - { package: kuake-cli, system: x86_64-linux, runner: ubuntu-latest }
+          - { package: libtorrent-client-test, system: x86_64-linux, runner: ubuntu-latest }
           - { package: meatshell-bin, system: x86_64-linux, runner: ubuntu-latest }
           - { package: neomacs-bin, system: x86_64-linux, runner: ubuntu-latest }
           - { package: netviz-bin, system: x86_64-linux, runner: ubuntu-latest }

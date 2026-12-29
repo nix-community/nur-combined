@@ -35,6 +35,7 @@
   ghost-downloader-3 = pkgs.callPackage ./pkgs/apps/ghost-downloader-3 { };
   ipgw = pkgs.callPackage ./pkgs/tools/ipgw { };
   kuake-cli = pkgs.callPackage ./pkgs/tools/kuake-cli { };
+  libtorrent-client-test = pkgs.callPackage ./pkgs/tools/libtorrent-client-test { };
   meatshell = pkgs.callPackage ./pkgs/apps/meatshell { };
   meatshell-bin = pkgs.callPackage ./pkgs/apps/meatshell/binary.nix { };
   neomacs-bin = pkgs.callPackage ./pkgs/apps/neomacs/binary.nix { };

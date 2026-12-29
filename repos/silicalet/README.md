@@ -43,7 +43,7 @@ architecture, are listed here:
 | `attic-cache-image` | Linux (OCI image) | This is a Linux container image built with `dockerTools.buildLayeredImage`. |
 
 Source packages with `meta.platforms = lib.platforms.unix` (`amber-lsp`,
-`dnspick`, `kuake-cli`, `neu-cli`, `quarkpan`) are limited to Unix-like
+`dnspick`, `kuake-cli`, `libtorrent-client-test`, `neu-cli`, `quarkpan`) are limited to Unix-like
 platforms (including Cygwin, not native Windows), but they are not restricted
 to Linux or to a single architecture. Other source packages (`code996`, `ipgw`,
 `quien`, `uipro-cli`, `zlib-cli`) declare `lib.platforms.all`.
@@ -64,6 +64,25 @@ nix run .#update -- --arch aarch64-linux agent-wechat-bin
 ```
 
 Manage upgrades through Nix rather than the desktop app's updater.
+
+## libtorrent client_test
+
+`libtorrent-client-test` provides upstream's [client_test](https://libtorrent.org/client_test.html)
+terminal client. It follows the `libtorrent-rasterbar` version in Nixpkgs and
+starts its own session, independent of qBittorrent. Use an empty directory to
+avoid loading previous DHT state (`.ses_state`) or torrents (`.resume/`).
+
+```console
+nix run .#libtorrent-client-test -- -h
+nix shell .#libtorrent-client-test
+cd "$(mktemp -d)"
+client_test --listen_interfaces='[::]:16881' \
+  --alert_mask=error,dht,dht_log,dht_operation,session_log -f events.log -O stats.log
+```
+
+Use `--dht_bootstrap_nodes='[IPv6-address]:port'` to select a bootstrap node.
+Press `g` for DHT activity, `l` for events, `t` for the selected torrent's
+trackers, and `q` to quit.
 
 ## REA
 
