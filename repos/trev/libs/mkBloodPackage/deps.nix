@@ -107,7 +107,7 @@ let
       lib.concatMapStrings
         (
           rev:
-          receipt "git" "git.v2" [
+          receipt "git" "git.v3" [
             dep.url
             rev
             dep.path
