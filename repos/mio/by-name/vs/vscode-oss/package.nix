@@ -11,8 +11,10 @@
   electron_43-bin,
   buildVscode,
   writableTmpDirAsHomeHook,
+  cctools,
   which,
   jq,
+  gnused,
   pkg-config,
   krb5,
   xorgproto,
@@ -24,8 +26,9 @@
   libxkbfile,
   vscode-extensions,
   commandLineArgs ? "",
+  extraPatches ? [ ],
   useVSCodeRipgrep ? false,
-  pname ? "vscode",
+  pname ? "vscode-oss",
   description ? "Open source VS Code build from microsoft/vscode source (Code - OSS)",
 }:
 
@@ -141,7 +144,8 @@ let
       ./patches/nix-offline.patch
       ./patches/nix-electron.patch
       ./patches/nix-date.patch
-    ];
+    ]
+    ++ extraPatches;
 
     pnpmDeps = pnpmDeps;
     dontPnpmConfigure = true;
@@ -164,6 +168,7 @@ let
       nodejs.python
       which
       jq
+      gnused
       pkg-config
       node-gyp
       git
@@ -211,6 +216,18 @@ let
       mkdir -p "${cache-dir}/node-gyp/${nodejs.version}"
       echo 11 > "${cache-dir}/node-gyp/${nodejs.version}/installVersion"
       ln -sfn "${nodejs}/include" "${cache-dir}/node-gyp/${nodejs.version}/include"
+    '';
+
+    # gyp probes `xcodebuild -version` for the macOS SDK settings used by
+    # @vscode/sqlite3.  The sandbox has no Xcode, so answer that probe.
+    preBuild = lib.optionalString hostPlatform.isDarwin ''
+      xcodeShim="$TMPDIR/xcode-shim"
+      mkdir -p "$xcodeShim"
+      printf '#!/bin/sh\necho "Xcode 15.0"\necho "Build version 15A240d"\n' > "$xcodeShim/xcodebuild"
+      chmod +x "$xcodeShim/xcodebuild"
+      # gyp links the static sqlite3 library with cctools' libtool.
+      ln -sf ${cctools.libtool}/bin/libtool "$xcodeShim/libtool"
+      export PATH="$xcodeShim:$PATH"
     '';
 
     buildPhase = ''
@@ -280,7 +297,14 @@ let
       export npm_config_disturl="https://electronjs.org/headers"
       export npm_config_build_from_source=true
       export pnpm_config_store_dir="$ROOT_STORE"
-      pnpm rebuild --reporter append-only @parcel/watcher @vscode/deviceid @vscode/fs-copyfile @vscode/native-watchdog @vscode/policy-watcher @vscode/spdlog @vscode/sqlite3 bufferutil kerberos native-is-elevated native-keymap node-pty utf-8-validate
+      pnpm rebuild --reporter append-only @parcel/watcher @vscode/deviceid @vscode/fs-copyfile @vscode/native-watchdog @vscode/policy-watcher @vscode/spdlog @vscode/sqlite3 kerberos native-is-elevated native-keymap node-pty
+
+      # bufferutil and utf-8-validate use node-gyp-build.  Its .bin shim runs
+      # helpers such as sed through the system default PATH, which the Nix
+      # sandbox does not have, so build both addons with node-gyp directly.
+      for addon in bufferutil utf-8-validate; do
+        (cd node_modules/.pnpm/$addon@*/node_modules/$addon && node-gyp rebuild)
+      done
 
       export npm_config_runtime=node
       export npm_config_target="${nodejs.version}"
