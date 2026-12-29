@@ -11,17 +11,17 @@
 
 buildGoModule (final: {
   pname = "flake-release";
-  version = "0.55.0";
+  version = "0.56.0";
 
   src = fetchFromGitea {
     domain = "trev.zip";
     owner = "llc";
     repo = "flake-release";
     rev = "v${final.version}";
-    hash = "sha256-z6uAITpELfJjzFy7gSoQenONgsuSIpULpSNV56aD+24=";
+    hash = "sha256-B6yvhc/0lYen9RVeLaGeRofcCf6o8tSmOHs6Ts6mlTk=";
   };
 
-  vendorHash = "sha256-v+pdfSyJOdOU94QBKSrACaUIFuNs+8RqDox4WduFWRc=";
+  vendorHash = "sha256-u2b8gCEL0L8Mx3O3m2cb2vusi4ZY8KRxG1CfJ77lens=";
 
   tags = [ "containers_image_openpgp" ];
 
