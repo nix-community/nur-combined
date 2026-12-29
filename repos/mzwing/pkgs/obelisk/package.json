@@ -1,0 +1,8 @@
+{
+  "name": "nix-repin-package",
+  "private": true,
+  "version": "1.0.0-rc.1",
+  "dependencies": {
+    "@obelisk-apps/cli": "1.0.0-rc.1"
+  }
+}

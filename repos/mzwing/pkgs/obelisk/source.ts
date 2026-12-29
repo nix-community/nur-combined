@@ -1,3 +1,3 @@
 import { npm } from "nix-repin";
 
-export default npm.tarball({ name: "@obelisk-apps/cli" });
+export default npm.pkg({ name: "@obelisk-apps/cli" });
