@@ -1,4 +1,25 @@
 {
+    "everforest-medium-yazi": {
+        "cargoLock": null,
+        "date": "2026-05-24",
+        "extract": null,
+        "name": "everforest-medium-yazi",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "deepClone": false,
+            "fetchSubmodules": false,
+            "leaveDotGit": false,
+            "name": null,
+            "owner": "Chromium-3-Oxide",
+            "repo": "everforest-medium.yazi",
+            "rev": "e1ead7b5a3bfc8eb572fd269a369775842752705",
+            "sha256": "sha256-2Fx7+xnSsc+aVHBZUtLtVUDEzb1y8BcPBASciKk8x7o=",
+            "sparseCheckout": [],
+            "type": "github"
+        },
+        "version": "e1ead7b5a3bfc8eb572fd269a369775842752705"
+    },
     "ximosongDesktop": {
         "cargoLock": null,
         "date": null,

@@ -6,6 +6,18 @@
   dockerTools,
 }:
 {
+  everforest-medium-yazi = {
+    pname = "everforest-medium-yazi";
+    version = "e1ead7b5a3bfc8eb572fd269a369775842752705";
+    src = fetchFromGitHub {
+      owner = "Chromium-3-Oxide";
+      repo = "everforest-medium.yazi";
+      rev = "e1ead7b5a3bfc8eb572fd269a369775842752705";
+      fetchSubmodules = false;
+      sha256 = "sha256-2Fx7+xnSsc+aVHBZUtLtVUDEzb1y8BcPBASciKk8x7o=";
+    };
+    date = "2026-05-24";
+  };
   ximosongDesktop = {
     pname = "ximosongDesktop";
     version = "1.0";

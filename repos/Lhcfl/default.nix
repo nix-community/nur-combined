@@ -12,6 +12,7 @@
   overlays.default = import ./overlay.nix;
 
   chromium-markdown-reader = pkgs.callPackage ./pkgs/chromium-markdown-reader { };
+  everforest-medium-yazi = pkgs.callPackage ./pkgs/everforest-medium-yazi { };
   show-tray-items = pkgs.callPackage ./pkgs/show-tray-items { };
   ximosong = pkgs.callPackage ./pkgs/ximosong { };
 }
