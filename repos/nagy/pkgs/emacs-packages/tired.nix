@@ -16,7 +16,7 @@ in
   lastModifiedDate = upstream.lastModifiedDate;
   buildRequires = [
     evil
-    (pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
+    (emacs.pkgs.treesit-grammars.with-grammars (grammars: [
       grammars.tree-sitter-rust
       grammars.tree-sitter-go
       grammars.tree-sitter-markdown

@@ -1,7 +1,6 @@
 {
   emacs,
   mkEmacsPackage,
-  pkgs,
   ...
 }:
 let
@@ -14,8 +13,8 @@ in
   name = "map-extras";
   lastModifiedDate = upstream.lastModifiedDate;
   buildRequires = [
-    pkgs.emacsPackages.ts
-    (pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
+    emacs.pkgs.ts
+    (emacs.pkgs.treesit-grammars.with-grammars (grammars: [
       grammars.tree-sitter-json
     ]))
   ];

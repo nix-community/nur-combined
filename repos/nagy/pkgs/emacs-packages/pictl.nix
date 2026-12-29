@@ -1,7 +1,6 @@
 {
   emacs,
   mkEmacsPackage,
-  pkgs,
   ...
 }:
 let
@@ -10,7 +9,7 @@ let
   # `pictl-show-event' prints payloads in `json-ts-mode', whose suite needs
   # the parser.  An individual `tree-sitter-*' derivation is invisible to a
   # batch Emacs.
-  grammar = pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
+  grammar = emacs.pkgs.treesit-grammars.with-grammars (grammars: [
     grammars.tree-sitter-json
   ]);
 in

@@ -14,7 +14,7 @@ in
   name = "git-bug";
   lastModifiedDate = upstream.lastModifiedDate;
   buildRequires = [
-    (pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
+    (emacs.pkgs.treesit-grammars.with-grammars (grammars: [
       grammars.tree-sitter-markdown
       grammars.tree-sitter-markdown-inline
     ]))

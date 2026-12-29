@@ -1,7 +1,6 @@
 {
   emacs,
   mkEmacsPackage,
-  pkgs,
   ...
 }:
 let
@@ -14,7 +13,7 @@ in
   name = "go-mod-ts-extras-mode";
   lastModifiedDate = upstream.lastModifiedDate;
   buildRequires = [
-    (pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
+    (emacs.pkgs.treesit-grammars.with-grammars (grammars: [
       grammars.tree-sitter-gomod
     ]))
   ];

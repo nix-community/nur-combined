@@ -6,7 +6,7 @@
 }:
 let
   # updated 2026-12-29
-  upstream = builtins.getFlake "github:nagy/libtickdata/df4544ad09a561ba0911901b61ae36f2ccfce74f";
+  upstream = builtins.getFlake "github:nagy/libtickdata/7ff919f5506213fb537c88ff08f3a8e796adbb89";
 in
 (mkEmacsPackage {
   inherit emacs;

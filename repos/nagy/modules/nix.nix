@@ -32,7 +32,7 @@ in
 
   config = {
     environment.systemPackages = [
-      pkgs.nixfmt-rs
+      pkgs.nixfmt
       pkgs.nil
 
       pkgs.nix-prefetch
