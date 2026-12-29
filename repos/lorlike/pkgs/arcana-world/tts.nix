@@ -1,5 +1,5 @@
 { lib
-, buildGoModule
+, buildGoLatestModule
 , fetchFromGitHub
 , alsa-lib
 , stdenv
@@ -12,7 +12,7 @@
 #
 # 运行库布局与上游 scripts/build.sh 产出的 libexec 一致——主程序只在该目录
 # 里找 arcana-world-tts 及其 *.so，所以全部平铺在 $out/libexec。
-buildGoModule rec {
+buildGoLatestModule rec {
   pname = "arcana-world-tts";
 
   inherit (import ./sources.nix { inherit fetchFromGitHub; }) version src;

@@ -8,14 +8,6 @@
     "sha256": "cc2e093a2eaa760a630d6c3299f015f1dd86885b9eb5877257135308f7c5e923"
   },
   "licenses": {
-    "onnxruntime-LICENSE": {
-      "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/LICENSE",
-      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
-    },
-    "onnxruntime-ThirdPartyNotices.txt": {
-      "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt",
-      "sha256": "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"
-    },
     "msvc-runtime-LICENSE.docx": {
       "url": "https://visualstudio.microsoft.com/wp-content/uploads/2021/09/Visual-C-Runtime-2015-2022-License-1.docx",
       "sha256": "f1e3d56ceb2ad68aae0711b910375009e651ac5530fa0760f0dea6e81e54fae1"

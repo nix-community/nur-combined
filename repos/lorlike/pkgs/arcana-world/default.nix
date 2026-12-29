@@ -1,7 +1,7 @@
 {
   lib,
   pkgs,
-  buildGoModule,
+  buildGoLatestModule,
   fetchFromGitHub,
   runCommand,
   # 拉取 Go 依赖用的代理。默认走 goproxy.io 而不是官方 proxy.golang.org，
@@ -21,9 +21,9 @@
 # TTS 依赖 Linux 上的 ALSA 与预编译的 sherpa-onnx/ONNX Runtime，所以 Darwin
 # 上只能退化成纯 TUI 变体。
 let
-  tui = buildGoModule rec {
+  tui = buildGoLatestModule rec {
     pname = "arcana-world";
-    version = "0.4.4";
+    version = "0.4.8";
 
     inherit (import ./sources.nix { inherit fetchFromGitHub; }) src;
 
