@@ -9,9 +9,9 @@ rec {
   cargoCratesIoRegistryGit = pkgs.fetchFromGitHub {
     owner = "rust-lang";
     repo = "crates.io-index";
-    # updated 2026-12-22
-    rev = "61585831ca030a7399a4f35f885a4535c0169c5c";
-    hash = "sha256-Pgo3xSyy64N+6hjc4SPopntIjWSgqKywwCRhb4JLnnY=";
+    # updated 2026-12-29
+    rev = "b8e07a84cbf1a481541f316ab1310eac25032546";
+    hash = "sha256-BNeblNduB0lTs+PzZzo3pokegTHUPvw9Ee6/i5lUQ54=";
   };
 
   cargoConfigWithLocalRegistry = pkgs.linkFarm "cargo-home" {
