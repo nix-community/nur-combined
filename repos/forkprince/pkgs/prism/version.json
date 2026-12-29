@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.4.4",
+  "version": "1.4.5",
   "platforms": {
     "aarch64-darwin": {
       "file": "Prism_{version}_aarch64.dmg",
-      "hash": "sha256-/oX54GOF3FuIgfHdZ9v4t3n0OOCVnnZTAEatEHtMqgw="
+      "hash": "sha256-PBeCzbADoeCZJZEbbjJ8JHLfdDRvTbfYC9OCwFe7s0Y="
     },
     "x86_64-linux": {
       "file": "Prism_{version}_amd64.AppImage",
-      "hash": "sha256-3oLKQxcSmq2Wu9Siewm4Lgd3ZY8i0ADDh7qrtA5H/78="
+      "hash": "sha256-reIKUXFX4rf3WT0J+Lf3MufCUuo671DLzukQ1++rx9E="
     }
   }
 }

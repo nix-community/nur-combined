@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.6.8",
+  "version": "1.7.0",
   "platforms": {
     "x86_64-linux": {
       "file": "Irori-{version}-linux.tar.gz",
-      "hash": "sha256-3exhN+YU9pD1Wq0iV+Aq3NMezVDXheZib0TdrJC3PIU="
+      "hash": "sha256-JdxLq/N9jv/QUD2Q1Nf0PqDrO/wcsx00ajAqbboaIHQ="
     },
     "aarch64-linux": {
       "file": "Irori-{version}-linux-arm64.tar.gz",
-      "hash": "sha256-c4H5FTmfVYzE6DHgRXOHYB34T0ghFIe8IRm3HjlygE8="
+      "hash": "sha256-4yF0yzxmhrQdcZQG/X719VtbX8a9dAYcrYQ7A96ccZw="
     },
     "aarch64-darwin": {
       "file": "Irori-{version}-macos-arm64.dmg",
-      "hash": "sha256-if1bTgy5RKKQS3rExG1+eDLUQWPcAAMSCibR6hRgcGs="
+      "hash": "sha256-qhZ9WcYmX6mhESRHR7fXGUYNtfN0B0sFEIw4b7zd03Y="
     }
   }
 }

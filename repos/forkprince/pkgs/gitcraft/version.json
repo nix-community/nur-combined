@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.1.82",
+  "version": "0.1.83",
   "platforms": {
     "aarch64-darwin": {
       "file": "GitCraft_{version}_universal.dmg",
-      "hash": "sha256-Yamb7eZ3l1bWJKHyXSfp9typIax8/dHRr5LlJuamqLQ="
+      "hash": "sha256-oEDVaO6HBIKilX53lY6BYb1xkCQf7q6JFNDqQue75Ww="
     },
     "aarch64-linux": {
       "file": "gitcraft_{version}_aarch64.AppImage",
-      "hash": "sha256-o8KeQSMK5NTIRUd3P3dj9MGjcefRTAcQB09B0E5+26s="
+      "hash": "sha256-4/VRV1Dhe7VeLL6nRl7VX1DQxMDOboW430Wo4zbsvnQ="
     },
     "x86_64-linux": {
       "file": "gitcraft_{version}_x86_64.AppImage",
-      "hash": "sha256-ALCl8AkIPc5MlkfngLpFw75QlMSGTQ2sPwRZDHWyAec="
+      "hash": "sha256-Lfy/4kZbnfnmzmSRexrYQqZ/7guRABwli/09ImOpU70="
     }
   }
 }

@@ -6,9 +6,9 @@
     "version_path": ".version",
     "url_path": ".url"
   },
-  "version": "0.751.0.7511605,9949074535e54a0f",
+  "version": "0.751.0.7511608,fa2c38e97b164862",
   "asset": {
-    "url": "https://setup.rbxcdn.com/mac/arm64/version-9949074535e54a0f-RobloxPlayer.zip",
-    "hash": "sha256-2FZX2WnA+wdbHbd8scTuxnn39MBv78ED8t3QmcXHKGs="
+    "url": "https://setup.rbxcdn.com/mac/arm64/version-fa2c38e97b164862-RobloxPlayer.zip",
+    "hash": "sha256-PPjilRikcveFbr/Hz5G6uHpG1UJp0Et/Hm2h9pZhXYY="
   }
 }

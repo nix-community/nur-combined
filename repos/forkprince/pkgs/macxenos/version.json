@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "macxenos-"
   },
-  "version": "1.4",
+  "version": "1.5",
   "asset": {
     "file": "macXenos-{version}.dmg",
-    "hash": "sha256-DtcX6/Nr2gsRteTkF0T37Qqe7ckU/GTx03gjMd5AeTw="
+    "hash": "sha256-8+HFuwwbBstFc0SQqfPSbycz0piXgzu8tzX1e3nm2EM="
   }
 }

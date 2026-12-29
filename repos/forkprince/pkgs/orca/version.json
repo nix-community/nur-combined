@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.4.325",
+  "version": "1.4.326",
   "asset": {
     "file": "orca-macos-arm64.dmg",
-    "hash": "sha256-/q37Yp2HBMf+uX0RvAj8tQ5cZfGZKOtLQFSwBuooZYQ="
+    "hash": "sha256-8X4kF3o2s0EFWQub8We2otmOzHtKfofzMM5oSyfvGp0="
   }
 }
