@@ -65,13 +65,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "flibrary-headless";
-  version = "2.7.4";
+  version = "2.7.5";
 
   src = fetchgit {
     url = "https://github.com/heimdallr/books";
     tag = "Release/2/${finalAttrs.version}";
     fetchSubmodules = true;
-    hash = "sha256-yK0MIoio0BLcKm7KR5KwqxAyEY7bT43Zf7fm38FlvWA=";
+    hash = "sha256-8EjK/ruOD9kxrosKRBPf5xvo5/JN3k/61xJS+FwSGjc=";
   };
 
   patches = [ ./nix-build.patch ];

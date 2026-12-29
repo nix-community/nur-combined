@@ -8,20 +8,20 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "telemt";
-  version = "3.5.17";
+  version = "3.5.18";
 
   src = fetchFromGitHub {
     owner = "telemt";
     repo = "telemt";
     rev = finalAttrs.version;
-    hash = "sha256-P7YfANtmuv/g1K6WtoNVSwXOEtf8kYzJt6MVJ4fv9sk=";
+    hash = "sha256-rrAwiJ3nBdUbDIZYhGtpKMwlgem/4JjvErtnDCDoO4U=";
   };
 
   nativeBuildInputs = [ pkg-config ];
 
   buildInputs = [ aws-lc ];
 
-  cargoHash = "sha256-cThWDXZRe3vb/+ptYU0mu82+LfSao4omdEC0LOERvbw=";
+  cargoHash = "sha256-MlD4rVP6U741edk7PAZeRJ4zw8lqQyvwIso/yD1RL/E=";
 
   doCheck = false;
 
