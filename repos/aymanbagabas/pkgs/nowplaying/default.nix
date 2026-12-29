@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "07832czka7asm56saqv9sqmwxdg69rgy1j7dpg2jf9j4iz6w7zr2";
-    aarch64-linux = "12jny9x2fa80j84vva3clnx4mslavvv76mwrildv5ik5h63gy3x6";
-    x86_64-darwin = "1mbjrzyadfk8fsis39h1pyl8m2zfn6x0ir59q2fjik8ynhczzs7b";
-    aarch64-darwin = "01nlr09fz7yi9ppf5v44zipp8i71h3mwywh4dz7g1hsm14abcnz3";
+    x86_64-linux = "19yi81m6bafg6w51nhqkb22ic7prns4pgcz7sssyf90xqyiih166";
+    aarch64-linux = "0mjxdn2f3q355vky97djbahs8gpcf81v5fmzynn2fk1sfzgr889f";
+    x86_64-darwin = "0ah447d5p8pgd81f54igc3kd33kwh4i9hqkcimnafyxfirjw0ddf";
+    aarch64-darwin = "0k1n3zf88sxnl2n0jza6rjsac4w6kbahv37fnqik45cm2rlbqsbl";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.0/nowplaying_0.1.0_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.0/nowplaying_0.1.0_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.0/nowplaying_0.1.0_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.0/nowplaying_0.1.0_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.1/nowplaying_0.1.1_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.1/nowplaying_0.1.1_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.1/nowplaying_0.1.1_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/aymanbagabas/nowplaying/releases/download/v0.1.1/nowplaying_0.1.1_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "nowplaying";
-  version = "0.1.0";
+  version = "0.1.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
