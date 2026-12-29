@@ -46,13 +46,11 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "tpoechtrager";
     repo = "cctools-port";
-    rev = "5ec5edcfb70adaa1473b83543c13622c8df8b829";
-    hash = "sha256-b/lgpMYFBnzeZ/N/G77j8PdmivYfvd8B85KFvxHOdGU=";
+    rev = "0c93f85c942c8fa8ca52c41fbdd96a04634036af";
+    hash = "sha256-cjA9DFlU3o3GCb0h6/HAkapnKfHd727c4RS30VZUk7Q=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/cctools";
-
-  patches = [ ./small-objc-stubs.patch ];
 
   strictDeps = true;
   enableParallelBuilding = true;

@@ -2,6 +2,7 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  fetchpatch2,
   cmake,
   dbus,
   libdecor,
@@ -51,7 +52,12 @@ rustPlatform.buildRustPackage {
   };
 
   patches = [
-    ./surface-cpu-view.patch
+    # https://github.com/steelbrain/reims-vgpu/pull/417
+    (fetchpatch2 {
+      name = "pinnable-view.patch";
+      url = "https://github.com/steelbrain/reims-vgpu/commit/89dc2ee9865fe39d713decaf35fe90b85e46051d.patch?full_index=1";
+      hash = "sha256-tKs6bGs7bQFrBsjHes7ED8d1eZNEnD/aDLOYGq15etE=";
+    })
     ./encode-444.patch
     ./high-performance-screen-sharing.patch
   ];
