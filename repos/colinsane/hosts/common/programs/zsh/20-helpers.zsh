@@ -225,12 +225,16 @@ function git-pr() {
   setopt err_return nounset pipefail
   local dir
   dir=$(command git pr "$@")
-  cd "$dir"
+  if [ -n "$dir" ]; then
+    cd "$dir"
+  fi
 }
 function git-work() {
   emulate -L zsh
   setopt err_return nounset pipefail
   local dir
   dir=$(command git work "$@")
-  cd "$dir"
+  if [ -n "$dir" ]; then
+    cd "$dir"
+  fi
 }

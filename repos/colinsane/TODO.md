@@ -27,6 +27,8 @@
   - wireguard tunnels should use path-based MTU discovery?
   - wireguard tunnels should detect failed heartbeats and restart (with delay)
     - that should fix my stale VLAN stuff with the ISP
+- nwg-panel media status renders as `paused`, both when the player is playing and when it's paused.
+- nwg-panel doesn't render battery on moby
 
 ## REFACTORING:
 
@@ -192,15 +194,11 @@
   - see: <https://github.com/NixOS/nixpkgs/pull/335613>
 - moby: consider honeybee instead of gnome-calls for calling? <https://git.sr.ht/~anjan/honeybee>
   - uses XMPP, so more NAT/WoWLAN-friendly
-- use dynamic DRAM clocking to reduce power by 0.5W: <https://xnux.eu/log/083.html>
-  - coreboot implements DRAM training for rk3399: <https://gitlab.com/vicencb/kevinboot/-/blob/master/cb/sdram.c>
 - moby: tune keyboard layout
   - try squeekboard?
-- SwayNC/nwg-panel: add option to change audio output
-  - add a mic volume slider
-- Newsflash: sync OPML on start, same way i do with gpodder
+- SwayNC/nwg-panel: add a mic volume slider
 - better podcasting client?
-- hardware upgrade (OnePlus)?
+- gpodder: build the .sqlite database (OPMLs) as a nix derivation
 
 #### non-moby
 

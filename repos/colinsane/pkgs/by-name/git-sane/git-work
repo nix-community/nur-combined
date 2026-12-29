@@ -4,11 +4,21 @@
 set -euo pipefail
 
 usage() {
-  echo "git-work DIRECTORY: create a worktree in DIRECTORY and cd into it"
+  echo "git-work DIRECTORY: create a worktree in DIRECTORY and cd into it" >&2
+}
+
+warn() {
+  echo "** $@ **" >&2
+}
+die() {
+  warn "$@"
+  exit 1
 }
 
 base=
 dir=
+force=
+remove=
 parseArgs() {
   while [ "$#" -ne 0 ]; do
     local arg=$1
@@ -18,9 +28,15 @@ parseArgs() {
         usage
         exit 0
         ;;
-      (-b)
+      (-b | --base)
         base="$1"
         shift
+        ;;
+      (-f | --force)
+        force=1
+        ;;
+      (--remove)
+        remove=1
         ;;
       (*)
         if [ -z "$dir" ]; then
@@ -34,14 +50,40 @@ parseArgs() {
   done
 }
 
+doAdd() {
+  if [ -n "$base" ]; then
+    # branch off of `$base` and name it `$dir`; also checkout branch `$dir` into a newly-created worktree directory `$dir`.
+    # this is different than stock git worktree syntax, where
+    # `git worktree add $dir $branch` would checkout $branch into $dir AND ERROR if $branch were checked out anywhere else.
+    git worktree add -b "$dir" "$dir" "$base" >&2
+  else
+    git worktree add "$dir" >&2
+  fi
+  echo "$PWD/$dir"
+}
+
+doRemove() {
+  # check that the worktree has been merged
+  if ! git -C "$dir" merge-base --is-ancestor HEAD master; then
+    if [ -n "$force" ]; then
+      warn "$dir has not been merged into master: proceeding anyway because '--force'"
+    else
+      die "$dir has not been merged into master (use --force to proceed anyway)"
+    fi
+  fi
+
+  local flags=()
+  if [ -n "$force" ]; then
+    flags+=(-f)
+  fi
+
+  git worktree remove "${flags[@]}" "$dir"
+}
+
 parseArgs "$@"
 
-if [ -n "$base" ]; then
-  # branch off of `$base` and name it `$dir`; also checkout branch `$dir` into a newly-created worktree directory `$dir`.
-  # this is different than stock git worktree syntax, where
-  # `git worktree add $dir $branch` would checkout $branch into $dir AND ERROR if $branch were checked out anywhere else.
-  git worktree add -b "$dir" "$dir" "$base" >&2
+if [ -n "$remove" ]; then
+  doRemove
 else
-  git worktree add "$dir" >&2
+  doAdd
 fi
-echo "$PWD/$dir"

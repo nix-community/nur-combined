@@ -488,7 +488,7 @@ in
 
     # pi-tool-repair fixes "Error: Upstream emitted malformed tool call data that could not be repaired"
     # startup cost: 120ms
-    fs.".config/pi/extensions/pi-tool-repair".symlink.target = pkgs.pi-tool-repair;
+    # fs.".config/pi/extensions/pi-tool-repair".symlink.target = pkgs.pi-tool-repair;
 
     # pi-vim: makes the input textarea behave like vim
     # startup cost: 300ms
