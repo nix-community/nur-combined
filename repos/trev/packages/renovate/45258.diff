@@ -335,7 +335,7 @@ index de4600e7244..03ccecca306 100644
      const status = await getRepoStatus();
      if (!status.modified.includes(lockFileName)) {
 diff --git a/lib/modules/manager/nix/extract.spec.ts b/lib/modules/manager/nix/extract.spec.ts
-index 96f9df54109..553be8d5b2e 100644
+index 96f9df54109..e83bcb70f44 100644
 --- a/lib/modules/manager/nix/extract.spec.ts
 +++ b/lib/modules/manager/nix/extract.spec.ts
 @@ -1,5 +1,6 @@
@@ -444,7 +444,7 @@ index 96f9df54109..553be8d5b2e 100644
            "original": {
              "owner": "NixOS",
              "ref": "nixos-unstable",
-@@ -79,37 +57,54 @@ describe('modules/manager/nix/extract', () => {
+@@ -79,37 +57,55 @@ describe('modules/manager/nix/extract', () => {
              "type": "github"
            }
          },
@@ -469,6 +469,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        {
 +          currentValue: 'nixos-unstable',
 +          datasource: GitRefsDatasource.id,
++          digestPinningUnsupported: true,
 +          depName: 'nixpkgs',
 +          packageName: 'https://github.com/NixOS/nixpkgs',
 +          sourceUrl: 'https://github.com/NixOS/nixpkgs',
@@ -508,7 +509,7 @@ index 96f9df54109..553be8d5b2e 100644
            }
          }
        },
-@@ -118,27 +113,20 @@ describe('modules/manager/nix/extract', () => {
+@@ -118,27 +114,20 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -539,7 +540,7 @@ index 96f9df54109..553be8d5b2e 100644
            }
          },
          "root": {
-@@ -152,11 +140,26 @@ describe('modules/manager/nix/extract', () => {
+@@ -152,11 +141,26 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -567,7 +568,7 @@ index 96f9df54109..553be8d5b2e 100644
      const flakeLock = codeBlock`{
        "nodes": {
          "nixpkgs": {
-@@ -166,12 +169,6 @@ describe('modules/manager/nix/extract', () => {
+@@ -166,12 +170,6 @@ describe('modules/manager/nix/extract', () => {
              "owner": "NixOS",
              "repo": "nixpkgs",
              "rev": "9f4128e00b0ae8ec65918efeba59db998750ead6",
@@ -580,7 +581,7 @@ index 96f9df54109..553be8d5b2e 100644
              "type": "github"
            }
          },
-@@ -186,11 +183,24 @@ describe('modules/manager/nix/extract', () => {
+@@ -186,11 +184,24 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -606,7 +607,7 @@ index 96f9df54109..553be8d5b2e 100644
      const flakeLock = codeBlock`{
        "nodes": {
          "nixpkgs": {
-@@ -200,7 +210,7 @@ describe('modules/manager/nix/extract', () => {
+@@ -200,7 +211,7 @@ describe('modules/manager/nix/extract', () => {
              "owner": "NixOS",
              "repo": "nixpkgs",
              "rev": "9f4128e00b0ae8ec65918efeba59db998750ead6",
@@ -615,7 +616,7 @@ index 96f9df54109..553be8d5b2e 100644
            },
            "original": {
              "owner": "NixOS",
-@@ -220,46 +230,30 @@ describe('modules/manager/nix/extract', () => {
+@@ -220,46 +231,30 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -679,7 +680,7 @@ index 96f9df54109..553be8d5b2e 100644
      const flakeLock = codeBlock`{
        "nodes": {
          "nixpkgs": {
-@@ -269,7 +263,7 @@ describe('modules/manager/nix/extract', () => {
+@@ -269,7 +264,7 @@ describe('modules/manager/nix/extract', () => {
              "owner": "NixOS",
              "repo": "nixpkgs",
              "rev": "9f4128e00b0ae8ec65918efeba59db998750ead6",
@@ -688,7 +689,7 @@ index 96f9df54109..553be8d5b2e 100644
            },
            "original": {
              "owner": "NixOS",
-@@ -289,35 +283,46 @@ describe('modules/manager/nix/extract', () => {
+@@ -289,35 +284,46 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -750,7 +751,7 @@ index 96f9df54109..553be8d5b2e 100644
            }
          },
          "root": {
-@@ -330,139 +335,95 @@ describe('modules/manager/nix/extract', () => {
+@@ -330,139 +336,96 @@ describe('modules/manager/nix/extract', () => {
        "version": 7
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
@@ -892,6 +893,7 @@ index 96f9df54109..553be8d5b2e 100644
 -          lockedVersion: '88f0d9ae98942bf49cba302c42b2a0f6e05f9b58',
 +          currentValue: 'v1.2.3',
 +          datasource: GitRefsDatasource.id,
++          digestPinningUnsupported: true,
 +          depName: 'nixpkgs-lib',
 +          packageName: 'https://codeberg.org/owner/example',
          },
@@ -940,7 +942,7 @@ index 96f9df54109..553be8d5b2e 100644
            }
          }
        },
-@@ -470,53 +431,48 @@ describe('modules/manager/nix/extract', () => {
+@@ -470,53 +433,48 @@ describe('modules/manager/nix/extract', () => {
        "version": 7
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
@@ -1023,7 +1025,7 @@ index 96f9df54109..553be8d5b2e 100644
            }
          }
        },
-@@ -524,28 +480,29 @@ describe('modules/manager/nix/extract', () => {
+@@ -524,28 +482,30 @@ describe('modules/manager/nix/extract', () => {
        "version": 7
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
@@ -1037,6 +1039,7 @@ index 96f9df54109..553be8d5b2e 100644
 -          packageName: 'https://github.com/NixOS/nixpkgs',
 -          lockedVersion: '5633bcff0c6162b9e4b5f1264264611e950c8ec7',
 +          datasource: GitRefsDatasource.id,
++          digestPinningUnsupported: true,
 +          depName: 'flake-compat',
 +          packageName: 'https://github.com/edolstra/flake-compat',
 +          sourceUrl: 'https://github.com/edolstra/flake-compat',
@@ -1062,7 +1065,7 @@ index 96f9df54109..553be8d5b2e 100644
              "type": "github"
            },
            "original": {
-@@ -555,6 +512,9 @@ describe('modules/manager/nix/extract', () => {
+@@ -555,6 +515,9 @@ describe('modules/manager/nix/extract', () => {
          },
          "root": {
            "inputs": {
@@ -1072,7 +1075,7 @@ index 96f9df54109..553be8d5b2e 100644
              "nixpkgs": "nixpkgs"
            }
          }
-@@ -564,821 +524,781 @@ describe('modules/manager/nix/extract', () => {
+@@ -564,821 +527,791 @@ describe('modules/manager/nix/extract', () => {
      }`;
      fs.readLocalFile.mockResolvedValueOnce(flakeLock);
      await expect(extractPackageFile('', 'flake.nix')).resolves.toEqual({
@@ -1176,6 +1179,7 @@ index 96f9df54109..553be8d5b2e 100644
 +          {
 +            currentValue: 'v1.7.2',
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'cachix',
 +            packageName: 'https://github.com/cachix/cachix.git',
 +            sourceUrl: 'https://github.com/cachix/cachix',
@@ -1430,6 +1434,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'cachix',
 +            packageName: 'https://github.com/cachix/cachix.git',
 +            sourceUrl: 'https://github.com/cachix/cachix',
@@ -1805,6 +1810,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'flake-parts',
 +            packageName: 'https://github.com/hercules-ci/flake-parts',
 +            sourceUrl: 'https://github.com/hercules-ci/flake-parts',
@@ -1886,6 +1892,7 @@ index 96f9df54109..553be8d5b2e 100644
 -            datasource: 'git-refs',
 +            currentValue: 'nixos-unstable',
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
              depName: 'nixpkgs',
              packageName: 'https://github.com/NixOS/nixpkgs',
 -            lockedVersion: '0e6684e6c5755325f801bda1751a8a4038145d7d',
@@ -2023,6 +2030,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'nixpkgs',
 +            packageName: 'https://github.com/NixOS/nixpkgs',
 +            sourceUrl: 'https://github.com/NixOS/nixpkgs',
@@ -2152,6 +2160,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'nixpkgs-extra-pkgs',
 +            packageName:
 +              'https://github.corp.example.com/my-org/nixpkgs-extra-pkgs',
@@ -2238,6 +2247,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'home-manager',
 +            packageName: 'https://gitlab.com/rycee/home-manager',
 +            sourceUrl: 'https://gitlab.com/rycee/home-manager',
@@ -2324,6 +2334,7 @@ index 96f9df54109..553be8d5b2e 100644
 +        deps: [
 +          {
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'firefox-addons',
 +            packageName: 'https://git.sr.ht/~rycee/nur-expressions',
 +            sourceUrl: 'https://git.sr.ht/~rycee/nur-expressions',
@@ -2474,6 +2485,7 @@ index 96f9df54109..553be8d5b2e 100644
 +          {
 +            currentValue: 'main',
 +            datasource: GitRefsDatasource.id,
++            digestPinningUnsupported: true,
 +            depName: 'lix',
 +            packageName: 'https://git.lix.systems/lix-project/lix',
 +          },
@@ -2547,6 +2559,7 @@ index 96f9df54109..553be8d5b2e 100644
 +            {
 +              currentValue: 'nixpkgs-unstable',
 +              datasource: GitRefsDatasource.id,
++              digestPinningUnsupported: true,
 +              depName: 'nixpkgs',
 +              packageName: 'https://github.com/NixOS/nixpkgs',
 +              versioning: nixpkgsVersioning,
@@ -2578,7 +2591,7 @@ index 96f9df54109..553be8d5b2e 100644
        "nodes": {
          "unknown-flake": {
 diff --git a/lib/modules/manager/nix/extract.ts b/lib/modules/manager/nix/extract.ts
-index d59d79b4c81..5863a40ef51 100644
+index d59d79b4c81..389c09e7473 100644
 --- a/lib/modules/manager/nix/extract.ts
 +++ b/lib/modules/manager/nix/extract.ts
 @@ -1,78 +1,76 @@
@@ -2605,7 +2618,7 @@ index d59d79b4c81..5863a40ef51 100644
 -const lockableHTTPTarballProtocol = regEx(
 -  '^https://(?<domain>[^/]+)/(?<owner>[^/]+)/(?<repo>[^/]+)/archive/(?<rev>.+).tar.gz$',
 -);
-+import { archiveTarballUrl } from './url.ts';
++import { archiveTarballUrl, gitRefPrefix } from './url.ts';
  
  const lockableChannelOriginalUrl = regEx(
    '^https://(?:channels\\.nixos\\.org|nixos\\.org/channels)/(?<channel>[^/]+)/nixexprs\\.tar\\.(?:xz|zst)$',
@@ -2748,14 +2761,11 @@ index d59d79b4c81..5863a40ef51 100644
 +      depName: rootInputs.get(node),
        datasource: GitRefsDatasource.id,
 -      versioning: gitRefVersioning,
-+      currentValue: flakeOriginal.ref?.replace(
-+        regEx(/^refs\/(?:heads|tags)\//),
-+        '',
-+      ),
++      currentValue: flakeOriginal.ref?.replace(gitRefPrefix, ''),
 +      currentDigest: flakeOriginal.rev,
 +      replaceString: flakeOriginal.rev,
      };
- 
+-
 -    // if rev is set, the flake contains a digest and can be updated directly
 -    // otherwise set lockedVersion so it is updated during lock file maintenance
 -    if (flakeOriginal.rev) {
@@ -2764,8 +2774,10 @@ index d59d79b4c81..5863a40ef51 100644
 -      dep.replaceString = flakeOriginal.rev;
 -    } else {
 -      dep.lockedVersion = flakeLocked.rev;
--    }
--
++    if (flakeOriginal.rev === undefined) {
++      dep.digestPinningUnsupported = true;
+     }
+ 
      switch (flakeLocked.type) {
 +      case 'git': {
 +        const gitUrl = parseGitUrl(flakeOriginal.url!);
@@ -3187,7 +3199,7 @@ index 7b98380cf5f..512ebaf0c3a 100644
  
    return 'update-lockfile';
 diff --git a/lib/modules/manager/nix/readme.md b/lib/modules/manager/nix/readme.md
-index af3d80c5b0b..f0315af07b0 100644
+index af3d80c5b0b..50fefa581ec 100644
 --- a/lib/modules/manager/nix/readme.md
 +++ b/lib/modules/manager/nix/readme.md
 @@ -1,9 +1,30 @@
@@ -3215,7 +3227,7 @@ index af3d80c5b0b..f0315af07b0 100644
 +Complex Nix expressions and attribute sets where another member appears before `url` are not updated.
 +FlakeHub inputs are not supported because FlakeHub version constraints require registry-specific version lookup.
 +
-+When Renovate changes an input's ref or pinned revision in `flake.nix`, it updates `flake.lock` for that input.
++When Renovate changes the ref or pinned revision of an input in `flake.nix`, it updates `flake.lock` for that input.
 +For inputs tracking a branch whose ref stays the same, use `lockFileMaintenance` to refresh the locked revision.
  
  For specifying `packageRules` it is important to know how `depName` and `packageName` are defined for nix updates:
@@ -3238,10 +3250,10 @@ index 7e4ed44294b..61c59cd335f 100644
  );
 diff --git a/lib/modules/manager/nix/update.spec.ts b/lib/modules/manager/nix/update.spec.ts
 new file mode 100644
-index 00000000000..a8abc34aebb
+index 00000000000..7724002d988
 --- /dev/null
 +++ b/lib/modules/manager/nix/update.spec.ts
-@@ -0,0 +1,782 @@
+@@ -0,0 +1,811 @@
 +import { codeBlock } from 'common-tags';
 +import { logger } from '~test/util.ts';
 +import { updateDependency } from './update.ts';
@@ -3345,8 +3357,8 @@ index 00000000000..a8abc34aebb
 +          fileContent,
 +          upgrade: {
 +            depName: 'nixpkgs',
-+            currentValue: '24.05',
-+            newValue: '25.05',
++            currentValue: 'nixos-24.05',
++            newValue: 'nixos-25.05',
 +          },
 +        });
 +        expect(result).toContain('nixos-25.05');
@@ -3387,8 +3399,8 @@ index 00000000000..a8abc34aebb
 +          fileContent,
 +          upgrade: {
 +            depName: 'nixpkgs',
-+            currentValue: '24.05',
-+            newValue: '25.05',
++            currentValue: 'nixos-24.05',
++            newValue: 'nixos-25.05',
 +          },
 +        });
 +        expect(result).toContain('ref=refs/heads/nixos-25.05');
@@ -3438,6 +3450,35 @@ index 00000000000..a8abc34aebb
 +          'rev=af51545ec9a44eadf3fe3547610a5cdd882bc34e',
 +        );
 +      });
++    });
++
++    it.each`
++      urlPrefix
++      ${'github:owner/repo/'}
++      ${'github:owner/repo/refs/heads/'}
++      ${'git+https://github.com/owner/repo.git?ref=refs/tags/'}
++    `('updates a whole ref once for $urlPrefix', ({ urlPrefix }) => {
++      const fileContent = codeBlock`
++        {
++          inputs.source.url = "${urlPrefix}v1.1";
++        }
++      `;
++      const upgrade = {
++        depName: 'source',
++        currentValue: 'v1.1',
++        newValue: 'v1.10',
++      };
++
++      const updatedContent = updateDependency({ fileContent, upgrade });
++
++      expect(updatedContent).toBe(codeBlock`
++        {
++          inputs.source.url = "${urlPrefix}v1.10";
++        }
++      `);
++      expect(updateDependency({ fileContent: updatedContent!, upgrade })).toBe(
++        updatedContent,
++      );
 +    });
 +
 +    describe('GitLab sources', () => {
@@ -3530,8 +3571,8 @@ index 00000000000..a8abc34aebb
 +          fileContent,
 +          upgrade: {
 +            depName: 'mypackage',
-+            currentValue: '1.0',
-+            newValue: '2.0',
++            currentValue: 'release-1.0',
++            newValue: 'release-2.0',
 +          },
 +        });
 +        expect(result).toContain('ref=refs/heads/release-2.0');
@@ -3550,8 +3591,8 @@ index 00000000000..a8abc34aebb
 +          fileContent,
 +          upgrade: {
 +            depName: 'mypackage',
-+            currentValue: '1.0',
-+            newValue: '2.0',
++            currentValue: 'release-1.0',
++            newValue: 'release-2.0',
 +          },
 +        });
 +        expect(result).toContain('ref=release-2.0');
@@ -3665,8 +3706,8 @@ index 00000000000..a8abc34aebb
 +          fileContent,
 +          upgrade: {
 +            depName: 'mypackage',
-+            currentValue: '1.0',
-+            newValue: '2.0',
++            currentValue: 'release-1.0',
++            newValue: 'release-2.0',
 +          },
 +        });
 +
@@ -3754,8 +3795,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'nixpkgs',
-+          currentValue: '24.05',
-+          newValue: '25.05',
++          currentValue: 'nixos-24.05',
++          newValue: 'nixos-25.05',
 +        },
 +      });
 +      expect(updatedNixpkgs).toContain(
@@ -3787,8 +3828,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'mypackage',
-+          currentValue: '1.0',
-+          newValue: '2.0',
++          currentValue: 'release-1.0',
++          newValue: 'release-2.0',
 +        },
 +      });
 +
@@ -3808,8 +3849,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'mypackage',
-+          currentValue: '1.0',
-+          newValue: '2.0',
++          currentValue: 'release-1.0',
++          newValue: 'release-2.0',
 +        },
 +      });
 +
@@ -3874,8 +3915,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'nixpkgs',
-+          currentValue: '24.05',
-+          newValue: '25.05',
++          currentValue: 'nixos-24.05',
++          newValue: 'nixos-25.05',
 +        },
 +      });
 +
@@ -3902,8 +3943,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'nixpkgs',
-+          currentValue: '24.05',
-+          newValue: '25.05',
++          currentValue: 'nixos-24.05',
++          newValue: 'nixos-25.05',
 +        },
 +      });
 +
@@ -3936,8 +3977,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'nixpkgs',
-+          currentValue: '24.05',
-+          newValue: '25.05',
++          currentValue: 'nixos-24.05',
++          newValue: 'nixos-25.05',
 +        },
 +      });
 +
@@ -3963,8 +4004,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'nixpkgs',
-+          currentValue: '24.05',
-+          newValue: '25.05',
++          currentValue: 'nixos-24.05',
++          newValue: 'nixos-25.05',
 +        },
 +      });
 +
@@ -3986,8 +4027,8 @@ index 00000000000..a8abc34aebb
 +        fileContent,
 +        upgrade: {
 +          depName: 'mypackage',
-+          currentValue: '1.0',
-+          newValue: '2.0',
++          currentValue: 'release-1.0',
++          newValue: 'release-2.0',
 +        },
 +      });
 +
@@ -4026,36 +4067,32 @@ index 00000000000..a8abc34aebb
 +});
 diff --git a/lib/modules/manager/nix/update.ts b/lib/modules/manager/nix/update.ts
 new file mode 100644
-index 00000000000..1aa743c0171
+index 00000000000..79064801668
 --- /dev/null
 +++ b/lib/modules/manager/nix/update.ts
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,233 @@
 +import { logger } from '../../../logger/index.ts';
 +import { regEx } from '../../../util/regex.ts';
 +import { parseUrl } from '../../../util/url.ts';
 +import type { UpdateDependencyConfig } from '../types.ts';
-+import { archiveTarballUrl } from './url.ts';
++import { archiveTarballUrl, gitRefPrefix } from './url.ts';
 +
 +type NixUpdateDependencyConfig = Pick<
 +  UpdateDependencyConfig,
 +  'fileContent' | 'upgrade'
 +>;
 +
-+function replaceVersion(
-+  value: string,
++function replaceRef(
++  ref: string,
 +  currentValue?: string,
 +  newValue?: string,
 +): string {
-+  if (
-+    !currentValue ||
-+    !newValue ||
-+    currentValue === newValue ||
-+    !value.includes(currentValue)
-+  ) {
-+    return value;
++  const prefix = gitRefPrefix.exec(ref)?.[0] ?? '';
++  if (!currentValue || !newValue || ref.slice(prefix.length) !== currentValue) {
++    return ref;
 +  }
 +
-+  return value.replace(currentValue, newValue);
++  return `${prefix}${newValue}`;
 +}
 +
 +function updateFlakePath(
@@ -4072,7 +4109,7 @@ index 00000000000..1aa743c0171
 +    return url;
 +  }
 +
-+  let ref = replaceVersion(match.groups.ref, currentValue, newValue);
++  let ref = replaceRef(match.groups.ref, currentValue, newValue);
 +  if (
 +    currentDigest &&
 +    newDigest &&
@@ -4097,7 +4134,7 @@ index 00000000000..1aa743c0171
 +    return url;
 +  }
 +
-+  const channel = replaceVersion(match.groups.channel, currentValue, newValue);
++  const channel = replaceRef(match.groups.channel, currentValue, newValue);
 +  return `${match.groups.prefix}${channel}${match.groups.suffix}`;
 +}
 +
@@ -4164,7 +4201,7 @@ index 00000000000..1aa743c0171
 +  newUrl = updateNixChannel(newUrl, currentValue, newValue);
 +
 +  newUrl = updateQueryParameter(newUrl, 'ref', (ref) =>
-+    replaceVersion(ref, currentValue, newValue),
++    replaceRef(ref, currentValue, newValue),
 +  );
 +  newUrl = updateQueryParameter(newUrl, 'rev', (rev) =>
 +    currentDigest &&
@@ -4269,21 +4306,23 @@ index 00000000000..1aa743c0171
 +}
 diff --git a/lib/modules/manager/nix/url.ts b/lib/modules/manager/nix/url.ts
 new file mode 100644
-index 00000000000..1abce5f41d4
+index 00000000000..c76ee5abda8
 --- /dev/null
 +++ b/lib/modules/manager/nix/url.ts
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,8 @@
 +import { regEx } from '../../../util/regex.ts';
++
++export const gitRefPrefix = regEx(/^refs\/(?:heads|tags)\//);
 +
 +// https://github.com/NixOS/nix/blob/master/doc/manual/source/protocols/tarball-fetcher.md#gitea-and-forgejo-support
 +export const archiveTarballUrl = regEx(
 +  /^(?<repository>https:\/\/[^/?#]+\/[^/?#]+\/[^/?#]+)\/archive\/(?<ref>[^?#]+)(?<suffix>\.tar\.gz(?:[?#].*)?)$/,
 +);
 diff --git a/lib/workers/repository/process/lookup/index.spec.ts b/lib/workers/repository/process/lookup/index.spec.ts
-index 7e84d6e0177..721d4d31ba5 100644
+index 2f88f981f8f..275d7934e6f 100644
 --- a/lib/workers/repository/process/lookup/index.spec.ts
 +++ b/lib/workers/repository/process/lookup/index.spec.ts
-@@ -6062,6 +6062,111 @@ describe('workers/repository/process/lookup/index', () => {
+@@ -6176,6 +6176,142 @@ describe('workers/repository/process/lookup/index', () => {
        ]);
      });
  
@@ -4333,7 +4372,7 @@ index 7e84d6e0177..721d4d31ba5 100644
 +      ${'main'}
 +      ${undefined}
 +    `(
-+      'does not propose a digest update for an unpinned flake ref ($currentValue)',
++      'does not propose a digest pin for an unpinned flake ref ($currentValue)',
 +      async ({ currentValue }) => {
 +        config.manager = 'nix';
 +        config.packageFile = 'flake.nix';
@@ -4342,6 +4381,8 @@ index 7e84d6e0177..721d4d31ba5 100644
 +        config.datasource = GitRefsDatasource.id;
 +        config.versioning = 'semver-coerced';
 +        config.currentValue = currentValue;
++        config.pinDigests = true;
++        config.digestPinningUnsupported = true;
 +        vi.spyOn(GitRefsDatasource.prototype, 'getReleases')
 +          .mockReset()
 +          .mockResolvedValue({ releases: [{ version: 'main' }] });
@@ -4353,6 +4394,35 @@ index 7e84d6e0177..721d4d31ba5 100644
 +        expect(res.updates).toEqual([]);
 +      },
 +    );
++
++    it('updates an unpinned flake version ref without adding a digest', async () => {
++      config.manager = 'nix';
++      config.packageFile = 'flake.nix';
++      config.depName = 'disko';
++      config.packageName = 'https://github.com/nix-community/disko';
++      config.datasource = GitRefsDatasource.id;
++      config.versioning = 'semver-coerced';
++      config.currentValue = 'v1.13.0';
++      config.pinDigests = true;
++      config.digestPinningUnsupported = true;
++      vi.spyOn(GitRefsDatasource.prototype, 'getReleases')
++        .mockReset()
++        .mockResolvedValue({
++          releases: [
++            { version: 'v1.13.0', newDigest: fakeSha('old') },
++            { version: 'v1.14.0', newDigest: fakeSha('new') },
++          ],
++        });
++
++      const { updates } = await Result.wrap(
++        lookup.lookupUpdates(config),
++      ).unwrapOrThrow();
++
++      expect(updates).toMatchObject([
++        { newValue: 'v1.14.0', updateType: 'minor' },
++      ]);
++      expect(updates[0]).not.toHaveProperty('newDigest');
++    });
 +
 +    it('updates flake version refs with rangeStrategy=pin', async () => {
 +      config.manager = 'nix';
