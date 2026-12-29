@@ -17,8 +17,8 @@ rustPlatform.buildRustPackage rec {
   src = fetchFromGitHub {
     owner = "Boo15mario";
     repo = "waygreet";
-    rev = "71f34f54051ba985075598ac6ae384864062a198";
-    hash = "sha256-1LIlu/rL46NIupPTLY+7OMzr4l+/71KWyQgHbIOpNTw=";
+    rev = "e04240e2cf864d143ab1be1dbd9d429613a7be4b";
+    hash = "sha256-3SrUcowBkv/B1bZYzkTX5fD7hyKCWotyJ+FVS2cQKek=";
   };
 
   cargoLock = {
