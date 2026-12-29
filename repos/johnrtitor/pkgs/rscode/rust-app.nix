@@ -26,7 +26,7 @@
   version,
   vscodeSrc,
   libghostty-vt,
-  lto ? "fat",
+  lto ? "thin",
   meta,
   ...
 }:
