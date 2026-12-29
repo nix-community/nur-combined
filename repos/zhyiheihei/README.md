@@ -67,7 +67,7 @@ Build artifacts are cached in the Attic binary cache:
 | - [x] |  | `jieba-next` | [jieba-next](https://github.com/mxcoras/jieba-next) | 1.0.0rc1 | Modern jieba fork with Rust speedups |
 | - [ ] | `x86_64-linux` | `lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.140 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
-| - [ ] |  | `nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.7.1448 | Dependency-aware todo client: shows what can be done right now |
+| - [ ] |  | `nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.8.1491 | Dependency-aware todo client: shows what can be done right now |
 | - [x] |  | `nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.6 | Media library manager with automated downloading, media organization and subscription workflows |
 | - [ ] |  | `nexus-media-web` | [nexus-media-web](https://github.com/linyuan0213/nexus-media-web) | 5.15.6 | Vue 3 web frontend for the Nexus Media media library manager |
 | - [x] |  | `pinyin2hanzi` | [Pinyin2Hanzi](https://github.com/someus/Pinyin2Hanzi) | 0.1.1 | Pinyin to Chinese character conversion engine |
@@ -77,7 +77,7 @@ Build artifacts are cached in the Attic binary cache:
 | - [ ] | `x86_64-linux` | `qingjian` | [qingjian](https://qingjian.app) | 0.4.0 | Pinyin input method with translation hints for language learners |
 | - [ ] |  | `rtkbt` | [rtkbt](https://github.com/radxa/rtkbt) | 2022-06-07 | Realtek Bluetooth UART attach tool and RTL8852BS firmware |
 | - [x] |  | `sublinkpro` | [sublinkpro](https://github.com/ZeroDeng01/sublinkPro) | 1.3.3 | Modern proxy subscription management panel with smart tags, speed tests and relay chains |
-| - [x] |  | `sun-panel` | [sun-panel](https://github.com/hslr-s/sun-panel) | 2.0.2 | Server and NAS navigation panel, homepage, browser homepage |
+| - [x] |  | `sun-panel` | [sun-panel](https://github.com/hslr-s/sun-panel) | 2.0.3 | Server and NAS navigation panel, homepage, browser homepage |
 | - [x] |  | `tachidesk-server` | [tachidesk-server](https://github.com/Suwayomi/Suwayomi-Server) | 2.4.2373 | Self-hosted manga reader and aggregator server |
 | - [x] |  | `telegramify-markdown` | [telegramify-markdown](https://github.com/sudoskys/telegramify-markdown) | 1.4.4 | Convert Markdown to Telegram plain text and entities |
 | - [ ] |  | `torrentool` | [torrentool](https://github.com/idlesign/torrentool) | 1.3.0 | Tool to work with torrent files |
@@ -122,13 +122,13 @@ Build artifacts are cached in the Attic binary cache:
 | - [ ] |  | `uncategorized.imou-bridge` | [imou-bridge](https://github.com/home-assistant-tools/imou-life) | 2026-08-16 | Imou/Lechange P2P bridge for Home Assistant and Frigate (go2rtc RTSP restream) |
 | - [ ] | `x86_64-linux` | `uncategorized.lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.140 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `uncategorized.navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
-| - [ ] |  | `uncategorized.nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.7.1448 | Dependency-aware todo client: shows what can be done right now |
+| - [ ] |  | `uncategorized.nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 1.8.1491 | Dependency-aware todo client: shows what can be done right now |
 | - [ ] |  | `uncategorized.nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.6 | Media library manager with automated downloading, media organization and subscription workflows |
 | - [ ] |  | `uncategorized.nexus-media-web` | [nexus-media-web](https://github.com/linyuan0213/nexus-media-web) | 5.15.6 | Vue 3 web frontend for the Nexus Media media library manager |
 | - [ ] | `x86_64-linux` | `uncategorized.qingjian` | [qingjian](https://qingjian.app) | 0.4.0 | Pinyin input method with translation hints for language learners |
 | - [ ] |  | `uncategorized.rtkbt` | [rtkbt](https://github.com/radxa/rtkbt) | 2022-06-07 | Realtek Bluetooth UART attach tool and RTL8852BS firmware |
 | - [ ] |  | `uncategorized.sublinkpro` | [sublinkpro](https://github.com/ZeroDeng01/sublinkPro) | 1.3.3 | Modern proxy subscription management panel with smart tags, speed tests and relay chains |
-| - [ ] |  | `uncategorized.sun-panel` | [sun-panel](https://github.com/hslr-s/sun-panel) | 2.0.2 | Server and NAS navigation panel, homepage, browser homepage |
+| - [ ] |  | `uncategorized.sun-panel` | [sun-panel](https://github.com/hslr-s/sun-panel) | 2.0.3 | Server and NAS navigation panel, homepage, browser homepage |
 | - [ ] |  | `uncategorized.tachidesk-server` | [tachidesk-server](https://github.com/Suwayomi/Suwayomi-Server) | 2.4.2373 | Self-hosted manga reader and aggregator server |
 | - [ ] |  | `uncategorized.vaults3` | [vaults3](https://github.com/Kodiqa-Solutions/VaultS3) | 5.0.23 | Lightweight S3-compatible object storage with built-in web dashboard |
 | - [ ] |  | `uncategorized.vertex` | [vertex](https://github.com/vertex-center/vertex) | 0.17.0 | Self-hosted lab manager for one-click container service installation |

@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-2Db6teTyoTPB9PDlaOsfIeP5OjAx/XdfS9R7DxxjTNM=",
+            "sha256": "sha256-wYV1tSPKiXQxOv3RfMG53XrkwYBPkasgNNHikCMVMmQ=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-arm64"
         },
-        "version": "1.7.1448"
+        "version": "1.8.1491"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-QP628wyixIjBWCcYCNUFA1bkrpyWrjy/798ofGusU4c=",
+            "sha256": "sha256-PHLqGaeDYn9wBvuzjmAw796BNzncUU+yaFiI7tFGu3M=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-x64"
         },
-        "version": "1.7.1448"
+        "version": "1.8.1491"
     },
     "nexus-media": {
         "cargoLock": null,
@@ -419,12 +419,12 @@
             "name": null,
             "owner": "hslr-s",
             "repo": "sun-panel",
-            "rev": "v2.0.2",
-            "sha256": "sha256-hJidQ56Jbdj702yMCsIIMYxb4Z7DFazxxMoaGWOOYUI=",
+            "rev": "v2.0.3",
+            "sha256": "sha256-ijIZEa1p5IkfX3i4NQ0K81wseiRu2XHIdsXBTwpV3d0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2.0.2"
+        "version": "v2.0.3"
     },
     "tachidesk-server": {
         "cargoLock": null,

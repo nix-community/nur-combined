@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.7.1448";
+    version = "1.8.1491";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-arm64";
-      hash = "sha256-2Db6teTyoTPB9PDlaOsfIeP5OjAx/XdfS9R7DxxjTNM=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-arm64";
+      hash = "sha256-wYV1tSPKiXQxOv3RfMG53XrkwYBPkasgNNHikCMVMmQ=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.7.1448";
+    version = "1.8.1491";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.7.1448/nexttodo-linux-x64";
-      hash = "sha256-QP628wyixIjBWCcYCNUFA1bkrpyWrjy/798ofGusU4c=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-x64";
+      hash = "sha256-PHLqGaeDYn9wBvuzjmAw796BNzncUU+yaFiI7tFGu3M=";
     };
   };
   nexus-media = {
@@ -212,12 +212,12 @@
   };
   sun-panel = {
     pname = "sun-panel";
-    version = "v2.0.2";
+    version = "v2.0.3";
     src = fetchFromGitHub {
       owner = "hslr-s";
       repo = "sun-panel";
-      tag = "v2.0.2";
-      hash = "sha256-hJidQ56Jbdj702yMCsIIMYxb4Z7DFazxxMoaGWOOYUI=";
+      tag = "v2.0.3";
+      hash = "sha256-ijIZEa1p5IkfX3i4NQ0K81wseiRu2XHIdsXBTwpV3d0=";
     };
   };
   tachidesk-server = {
