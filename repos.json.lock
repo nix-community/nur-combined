@@ -588,8 +588,8 @@
             "url": "https://github.com/blemouzy/nur-packages"
         },
         "boo15mario": {
-            "rev": "540d5e8d5f4f8201269e28382889531b0a9f0c67",
-            "sha256": "1wn08zs6kvwfcph8hcbzap8ys4yxns7rysrxhiwnm9zcshrl7wqs",
+            "rev": "92602f5d9e19a1485fedbd09145995e01e6d9466",
+            "sha256": "1pirjy99qz08rgvxjkn430z2h6fbp1lfpkzf0sfpnsg7nkfzav26",
             "url": "https://github.com/boo15mario/access-nix"
         },
         "bot-wxt1221": {
@@ -638,8 +638,8 @@
             "url": "https://github.com/cawilliamson/nur-packages"
         },
         "ccicnce113424": {
-            "rev": "6591a7996f4d6ab41eba49518af8e58447a92c55",
-            "sha256": "10j7ss4av3j5jwswcisx802f88pcp3a0z0ngn0fmkfdna1gj2sr1",
+            "rev": "3541abb4c5c6ee57648aaea86400b8d4992a4e13",
+            "sha256": "1kaaplip808p9qdhz3n3c2lzlkbygmqrqbhmf0spqhhwsdgssdsh",
             "url": "https://github.com/ccicnce113424/nix-packages"
         },
         "chagra": {
@@ -2725,8 +2725,8 @@
             "url": "https://github.com/splintah/nurpkgs"
         },
         "spot-go": {
-            "rev": "3a8afdf5f0b92cfc9f068eb98497971da41e8903",
-            "sha256": "1lp8n8s1zn3lx9lsnwsc05wcf2zg89zyi4bjzabw5bw2mymw2jkd",
+            "rev": "21b7da491f327751fb02c508a05a4b86488cc59a",
+            "sha256": "0whbd1vsh6srpdkmbipk0bgpnmq1shpm5rvql619fxx9nfhgrwiv",
             "url": "https://github.com/spot-go/nur-packages"
         },
         "srcres258": {
