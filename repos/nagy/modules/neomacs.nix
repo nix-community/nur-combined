@@ -23,7 +23,9 @@ let
   customNeomacsPackages = neomacsPackages.overrideScope (
     self: super:
     let
-      packages = repo.emacsPackagesForScope self super;
+      packages =
+        repo.emacsPackagesForScope self super
+        // (builtins.mapAttrs (_name: f: f self super) config.nagy.emacs.extraOverrides);
     in
     lib.mapAttrs (
       name: pkg:
@@ -59,7 +61,7 @@ let
       ))
     ]
     ++ (mkDirectoryPackagesValues (config.nagy.emacs.packageDirectories or [ ]) epkgs)
-    ++ (config.nagy.neomacs.extraPackages epkgs)
+    ++ (config.nagy.emacs.extraPackages epkgs)
   );
 
   # withPackages wraps every executable from the editor package, including the
@@ -84,12 +86,6 @@ let
       '';
 in
 {
-  options.nagy.neomacs.extraPackages = lib.mkOption {
-    type = lib.types.functionTo (lib.types.listOf lib.types.package);
-    default = _epkgs: [ ];
-    description = "Extra Emacs packages bundled into Neomacs.";
-  };
-
   config.environment.systemPackages = [
     neomacsWithPackages
   ];
