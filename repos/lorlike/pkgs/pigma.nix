@@ -1,26 +1,26 @@
 {
-  stdenv,
+  stdenvNoCC,
   fetchurl,
   lib,
 }:
 let
-  version = "0.2.16";
+  version = "0.3.0";
   archMap = {
     "x86_64-linux" = {
       name = "x86_64";
-      hash = "sha256-9KC+z3wGJTOS7JuTPnkDX5O3B8+/abnMzpyfSBOGFpw=";
+      hash = "sha256-14blHGh3RNZQCbwKgzekM3IMZ6dC24604kLTp+7eCT8=";
     };
     "aarch64-linux" = {
       name = "aarch64";
-      hash = "sha256-6kgO76YKPcc4EqcE/FqV5T4ZtTo+ginFsMi//dG2mI0=";
+      hash = "sha256-Wipw2sH9rQvPuceD+6tUTKE+7ziT7XRUzHKClct4ukQ=";
     };
   };
   currentArch =
-    archMap.${stdenv.hostPlatform.system}
-      or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
+    archMap.${stdenvNoCC.hostPlatform.system}
+      or (throw "Unsupported system: ${stdenvNoCC.hostPlatform.system}");
   baseUrl = "https://github.com/akirco/pigma/releases/download/v${version}";
 in
-stdenv.mkDerivation {
+stdenvNoCC.mkDerivation {
   pname = "pigma";
   inherit version;
   src = fetchurl {
