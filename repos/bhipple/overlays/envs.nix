@@ -119,6 +119,7 @@ in
       self.libheif
       self.libnotify # for nofify-send
       self.mupdf
+      self.nix-index
       self.nixos-option
       self.nixpkgs-fmt
       self.nixpkgs-review
