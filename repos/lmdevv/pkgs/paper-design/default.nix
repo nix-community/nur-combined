@@ -9,18 +9,18 @@
 let
   inherit (stdenv) hostPlatform;
   pname = "paper-design";
-  version = "0.5.20";
+  version = "0.5.21";
 
   sources = {
     x86_64-linux = fetchurl {
-      name = "paper-desktop-0.5.20-x86_64.AppImage";
-      url = "https://download.todesktop.com/2601167vjw8xe/paper-desktop-0.5.20-build-261216k8c31fnyo-x86_64.AppImage";
-      hash = "sha256-310GjeGf1s0ZLbnBHg5KMlN49JilRkS6+ESTN52y9qU=";
+      name = "paper-desktop-0.5.21-x86_64.AppImage";
+      url = "https://download.todesktop.com/2601167vjw8xe/paper-desktop-0.5.21-build-261221jw92c2zhw-x86_64.AppImage";
+      hash = "sha256-jf/nRO5KcbfUHtQC/SL3uaodP+tAjXWL821zEffqTxc=";
     };
     aarch64-darwin = fetchurl {
-      name = "paper-desktop-0.5.20-aarch64.dmg";
-      url = "https://download.todesktop.com/2601167vjw8xe/Paper%200.5.20%20-%20Build%20261216k8c31fnyo-arm64.dmg";
-      hash = "sha256-D/4KoiUbM51xUemco98MMqwv8DCU5aREwagrdks+wP4=";
+      name = "paper-desktop-0.5.21-aarch64.dmg";
+      url = "https://download.todesktop.com/2601167vjw8xe/Paper%200.5.21%20-%20Build%20261221jw92c2zhw-arm64.dmg";
+      hash = "sha256-JzKJYNtSnZAaKyYs0JRukDWJJTxP98EPS853ifRVRmw=";
     };
   };
 
