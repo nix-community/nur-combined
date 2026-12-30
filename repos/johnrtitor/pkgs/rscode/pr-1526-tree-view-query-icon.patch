@@ -1,0 +1,86 @@
+diff --git a/native/crates/app/src/workbench/tree_view.rs b/native/crates/app/src/workbench/tree_view.rs
+index daaa856ee0a..a1a03b8fc1f 100644
+--- a/native/crates/app/src/workbench/tree_view.rs
++++ b/native/crates/app/src/workbench/tree_view.rs
+@@ -754,7 +754,7 @@ impl Workbench {
+         let label = self.tree_item_label(item);
+         // `description: true`: the resource's folder as the label service shows it, relative to the workspace.
+         let description = match item.dto["description"] {
+-            Value::Bool(true) => super::host_requests::uri_parts(&item.dto["resourceUri"]).ok().and_then(|(_, path)| path.parent().map(|folder| crate::quick_input::path_label(folder, self.workspace()))),
++            Value::Bool(true) => resource_path(&item.dto["resourceUri"]).and_then(|path| path.parent().map(|folder| crate::quick_input::path_label(folder, self.workspace()))),
+             _ => item.description(),
+         };
+         let clicked = handle.clone();
+@@ -829,7 +829,7 @@ impl Workbench {
+     }
+ 
+     fn tree_item_icon(&self, item: &TreeItem, foreground: gpui::Rgba) -> Option<Div> {
+-        let resource = super::host_requests::uri_parts(&item.dto["resourceUri"]).ok().map(|(_, path)| path);
++        let resource = resource_path(&item.dto["resourceUri"]);
+         match item.theme_icon() {
+             Some("file" | "folder") | None if item.dto["icon"].is_null() => {
+                 // a `folder` or `file` theme icon without a resource (a group of servers) is the codicon.
+@@ -1065,6 +1065,20 @@ impl Workbench {
+     }
+ }
+ 
++/// The path of an item's resource as its icon and its folder read it (getIconClasses.ts, resources.ts `dirname`): the
++/// URI's path, without the query and the fragment a model's path keeps (`uri_parts`).
++fn resource_path(uri: &Value) -> Option<std::path::PathBuf> {
++    let (scheme, path) = super::host_requests::uri_parts(uri).ok()?;
++    if scheme == "file" {
++        return Some(path);
++    }
++    let part = |key: &str| uri[key].as_str().unwrap_or_default();
++    Some(match (part("authority"), part("path")) {
++        ("", path) => path.into(),
++        (authority, path) => format!("//{authority}{path}").into(),
++    })
++}
++
+ /// The file an icon URI (`UriComponents`) names: a file URI's `path` is `/c:/dir/icon.svg` on Windows, not a path the
+ /// file system opens, so it goes through `fsPath`, as `URI.revive(icon)` does in treeView.ts.
+ fn icon_file_path(uri: &serde_json::Value) -> Option<String> {
+diff --git a/native/crates/app/src/workbench/tree_view/tests.rs b/native/crates/app/src/workbench/tree_view/tests.rs
+index 7bf199577e8..fa36b651414 100644
+--- a/native/crates/app/src/workbench/tree_view/tests.rs
++++ b/native/crates/app/src/workbench/tree_view/tests.rs
+@@ -494,6 +494,38 @@ fn a_folder_theme_icon_without_a_resource_draws_the_codicon(cx: &mut TestAppCont
+     assert!(drawn(json!({ "themeIcon": { "id": "file" } }), cx));
+ }
+ 
++/// getIconClasses.ts names a file by its URI's path alone: a revision's query, whose own paths hold a `/`, leaves the
++/// file its extension's icon.
++#[gpui::test]
++fn a_resource_with_a_query_draws_its_files_icon(cx: &mut TestAppContext) {
++    let (workbench, cx, _) = workbench_with("query-icon", cx);
++    let dir = std::env::temp_dir().join(format!("rscode-tree-view-{}-query-icon-theme", std::process::id()));
++    std::fs::create_dir_all(&dir).unwrap();
++    // No `file` icon: only a name that ends in `.py` draws one.
++    let icons = json!({ "iconDefinitions": { "python": { "iconPath": "./python.svg" } }, "fileExtensions": { "py": "python" } });
++    std::fs::write(dir.join("icons.json"), icons.to_string()).unwrap();
++    let theme = exthost::scan::ScannedExtension { id: "test.icons".into(), location: dir.clone(), description: json!({ "contributes": { "iconThemes": [{ "id": "python-only", "path": "./icons.json" }] } }).into() };
++    workbench.update(cx, |workbench, _| workbench.file_icons = Some(crate::file_icons::FileIconTheme::load(&[theme], "python-only").unwrap()));
++    let foreground = gpui::rgba(0xffffffff);
++    let drawn = |resource: Value, cx: &mut VisualTestContext| {
++        let item = crate::custom_tree::TreeItem { handle: "a".into(), parent: None, collapsible: crate::custom_tree::Collapsible::None, dto: json!({ "resourceUri": resource }), resolved: false };
++        workbench.read_with(cx, |workbench, _| workbench.tree_item_icon(&item, foreground).is_some())
++    };
++    let query = r#"{"ref":"4f1c","repoPath":"/repo"}"#;
++    assert!(drawn(json!({ "scheme": "file", "path": "/repo/section.py" }), cx));
++    assert!(drawn(json!({ "scheme": "gitlens", "path": "/repo/section.py", "query": query }), cx), "without an authority");
++    assert!(drawn(json!({ "scheme": "gitlens", "authority": "4f1c", "path": "/repo/section.py", "query": query }), cx), "with an authority");
++    assert!(!drawn(json!({ "scheme": "gitlens", "path": "/repo/section", "query": "from=section.py" }), cx), "the query names no file");
++    assert!(drawn(json!({ "scheme": "file", "path": "/repo/section?old.py", "query": "old.py" }), cx), "a file's name can hold a `?`");
++    // `description: true` shows the folder of the same path.
++    let folder = super::resource_path(&json!({ "scheme": "gitlens", "path": "/repo/src/section.py", "query": query })).unwrap();
++    assert_eq!(folder.parent(), Some(Path::new("/repo/src")));
++    // A notebook cell's fragment follows its query.
++    let cell = super::resource_path(&json!({ "scheme": "vscode-notebook-cell", "path": "/repo/src/section.ipynb", "query": query, "fragment": "W0sZmlsZQ" })).unwrap();
++    assert_eq!(cell, Path::new("/repo/src/section.ipynb"));
++    std::fs::remove_dir_all(dir).unwrap();
++}
++
+ /// treeView.ts `URI.revive(icon)`: a file icon URI is opened through its `fsPath`, other schemes keep their `path`.
+ #[test]
+ fn a_file_icon_uri_is_opened_through_its_fs_path() {

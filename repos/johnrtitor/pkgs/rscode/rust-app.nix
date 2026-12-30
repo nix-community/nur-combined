@@ -53,6 +53,7 @@ rustPlatform.buildRustPackage {
     ./pr-1736-exthost-save-reentrancy.patch
     ./pr-2053-exthost-globalstate-sync.patch
     ./pr-1535-treesitter-utf8-boundary.patch
+    ./pr-1526-tree-view-query-icon.patch
 
     # Already merged on upstream main since v1.151.0.6
     ./pr-1940-gpui-ignore-standalone-alt.patch
