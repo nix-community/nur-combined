@@ -144,6 +144,46 @@ let
     }
   );
 
+  # `library` is replaced in the checks, which `app` depends on and `unrelated` doesn't
+  checkPackagesFixture = self.libs.mkFlake (
+    _system: fixturePkgs:
+    let
+      mkPackage =
+        name: args: fixturePkgs.runCommand name ({ version = "1.0.0"; } // args) "echo ${name} > $out";
+    in
+    {
+      packages = final: {
+        library = mkPackage "library" { meta.platforms = fixturePkgs.lib.platforms.all; };
+        # reads the meta of another package, which listing the package names evaluates
+        app = mkPackage "app" {
+          inherit (final) library;
+          meta = { inherit (final.library.meta) platforms; };
+        };
+        cross-app = mkPackage "cross-app" { library = final.library.aarch64-unknown-linux-gnu; };
+        unrelated = mkPackage "unrelated" { };
+        # reads the version of a package that isn't available, and so isn't listed
+        reader = mkPackage "reader" { inherit (final.unavailable) version; };
+        unavailable = mkPackage "unavailable" {
+          version = "2.0.0";
+          meta.platforms = fixturePkgs.lib.platforms.windows;
+        };
+      };
+      checkPackages = final: prev: {
+        library = prev.library.overrideAttrs { checked = true; };
+        # only the checks have it, made from the packages as they build them
+        extra = mkPackage "extra" { inherit (final) app; };
+        # stays the output it is, instead of the derivation's default one
+        output =
+          (fixturePkgs.runCommand "outputs" {
+            outputs = [
+              "out"
+              "other"
+            ];
+          } "touch $out $other").other;
+      };
+    }
+  );
+
   crossLazyFixture = self.libs.mkFlake (
     _system: fixturePkgs: {
       packages = {
@@ -329,6 +369,59 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     assert !inventory.package_skipped.isFlakeCheck;
     assert !packageChecksDisabledFixture ? checks;
     pkgs.runCommand "mkFlake-package-checks" { } ''
+      touch $out
+    '';
+
+  check-packages =
+    let
+      packages = checkPackagesFixture.packages.x86_64-linux;
+      checkPackages = checkPackagesFixture.checkPackages.x86_64-linux;
+      checks = checkPackagesFixture.checks.x86_64-linux;
+      inventory =
+        (self.schemas.checkPackages.inventory checkPackagesFixture.checkPackages)
+        .children.x86_64-linux.children;
+      names = [
+        "app"
+        "cross-app"
+        "library"
+        "reader"
+        "unrelated"
+      ];
+    in
+    assert builtins.attrNames packages == names;
+    assert packages.app.library.drvPath == packages.library.drvPath;
+    assert packages.reader.version == "2.0.0";
+    # the native package set, with its cross-compiled variants
+    assert packages.cross-app.library.drvPath == packages.library.aarch64-unknown-linux-gnu.drvPath;
+    assert packages.app.aarch64-unknown-linux-gnu.library.drvPath == packages.library.drvPath;
+    # a replacement reaches the packages that depend on it, and no others
+    assert checkPackages.library.checked;
+    assert checkPackages.app.library.drvPath == checkPackages.library.drvPath;
+    assert checkPackages.extra.app.drvPath == checkPackages.app.drvPath;
+    assert checkPackages.app.drvPath != packages.app.drvPath;
+    assert checkPackages.unrelated.drvPath == packages.unrelated.drvPath;
+    assert !checkPackages ? unavailable;
+    # it also reaches the cross-compiled variants, and what depends on them
+    assert checkPackages.library.aarch64-unknown-linux-gnu.checked;
+    assert checkPackages.library.x86_64-unknown-linux-gnu.drvPath == checkPackages.library.drvPath;
+    assert
+      checkPackages.cross-app.library.drvPath == checkPackages.library.aarch64-unknown-linux-gnu.drvPath;
+    assert checkPackages.app.aarch64-unknown-linux-gnu.library.drvPath == checkPackages.library.drvPath;
+    assert
+      checkPackages.unrelated.aarch64-unknown-linux-gnu.drvPath
+      == packages.unrelated.aarch64-unknown-linux-gnu.drvPath;
+    assert checkPackages.output.outputName == "other";
+    assert pkgs.lib.all (name: checks."package_${name}".drvPath == checkPackages.${name}.drvPath) (
+      names
+      ++ [
+        "extra"
+        "output"
+      ]
+    );
+    assert checks.package_unavailable.name == "package_unavailable-skipped";
+    # the checks build them already
+    assert !inventory.app.isFlakeCheck;
+    pkgs.runCommand "mkFlake-check-packages" { } ''
       touch $out
     '';
 

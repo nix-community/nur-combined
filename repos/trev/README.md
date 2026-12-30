@@ -503,6 +503,28 @@ packages.default = pkgs.hello.overrideAttrs (old: {
 });
 ```
 
+To build a package differently in the checks, such as without slow optimizations, replace it in `checkPackages`, an [overlay](https://nixos.org/manual/nixpkgs/stable/#chap-overlays) on `packages`. Make `packages` a function, and packages that take their dependencies from its argument are built with the replacements too:
+
+```nix
+trev.libs.mkFlake (
+  system: pkgs: {
+    packages = final: {
+      library = pkgs.callPackage ./library { };
+      app = pkgs.callPackage ./app { inherit (final) library; };
+    };
+
+    # package_library and package_app use this library, unlike `nix build .#app`
+    checkPackages = final: prev: {
+      library = prev.library.override { lto = false; };
+    };
+  }
+);
+```
+
+`self.checkPackages.${system}` has the packages as the checks build them, for other checks and dev shells to use. The replacements apply to their cross-compiled variants too.
+
+`final` has the packages built for `system`, also while cross-compiling, with a cross-compiled package as an attribute of the native one, such as `final.library.aarch64-unknown-linux-gnu`. Prefer it to `self.packages.${system}` in `packages`: it includes the packages that aren't available on `system`, so packages can read each other's `version` and `meta` without infinite recursion.
+
 To skip all packages, override `packageChecks`:
 
 ```nix

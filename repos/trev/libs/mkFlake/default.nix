@@ -231,14 +231,44 @@ eachSystemOp (
     # builtins.currentSystem can be added with --impure, and isn't in systems
     packages = nativePackageSets.${system} or (mkPackages system);
     userFlake = f system packages;
+
+    # What packages get as `final`. Unlike self.packages, it still has the packages that
+    # aren't available, since finding them reads every package's meta, so packages can read
+    # each other's version and meta without infinite recursion
+    finalPackages = withCrosses "packages" flake.packages;
+    finalCheckPackages = withCheckCrosses flake.checkPackages;
+
+    # Resolves the packages of a flake that has them as a function, and its checkPackages
+    # overlay, into the packages as the checks build them: with its replacements, also in
+    # the packages that depend on those. `final` is the native packages for every platform,
+    # like self.packages, with the ones for other platforms in their attributes
+    resolvePackages =
+      flake:
+      let
+        packagesWith =
+          final: if lib.isFunction flake.packages then flake.packages final else flake.packages;
+      in
+      flake
+      // lib.optionalAttrs (flake ? packages) {
+        packages = packagesWith finalPackages;
+      }
+      // lib.optionalAttrs (flake ? checkPackages) {
+        checkPackages =
+          let
+            prev = packagesWith finalCheckPackages;
+          in
+          prev // flake.checkPackages finalCheckPackages prev;
+      };
+
     flake = {
       inherit schemas;
       nixpkgs = packages;
     }
-    // userFlake
+    // resolvePackages userFlake
     # Checks defined by the flake take precedence over generated package checks
     // lib.optionalAttrs (packageChecks && userFlake ? packages) {
-      checks = mkPackageChecks packages userFlake.packages // userFlake.checks or { };
+      checks =
+        mkPackageChecks packages (flake.checkPackages or flake.packages) // userFlake.checks or { };
     };
 
     crosses = map (
@@ -259,9 +289,55 @@ eachSystemOp (
         in
         {
           inherit packages platform;
-          flake = f system packages;
+          flake = resolvePackages (f system packages);
         }
     ) platforms;
+
+    # The cross-compiled variants of a package, by platform. Keep the platform names static
+    # and leave unavailable platforms as null. mkDerivation merges passthru into the
+    # package, so filtering out the nulls would make reading any attribute of the package
+    # evaluate nixpkgs for every cross platform
+    crossVariants =
+      key: name:
+      builtins.listToAttrs (
+        map (cross: {
+          name = cross.platform.config;
+          value =
+            let
+              crossPackage = builtins.tryEval cross.flake.${key}.${name};
+              available =
+                if crossPackage.success then
+                  builtins.tryEval (lib.meta.availableOn cross.platform crossPackage.value)
+                else
+                  {
+                    success = true;
+                    value = false;
+                  };
+            in
+            if available.success then
+              if available.value then
+                tryEval (darwinCross.fixPackage cross.packages (fixWindows (fixStatic crossPackage.value)))
+              else
+                null
+            else
+              builtins.warn "Failed to evaluate availability of ${key}.${name} for ${cross.platform.config}" null;
+        }) crosses
+      );
+
+    withCrosses =
+      key:
+      builtins.mapAttrs (
+        name: package:
+        package.overrideAttrs (
+          _: prev: {
+            passthru = (prev.passthru or { }) // crossVariants key name;
+          }
+        )
+      );
+
+    # A replacement can be one output of a derivation, which overrideAttrs would turn into
+    # its default output
+    withCheckCrosses = builtins.mapAttrs (name: package: package // crossVariants "checkPackages" name);
 
     # Drops outputs that are not available on this system. Outputs that fail to evaluate
     # are kept, so using them throws their own error, which tryEval can't return, rather
@@ -301,43 +377,7 @@ eachSystemOp (
       attrs
       // {
         ${key} = (attrs.${key} or { }) // {
-          ${system} = builtins.mapAttrs (
-            name: package:
-            package.overrideAttrs (
-              _: prev: {
-                # Keep the platform names static and leave unavailable platforms as null.
-                # mkDerivation merges passthru into the package, so filtering out the nulls
-                # would make reading any attribute of the package evaluate nixpkgs for
-                # every cross platform
-                passthru =
-                  (prev.passthru or { })
-                  // builtins.listToAttrs (
-                    map (cross: {
-                      name = cross.platform.config;
-                      value =
-                        let
-                          crossPackage = builtins.tryEval cross.flake.${key}.${name};
-                          available =
-                            if crossPackage.success then
-                              builtins.tryEval (lib.meta.availableOn cross.platform crossPackage.value)
-                            else
-                              {
-                                success = true;
-                                value = false;
-                              };
-                        in
-                        if available.success then
-                          if available.value then
-                            tryEval (darwinCross.fixPackage cross.packages (fixWindows (fixStatic crossPackage.value)))
-                          else
-                            null
-                        else
-                          builtins.warn "Failed to evaluate availability of ${key}.${name} for ${cross.platform.config}" null;
-                    }) crosses
-                  );
-              }
-            )
-          ) (filterAvailable key);
+          ${system} = withCrosses key (filterAvailable key);
         };
       }
 
@@ -371,6 +411,8 @@ eachSystemOp (
                             touch $out
                           ''
                     ) flake.${key}
+                  else if key == "checkPackages" then
+                    withCheckCrosses (filterAvailable key)
                   else if key == "devShells" then
                     filterAvailable key
                   else
