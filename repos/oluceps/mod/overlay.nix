@@ -58,6 +58,13 @@ in
               ] (n: inputs'.${n}.packages.default))
 
               // {
+                # Drop once nixpkgs unsets QT_STYLE_OVERRIDE for Linphone. Adwaita
+                # has no matching QML module, so loading notifications can abort startup.
+                linphone = prev.linphone.overrideAttrs (old: {
+                  preFixup = (old.preFixup or "") + ''
+                    qtWrapperArgs+=(--unset QT_STYLE_OVERRIDE)
+                  '';
+                });
                 # niri main (7aa0d0e) emits TouchpadToggled on the event stream,
                 # which niri-ipc 26.4.0 in niri-computer-use 0.2.2 cannot parse yet.
                 niri-computer-use = inputs'.niri-computer-use.packages.default.overrideAttrs (old: {

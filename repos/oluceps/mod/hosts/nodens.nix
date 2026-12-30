@@ -41,7 +41,7 @@
             # mc
             stalwart
             wgmesh
-            adonbox
+            # adonbox
             proxypool
             arti
             xlg

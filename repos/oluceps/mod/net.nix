@@ -272,7 +272,7 @@ in
                 IPv4Forwarding = true;
                 IPv6Forwarding = true;
                 IPv6AcceptRA = true;
-                MulticastDNS = true;
+                MulticastDNS = false;
               };
               ipv6AcceptRAConfig = {
                 DHCPv6Client = false;
