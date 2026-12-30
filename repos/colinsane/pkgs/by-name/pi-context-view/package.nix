@@ -9,13 +9,13 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-context-view";
-  version = "0.10.0";
+  version = "0.11.1";
 
   src = fetchFromGitHub {
     owner = "dimk90";
     repo = "pi-context-view";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ZpEzUC0RRSphPwKlZUalJyB3/VvPW3aiHXjuJNQI0CI=";
+    hash = "sha256-XcU5e9vy4onRZwJ7uGiM1cIVGjaKe08AlmoXUFPr9NI=";
   };
 
   npmDeps = null;
@@ -27,7 +27,7 @@ mkPiExtension (finalAttrs: {
       ;
     inherit pnpm;
     fetcherVersion = 4;
-    hash = "sha256-Ekb/EdLXUzMAzu4WM7EBxqUfTLtEShpXBJeJ8EdHN9g=";
+    hash = "sha256-IPZ53xtG98ZaPUQeKgQ3DxxZZqrEWxVl+NbMiEvntho=";
   };
   npmConfigHook = pnpmConfigHook;
 

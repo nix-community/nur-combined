@@ -8,13 +8,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "peerswap";
-  version = "7.0.2";
+  version = "7.0.3";
 
   src = fetchFromGitHub {
     owner = "ElementsProject";
     repo = "peerswap";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-07ZToMm28agfxh6ZIxx1eyBiTPrl7UYw9PQSVg7JmRs=";
+    hash = "sha256-+nIsdycULhLCiIk9Uh044OYK9wC9m3qtZLrostIeczA=";
   };
 
   subPackages = [

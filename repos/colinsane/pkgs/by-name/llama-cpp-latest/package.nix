@@ -25,10 +25,10 @@ let
 in
 llama-cpp'.overrideAttrs (
   finalAttrs: prevAttrs: {
-    version = "13734";
+    version = "13810";
     src = prevAttrs.src.override {
       tag = "b${finalAttrs.version}";
-      hash = "sha256-/H6tc869jhDOKfhgI8ZZHxkZqSpOg0Q69gNV3/QIoO4=";
+      hash = "sha256-IK+w9bLDPD+3lN993/9G0rmLFn5uQ2qPnohYtG6jahI=";
     };
     npmRoot = "ui/lib/ui";
     makeCacheWritable = true;

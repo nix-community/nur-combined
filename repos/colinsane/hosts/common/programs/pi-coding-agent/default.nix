@@ -408,6 +408,9 @@ in
     # startup cost: 60ms
     fs.".config/pi/extensions/edb-context-viewer".symlink.target = pkgs.edb-context-viewer;
 
+    # pi-btw: adds `/btw` slash command to ask an unrelated question (modal window)
+    fs.".config/pi/extensions/pi-btw".symlink.target = pkgs.pi-btw;
+
     # startup cost: 480ms
     # fs.".pi/agent/claude-bridge.json".symlink.target = "../../.config/pi/claude-bridge.json";
     fs.".config/pi/extensions/pi-claude-bridge".symlink.target = pkgs.pi-claude-bridge;
@@ -494,6 +497,9 @@ in
     # startup cost: 300ms
     fs.".config/pi/extensions/pi-vim".symlink.target = pkgs.pi-vim;
 
+    # pi-worktree: adds `/worktree` slash command to fork or merge git worktrees
+    fs.".config/pi/extensions/pi-worktree".symlink.target = pkgs.pi-worktree;
+
     # fs.".config/pi/auth.json".symlink.target = let
     #   auth = pkgs.writers.writeJSON "pi-auth.json" {
     #     # this lets me manually load/unload models
@@ -568,9 +574,9 @@ in
         # "-extensions/pi-subagents/index.ts"
         # "-extensions/pi-claude-bridge/src/index.ts"
         # "-extensions/pi-claude-usage/src/index.ts"
-        "!extensions/pi-subagents/**"
-        "!extensions/pi-claude-bridge/**"
-        "!extensions/pi-claude-usage/**"
+        "!extensions/pi-subagents{,/**}"
+        "!extensions/pi-claude-bridge{,/**}"
+        "!extensions/pi-claude-usage{,/**}"
       ];
       # packages =
       #   let
@@ -682,6 +688,7 @@ in
       #       # }
       #       # pkgs.edb-diff-files  # adds `/diff-files` slash command
       #       # pkgs.leohenon-pi-vim
+      #       # pkgs.pi-btw  # adds `/btw` slash command for parallel side conversations
       #       # pkgs.pi-caveman  # adds `/caveman` slash command
       #       # pkgs.pi-cwd   # doesn't work when using the pi-claude-bridge provider
       #       # pkgs.pi-goal  # adds `/goal` slash command
@@ -692,6 +699,7 @@ in
       #       # pkgs.pi-md-export  # adds `/md` slash command
       #       # pkgs.pi-move-session  # adds `/move-session` slash command
       #       # pkgs.pi-simplify  # adds `/simplify` slash command
+      #       # pkgs.pi-worktree  # adds `/worktree` slash command
       #     ]
       #     # ++ lib.optionals cfg.pi-offline-provider [
       #     #   {

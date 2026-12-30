@@ -1152,6 +1152,16 @@ super.lib.composeManyExtensions [
     #   doCheck = false;
     # };
 
+    # 2026-12-29: musl's iconv lacks the Macintosh charsets and silently replaces
+    # unrepresentable characters with '*', so test-regress-iconv and
+    # test-regress-meta fail. Alpine marks both as expected failures:
+    # <https://gitlab.alpinelinux.org/alpine/aports/-/blob/cdfd549359ab27fa2409f9f4d6eef2bb15631bf7/community/libgsf/APKBUILD>
+    libgsf = prev.libgsf.overrideAttrs (prevAttrs: {
+      env = (prevAttrs.env or { }) // {
+        XFAIL_TESTS = "test-regress-iconv test-regress-meta";
+      };
+    });
+
     # 2026-12-26: still required
     # 2026-10-02: pseudotcp and gstreamer tests fail
     libnice = prev.libnice.overrideAttrs {

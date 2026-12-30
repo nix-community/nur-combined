@@ -1,6 +1,7 @@
 {
   fetchFromGitHub,
   gitUpdater,
+  lib,
   python3,
   stdenv,
 }:
@@ -57,5 +58,10 @@ stdenv.mkDerivation (finalAttrs: {
     updateScript = gitUpdater {
       rev-prefix = "v";
     };
+  };
+
+  meta = {
+    platforms = lib.platforms.linux;
+    broken = stdenv.hostPlatform.isMusl;
   };
 })

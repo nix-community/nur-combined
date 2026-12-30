@@ -7,13 +7,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "agent-lsp";
-  version = "0.30.1";
+  version = "0.30.3";
 
   src = fetchFromGitHub {
     owner = "blackwell-systems";
     repo = "agent-lsp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-icexD+u6UqarbM+AXazA0g9IHhd2uBwOC+oxOXx9aP0=";
+    hash = "sha256-shiMIoK8xaOzFxb/n+oifvbyDg8loPeEU/0eNiadWhI=";
   };
 
   vendorHash = "sha256-+MIeasBGRIRrndYmmYNapGt/i+HP805PclSs4jYTCsk=";

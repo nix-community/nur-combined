@@ -7,13 +7,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "pi-move-session";
-  version = "0.5.16";
+  version = "0.5.17";
 
   src = fetchFromGitHub {
     owner = "w-winter";
     repo = "dot314";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-/B5a8kPhjJGTNALge5O5wpCAwlRQ/gywcCAMjTKoztg=";
+    hash = "sha256-IEeCjT7ukFW2zDh6mwu7rtwUWzCc5MVHCFagWbgl1fs=";
   };
 
   nativeBuildInputs = [

@@ -33,7 +33,7 @@ mkPiExtension (finalAttrs: {
       packages/edb-context-viewer/package.json \
       | ${lib.getExe buildPackages.sponge} packages/edb-context-viewer/package.json
   '';
-  # fix dangling symlinks from node_modules/@agnishc/edb-xyz -> package/edb-xyz.
+  # fix dangling symlinks from node_modules/@agnishc/edb-xyz -> packages/edb-xyz.
   postInstall = ''
     rm $out/node_modules/@agnishc/{edb-context-viewer,edb-protocol}
     cp -R packages/{edb-context-viewer,edb-protocol} $out/node_modules/@agnishc
