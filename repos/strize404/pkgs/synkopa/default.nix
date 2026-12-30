@@ -6,11 +6,11 @@
 
 stdenv.mkDerivation rec {
   pname = "synkopa";
-  version = "0.9.69";
+  version = "0.9.70";
 
   src = fetchurl {
     url = "https://github.com/miskibin/synkopa/releases/download/v${version}/Synkopa_${version}_amd64.deb";
-    hash =  "sha256-EcmSEpZoK+Soj4tu+3SK//paBOz0Pf77VJQ6wLlj7fg=";
+    hash =  "sha256-5lIS/tHHcQHjgiKE9fBgRQHfrDS+se6wDSSfAKpx5zo=";
   };
 
   nativeBuildInputs = [ dpkg autoPatchelfHook wrapGAppsHook3 ];

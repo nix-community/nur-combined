@@ -17,11 +17,11 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "aeri";
-  version = "0.5.1";
+  version = "0.5.2";
 
   src = fetchzip {
     url = "https://github.com/grapedjuice/aeri/releases/download/v${version}/aeri-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-/RkojHprZxQRVvDUoCNNwUp9AunWo+IKlMQ9VyVYomg=";
+    hash = "sha256-0GM3OqcAFB1lBMZeZ83NvcZ5XdHB593xcIi4+pbl6Mk=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook copyDesktopItems ];
