@@ -5,9 +5,9 @@
     "repo": "obsproject/obs-studio",
     "skip_prerelease": true
   },
-  "version": "33.0.3",
+  "version": "33.1.0",
   "asset": {
     "file": "OBS-Studio-{version}-macOS-Apple.dmg",
-    "hash": "sha256-kiEoc7b4TFQoUgPKw/hGWQrADfrXazEs8mYQD/Xt8Mg="
+    "hash": "sha256-yIH5Gbn15E9QIYKIKPUZ7n0I9KGzv4akLFSV8waqM6I="
   }
 }

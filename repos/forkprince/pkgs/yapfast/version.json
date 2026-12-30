@@ -6,10 +6,10 @@
     "skip_prerelease": false,
     "tag_prefix": "v"
   },
-  "version": "0.6.0-nightly.20261222.32",
+  "version": "0.6.0-nightly.20261229.33",
   "asset": {
     "file": "Yapfast-{version}-x86_64.AppImage",
-    "hash": "sha256-MK9WcI7vJIn5Olvrc1ef4EqxPIAOrs4Q5uAdcpIOSYw=",
+    "hash": "sha256-DjPhs1XeuvnqKeYyH+VKouq3fX7Fznd8KgdViOK4Mis=",
     "unpack": false
   }
 }

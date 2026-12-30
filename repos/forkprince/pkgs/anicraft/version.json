@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "anicraft-{version}-macos-universal.dmg",
-      "hash": "sha256-T0n5oqGdfvhwxtGPMEP+6QgBMiIH4ZkJTeuR10glgk4="
+      "hash": "sha256-9FodztmixUukm3s5XRp6cxotopJoiCayoPrzVdF76g0="
     },
     "x86_64-linux": {
       "file": "anicraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-L27QHg5P+hfF13EieDYRPgMjqAbuCn2L41MKAAMiyRE="
+      "hash": "sha256-XgaZrkx6kezqOcBQkejXfLAtVkD3zXtcgXuRY1T5y4g="
     },
     "aarch64-linux": {
       "file": "anicraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-1oLvXrRmUcLZqmw0FuS294ojCQ1nMsXiahocOObeRsM="
+      "hash": "sha256-xwnF6J4i+66wqRXNf5jcIShveSUaslPasxWVwW1VbzQ="
     }
   }
 }

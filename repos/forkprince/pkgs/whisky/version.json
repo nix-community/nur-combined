@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "app-v"
   },
-  "version": "3.10.6",
+  "version": "3.10.7",
   "asset": {
     "file": "Whisky-{version}.dmg",
-    "hash": "sha256-AVGuy55tlbO2QAnGrlJ2iUpHSEfIaccOTk2P0mVA9ac=",
+    "hash": "sha256-2ICqOggy151sTSzy2ZZDZV83UtbnQLMcDYvEbM5me0I=",
     "unpack": false
   }
 }

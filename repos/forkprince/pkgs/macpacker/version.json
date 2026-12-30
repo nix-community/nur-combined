@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "asset": {
     "file": "MacPacker_v{version}.zip",
-    "hash": "sha256-NCcHBYWjqh1j1CoG9rS+LaE0wwowyXTTecfKvAOccBQ="
+    "hash": "sha256-lI0TxM+ScxV1TQ+cDXXOMEgDGHgPI/phpNrAdJmAUis="
   }
 }
