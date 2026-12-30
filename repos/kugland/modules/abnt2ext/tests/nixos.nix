@@ -5,7 +5,7 @@ let
 
   abnt2ext = pkgs.callPackage ../../../pkgs/abnt2ext { };
   consoleMap = "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext.map";
-  consoleMapCtrl = "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext-ctrl.map";
+  consoleMapCtrl = "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext-caps-ctrl.map";
 
   eval =
     cfg:

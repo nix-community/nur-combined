@@ -28,8 +28,8 @@ stdenvNoCC.mkDerivation {
 
     # Caps Lock as Control. The last binding of a key wins. This is a copy, not
     # an include, because NixOS copies only the map in use to the initrd.
-    { cat abnt2ext.map; echo "keycode 58 = Control"; } > abnt2ext-ctrl.map
-    install -Dm444 -t $out/share/keymaps/i386/qwerty abnt2ext-ctrl.map
+    { cat abnt2ext.map; echo "keycode 58 = Control"; } > abnt2ext-caps-ctrl.map
+    install -Dm444 -t $out/share/keymaps/i386/qwerty abnt2ext-caps-ctrl.map
 
     runHook postInstall
   '';
@@ -45,7 +45,7 @@ stdenvNoCC.mkDerivation {
     for map in $out/share/keymaps/i386/qwerty/*.map; do
       loadkeys -u -b "$map" > "$(basename "$map").bin"
     done
-    if cmp -s abnt2ext.map.bin abnt2ext-ctrl.map.bin; then
+    if cmp -s abnt2ext.map.bin abnt2ext-caps-ctrl.map.bin; then
       echo "Caps Lock is the same in both console maps"
       exit 1
     fi

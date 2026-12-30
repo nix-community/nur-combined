@@ -73,7 +73,7 @@ in
     };
 
     console.keyMap = lib.mkIf cfg.console.enable (
-      lib.mkDefault "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext${lib.optionalString cfg.capsLockAsControl "-ctrl"}.map"
+      lib.mkDefault "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext${lib.optionalString cfg.capsLockAsControl "-caps-ctrl"}.map"
     );
   };
 }
