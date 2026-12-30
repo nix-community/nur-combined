@@ -87,7 +87,7 @@ let
     pnpmDeps = fetchPnpmDeps {
       inherit (finalAttrs) pname version src;
       fetcherVersion = 4;
-      hash = "sha256-QrNj7hszPa4PKj9mmOAbAhRR8D21Y8w6GCFFktrjeaE=";
+      hash = "sha256-Ac9DAAZ5xfbjGdGpxEP6lAvPT72Qb+ojZ72csw6+K+U=";
     };
 
     nativeBuildInputs = [
@@ -242,6 +242,13 @@ let
       cp -r ${frontend}/public/. meshchatx/public/
       cp ${frontend}/starter_world.mbtiles meshchatx/src/backend/data/map/starter_world.mbtiles
     '';
+
+    # The wheel metadata lists the Linux-only sandbox helpers unconditionally,
+    # but they are intentionally omitted from the Darwin dependency set.
+    pythonRemoveDeps = lib.optionals stdenv.hostPlatform.isDarwin [
+      "landlockpy"
+      "seccompy"
+    ];
 
     # The test suite needs network access, Reticulum peers, and GUI tooling.
     doCheck = false;
