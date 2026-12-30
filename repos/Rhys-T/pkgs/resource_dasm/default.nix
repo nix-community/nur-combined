@@ -3,12 +3,12 @@
     needsFmt = fuzziqersoftwareFmtPatchHook.isNeeded;
 in stdenv.mkDerivation rec {
     pname = "resource_dasm";
-    version = "0-unstable-2026-12-25";
+    version = "0-unstable-2026-12-29";
     src = fetchFromGitHub {
         owner = "fuzziqersoftware";
         repo = "resource_dasm";
-        rev = "29c4604879fdc9dda2084186e376f97d7386b469";
-        hash = "sha256-95I+wuS4iKrVjkxkgnLiE7aexf+WevEJ3bp0SvzsmkM=";
+        rev = "7dfd185bf6b6d84bdc3051a5a88e46d3bd36dc5e";
+        hash = "sha256-CAWncdiIk1vOuOab+AYlwsA4KvDBIiVQQc7/FmsX7YY=";
     };
     nativeBuildInputs =
         [cmake]

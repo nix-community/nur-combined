@@ -3,12 +3,12 @@
     needsFmt = fuzziqersoftwareFmtPatchHook.isNeeded;
 in stdenv.mkDerivation rec {
     pname = "phosg";
-    version = "0-unstable-2026-12-19";
+    version = "0-unstable-2026-12-28";
     src = fetchFromGitHub {
         owner = "fuzziqersoftware";
         repo = "phosg";
-        rev = "4d192470122f067b3c2f463c81a689c8d124ba25";
-        hash = "sha256-LgK3V2m6h5MxG3LNuF+W+IVrZ07nvrLn6ONkGceSa4U=";
+        rev = "2f39a4711111620f3e4b09d9338be779dbd384bb";
+        hash = "sha256-dc5HVONvr+H5djfTF+N3mV8fGSHO7uGpbq8Lakv/yBc=";
     };
     patches = [
         # error: 'float_data' may be used uninitialized [-Werror=maybe-uninitialized]
