@@ -12,7 +12,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://registry.npmjs.org/chrome-devtools-mcp/-/chrome-devtools-mcp-${finalAttrs.version}.tgz";
-    sha256 = "1vz22g7cddwnd594la3i6v23hx90dbm2khabx7ncqsmnb9v5nzv1";
+    hash = "sha256-wdc528GzNFveQIXM5tke1N5Md8wIDQIBln7tlBvZoAM=";
   };
 
   nativeBuildInputs = [
