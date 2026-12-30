@@ -80,6 +80,8 @@ become fulltime job.
 - `update-packages.yml` runs `python3 -m updater` and opens a signed pull
   request when package versions move.
 - `update-pins.yml` refreshes `.tack/pins.lock.json` weekly with tack.
+- `propose-pin-update` does the same in my Tangled repos. Their workflows run it to
+  open a pull request.
 - `treefmt-nix` keeps formatting consistent with the rest of my Nix repos.
 
 ## Layout
@@ -89,6 +91,7 @@ become fulltime job.
 | `pkgs/` | Package definitions and grouped package sets |
 | `hm-modules/` | Home Manager modules exported by the flake |
 | `flake/` | Flake parts for packages, formatting, and dev shell wiring |
+| `scripts/` | Scripts the flake packages for CI |
 | `updater/` | Python package updater used by CI |
 | `ci.nix` | Build/cache selection for CI |
 | `default.nix` | Classic NUR export surface |
