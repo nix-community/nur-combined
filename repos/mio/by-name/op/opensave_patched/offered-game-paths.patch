@@ -1,16 +1,16 @@
 diff --git a/cmd/opensave-app/frontend/src/locales/en.json b/cmd/opensave-app/frontend/src/locales/en.json
-index ebda46e..a111b56 100644
+index 88473db..119ab69 100644
 --- a/cmd/opensave-app/frontend/src/locales/en.json
 +++ b/cmd/opensave-app/frontend/src/locales/en.json
-@@ -216,14 +216,18 @@
+@@ -165,14 +165,18 @@
    "home.offered.chooseFolder": "Choose folder…",
    "home.offered.decline": "Decline",
-   "home.offered.declineToast": "You won't be asked about {name} again. Tracking it yourself later still works.",
+   "home.offered.declineToast": "Won't be offered again — You can still track {name} yourself",
 +  "home.offered.enterPath": "Enter a path or choose a folder first",
    "home.offered.folderPrompt": "Folder for \"{name}\" on this device",
    "home.offered.intro": {
-     "one": "Another device syncs this game, but this one doesn't know where to keep it yet. Nothing syncs until you choose.",
-     "other": "Other devices sync these games, but this one doesn't know where to keep them yet. Nothing syncs until you choose."
+     "one": "Another device syncs this game. Choose a folder for it, and it syncs here too.",
+     "other": "Your other devices sync these games. Choose a folder for each, and they sync here too."
    },
    "home.offered.pathHint": "Kept at {path} on the other device.",
 +  "home.offered.pathLabel": "Path for {name} on this device",
@@ -18,57 +18,57 @@ index ebda46e..a111b56 100644
    "home.offered.title": "Waiting for a folder",
    "home.offered.trackedToast": "{name} is now tracked here",
 +  "home.offered.usePath": "Use path",
-   "home.recent.allActivity": "All activity",
-   "home.recent.empty": "Nothing yet. Snapshots and syncs show up here as they happen.",
-   "home.recent.label": "Recent",
+   "home.scan.alreadyTracked": "Already tracked ({n})",
+   "home.scan.badResponse": "The scan's answer was not a list of saves. Restart OpenSave and scan again.",
+   "home.scan.clear": "Clear",
 diff --git a/cmd/opensave-app/frontend/src/locales/zh-Hans.json b/cmd/opensave-app/frontend/src/locales/zh-Hans.json
-index a4afc3b..7cafdf9 100644
+index 66fbf0d..c0f9577 100644
 --- a/cmd/opensave-app/frontend/src/locales/zh-Hans.json
 +++ b/cmd/opensave-app/frontend/src/locales/zh-Hans.json
-@@ -198,11 +198,15 @@
+@@ -150,11 +150,15 @@
    "home.offered.chooseFolder": "选择文件夹…",
    "home.offered.decline": "拒绝",
-   "home.offered.declineToast": "不会再询问你关于 {name} 的事，之后仍可自行跟踪。",
+   "home.offered.declineToast": "不会再提示——之后仍可自行跟踪 {name}",
 +  "home.offered.enterPath": "请先输入路径或选择文件夹",
    "home.offered.folderPrompt": "在本机上为“{name}”选择文件夹",
-   "home.offered.intro": "其他设备正在同步这些游戏，但本机还不知道该把存档放在哪里。选择文件夹后才会开始同步。",
+   "home.offered.intro": "你的其他设备正在同步这些游戏。为每个游戏选择文件夹，它们也会在这里同步。",
    "home.offered.pathHint": "在另一台设备上位于 {path}。",
 +  "home.offered.pathLabel": "在本机上“{name}”的路径",
 +  "home.offered.pathPlaceholder": "本机路径",
    "home.offered.title": "等待选择文件夹",
    "home.offered.trackedToast": "{name} 已在本机开始跟踪",
 +  "home.offered.usePath": "使用路径",
-   "home.recent.allActivity": "全部动态",
-   "home.recent.empty": "暂无记录。快照和同步会在发生时显示在这里。",
-   "home.recent.label": "最近动态",
+   "home.scan.alreadyTracked": "已跟踪 ({n})",
+   "home.scan.badResponse": "扫描返回的不是存档列表。请重启 OpenSave 后重新扫描。",
+   "home.scan.clear": "清除选择",
 diff --git a/cmd/opensave-app/frontend/src/locales/zh-Hant.json b/cmd/opensave-app/frontend/src/locales/zh-Hant.json
-index 8f9e57e..adc2414 100644
+index 13be934..1dc52f7 100644
 --- a/cmd/opensave-app/frontend/src/locales/zh-Hant.json
 +++ b/cmd/opensave-app/frontend/src/locales/zh-Hant.json
-@@ -198,11 +198,15 @@
+@@ -150,11 +150,15 @@
    "home.offered.chooseFolder": "選擇資料夾…",
    "home.offered.decline": "拒絕",
-   "home.offered.declineToast": "不會再詢問你關於 {name} 的事，之後仍可自行追蹤。",
+   "home.offered.declineToast": "不會再提示——之後仍可自行追蹤 {name}",
 +  "home.offered.enterPath": "請先輸入路徑或選擇資料夾",
    "home.offered.folderPrompt": "在本機上為「{name}」選擇資料夾",
-   "home.offered.intro": "其他裝置正在同步這些遊戲，但本機還不知道該把存檔放在哪裡。選擇資料夾後才會開始同步。",
+   "home.offered.intro": "你的其他裝置正在同步這些遊戲。為每個遊戲選擇資料夾，它們也會在這裡同步。",
    "home.offered.pathHint": "在另一臺裝置上位於 {path}。",
 +  "home.offered.pathLabel": "在本機上「{name}」的路徑",
 +  "home.offered.pathPlaceholder": "本機路徑",
    "home.offered.title": "等待選擇資料夾",
    "home.offered.trackedToast": "{name} 已在本機開始追蹤",
 +  "home.offered.usePath": "使用路徑",
-   "home.recent.allActivity": "全部動態",
-   "home.recent.empty": "暫無記錄。快照和同步會在發生時顯示在這裡。",
-   "home.recent.label": "最近動態",
+   "home.scan.alreadyTracked": "已追蹤 ({n})",
+   "home.scan.badResponse": "掃描返回的不是存檔列表。請重新啟動 OpenSave 後重新掃描。",
+   "home.scan.clear": "清除選擇",
 diff --git a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
-index 94fc1e5..b72b177 100644
+index 40729b5..ee18055 100644
 --- a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
 +++ b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
-@@ -11,11 +11,22 @@
-   import { withUndo, hiddenKeys } from '../../lib/undo.js';
-   import { api, native } from '../../lib/api.js';
+@@ -14,12 +14,23 @@
+   import { collapse } from '../../lib/motion.js';
    import { t, segments } from '../../lib/i18n.js';
+   import FolderBrowser from '../../components/FolderBrowser.svelte';
 +  import FolderOpen from 'lucide-svelte/icons/folder-open';
 +  import Check from 'lucide-svelte/icons/check';
  
@@ -76,32 +76,40 @@ index 94fc1e5..b72b177 100644
 +  let pathDrafts = {};
    async function load() {
      try {
--      offeredGames = (await api.get('/api/offered-games')) ?? [];
-+      const loaded = (await api.get('/api/offered-games')) ?? [];
+       const offered = (await api.get('/api/offered-games')) ?? [];
+       const names = shownNames(offered.map((o) => o.name));
 +      const drafts = {};
-+      for (const offer of loaded) {
-+        drafts[offer.gameId] = Object.prototype.hasOwnProperty.call(pathDrafts, offer.gameId)
-+          ? pathDrafts[offer.gameId]
++      for (const offer of offered) {
++        const key = keyOf(offer);
++        drafts[key] = Object.prototype.hasOwnProperty.call(pathDrafts, key)
++          ? pathDrafts[key]
 +          : offer.suggestedPath ?? '';
 +      }
 +      pathDrafts = drafts;
-+      offeredGames = loaded;
+       offeredGames = offered.map((o, i) => ({ ...o, name: names[i] }));
      } catch {
        offeredGames = [];
-     }
-@@ -25,11 +36,20 @@
-   // statement is the initial load.
-   $: if ($gameList) load();
- 
+@@ -34,17 +45,26 @@
+   // build, which has no other.
+   const keyOf = (offer) => offer.gameId + offer.peerId;
+   let browsing = ''; // the offer a folder is being chosen for
 -  async function place(offer) {
 +  async function choosePath(offer) {
+     if (!native.isWails()) {
+       browsing = browsing === keyOf(offer) ? '' : keyOf(offer);
+       return;
+     }
      const dir = await native.selectDirectory($t('home.offered.folderPrompt', { name: offer.name }));
-     if (!dir) return;
-+    pathDrafts = { ...pathDrafts, [offer.gameId]: dir };
+-    if (dir) placeIn(offer, dir);
++    if (dir) pathDrafts = { ...pathDrafts, [keyOf(offer)]: dir };
 +  }
-+
++  function pickPath(offer, dir) {
++    pathDrafts = { ...pathDrafts, [keyOf(offer)]: dir };
++    browsing = '';
+   }
+-  async function placeIn(offer, dir) {
 +  async function place(offer) {
-+    const path = String(pathDrafts[offer.gameId] ?? '').trim();
++    const path = String(pathDrafts[keyOf(offer)] ?? '').trim();
 +    if (!path) {
 +      toast($t('home.offered.enterPath'), 'error');
 +      return;
@@ -109,10 +117,10 @@ index 94fc1e5..b72b177 100644
      try {
 -      await api.post(`/api/offered-games/${offer.gameId}/place`, { path: dir });
 +      await api.post(`/api/offered-games/${offer.gameId}/place`, { path });
-       toast($t('home.offered.trackedToast', { name: offer.name }), 'success');
+       browsing = '';
+       toast($t('home.offered.trackedToast', { name: offer.name }), 'success', { game: { name: offer.name, appId: offer.appId } });
        await load();
-     } catch (e) {
-@@ -65,9 +85,23 @@
+@@ -81,13 +101,27 @@
                >{:else}{part.text}{/if}{/each}</span
            >
          </div>
@@ -124,8 +132,8 @@ index 94fc1e5..b72b177 100644
 +            <input
 +              aria-label={$t('home.offered.pathLabel', { name: offer.name })}
 +              placeholder={$t('home.offered.pathPlaceholder')}
-+              value={pathDrafts[offer.gameId] ?? ''}
-+              on:input={(e) => (pathDrafts = { ...pathDrafts, [offer.gameId]: e.currentTarget.value })}
++              value={pathDrafts[keyOf(offer)] ?? ''}
++              on:input={(e) => (pathDrafts = { ...pathDrafts, [keyOf(offer)]: e.currentTarget.value })}
 +              on:keydown={(e) => e.key === 'Enter' && place(offer)}
 +            />
 +            <button class="btn small" on:click={() => choosePath(offer)}>
@@ -138,8 +146,13 @@ index 94fc1e5..b72b177 100644
 +          </div>
          </div>
        </div>
+       {#if browsing === keyOf(offer)}
+-        <div transition:collapse><FolderBrowser on:pick={(e) => placeIn(offer, e.detail)} /></div>
++        <div transition:collapse><FolderBrowser on:pick={(e) => pickPath(offer, e.detail)} /></div>
+       {/if}
      {/each}
-@@ -90,6 +124,7 @@
+   </div>
+@@ -110,6 +144,7 @@
      display: flex;
      align-items: center;
      justify-content: space-between;
@@ -147,7 +160,7 @@ index 94fc1e5..b72b177 100644
      gap: 12px;
      padding: 10px 0;
      border-top: 1px solid var(--border);
-@@ -105,7 +140,31 @@
+@@ -125,7 +160,35 @@
    }
    .actions {
      display: flex;
@@ -163,9 +176,13 @@ index 94fc1e5..b72b177 100644
 +    min-width: 0;
 +  }
 +  .path-row {
++    display: flex;
++    gap: 8px;
 +    width: 100%;
 +  }
 +  .path-row input {
++    flex: 1;
++    min-width: 0;
 +    padding: 7px 10px;
 +    background: var(--bg);
 +    border: 1px solid var(--border-strong);
@@ -274,7 +291,7 @@ index 0000000..301f763
 +	}
 +}
 diff --git a/internal/api/routes_offered_games.go b/internal/api/routes_offered_games.go
-index 51946dd..c8e2ce7 100644
+index 51946dd..85779a3 100644
 --- a/internal/api/routes_offered_games.go
 +++ b/internal/api/routes_offered_games.go
 @@ -1,7 +1,10 @@
@@ -311,7 +328,7 @@ index 51946dd..c8e2ce7 100644
 +
 +// pathUnderCurrentHome makes the peer's save location useful on this machine
 +// while keeping its directory layout. The peer's home is identifiable from
-+// its own platform conventions (/home/x, /Users/x, or C:\Users\x); replacing
++// its own platform conventions (/home/x, /Users/x, or C:\\Users\\x); replacing
 +// only that prefix avoids inventing a location when the peer path is outside
 +// a known home directory.
 +func pathUnderCurrentHome(peerPath string) string {

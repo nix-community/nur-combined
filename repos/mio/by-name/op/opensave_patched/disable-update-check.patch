@@ -1,6 +1,11 @@
---- a/cmd/opensave-app/frontend/src/App.svelte
-+++ b/cmd/opensave-app/frontend/src/App.svelte
-@@ -147,13 +147 @@
+diff --git a/cmd/opensave-app/frontend/classic/src/App.svelte b/cmd/opensave-app/frontend/classic/src/App.svelte
+index 9e86030..efeb232 100644
+--- a/cmd/opensave-app/frontend/classic/src/App.svelte
++++ b/cmd/opensave-app/frontend/classic/src/App.svelte
+@@ -159,19 +159,7 @@
+         whatsNew = (await native.whatsNew()) ?? [];
+       }
+     } catch {}
 -    // Non-blocking: never let an update check affect startup. Re-check
 -    // every 6h too — the app lives in the tray for weeks at a time.
 -    const check = async () => {
@@ -15,3 +20,28 @@
 -    await check();
 -    setInterval(check, 6 * 3600 * 1000);
 +    // Updates are managed by the package manager for this build.
+   });
+ 
+   const views = {
+diff --git a/cmd/opensave-app/frontend/src/App.svelte b/cmd/opensave-app/frontend/src/App.svelte
+index 5f0f416..d2a0bd7 100644
+--- a/cmd/opensave-app/frontend/src/App.svelte
++++ b/cmd/opensave-app/frontend/src/App.svelte
+@@ -219,16 +219,7 @@
+         if (info?.version) justUpdated.set({ to: info.version, from: g.updatedFrom });
+       }
+     } catch {}
+-    // Non-blocking: never let an update check affect startup. Re-check
+-    // every 6h too — the app lives in the tray for weeks at a time.
+-    const check = async () => {
+-      try {
+-        const res = await native.checkUpdate();
+-        if (res?.available) availableUpdate.set(res);
+-      } catch {}
+-    };
+-    await check();
+-    setInterval(check, 6 * 3600 * 1000);
++    // Updates are managed by the package manager for this build.
+   });
+ 
+   const views = {
