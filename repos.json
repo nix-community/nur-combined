@@ -1117,9 +1117,6 @@
             "file": "nur.nix",
             "url": "https://github.com/makefu/nur-packages"
         },
-        "marsupialgutz": {
-            "url": "https://github.com/marsupialgutz/nur-pkgs"
-        },
         "marven11": {
             "url": "https://github.com/Marven11/nur-packages"
         },
