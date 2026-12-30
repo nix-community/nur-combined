@@ -26,6 +26,7 @@ buildDotnetModule (finalAttrs: {
   meta = {
     description = "🔢 Submit users' PICS access tokens to SteamDB";
     homepage = "https://github.com/SteamDatabase/SteamTokenDumper";
+    changelog = "https://github.com/SteamDatabase/SteamTokenDumper/releases/${finalAttrs.version}";
     license = lib.licenses.mit;
     mainProgram = "SteamTokenDumper";
     maintainers = [
