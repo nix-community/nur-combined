@@ -393,11 +393,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-r3KsrdZlf3EVb7oV1K1UfUr_WJotnzjD80lTvadqBKA=/Cargo.lock",
+                "sha256-OTy7Mw_8GiIhiuYncX0+UYc1wj6ly+M01ovgSzoPTDc=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -409,12 +409,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "45297fa457bb095d5383902ca1dffa5b72aee7e7",
-            "sha256": "sha256-r3KsrdZlf3EVb7oV1K1UfUr/WJotnzjD80lTvadqBKA=",
+            "rev": "a518f5a629f0239755ed7078b9b1c6819d3772f4",
+            "sha256": "sha256-OTy7Mw/8GiIhiuYncX0+UYc1wj6ly+M01ovgSzoPTDc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "45297fa457bb095d5383902ca1dffa5b72aee7e7"
+        "version": "a518f5a629f0239755ed7078b9b1c6819d3772f4"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,
@@ -469,7 +469,7 @@
     },
     "uosc-danmaku-git": {
         "cargoLock": null,
-        "date": "2026-12-27",
+        "date": "2026-12-29",
         "extract": null,
         "name": "uosc-danmaku-git",
         "passthru": null,
@@ -481,12 +481,12 @@
             "name": null,
             "owner": "Tony15246",
             "repo": "uosc_danmaku",
-            "rev": "74cf7a93bd842fbb19032330ac77ff77dfe7a329",
-            "sha256": "sha256-m6CME3ofTkasdmCgKxnwWrvKEec7BrarcGeMZBrfbqc=",
+            "rev": "bba21943a34927982af8c6def08c10fb507d9c1a",
+            "sha256": "sha256-VyMcU3hbgvs8Jjq2OehDTVJyuaGPafWvOUvcdfUPY3I=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "74cf7a93bd842fbb19032330ac77ff77dfe7a329"
+        "version": "bba21943a34927982af8c6def08c10fb507d9c1a"
     },
     "waywallen-bin": {
         "cargoLock": null,
