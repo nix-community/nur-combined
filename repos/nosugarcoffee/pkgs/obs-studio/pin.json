@@ -3,14 +3,14 @@
     "type": "github",
     "repo": "obsproject/obs-studio"
   },
-  "version": "33.0.3",
+  "version": "33.1.0",
   "url": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-macOS-{arch}.dmg",
   "arch": {
     "aarch64-darwin": "Apple",
     "x86_64-darwin": "Intel"
   },
   "hash": {
-    "aarch64-darwin": "sha256-kiEoc7b4TFQoUgPKw/hGWQrADfrXazEs8mYQD/Xt8Mg=",
-    "x86_64-darwin": "sha256-RSaXI9EmVWNSTLPWNf4JCgsOEQTjousC7lNVvRZ0KQM="
+    "aarch64-darwin": "sha256-yIH5Gbn15E9QIYKIKPUZ7n0I9KGzv4akLFSV8waqM6I=",
+    "x86_64-darwin": "sha256-RPD/v/Las8j3c2BJiUPW/LfGCKn1ASmNwQ5VcneU36M="
   }
 }
