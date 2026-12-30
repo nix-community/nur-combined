@@ -7,13 +7,13 @@
 }:
 buildDotnetModule (finalAttrs: {
   pname = "SteamTokenDumper";
-  version = "2026.08.20";
+  version = "2026.12.02";
 
   src = fetchFromGitHub {
     owner = "SteamDatabase";
     repo = "SteamTokenDumper";
     rev = finalAttrs.version;
-    hash = "sha256-dpdH05kYjz3FFVfPWDuzox3kfnv69qFfHYjSb2Bywkk=";
+    hash = "sha256-Xs3rA1fDB2qKPWQiwVTavmZUgo1zzqSSfGlGkK1zxio=";
   };
 
   projectFile = "SteamTokenDumper.csproj";
