@@ -5,7 +5,12 @@
     unixtools, # for `col -b` to clean up readme
     pkg-config,
     maintainers
-}: stdenv.mkDerivation rec {
+}: let
+    # The Quartz version of gtk2 doesn't implement text rendering.
+    gtk2' = if stdenv.hostPlatform.isDarwin then gtk2-x11 else gtk2;
+in let
+    gtk2 = gtk2';
+in stdenv.mkDerivation rec {
     pname = "xscorch";
     version = "0.2.1";
     src = fetchurl {
@@ -18,8 +23,7 @@
     };
     nativeBuildInputs = [perl pkg-config unixtools.col];
     buildInputs = [
-        # The Quartz version of gtk2 doesn't implement text rendering.
-        (if stdenv.hostPlatform.isDarwin then gtk2-x11 else gtk2)
+        gtk2
     ];
     # Pull in Debian patches:
     # - overlapping-memcpy: Use memmove instead of memcpy for overlapping src/dst
@@ -66,6 +70,7 @@
         changelog = "http://www.xscorch.org/releases/ChangeLog-latest";
         license = lib.licenses.gpl2Only;
         mainProgram = "xscorch";
+        broken = gtk2.meta.broken or false;
         maintainers = [maintainers.Rhys-T];
     };
 }

@@ -10,12 +10,8 @@
                 | xargs ${lib.getExe romsFromMAME} -listxml \
                 > "$out"
         '';
-        # See NixOS/nixpkgs#495438.
         xml' = if
-            lib.getName romsFromMAME == "mame" &&
-            lib.versionAtLeast (lib.getVersion romsFromMAME) "0.286" &&
-            (lib.systems.elaborate romsFromMAME.system).isDarwin &&
-            lib.all (p: lib.getName p != "sdl3") romsFromMAME.buildInputs
+            romsFromMAME.meta.broken or false
         then lib.addMetaAttrs { broken = true; } xml else xml;
     in xml' else null,
     maintainers

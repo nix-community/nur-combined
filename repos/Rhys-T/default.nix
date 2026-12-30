@@ -221,16 +221,27 @@ in {
     
     dc2dsk = callPackage ./pkgs/dc2dsk {};
     
-    mame = let
-        inherit (pkgs) lib stdenv;
-        mame = dontUpdate (myLib.warnDeprecated.mame "mame" pkgs.mame (callPackage (pkgs.callPackage ./pkgs/mame {}) {}));
+    mameBroken = let
+        inherit (pkgs) lib stdenv mame;
+        mameBrokenSDL3 = (
+            lib.versionAtLeast (lib.getVersion mame) "0.286" &&
+            (lib.systems.elaborate mame.system).isDarwin &&
+            lib.all (p: lib.getName p != "sdl3") mame.buildInputs &&
+        true);
         mameBrokenClang23 = (
             lib.getVersion mame == "0.289" &&
             stdenv.cc.isClang &&
             lib.versionAtLeast (lib.getVersion stdenv.cc) "23" &&
             !(lib.any (patch: lib.hasInfix "9079d4b05cbdc7bff196bcec0ae8a78cc59f82c5" "${patch}") (mame.patches or [])) &&
         true);
-        mame' = if mameBrokenClang23 then lib.addMetaAttrs { broken = true; } mame else mame;
+        mameBroken = (
+            mameBrokenSDL3 ||
+            mameBrokenClang23 ||
+        false);
+    in mameBroken;
+    mame = let
+        mame = dontUpdate (myLib.warnDeprecated.mame "mame" pkgs.mame (callPackage (pkgs.callPackage ./pkgs/mame {}) {}));
+        mame' = if self.mameBroken then pkgs.lib.addMetaAttrs { broken = true; } mame else mame;
     in mame';
     mame-metal = let
         mame-metal = if myLib.isDeprecated.mame then self.mame else self.mame.override { darwinMinVersion = "11.0"; };
@@ -239,7 +250,13 @@ in {
     hbmame-metal = dontUpdate (myLib.warnDeprecated.mame "hbmame-metal" self.hbmame (if myLib.isDeprecated.mame then self.hbmame else self.hbmame.override { mame = self.mame-metal; }));
     
     pacifi3d = callPackage ./pkgs/pacifi3d {};
-    pacifi3d-mame = self.pacifi3d.override { romsFromMAME = if myLib.isDeprecated.mame then pkgs.mame else self.mame; };
+    pacifi3d-mame = self.pacifi3d.override {
+        romsFromMAME = if myLib.isDeprecated.mame then
+            let inherit (pkgs) lib mame; in (if self.mameBroken then lib.addMetaAttrs { broken = true; } mame else mame)
+        else
+            self.mame
+        ;
+    };
     pacifi3d-hbmame = self.pacifi3d.override { romsFromMAME = self.hbmame; };
     _ciOnly.pacifi3d-rom-xmls = pkgs.lib.recurseIntoAttrs {
         mame = self.pacifi3d-mame.romsFromXML;
