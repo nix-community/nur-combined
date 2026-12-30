@@ -35,7 +35,27 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    updateScript = nix-update-script { };
+    unstable = finalAttrs.finalPackage.overrideAttrs (prev: {
+      version = "1.1.0-stable-unstable-2026-10-11";
+
+      src = fetchFromGitHub {
+        owner = "opendevise";
+        repo = "downdoc";
+        rev = "07097ef8980832b2addc2a409253a71ea37a2017";
+        hash = "sha256-tc2nkT+dzyIKDJOe2AU+ELixa/kOFombl+TbOo5uUa4=";
+      };
+
+      passthru = (prev.passthru or { }) // {
+        updateScript = nix-update-script { extraArgs = [ "--version=branch=main" ]; };
+      };
+
+      meta = (prev.meta or { }) // {
+        changelog = null;
+      };
+    });
+  };
 
   meta = {
     description = "Rapidly converts AsciiDoc to Markdown";
