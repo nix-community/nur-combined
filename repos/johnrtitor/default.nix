@@ -24,4 +24,5 @@
   opera = pkgs.callPackage ./pkgs/opera { };
   microcode-amd-platomav = pkgs.callPackage ./pkgs/microcode-amd-platomav { };
   plasma-xdg-menu-schemas = pkgs.callPackage ./pkgs/plasma-xdg-menu-schemas { };
+  chrome-devtools-mcp = pkgs.callPackage ./pkgs/chrome-devtools-mcp { };
 }

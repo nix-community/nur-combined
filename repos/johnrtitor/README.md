@@ -14,6 +14,7 @@
 | `opera` | Opera browser (unfree), latest stable with an update script |
 | `microcode-amd-platomav` | AMD CPU microcode image from platomav's CPUMicrocodes (unfree) |
 | `plasma-xdg-menu-schemas` | XDG menu definitions from Plasma Workspace |
+| `chrome-devtools-mcp` | Chrome DevTools MCP server for AI coding agents |
 
 ## Usage
 

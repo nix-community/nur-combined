@@ -15,6 +15,6 @@
 # Example:
 [[targets]]
 name = "rscode"
-build_channels = ["nixos-unstable", "nixos-26.11"]
+build_channels = ["nixos-unstable"]
 cache = true
 large_build = true
