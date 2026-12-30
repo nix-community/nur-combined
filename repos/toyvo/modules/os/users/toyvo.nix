@@ -59,6 +59,24 @@ let
   dioxus-cli-fixed = pkgs.dioxus-cli.overrideAttrs (old: {
     buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zstd ];
   });
+  # ccache's test suites test.base, test.direct and test.hardlink assert the
+  # exact contents of compiler-generated dependency files, but on Darwin
+  # nixpkgs' clang adds the SDK's SDKSettings.json to every `-MMD` depfile,
+  # so the expectations never match and the check phase fails. Skip those
+  # suites on Darwin (the remaining suites still run); Linux is unaffected
+  # and yields an identical derivation.
+  # TODO: drop once nixpkgs disables these tests on Darwin or ccache's test
+  # harness accounts for SDKSettings.json in depfiles.
+  ccache-fixed = pkgs.ccache.overrideAttrs (
+    old:
+    lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+      disabledTests = (old.disabledTests or [ ]) ++ [
+        "test.base"
+        "test.direct"
+        "test.hardlink"
+      ];
+    }
+  );
 
   shells = with pkgs; [
     bashInteractive
@@ -79,7 +97,7 @@ let
       cargo-generate
       cargo-make
       cargo-watch
-      ccache
+      ccache-fixed
       cmake
       curl
       curlie
@@ -285,7 +303,7 @@ in
     environment.systemPackages = packages ++ lib.optionals config.nixcfg.gui.enable guiPackages;
     fonts.packages = with pkgs; [
       monaspace
-      nerd-fonts.monaspace
+      nerd-fonts.monaspice
       nerd-fonts.symbols-only
       noto-fonts
       noto-fonts-cjk-sans

@@ -242,9 +242,22 @@ let
 
           theme = {
             enable = true;
-            name = "catppuccin";
-            style = "frappe";
-            transparent = true;
+            default = "catppuccin";
+            themes.catppuccin = {
+              enable = true;
+              setupOpts.style = "frappe";
+              setupOpts.transparent = true;
+            };
+
+            catppuccin.integrations = {
+              fidget.enable = true;
+              gitsigns.enable = true;
+              noice.enable = true;
+              notify.enable = true;
+              telescope.enable = true;
+              treesitter_context.enable = true;
+              which_key.enable = true;
+            };
           };
 
           languages = {

@@ -14,6 +14,7 @@
       inputs.nixpkgs-esp-dev.overlays.default
       inputs.nur.overlays.default
       inputs.rust-overlay.overlays.default
+      (import ../../../overlays/darwin-clang23-fixes.nix)
     ];
     config = {
       allowUnfree = true;

@@ -13,6 +13,7 @@ let
   unstablePkgs = import inputs.nixos-unstable {
     inherit system;
     config.allowUnfree = true;
+    overlays = [ (import ../../../overlays/darwin-clang23-fixes.nix) ];
   };
 in
 inputs.nix-darwin.lib.darwinSystem {
