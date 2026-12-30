@@ -7,6 +7,9 @@
 
 # Packages
 
+- [abnt2ext](./pkgs/abnt2ext/): Extended version of the Brazilian ABNT2 keyboard layout, for XKB and
+  the Linux console, and `abnt2ext-keymap`, the same as a complete XKB keymap file. See the
+  [module](./modules/abnt2ext/) of the same name. **(Written by me)**
 - [adobe-font-folio](./pkgs/adobe-font-folio/): Adobe Font Folio 11, a collection of OpenType fonts
   (unfree; needs your own copy).
 - [alpine-recovery](./pkgs/alpine-recovery/): Alpine recovery system in a unified kernel image. See
@@ -37,12 +40,15 @@
 
 # Modules
 
-The modules are exported through the flake as `modules.nixos.<name>`.
+The modules are exported through the flake as `modules.nixos.<name>` and
+`modules.homeManager.<name>`.
 
 ## NixOS modules
 
 Each module's directory has a README with its options and more details.
 
+- [abnt2ext](./modules/abnt2ext/) (`i18n.abnt2ext`): Sets up the ABNT2 Extended keyboard layout for
+  X11, the login screen and the consoles.
 - [adblock](./modules/adblock/) (`networking.adblock`): Blocks ads and other unwanted hosts using
   [StevenBlack's hosts](https://github.com/StevenBlack/hosts) lists, in `/etc/hosts` and/or
   `unbound`.
@@ -62,6 +68,11 @@ Each module's directory has a README with its options and more details.
   locale: English with ISO 8601 dates and 24-hour time.
 - [upnp](./modules/upnp/) (`networking.upnp`): Forwards TCP/UDP ports on your router via UPnP,
   refreshed on a timer.
+
+## Home Manager modules
+
+- [abnt2ext](./modules/abnt2ext/#home-manager) (`i18n.abnt2ext`): Installs the ABNT2 Extended
+  keyboard layout, and uses it in Sway and Hyprland.
 
 # Overlays
 
