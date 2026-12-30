@@ -7,7 +7,7 @@
 }:
 let
   inherit (checkpointBuildTools) prepareCheckpointBuild mkCheckpointBuild;
-  helloCheckpoint = prepareCheckpointBuild pear-desktop;
+  checkpoint = prepareCheckpointBuild pear-desktop;
   patched = pear-desktop.overrideAttrs (
     old:
     {
@@ -32,4 +32,4 @@ let
     }
   );
 in
-mkCheckpointBuild patched helloCheckpoint
+mkCheckpointBuild patched checkpoint
