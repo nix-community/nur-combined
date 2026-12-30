@@ -6,12 +6,12 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "etherguard";
-  version = "0.4.1";
+  version = "0.4.2";
   src = fetchFromGitHub {
     owner = "KusakabeShi";
     repo = "EtherGuard-VPN";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-6pZdYcZIKhE+5jU1qU+meLvV/w8S/Mv0+suE9IPg8tE=";
+    hash = "sha256-yIi1iozbVbUirxFwKhirj4YrXRM4Iiz43GcYjRhcoPI=";
   };
   __structuredAttrs = true;
   strictDeps = true;
