@@ -28,6 +28,9 @@ in
           name = "firefox";
         }
         {
+          name = "pi-roam";
+        }
+        {
           name = "proton-drive";
         }
         {

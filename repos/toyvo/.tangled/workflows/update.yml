@@ -28,14 +28,6 @@ steps:
       if [ "$TANGLED_REF_NAME" != "main" ]; then
         echo "update only runs on main (ref: $TANGLED_REF_NAME)"; exit 0
       fi
-      # REAL_GH_TOKEN is a repo secret (Settings -> Pipelines -> Secrets);
-      # scripts/update-lib.ts only sends tokens shaped like real GitHub
-      # tokens, so a missing secret degrades to unauthenticated.
-      if [ -z "${REAL_GH_TOKEN:-}" ]; then
-        echo "REAL_GH_TOKEN is empty: add it as a repo secret" >&2
-        exit 1
-      fi
-      export GITHUB_TOKEN="$REAL_GH_TOKEN"
       git config user.name "tangled-actions[bot]"
       git config user.email "tangled-actions[bot]@knot.toyvo.dev"
       BRANCH="update-lock"
