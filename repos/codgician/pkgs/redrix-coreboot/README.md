@@ -25,6 +25,14 @@ as `Hibernate inconsistent memory map detected!`. For the same reason the ACPI
 NVS bin is raised from 4 to 32 pages to hold EDK2's TCG2 event log and final
 events table.
 
+One patch changes upstream's board code. It leaves `GPP_D9` and `GPP_D10`, the
+USB4 sideband pads of the right USB-C port, unlocked like those of the left
+port. Since 26.12 FSP-S keeps coreboot's pad locks. If these two are locked, a
+reboot leaves them in GPIO mode, and the right port gets no USB4 or Thunderbolt
+link until the next full power-off. The locks outlive a flash too, so power off
+once after replacing a 26.12 build without this patch. Drop the patch when it
+stops applying because upstream has unlocked them.
+
 coreboot measured boot is enabled. coreboot extends PCR 2 (SHA-256 bank only)
 with the FMAP, its bootblock and stages, each CBFS file it loads and the EDK2
 payload, and records every event in a TPM 2.0 event log. The flash regions

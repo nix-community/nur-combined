@@ -1,0 +1,24 @@
+Leave the USB4 sideband pads of brya's port C2 unlocked.
+
+brya locks these two pads, and since coreboot 26.12 FSP-S no longer drops pad
+locks. The locks outlive a reboot. FSP-M sets up the sideband pads before
+ramstage and then leaves them locked in GPIO mode, so ramstage cannot switch
+them back to native function 4. The right port of Redrix gets no USB4 or
+Thunderbolt link until the next full power-off.
+
+The pads of port C0 are not locked, and that port keeps working.
+
+--- a/src/mainboard/google/brya/variants/baseboard/brya/gpio.c
++++ b/src/mainboard/google/brya/variants/baseboard/brya/gpio.c
+@@ -136,9 +136,9 @@
+ 	/* D8  : SRCCLKREQ3# ==> SD_CLKREQ_ODL */
+ 	PAD_CFG_NF(GPP_D8, NONE, DEEP, NF1),
+ 	/* D9  : ISH_SPI_CS# ==> USB_C2_LSX_TX */
+-	PAD_CFG_NF_LOCK(GPP_D9, NONE, NF4, LOCK_CONFIG),
++	PAD_CFG_NF(GPP_D9, NONE, DEEP, NF4),
+ 	/* D10 : ISH_SPI_CLK ==> USB_C2_LSX_RX_STRAP */
+-	PAD_CFG_NF_LOCK(GPP_D10, NONE, NF4, LOCK_CONFIG),
++	PAD_CFG_NF(GPP_D10, NONE, DEEP, NF4),
+ 	/* D11 : ISH_SPI_MISO ==> EN_PP3300_SSD */
+ 	PAD_CFG_GPO_LOCK(GPP_D11, 1, LOCK_CONFIG),
+ 	/* D12 : ISH_SPI_MOSI ==> GPP_D12_STRAP */

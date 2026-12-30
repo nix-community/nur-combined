@@ -80,9 +80,14 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     chmod -R u+w "$sourceRoot"
   '';
 
-  # Upstream unconditionally fetches/checks out EDK2 even when it is already
-  # present. Nix supplies the complete pinned source before the build instead.
-  patches = [ ./edk2-offline.patch ];
+  patches = [
+    # Upstream unconditionally fetches/checks out EDK2 even when it is already
+    # present. Nix supplies the complete pinned source before the build instead.
+    ./edk2-offline.patch
+    # If these two pads are locked, a reboot leaves them in GPIO mode and the
+    # right USB-C port gets no USB4 link.
+    ./usb4-sideband-pads.patch
+  ];
 
   postPatch = ''
     patchShebangs util 3rdparty/vboot payloads/external/edk2
