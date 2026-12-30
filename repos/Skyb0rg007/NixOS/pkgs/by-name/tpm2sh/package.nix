@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   fetchFromGitHub,
   rustPlatform,
   pkg-config,
@@ -44,8 +45,14 @@ rustPlatform.buildRustPackage (finalAttrs: {
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
 
-  # Tests require a TPM
-  doCheck = false;
+  # Upstream's end-to-end tests run against a built-in software TPM, and are
+  # gated behind a cargo feature that is left out of the installed binary.
+  postCheck = ''
+    cargo run --offline --release \
+      --target ${stdenv.hostPlatform.rust.rustcTarget} \
+      --package=tpm2sh --features=selftest \
+      -- selftest --seed 0x1234
+  '';
 
   passthru.updateScript = nix-update-script { };
 
