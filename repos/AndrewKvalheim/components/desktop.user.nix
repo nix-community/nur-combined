@@ -8,11 +8,10 @@ let
   inherit (lib.hm.generators) toKDL;
   inherit (lib.types) attrs listOf str submodule;
   inherit (pkgs) formats writeShellApplication writeText;
+  inherit (import ../library/utilities.lib.nix { inherit lib; }) hour minute;
 
   dmsSettingsFormat = formats.json { };
   character = 7.5 /* px */;
-  hour = 60 * minute;
-  minute = 60 /* s */;
 
   aside = writeShellApplication {
     name = "aside";
@@ -385,7 +384,7 @@ in
               id = "utc";
               name = "UTC";
               showIcon = false;
-              updateInterval = 60;
+              updateInterval = 1 * minute;
               displayCommand = "date --utc +'%HZ'";
               clickCommand = "dms ipc dash toggle overview";
             }

@@ -32,7 +32,6 @@ rec {
   "3mf-thumbnailer" = callPackage ./library/3mf-thumbnailer.pkg.nix { };
   ai-robots-txt = callPackage ./library/ai-robots-txt.pkg.nix { };
   apex = callPackage ./library/apex.pkg.nix { };
-  atomdrift-scan = callPackage ./library/atomdrift-scan.pkg.nix { };
   blocky-ui = callPackage ./library/blocky-ui.pkg.nix { };
   buildJosmPlugin = callPackage ./library/buildJosmPlugin.fn.nix { inherit josm-plugin-build-env; };
   busyserve = callPackage ./library/busyserve.pkg.nix { };

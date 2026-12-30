@@ -2,8 +2,8 @@
 
 let
   inherit (config.home) homeDirectory;
-  inherit (lib) escapeShellArg getExe getExe';
-  inherit (pkgs) makeAutostartItem makeWrapper symlinkJoin writeShellScript;
+  inherit (lib) escapeShellArg getExe;
+  inherit (pkgs) makeAutostartItem makeWrapper symlinkJoin;
   inherit (import <nixpkgs/nixos/lib/utils.nix> { inherit lib pkgs; inherit (system) config; }) escapeSystemdPath;
 
   system = import <nixpkgs/nixos> { };

@@ -21,7 +21,6 @@ specify {
   ansible.version = "≥2.22"; # Compatibility with Python 3.15
   ansible-vault-pass-client = any;
   apex = any;
-  atomdrift-scan = any;
   attachments.deps = { inherit (import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/303bd8071377433a2d8f76e684ec773d70c5b642.tar.gz") { config.allowUnfree = true; overlays = [ ]; }) yarn2nix-moretea; }; # TODO: Migrate
   audit-nix-roots = any;
   blocky-ui = any;
@@ -79,6 +78,7 @@ specify {
   journal-brief = any;
   just-local = any;
   libgtop = { patch = ./library/assets/libgtop_ignores.patch; big = true; }; # Workaround for GNOME/gnome-system-monitor#342
+  linux-firmware = { version = "≠20261224"; search = pin "c8885d2a398f53541d10ffc942829889bb43c941" "sha256-XLk/3XG8HewsCup96zvoSelliDgIY5J/uQJTBHFRLLk="; }; # Workaround to https://bugzilla.kernel.org/show_bug.cgi?id=222492
   little-a-map = any;
   losslesscut-bin.args = [ "--disable-networking" ];
   mark-applier = any;

@@ -5,6 +5,7 @@ let
   inherit (config.users) groups;
   inherit (lib) mkOption;
   inherit (lib.types) str;
+  inherit (import ../library/utilities.lib.nix { inherit lib; }) hour;
 
   identity = import ../library/identity.lib.nix { inherit lib; };
 in
@@ -22,7 +23,7 @@ in
     # DNS
     services.resolved.settings.Resolve = {
       DNSSEC = false;
-      StaleRetentionSec = 3600;
+      StaleRetentionSec = 1 * hour;
     };
 
     # Firewall

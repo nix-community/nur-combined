@@ -102,12 +102,22 @@ rec {
       (color "└───${pad "─" ""}───┘")
     ]);
 
+  GiB = 1024 * MiB;
+
+  hour = 60 * minute;
+
   indent = n: t: concatMapStringsSep "\n" (l: "${replicate n " "}${l}") (splitString "\n" t);
+
+  KiB = 1024;
 
   # Adapted from https://bottosson.github.io/posts/colorwrong/#what-can-we-do%3F
   linearRgbToRgb = mapAttrs (_: u: if u > 0.0031308 then 1.055 * pow u (1 / 2.4) - 0.055 else 12.92 * u);
 
   lookup = flip getAttr;
+
+  MiB = 1024 * KiB;
+
+  minute = 60;
 
   mkSgr = off: on: text: "${csi "m" on}${text}${csi "m" off}";
 
