@@ -42,8 +42,9 @@ buildNpmPackage (finalAttrs: {
     substituteInPlace src/server/api/routers/adminRoute.ts \
       --replace-fail 'process.cwd()' '(process.env.ZTNET_DATA_DIR || "/var/lib/ztnet")' \
       --replace-fail 'systemctl stop zerotier-one' 'systemctl stop zerotierone' \
-      --replace-fail 'systemctl start zerotier-one' 'systemctl start zerotierone' \
-      --replace-fail 'const host = url.hostname;' 'const host = url.searchParams.get("host") || url.hostname;'
+      --replace-fail 'systemctl start zerotier-one' 'systemctl start zerotierone'
+    substituteInPlace src/utils/databaseUrl.ts \
+      --replace-fail 'host: url.hostname,' 'host: url.searchParams.get("host") || url.hostname,'
   '';
 
   env = {
