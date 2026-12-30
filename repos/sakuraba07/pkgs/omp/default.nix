@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "19.8.16";
+  version = "19.9.0";
 
   # Prebuilt, single-file executables published on each GitHub release.
   # Upstream releases almost daily and does not publish source tarballs
@@ -15,19 +15,19 @@ let
   sources = {
     x86_64-linux = {
       url = "https://github.com/can1357/oh-my-pi/releases/download/v${version}/omp-linux-x64";
-      hash = "sha256-mKQbkZz0eVfYtpvAi0YWuj/xJjyyxUFi2mtWLzLjWPc=";
+      hash = "sha256-Vn6PrvSXYRJeisbg5sArKZwso42daW8VHRMNpNV30UI=";
     };
     aarch64-linux = {
       url = "https://github.com/can1357/oh-my-pi/releases/download/v${version}/omp-linux-arm64";
-      hash = "sha256-vmF2atPLTsn00jFXHNYPn/HZXgidKZJzerjv4Rd/5IU=";
+      hash = "sha256-f93wr9JEgy5TILQAfABGTdVkjxshdXkFgWMAbsVUhSQ=";
     };
     x86_64-darwin = {
       url = "https://github.com/can1357/oh-my-pi/releases/download/v${version}/omp-darwin-x64";
-      hash = "sha256-RnMiy/8OMTKXI1pkRZQpOG+87M6MX4Wv0f+qvywzsx0=";
+      hash = "sha256-COwt1ikCBSn8UAFO34vWY72MNycsGpGYbBuKXOxL6gE=";
     };
     aarch64-darwin = {
       url = "https://github.com/can1357/oh-my-pi/releases/download/v${version}/omp-darwin-arm64";
-      hash = "sha256-Rok0u8eqh37PSwoIB4JjEyX9F+jrDPjzCABGsj+YGy0=";
+      hash = "sha256-bg9W14CBrt0mnp/oD6LiG4cpyaF1sh66MHHbT/jEUes=";
     };
   };
 in
