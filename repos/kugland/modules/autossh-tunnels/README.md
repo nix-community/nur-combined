@@ -46,6 +46,8 @@ destination reached from *this* machine.
 - Hardens the resulting `autossh-<name>` systemd services: most `Protect*`/`Private*` sandboxing
   options, only `CAP_NET_BIND_SERVICE`, only `AF_UNIX`, `AF_INET` and `AF_INET6` sockets, a 10% CPU
   quota, and `graphene-hardened-malloc` preloaded.
+- Lets a session listen on local ports below 1024. Only sessions with such a port are given
+  `CAP_NET_BIND_SERVICE`, and they run without `PrivateUsers`, which would make it useless.
 
 The `autossh` user has no home directory to keep a `known_hosts` file in, and the connection is not
 interactive, so ssh can’t ask you to accept an unknown host key. Add each remote host’s key to

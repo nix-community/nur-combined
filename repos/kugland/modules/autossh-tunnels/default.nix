@@ -16,6 +16,9 @@ let
     + ":"
     + (if tunnel.remoteAddress != null then "${tunnel.remoteAddress}:" else "127.0.0.1:")
     + "${toString tunnel.remotePort}";
+
+  # Whether ssh has to listen on a privileged port of this machine.
+  usesLowPort = session: lib.any (tunnel: !tunnel.reverse && tunnel.localPort < 1024) session.tunnels;
 in
 {
   options = {
@@ -142,6 +145,7 @@ in
         name = "autossh-${name}";
         value = {
           serviceConfig = {
+            AmbientCapabilities = lib.optional (usesLowPort cfg.sessions.${name}) "CAP_NET_BIND_SERVICE";
             Environment = [ "LD_PRELOAD=${pkgs.graphene-hardened-malloc}/lib/libhardened_malloc.so" ];
             CapabilityBoundingSet = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
             CPUQuota = "10%";
@@ -152,7 +156,8 @@ in
             PrivateDevices = true;
             PrivateIPC = true;
             PrivateTmp = true;
-            PrivateUsers = true;
+            # In a user namespace of its own, the capability would have no effect.
+            PrivateUsers = !usesLowPort cfg.sessions.${name};
             ProcSubset = "pid";
             ProtectClock = true;
             ProtectControlGroups = true;

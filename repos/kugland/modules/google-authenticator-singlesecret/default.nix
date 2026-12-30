@@ -79,7 +79,7 @@ in
           $'      Now create your secret\nMake sure no one is watching!'
         echo -e "\n\n\n\n\n"
         echo -e "\033[31mIf you leave this root shell, you might not be able to easily get back in!"
-        echo -e "\033[0\n\n"
+        echo -e "\033[0m\n\n"
         echo "Press any key to continue"
         read -n 1 -s
 
