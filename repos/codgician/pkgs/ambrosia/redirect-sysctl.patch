@@ -21,7 +21,7 @@ the sysctl's name in its node's list. Tried on the kernels of 15.6.1 and
  6 files changed, 183 insertions(+), 41 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 4828e56..e1d9157 100644
+index d1ef8ca..a149f71 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -12,6 +12,10 @@ release's image is published with the release.
@@ -32,14 +32,14 @@ index 4828e56..e1d9157 100644
 +  a sysctl whose handler goes to the kext's function, for the handlers that
 +  no symbol names
 +  ([docs/configuration.md](docs/configuration.md#kernel--redirect)).
- - On a hypervisor that keeps the guest's pointer authentication keys, one
-   that answers the kernel's own calls for them, Ambrosia leaves the kernel's
-   calls and its reset vector as they are. The log then has the line
+ 
+ ## 0.1.7 - Fast counters and universal kexts
+ 
 diff --git a/crates/ambrosia/src/boot.rs b/crates/ambrosia/src/boot.rs
-index f8ae4d7..cb9f798 100644
+index 49aaf79..91c9741 100644
 --- a/crates/ambrosia/src/boot.rs
 +++ b/crates/ambrosia/src/boot.rs
-@@ -1134,7 +1134,7 @@ pub fn prepare(
+@@ -1183,7 +1183,7 @@ pub fn prepare(
              .map(|o| aux_va + o)
              .ok_or_else(|| redirect_error(r, "no placed kext exports the target"))?;
          redirect(kc, lo, &h, r, to)?;
@@ -48,7 +48,7 @@ index f8ae4d7..cb9f798 100644
      }
      if let Some(aux) = &aux_image {
          // The collection must fit the room reserved for it from `size`, or it
-@@ -1382,16 +1382,53 @@ const REDIRECT_LEN: u64 = 16;
+@@ -1434,16 +1434,53 @@ const REDIRECT_LEN: u64 = 16;
  
  /// The error for the redirect `r`, which can't be made for the reason `why`.
  fn redirect_error(r: &config::Redirect, why: &str) -> Error {
@@ -108,7 +108,7 @@ index f8ae4d7..cb9f798 100644
  fn redirect(
      kc: &mut [u8],
      lo: u64,
-@@ -1418,12 +1455,21 @@ fn redirect(
+@@ -1470,12 +1507,21 @@ fn redirect(
          })?;
      let member = Header::parse_member(header).map_err(Error::Kernel)?;
      let symbols = e.symbols(kc).map_err(Error::Kernel)?;
@@ -134,7 +134,7 @@ index f8ae4d7..cb9f798 100644
      let in_code = member.segments.iter().any(|s| {
          s.initprot & 4 != 0
              && s.vmaddr <= from
-@@ -2050,8 +2096,10 @@ mod tests {
+@@ -2102,8 +2148,10 @@ mod tests {
      /// A collection of two members. `com.example.k` has code at 0x1000 to
      /// 0x2000 and data after it, and defines `_f` (a function of 0x80
      /// bytes), `_short` (8 bytes, `_next` after it), `_d` in its data, and
@@ -147,7 +147,7 @@ index f8ae4d7..cb9f798 100644
      fn redirect_collection() -> Vec<u8> {
          let mut kc = alloc::vec![0u8; 0x7000];
          let mut at = |off: usize, bytes: &[u8]| kc[off..off + bytes.len()].copy_from_slice(bytes);
-@@ -2073,7 +2121,7 @@ mod tests {
+@@ -2125,7 +2173,7 @@ mod tests {
                  &[
                      segment_cmd("__TEXT_EXEC", BASE + 0x1000, 0x1000, 5),
                      segment_cmd("__DATA", BASE + 0x2000, 0x1000, 3),
@@ -156,7 +156,7 @@ index f8ae4d7..cb9f798 100644
                  ],
              ),
          );
-@@ -2100,23 +2148,55 @@ mod tests {
+@@ -2152,23 +2200,55 @@ mod tests {
              (11, 0x1088),
              (17, 0x2000),
              (20, 0x1ff8),
@@ -214,7 +214,7 @@ index f8ae4d7..cb9f798 100644
      #[test]
      fn redirect_writes_a_jump_over_the_named_entrys_function() {
          let mut kc = redirect_collection();
-@@ -2140,6 +2220,27 @@ mod tests {
+@@ -2192,6 +2272,27 @@ mod tests {
          assert_eq!(&kc[0x3008..0x3010], &to.to_le_bytes());
      }
  
@@ -342,10 +342,10 @@ index b2daa38..f053899 100644
      }
  
 diff --git a/docs/boot-process.md b/docs/boot-process.md
-index 19b9a8d..3c5416d 100644
+index 1f9e780..4444836 100644
 --- a/docs/boot-process.md
 +++ b/docs/boot-process.md
-@@ -455,9 +455,9 @@ Last, each `Kernel` > `Redirect` entry
+@@ -510,9 +510,9 @@ Last, each `Kernel` > `Redirect` entry
  collection function's first 16 bytes into a jump to a placed kext's
  function at its run-time address, where the kernel maps the Auxiliary
  KC. The jump is `ldr x16, #8`, `br x16` and the address. The function is
@@ -359,10 +359,10 @@ index 19b9a8d..3c5416d 100644
  PAC nop pass and the configuration's patches, so they replace what those
  wrote there.
 diff --git a/docs/configuration.md b/docs/configuration.md
-index 69b0296..eef7eac 100644
+index 6dab9f1..e4d17d7 100644
 --- a/docs/configuration.md
 +++ b/docs/configuration.md
-@@ -386,6 +386,9 @@ placed kext's function instead, each a dictionary:
+@@ -388,6 +388,9 @@ placed kext's function instead, each a dictionary:
  - `Symbol`, a string, required: the function's symbol, as the kernel
    collection's symbol tables name it, such as
    `__ZN12ExampleClass7examineEPv`.
@@ -372,7 +372,7 @@ index 69b0296..eef7eac 100644
  - `To`, a string, required: the symbol of the function that takes its
    calls, which a kext under `Kernel` > `Add` exports, such as
    `_example_examine`.
-@@ -397,8 +400,15 @@ address. It looks `Symbol` up in the symbol table of the entry
+@@ -399,8 +402,15 @@ address. It looks `Symbol` up in the symbol table of the entry
  `Identifier` names, not in the whole collection, since two entries can
  define the same name. The 16 bytes must all lie in one of that entry's
  executable segments, and no other symbol of the entry may start among
@@ -390,7 +390,7 @@ index 69b0296..eef7eac 100644
  entries, so a redirect replaces whatever those wrote in the function's
  first 16 bytes. The kext's function takes the same arguments and returns
  what the function would.
-@@ -426,10 +436,11 @@ Each redirect logs where it jumps:
+@@ -428,10 +438,11 @@ Each redirect logs where it jumps:
  ambrosia: redirect __ZN12ExampleClass7examineEPv -> _example_examine at 0xfffffe0028a59000
  ```
  
@@ -407,7 +407,7 @@ index 69b0296..eef7eac 100644
  ### Kernel > ExportVtableDiscriminators
  
 diff --git a/docs/how-to/troubleshoot-a-boot.md b/docs/how-to/troubleshoot-a-boot.md
-index c20c7b9..ff073c8 100644
+index 755ef3c..7a6814e 100644
 --- a/docs/how-to/troubleshoot-a-boot.md
 +++ b/docs/how-to/troubleshoot-a-boot.md
 @@ -71,8 +71,8 @@ A configuration bundle adds lines of its own:

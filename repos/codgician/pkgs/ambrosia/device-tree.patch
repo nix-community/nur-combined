@@ -12,7 +12,7 @@ DeviceTree in config.plist now sets properties by the path of their node,
 after the tree is filled in, much as OpenCore's DeviceProperties does. The
 core knows none of them.
 ---
- CHANGELOG.md                           |   5 ++
+ CHANGELOG.md                           |   8 ++
  crates/ambrosia-bundle/src/check.rs    |   1 +
  crates/ambrosia-bundle/src/error.rs    |  17 +++-
  crates/ambrosia-bundle/tests/bundle.rs |  13 +++
@@ -24,24 +24,27 @@ core knows none of them.
  docs/boot-process.md                   |   4 +
  docs/configuration.md                  |  45 ++++++++++
  docs/how-to/troubleshoot-a-boot.md     |   6 +-
- 12 files changed, 304 insertions(+), 11 deletions(-)
+ 12 files changed, 307 insertions(+), 11 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 6bf7643..4828e56 100644
+index 591890b..d1ef8ca 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,11 @@ release's image is published with the release.
+@@ -5,6 +5,14 @@ Every release of Ambrosia, newest first. The format follows
+ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each
+ release's image is published with the release.
  
- ## Unreleased
- 
++## Unreleased
++
 +- `DeviceTree` in `config.plist` sets properties of the device tree the
 +  kernel gets, by the paths of their nodes, over what Ambrosia and the
 +  guest's template give. The log gains the line
 +  `device tree: <n> properties set, from DeviceTree`
 +  ([docs/configuration.md](docs/configuration.md#devicetree)).
++
+ ## 0.1.7 - Fast counters and universal kexts
+ 
  - On a hypervisor that keeps the guest's pointer authentication keys, one
-   that answers the kernel's own calls for them, Ambrosia leaves the kernel's
-   calls and its reset vector as they are. The log then has the line
 diff --git a/crates/ambrosia-bundle/src/check.rs b/crates/ambrosia-bundle/src/check.rs
 index 31bad40..2e89147 100644
 --- a/crates/ambrosia-bundle/src/check.rs
@@ -141,10 +144,10 @@ index ef9e6df..e0bc54b 100644
  const FLAG: u32 = 1 << 31;
  /// The deepest nesting [`Node::parse`] takes, below the root.
 diff --git a/crates/ambrosia/src/boot.rs b/crates/ambrosia/src/boot.rs
-index fe77a5e..f8ae4d7 100644
+index 0a5a3c7..49aaf79 100644
 --- a/crates/ambrosia/src/boot.rs
 +++ b/crates/ambrosia/src/boot.rs
-@@ -123,6 +123,9 @@ pub enum Error {
+@@ -124,6 +124,9 @@ pub enum Error {
      NoPrelinkRoom,
      /// The Boot KC's prelink info has no room for the early kexts' entries.
      NoEarlyRoom,
@@ -154,7 +157,7 @@ index fe77a5e..f8ae4d7 100644
      /// A patch names an entry the kernel collection doesn't have.
      NoEntry(String),
      /// A segment the PAC nop pass or a patch reads is not all within the
-@@ -187,6 +190,10 @@ impl fmt::Display for Error {
+@@ -188,6 +191,10 @@ impl fmt::Display for Error {
              Error::NoPrelinkRoom => {
                  f.write_str("the Auxiliary KC's prelink info has no room for the kexts' entries")
              }
@@ -165,7 +168,7 @@ index fe77a5e..f8ae4d7 100644
              Error::NoEntry(id) => write!(
                  f,
                  "Kernel.Patch names {id}, which is not an entry of the kernel collection"
-@@ -1008,6 +1015,12 @@ pub fn prepare(
+@@ -1056,6 +1063,12 @@ pub fn prepare(
      if let Some(flags) = config.csr_active_config {
          log(format_args!("SIP flags {flags:#x}, from CsrActiveConfig"));
      }
@@ -178,7 +181,7 @@ index fe77a5e..f8ae4d7 100644
  
      // Measure the device tree, now that the handover's nodes are known, from a
      // copy filled with placeholder addresses: its byte length is what the real
-@@ -1020,7 +1033,8 @@ pub fn prepare(
+@@ -1068,7 +1081,8 @@ pub fn prepare(
                  Some(flags) => tree::set_sip_flags(tree, flags),
                  None => Ok(()),
              })
@@ -374,7 +377,7 @@ index 60ec06b..b2daa38 100644
      fn reads_early() {
          // Early marks one kext, is false where it is left out, and is a
 diff --git a/crates/ambrosia/src/synthetic.rs b/crates/ambrosia/src/synthetic.rs
-index 6017bf0..fd4dc89 100644
+index 18df8c3..22d1d23 100644
 --- a/crates/ambrosia/src/synthetic.rs
 +++ b/crates/ambrosia/src/synthetic.rs
 @@ -7,7 +7,7 @@
@@ -386,7 +389,7 @@ index 6017bf0..fd4dc89 100644
  use crate::der;
  use crate::restore::Input;
  use crate::sha384::Sha384;
-@@ -902,6 +902,15 @@ fn both_boots_leave_the_keys_to_a_hypervisor_that_keeps_them() {
+@@ -1015,6 +1015,15 @@ fn both_boots_have_the_kernel_count_at_24_mhz() {
      }
  }
  
@@ -402,7 +405,7 @@ index 6017bf0..fd4dc89 100644
  /// `CsrActiveConfig` reaches `/chosen/asmb` in the two properties the kernel
  /// reads, over the policy's own, and is logged. Without it the policy's stay.
  /// The policy's security level, `smb0` and `smb1`, stays either way.
-@@ -927,11 +936,7 @@ fn the_sip_flags_reach_the_device_tree() {
+@@ -1040,11 +1049,7 @@ fn the_sip_flags_reach_the_device_tree() {
              &mut |a| logged.push(alloc::format!("{a}")),
          )
          .unwrap();
@@ -415,7 +418,7 @@ index 6017bf0..fd4dc89 100644
          let asmb = tree.find("chosen/asmb").unwrap();
          logged.retain(|l| l.starts_with("SIP"));
          let given = ["lp-sip0", "lp-sip1", "lp-smb0", "lp-smb1"]
-@@ -972,6 +977,64 @@ fn the_sip_flags_reach_the_device_tree() {
+@@ -1085,6 +1090,64 @@ fn the_sip_flags_reach_the_device_tree() {
      assert_eq!(run(&o, Some(0)), (on, line(0)));
  }
  
@@ -481,7 +484,7 @@ index 6017bf0..fd4dc89 100644
  /// they unpack it, and stop with a line that says where it ends.
  #[test]
 diff --git a/crates/ambrosia/src/tree.rs b/crates/ambrosia/src/tree.rs
-index 722ffad..cbd2f3b 100644
+index c89626e..685268a 100644
 --- a/crates/ambrosia/src/tree.rs
 +++ b/crates/ambrosia/src/tree.rs
 @@ -8,6 +8,7 @@
@@ -492,7 +495,7 @@ index 722ffad..cbd2f3b 100644
  use crate::graphics::Framebuffer;
  use crate::im4m::{self, Entry, Manifest, Value};
  use crate::sha384::{Sha384, sha384};
-@@ -869,6 +870,25 @@ pub fn set_sip_flags(tree: &mut Node, flags: u32) -> Result<(), Error> {
+@@ -873,6 +874,25 @@ pub fn set_sip_flags(tree: &mut Node, flags: u32) -> Result<(), Error> {
      Ok(())
  }
  
@@ -519,10 +522,10 @@ index 722ffad..cbd2f3b 100644
  fn memory_map(mm: &mut Node, at: &Placement) {
      mm.set("SEPFW", &range(at.sepfw));
 diff --git a/docs/boot-process.md b/docs/boot-process.md
-index 2c3360f..19b9a8d 100644
+index caa4278..1f9e780 100644
 --- a/docs/boot-process.md
 +++ b/docs/boot-process.md
-@@ -563,6 +563,10 @@ module placed.
+@@ -620,6 +620,10 @@ module placed.
  carveouts. `/product` gets `allow-hactivation` and the config block's SoC
  name. `/osenvironments`, the overlays for a recoveryOS boot, is removed.
  
@@ -534,7 +537,7 @@ index 2c3360f..19b9a8d 100644
  by AVPBooter and iBoot, macOS 15 and later panic in APFS on the unencrypted
  data volume unless the tree has a `/filesystems` node with `DoNotUseSEP`.
 diff --git a/docs/configuration.md b/docs/configuration.md
-index 64d9e5d..69b0296 100644
+index ce95ce6..6dab9f1 100644
 --- a/docs/configuration.md
 +++ b/docs/configuration.md
 @@ -171,6 +171,49 @@ kernel: `sudo dtrace -n 'BEGIN { exit(0) }'` prints
@@ -587,7 +590,7 @@ index 64d9e5d..69b0296 100644
  ### Kernel > Add
  
  An array of kexts to add, each a dictionary:
-@@ -514,6 +557,8 @@ the same problems on the host, with the firmware's own parsers.
+@@ -516,6 +559,8 @@ the same problems on the host, with the firmware's own parsers.
    key's path, such as `Kernel.Add[0].BundlePath`, and `<file>` is
    `config.plist` or a kext's Info.plist, such as
    `Kexts/Hello.kext/Contents/Info.plist` for its `CFBundleIdentifier`.
@@ -597,7 +600,7 @@ index 64d9e5d..69b0296 100644
    the value is negative or larger than that.
  - `bad configuration: config.plist: Kernel.Patch[<i>]: Find is empty or not as long as Replace`.
 diff --git a/docs/how-to/troubleshoot-a-boot.md b/docs/how-to/troubleshoot-a-boot.md
-index 8dfdd56..c20c7b9 100644
+index eb29943..755ef3c 100644
 --- a/docs/how-to/troubleshoot-a-boot.md
 +++ b/docs/how-to/troubleshoot-a-boot.md
 @@ -66,7 +66,8 @@ A configuration bundle adds lines of its own:

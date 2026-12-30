@@ -33,13 +33,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "ambrosia";
-  version = "0.1.6-unstable-2026-12-28";
+  version = "0.1.7";
 
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "ambrosia";
-    rev = "b8d29685fbc0512debcdeaf3a77f757eac95337e";
-    hash = "sha256-4XnFF4NskgpEyxzCnM5acK7qlhQtfEzofMfL9NT8RMY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-uAhAHyvd7qQkei+1R3o8a91Su8hvZAXAjD140/Sffv4=";
   };
 
   patches = [
@@ -49,7 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-v1wDBdaFjA8ZcamMYNJ2MFldcssDNnerlDPlBD1RIbE=";
+    hash = "sha256-zMrgxsTqNzvJdfGbtNk94z55K8Ygqap2EZoXAH9HGHY=";
   };
 
   strictDeps = true;
@@ -92,7 +92,7 @@ stdenv.mkDerivation (finalAttrs: {
   meta = {
     description = "Boot firmware for arm64 macOS guests on QEMU's vmapple machine";
     homepage = "https://github.com/steelbrain/ambrosia";
-    changelog = "https://github.com/steelbrain/ambrosia/blob/${finalAttrs.src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/steelbrain/ambrosia/blob/${finalAttrs.src.tag}/CHANGELOG.md";
     license = with lib.licenses; [
       gpl2Plus
       lgpl3Plus
