@@ -427,6 +427,16 @@ in
     pname
     ;
 
+  # The app ships Electron's files directly instead of using nixpkgs' wrapped
+  # electron package.  Point Chromium at this bundle's chrome-sandbox helper so
+  # the sandbox starts; without it the main process aborts with SIGILL and the
+  # CLI hides the error.
+  extraWrapperArgs = [
+    "--set"
+    "CHROME_DEVEL_SANDBOX"
+    "${builtins.placeholder "out"}/lib/vscode/chrome-sandbox"
+  ];
+
   inherit (vscode-build) version;
   vscodeVersion = vscodeTag;
 
