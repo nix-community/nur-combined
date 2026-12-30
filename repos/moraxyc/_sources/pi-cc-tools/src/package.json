@@ -1,6 +1,6 @@
 {
   "name": "pi-claude-code-ui",
-  "version": "1.0.119",
+  "version": "1.1.1",
   "description": "Claude Code style UI for pi: one-line tool groups, syntax-highlighted diffs, an activity spinner, and colors from your terminal theme",
   "keywords": [
     "pi-package",
@@ -36,33 +36,28 @@
     "url": "https://github.com/FammasMaz/pi-claude-code-ui/issues"
   },
   "files": [
-    "extensions/index.ts",
-    "extensions/spinner.ts",
-    "extensions/settings-path.ts",
-    "extensions/bash-command.ts",
-    "extensions/bash-file-edit.ts",
-    "extensions/bash-intent.ts",
-    "extensions/theme-colors.ts",
-    "extensions/terminal-theme.ts",
-    "extensions/tool-details.ts",
+    "extensions/**/*.ts",
     "config/config.example.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node scripts/run-tests.mjs",
-    "test:modern": "node scripts/run-tests.mjs modern",
-    "test:fullscreen": "node scripts/run-tests.mjs fullscreen-mouse",
-    "test:fullscreen-copy": "node scripts/run-tests.mjs fullscreen-copy",
-    "typecheck": "tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck extensions/index.ts extensions/spinner.ts",
+    "test": "node --experimental-strip-types --test-concurrency=4 --import ./scripts/test-home.mjs --test scripts/*.test.ts scripts/*.test.mts",
+    "test:hosts": "node scripts/hosts/run.mjs",
+    "test:matrix": "node scripts/matrix.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "pack:dry-run": "npm pack --dry-run",
     "publish:dry-run": "npm publish --dry-run",
-    "bench:tools": "bun scripts/benchmark-tools.ts"
+    "bench:tools": "bun scripts/benchmark-tools.ts",
+    "typecheck:host": "node scripts/typecheck-host.mjs",
+    "test:legacy": "node --import ./scripts/test-home.mjs scripts/legacy/exit.mjs",
+    "test:pack": "node scripts/check-pack.mjs"
   },
   "dependencies": {
-    "@shikijs/cli": "^4.0.2",
-    "diff": "^9.0.0"
+    "diff": "^9.0.0",
+    "proper-lockfile": "4.1.2",
+    "shiki": "^4.0.2"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
@@ -78,10 +73,11 @@
     ]
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^0.79.1",
-    "@earendil-works/pi-tui": "^0.79.1",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-tui": "1.11.0",
     "@sinclair/typebox": "^0.34.49",
     "@types/node": "^25.7.0",
+    "@types/proper-lockfile": "4.1.4",
     "typescript": "^6.0.3"
   }
 }
