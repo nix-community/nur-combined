@@ -5,10 +5,10 @@
 }:
 let
   pname = "deepseek-harness";
-  version = "0.4.0-rc.1";
+  version = "0.4.0-rc.2";
   src = fetchurl {
     url = "https://download.deepseek.com/desktop/dsh-latest-linux-x64.AppImage";
-    hash = "sha256-5BQ6lXbTMbATuGtxtWakrHP4+utwXkJebxBZOIIjJPY=";
+    hash = "sha256-Er1cYKOTscvg/KoqOc4Y5KwKgs4FJLM3SPtmLuBki0s=";
   };
   contents = appimageTools.extract { inherit pname version src; };
 in
