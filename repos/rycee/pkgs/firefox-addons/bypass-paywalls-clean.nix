@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.2.3";
+  version = "4.5.2.4";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.3.xpi";
-  sha256 = "2b56655ade47916e6e5a96f7a28249e861d17ea5c86b1cb30ccc6dfd0b485e80";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.4.xpi";
+  sha256 = "6e82c106c32703ce9da661696eaf58afea9e5e3f1ea33956e2c3b89f75808e12";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
