@@ -141,25 +141,36 @@ in
         systemd = lib.mkIf (tcpPorts != [ ] || udpPorts != [ ]) {
           services = {
             "upnpc@" = {
-              description = "UPnP Port Forwarding Service for interface %I";
+              description = "UPnP Port Forwarding Service for interface %i";
               after = [ "network.target" ];
               serviceConfig = {
                 Type = "oneshot";
-                ExecStart = "${script} %I";
+                # %i, because %I would turn br-lan into br/lan.
+                ExecStart = "${script} %i";
                 RestrictAddressFamilies = lib.mkForce [
                   "AF_INET"
                   "AF_NETLINK"
                 ];
-                RestrictNetworkIfaces = "%I";
               };
             };
-          };
+          }
+          # RestrictNetworkInterfaces does not expand specifiers like %i, so each
+          # interface needs a drop-in of its own.
+          // lib.listToAttrs (
+            map (iface: {
+              name = "upnpc@${iface}";
+              value = {
+                overrideStrategy = "asDropin";
+                serviceConfig.RestrictNetworkInterfaces = iface;
+              };
+            }) ifaces
+          );
           timers = builtins.listToAttrs (
             map (iface: {
               enable = true;
               name = "upnpc@${iface}";
               value = {
-                description = "UPnP Port Forwarding Timer for interface %I";
+                description = "UPnP Port Forwarding Timer for interface %i";
                 after = [ "network.target" ];
                 wants = [ "network.target" ];
                 timerConfig = {

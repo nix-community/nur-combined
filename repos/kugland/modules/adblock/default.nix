@@ -20,7 +20,7 @@ let
       ''
         mkdir -p $out
         # Keep "0.0.0.0 <host>" entries, strip trailing comments, and drop hosts that are
-        # allowed, either exactly or as a subdomain of an allowed host.
+        # allowed, either exactly or as a subdomain of an allowed host. The lists overlap, hence -u.
         awk -v allowed="$allowedHosts" '
           BEGIN { n = split(allowed, allow, " ") }
           /^0\.0\.0\.0 / {
@@ -34,7 +34,7 @@ let
             }
             print host
           }
-        ' $recipes | LC_ALL=C sort > blocked
+        ' $recipes | LC_ALL=C sort -u > blocked
 
         # Start with a newline: /etc/hosts is a plain concatenation of networking.hostFiles, and
         # the file before this one may not end with a newline.
