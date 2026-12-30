@@ -2,7 +2,6 @@
   lib,
   stdenv,
   desktopToDarwinBundle,
-  fetchpatch,
   graphviz,
   gsettings-desktop-schemas,
   gtk3,
@@ -62,6 +61,7 @@ else
     pythonDeps = with pkgs.python3Packages; [
       boost
       gitpython
+      lark
       matplotlib
       opencamlib
       pivy
@@ -78,32 +78,20 @@ else
     ];
   in
   pkgs.freecad.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      (fetchpatch {
-        name = "freecad-techdraw-std-abs-libcxx.patch";
-        url = "https://github.com/FreeCAD/FreeCAD/commit/9e5555fe3fd762474a531da72a3aa1a3cdb1b6c4.patch";
-        hash = "sha256-l7MTe8yo3u3A2SS0Ndm952pUtQLYMwNgS55Yr54y7dI=";
-      })
-      ./libcxx-std-less.patch
-    ];
-
-    # FreeCAD's headers and the compatibility patch use CRLF line endings.
-    patchFlags = [
-      "-p1"
-      "--binary"
-    ];
-
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ desktopToDarwinBundle ];
 
     # Qt Wayland is Linux-only. ifcopenshell is optional and currently marked
     # broken on Darwin, so leave that BIM import extra out of this build.
-    buildInputs = builtins.filter (
-      input:
-      !(builtins.elem (input.name or "") [
-        qt6.qtwayland.name
-        pkgs.python3Packages.ifcopenshell.name
-      ])
-    ) (old.buildInputs or [ ]);
+    buildInputs =
+      builtins.filter (
+        input:
+        !(builtins.elem (input.name or "") [
+          qt6.qtwayland.name
+          pkgs.python3Packages.ifcopenshell.name
+        ])
+      ) (old.buildInputs or [ ])
+      # FreeCAD 26 requires lark for its BIM workbench at configure time.
+      ++ [ pkgs.python3Packages.lark ];
 
     qtWrapperArgs = [
       "--set"
