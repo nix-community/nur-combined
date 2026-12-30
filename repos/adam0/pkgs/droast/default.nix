@@ -8,16 +8,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "droast";
-  version = "1.10.0";
+  version = "1.12.0";
 
   src = fetchFromGitHub {
     owner = "immanuwell";
     repo = "dockerfile-roast";
     tag = finalAttrs.version;
-    hash = "sha256-F7shy2oobUCyHyFgS6Q98eY82ITNyMYWXAoiMyfvtuE=";
+    hash = "sha256-DvvgrV6+IQwZe4ZOSWAeBLFkn6QxzjOvgJu0ilexRnI=";
   };
 
-  cargoHash = "sha256-GmqaHbP/C+aKe1pZfCcIuoSWB54Vd47htojJ6ozf828=";
+  cargoHash = "sha256-xBb2+PjsUTbIq9JgDrsQXIsLtclnrBGn/e7+nu9gv2Y=";
 
   # Discovery tests expect .gitignore rules, which the ignore crate applies only
   # inside a Git repository.

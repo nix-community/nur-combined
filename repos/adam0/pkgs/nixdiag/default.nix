@@ -7,15 +7,15 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nixdiag";
-  version = "26.12.2";
+  version = "26.12.3";
 
   src = fetchFromTangled {
     did = "did:plc:gbkdh66er6cv7zfljrxuafzh";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MEK5NWbao4d05PRPDPFj7QPR0qHux5aqBN817yWg89A=";
+    hash = "sha256-DcIR9d5S8RJJCwqKcYwlqdgdpinMX/xEp/6mxPME4O0=";
   };
 
-  cargoHash = "sha256-keOL+SfVt8AdOd76/03wIo8sG5nf427JZhhJ64ndksI=";
+  cargoHash = "sha256-VUERo1EDXLQcgabLld46CBOOI3Q/lm+L553xSmaIQlc=";
 
   # Fat LTO and one codegen unit trade build time for runtime speed; upstream
   # sets no release profile.
