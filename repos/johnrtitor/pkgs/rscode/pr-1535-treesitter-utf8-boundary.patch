@@ -1,0 +1,314 @@
+diff --git a/native/crates/app/src/brackets.rs b/native/crates/app/src/brackets.rs
+index ddc4e1ae1367..6b0181cadaf1 100644
+--- a/native/crates/app/src/brackets.rs
++++ b/native/crates/app/src/brackets.rs
+@@ -347,7 +347,7 @@ pub fn line_brackets(text: &str, spans: &[Span], languages: &HashMap<String, Lan
+         while index + 1 < spans.len() && spans[index + 1].same_metadata(&span) {
+             index += 1;
+         }
+-        let end = spans[index].end.min(text.len());
++        let end = text.ceil_char_boundary(spans[index].end);
+         let mut bracket = None;
+         if span.token_type == StandardTokenType::Other && span.balanced_brackets && position < end
+             && let Some(brackets) = languages.get(span.language)
+@@ -364,7 +364,7 @@ pub fn line_brackets(text: &str, spans: &[Span], languages: &HashMap<String, Lan
+             }
+             None => {
+                 index += 1;
+-                position = end;
++                position = position.max(end);
+             }
+         }
+     }
+@@ -793,4 +793,19 @@ mod tests {
+             }
+         }
+     }
++
++    #[test]
++    fn line_brackets_handles_non_char_boundary_span_ends() {
++        let languages = HashMap::from([("test".to_string(), LanguageBrackets::new("test", &colorized_config()))]);
++        let style_a = Style { font_style: 0, foreground: 1, background: 2 };
++        let style_b = Style { font_style: 0, foreground: 3, background: 2 };
++        let span = |end, style| Span { end, language: "test", token_type: StandardTokenType::Other, balanced_brackets: true, style };
++        // Distinct styles prevent merging adjacent spans so `line_brackets` actually stops at the mid-char offset.
++        // "é()" has 'é' in bytes 0..2, '(' at 2..3, ')' at 3..4; span end 1 is inside 'é'.
++        let brackets = line_brackets("é()", &[span(1, style_a), span(4, style_b)], &languages);
++        assert_eq!(brackets.iter().map(|b| b.range.clone()).collect::<Vec<_>>(), [2..3, 3..4]);
++        // "😀()" has '😀' in bytes 0..4; span end 2 is inside '😀'.
++        let brackets = line_brackets("😀()", &[span(2, style_a), span(6, style_b)], &languages);
++        assert_eq!(brackets.iter().map(|b| b.range.clone()).collect::<Vec<_>>(), [4..5, 5..6]);
++    }
+ }
+diff --git a/native/crates/app/src/syntax/tree_sitter.rs b/native/crates/app/src/syntax/tree_sitter.rs
+index 1f5d9ea281cf..6969ac1ce9de 100644
+--- a/native/crates/app/src/syntax/tree_sitter.rs
++++ b/native/crates/app/src/syntax/tree_sitter.rs
+@@ -597,7 +597,7 @@ impl TreeSitterBackend {
+         let mut tokens = Vec::with_capacity(raw.len() / 2);
+         let mut last = 0;
+         for pair in raw.chunks_exact(2) {
+-            let end = (pair[0] as usize).min(text.len());
++            let end = text.ceil_char_boundary(pair[0] as usize);
+             if end <= last {
+                 continue;
+             }
+diff --git a/native/crates/app/src/syntax/tree_sitter/tests.rs b/native/crates/app/src/syntax/tree_sitter/tests.rs
+index f4148e65807b..b16c1e5fd2d1 100644
+--- a/native/crates/app/src/syntax/tree_sitter/tests.rs
++++ b/native/crates/app/src/syntax/tree_sitter/tests.rs
+@@ -452,3 +452,52 @@ fn outline_readers_follow_their_own_version_of_the_mirror() {
+     }
+     assert_eq!(waiting.now_or_never(), Some(Some((3, "abc".into()))));
+ }
++
++/// Multi-byte UTF-8 replacements before the async re-parse finishes must never leave mid-character token
++/// boundaries or panic on the next render frame (highlights, brackets, HTML tokens).
++#[test]
++fn multi_byte_edits_before_reparse_do_not_panic_on_render() {
++    let extensions = extensions();
++    let languages = Languages::new(&extensions);
++    let theme = load_theme(&extensions, "Dark Modern").unwrap();
++    let settings = settings("utf8-edit-guess", PREFER_TREE_SITTER);
++
++    let cases: &[(&str, Position, Position, &str, &str)] = &[
++        // Exact bug repro: "f(" (2 bytes, two tokens [0..1, 1..2]) -> "é" (2 bytes, one char).
++        ("f(\n", Position::new(0, 0), Position::new(0, 2), "é", "equal-length f( -> é"),
++        // Grow: "f(" (2 bytes) -> "😀" (4 bytes, 1 char).
++        ("f(\n", Position::new(0, 0), Position::new(0, 2), "😀", "grow f( -> 😀"),
++        // Shrink: "f((" (3 bytes, 3 tokens) -> "é" (2 bytes, 1 char).
++        ("f((\n", Position::new(0, 0), Position::new(0, 3), "é", "shrink f(( -> é"),
++        // Multi-line replace crossing tokens: "f(\ng)" -> "fé)".
++        ("f(\ng)\n", Position::new(0, 1), Position::new(1, 1), "é", "multi-line f(\\ng) -> fé)"),
++        // Multi-byte multi-line replacement with 4-byte emoji.
++        ("let a = f(1);\nlet b = g(2);\n", Position::new(0, 8), Position::new(1, 10), "😀\né", "multi-line emoji"),
++    ];
++
++    for &(initial, start, end, replacement, label) in cases {
++        let mut group = EditorGroup::default();
++        group.open(typescript(&languages, &settings, initial), false);
++        let editor = group.active_mut().unwrap();
++        run_jobs(&editor.document());
++
++        select(editor, start, end);
++        editor.type_text(replacement).unwrap();
++
++        // Render frame BEFORE running the async tree-sitter re-parse jobs.
++        let document = editor.document();
++        for line in 0..document.lines.len() {
++            let text = &document.lines[line];
++            let _ = document.tokens.highlights(&theme, &languages, &document.lines, line, 4);
++            let _ = document.tokens.html_tokens(&theme, &document.lines, line);
++            let _ = document.tokens.bracket_match(&theme, &languages, &document.lines, (line, 0));
++            for (end_offset, _, _) in document.tokens.line_tokens(&document.lines, line) {
++                assert!(text.is_char_boundary(end_offset), "{label}: line {line} offset {end_offset} not a char boundary in {text:?}");
++            }
++        }
++        drop(document);
++
++        // After the async re-parse finishes, tokens match a fresh parse.
++        assert_tokens_of_a_fresh_parse(editor, &languages, &settings, label);
++    }
++}
+diff --git a/native/crates/treesitter/src/tokens.rs b/native/crates/treesitter/src/tokens.rs
+index 38090c51cabe..e5165d529e8e 100644
+--- a/native/crates/treesitter/src/tokens.rs
++++ b/native/crates/treesitter/src/tokens.rs
+@@ -538,8 +538,9 @@ impl TreeSitterTokens {
+         }
+     }
+ 
+-    /// `handleContentChanged`: an insert grows the token before it, a delete removes the deleted tokens, both
+-    /// as edit guesses until the next tree.
++    /// `handleContentChanged`: an insert grows the token before it, a delete removes the deleted tokens, and a
++    /// replacement replaces the removed span with one edit-guess token so stale boundaries from removed text never
++    /// land inside newly inserted multi-byte UTF-8 characters.
+     pub fn handle_content_changed(
+         &mut self,
+         changes: &[ContentChange],
+@@ -550,18 +551,16 @@ impl TreeSitterTokens {
+         self.token_store.set_text_length(text_length);
+         for change in changes {
+             let inserted_length = change.text.len();
+-            if inserted_length > change.range_length {
++            if change.range_length == 0 && inserted_length > 0 {
+                 let offset = change.range_offset.saturating_sub(1);
+                 let old_token = self.token_store.get_token_at(offset);
+                 let new_token = match old_token {
+                     Some(old_token) => {
+-                        self.token_store.mark_for_refresh(
+-                            offset,
+-                            change.range_offset + inserted_length.max(change.range_length),
+-                        );
++                        self.token_store
++                            .mark_for_refresh(offset, change.range_offset + inserted_length);
+                         TokenUpdate {
+                             start_offset_inclusive: old_token.start_offset_inclusive,
+-                            length: old_token.length + inserted_length - change.range_length,
++                            length: old_token.length + inserted_length,
+                             token: old_token.token,
+                         }
+                     }
+@@ -576,10 +575,22 @@ impl TreeSitterTokens {
+                     &[new_token],
+                     TokenQuality::EditGuess,
+                 );
+-            } else if inserted_length < change.range_length {
+-                let deleted = change.range_length - inserted_length;
+-                self.replace_stale(change.range_offset, deleted, 0);
+-                self.token_store.delete(deleted, change.range_offset);
++            } else if inserted_length == 0 && change.range_length > 0 {
++                self.replace_stale(change.range_offset, change.range_length, 0);
++                self.token_store
++                    .delete(change.range_length, change.range_offset);
++            } else if inserted_length > 0 && change.range_length > 0 {
++                let offset = change.range_offset.saturating_sub(1);
++                let token = self
++                    .token_store
++                    .get_token_at(offset)
++                    .map_or(0, |token| token.token);
++                let new_token = TokenUpdate {
++                    start_offset_inclusive: change.range_offset,
++                    length: inserted_length,
++                    token,
++                };
++                self.update_store(change.range_length, &[new_token], TokenQuality::EditGuess);
+             }
+         }
+     }
+diff --git a/native/crates/treesitter/src/tokens/tests.rs b/native/crates/treesitter/src/tokens/tests.rs
+index a0f185b73b8c..93c87e6ad5b5 100644
+--- a/native/crates/treesitter/src/tokens/tests.rs
++++ b/native/crates/treesitter/src/tokens/tests.rs
+@@ -303,3 +303,131 @@ fn a_range_marked_for_refresh_is_stale_until_tokens_replace_it() {
+     assert!(!tokens.range_has_tokens(8, 9, TokenQuality::Accurate));
+     assert!(tokens.range_has_tokens(10, 14, TokenQuality::Accurate));
+ }
++
++#[test]
++fn multi_byte_replacements_leave_only_char_boundary_tokens() {
++    let assert_char_boundaries = |tokens: &TreeSitterTokens, text: &str, label: &str| {
++        let raw = tokens.get_tokens(0, text.len());
++        let mut last = 0;
++        for pair in raw.chunks_exact(2) {
++            let end = pair[0] as usize;
++            assert!(
++                text.is_char_boundary(end),
++                "{label}: token end {end} is not a char boundary in {text:?} (raw: {raw:?})"
++            );
++            assert!(end >= last && end <= text.len(), "{label}: invalid end {end}");
++            last = end;
++        }
++        assert_eq!(last, text.len(), "{label}: tokens must cover the whole text");
++    };
++
++    let init = |lens: &[usize]| {
++        let total: usize = lens.iter().sum();
++        let mut tokens = TreeSitterTokens::new(total, 1, 0);
++        let mut offset = 0;
++        let updates: Vec<_> = lens
++            .iter()
++            .enumerate()
++            .map(|(i, &length)| {
++                let u = TokenUpdate {
++                    start_offset_inclusive: offset,
++                    length,
++                    token: (i + 1) as u32,
++                };
++                offset += length;
++                u
++            })
++            .collect();
++        tokens.update_tokens_in_store(
++            1,
++            &[TokensUpdate {
++                old_range_length: None,
++                new_tokens: updates,
++            }],
++            TokenQuality::Accurate,
++        );
++        tokens
++    };
++
++    // Equal-length replacement: "f(" (2 bytes, tokens [0..1, 1..2]) -> "é" (2 bytes, 1 char).
++    let mut equal = init(&[1, 1]);
++    equal.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 0), Point::new(0, 2)),
++            range_offset: 0,
++            range_length: 2,
++            text: "é".to_owned(),
++        }],
++        2,
++        "é".len(),
++    );
++    assert_char_boundaries(&equal, "é", "equal-length f( -> é");
++    assert!(!equal.has_tokens(Some((0, "é".len()))));
++
++    // Grow replacement: "f(" (2 bytes, [0..1, 1..2]) -> "😀" (4 bytes, 1 char).
++    let mut grow = init(&[1, 1]);
++    grow.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 0), Point::new(0, 2)),
++            range_offset: 0,
++            range_length: 2,
++            text: "😀".to_owned(),
++        }],
++        2,
++        "😀".len(),
++    );
++    assert_char_boundaries(&grow, "😀", "grow f( -> 😀");
++
++    // Shrink replacement: "f((" (3 bytes, [0..1, 1..2, 2..3]) -> "é" (2 bytes, 1 char).
++    let mut shrink = init(&[1, 1, 1]);
++    shrink.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 0), Point::new(0, 3)),
++            range_offset: 0,
++            range_length: 3,
++            text: "é".to_owned(),
++        }],
++        2,
++        "é".len(),
++    );
++    assert_char_boundaries(&shrink, "é", "shrink f(( -> é");
++
++    // Multi-line replacement: "f(\ng)" (5 bytes, [0..1, 1..2, 2..3, 3..4, 4..5]) -> "fé)" (4 bytes).
++    let mut multiline = init(&[1, 1, 1, 1, 1]);
++    multiline.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 1), Point::new(1, 1)),
++            range_offset: 1,
++            range_length: 3,
++            text: "é".to_owned(),
++        }],
++        2,
++        "fé)".len(),
++    );
++    assert_char_boundaries(&multiline, "fé)", "multiline f(\\ng) -> fé)");
++
++    // Pure multi-byte insert and delete on "f(" -> "f😀(" -> "f(".
++    let mut insert_delete = init(&[1, 1]);
++    insert_delete.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 1), Point::new(0, 1)),
++            range_offset: 1,
++            range_length: 0,
++            text: "😀".to_owned(),
++        }],
++        2,
++        "f😀(".len(),
++    );
++    assert_char_boundaries(&insert_delete, "f😀(", "insert 😀");
++    insert_delete.handle_content_changed(
++        &[ContentChange {
++            range: TextRange::new(Point::new(0, 1), Point::new(0, 5)),
++            range_offset: 1,
++            range_length: 4,
++            text: String::new(),
++        }],
++        3,
++        "f(".len(),
++    );
++    assert_char_boundaries(&insert_delete, "f(", "delete 😀");
++}

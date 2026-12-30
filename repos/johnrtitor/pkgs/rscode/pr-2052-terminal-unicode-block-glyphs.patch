@@ -1,0 +1,158 @@
+diff --git a/native/crates/app/src/workbench/terminal_view/grid.rs b/native/crates/app/src/workbench/terminal_view/grid.rs
+index 1bac98e8884..daf8373196d 100644
+--- a/native/crates/app/src/workbench/terminal_view/grid.rs
++++ b/native/crates/app/src/workbench/terminal_view/grid.rs
+@@ -402,14 +402,14 @@ pub fn paint_sticky_scroll(bounds: Bounds<Pixels>, instance: &TerminalInstance,
+     }
+ }
+ 
+-/// The cell's text joins its row's, shaped and painted later; Powerline custom glyphs, underline and strikethrough paint now.
++/// The cell's text joins its row's, shaped and painted later; block/Powerline custom glyphs, underline and strikethrough paint now.
+ fn push_cell_text(cell: &Cell, column: usize, fg: Rgba, cell_bounds: Bounds<Pixels>, line: &mut RowText, resolve: &dyn Fn(Color, bool) -> Rgba, look: &Look, window: &mut Window) {
+     let metrics = look.metrics;
+     let flags = cell.flags;
+     if cell.c == ' ' || cell.c == '\0' || flags.contains(Flags::HIDDEN) {
+         return;
+     }
+-    if !(custom_powerline(cell, look.custom_glyphs) && paint_powerline_glyph(cell.c, cell_bounds, fg, window)) {
++    if !(custom_glyph(cell, look.custom_glyphs) && paint_custom_glyph(cell.c, cell_bounds, look.metrics.scale, fg, window)) {
+         let start = line.text.len();
+         line.text.push(cell.c);
+         for &zero_width in cell.zerowidth().into_iter().flatten() {
+@@ -435,9 +435,79 @@ fn skip_contrast_ratio(ch: char) -> bool {
+     matches!(ch, '\u{2500}'..='\u{259F}' | '\u{E0A4}'..='\u{E0D6}')
+ }
+ 
+-/// Only a single separator can replace a text run. Keep combining marks with their base.
+-fn custom_powerline(cell: &Cell, enabled: bool) -> bool {
+-    enabled && matches!(cell.c, '\u{E0B0}'..='\u{E0BF}' | '\u{E0C4}'..='\u{E0C7}' | '\u{E0D2}' | '\u{E0D4}') && cell.zerowidth.is_empty()
++/// Only a single block-element or Powerline glyph can replace a text run. Keep combining marks with their base.
++fn custom_glyph(cell: &Cell, enabled: bool) -> bool {
++    enabled
++        && matches!(cell.c, '\u{2580}'..='\u{259F}' | '\u{E0B0}'..='\u{E0BF}' | '\u{E0C4}'..='\u{E0C7}' | '\u{E0D2}' | '\u{E0D4}')
++        && cell.zerowidth.is_empty()
++}
++
++fn paint_custom_glyph(ch: char, bounds: Bounds<Pixels>, scale: f32, color: Rgba, window: &mut Window) -> bool {
++    paint_block_element(ch, bounds, scale, color, window) || paint_powerline_glyph(ch, bounds, color, window)
++}
++
++/// xterm.js `CustomGlyphDefinitions.ts`: normalized `(x0, y0, x1, y1)` quads and shade alpha for Unicode Block Elements (U+2580–U+259F).
++fn block_element_quads(ch: char) -> Option<(&'static [(f32, f32, f32, f32)], f32)> {
++    let entry: (&[(f32, f32, f32, f32)], f32) = match ch {
++        '\u{2580}' => (&[(0., 0., 1., 0.5)], 1.),
++        '\u{2581}' => (&[(0., 7. / 8., 1., 1.)], 1.),
++        '\u{2582}' => (&[(0., 6. / 8., 1., 1.)], 1.),
++        '\u{2583}' => (&[(0., 5. / 8., 1., 1.)], 1.),
++        '\u{2584}' => (&[(0., 0.5, 1., 1.)], 1.),
++        '\u{2585}' => (&[(0., 3. / 8., 1., 1.)], 1.),
++        '\u{2586}' => (&[(0., 2. / 8., 1., 1.)], 1.),
++        '\u{2587}' => (&[(0., 1. / 8., 1., 1.)], 1.),
++        '\u{2588}' => (&[(0., 0., 1., 1.)], 1.),
++        '\u{2589}' => (&[(0., 0., 7. / 8., 1.)], 1.),
++        '\u{258A}' => (&[(0., 0., 6. / 8., 1.)], 1.),
++        '\u{258B}' => (&[(0., 0., 5. / 8., 1.)], 1.),
++        '\u{258C}' => (&[(0., 0., 0.5, 1.)], 1.),
++        '\u{258D}' => (&[(0., 0., 3. / 8., 1.)], 1.),
++        '\u{258E}' => (&[(0., 0., 2. / 8., 1.)], 1.),
++        '\u{258F}' => (&[(0., 0., 1. / 8., 1.)], 1.),
++        '\u{2590}' => (&[(0.5, 0., 1., 1.)], 1.),
++        '\u{2591}' => (&[(0., 0., 1., 1.)], 0.25),
++        '\u{2592}' => (&[(0., 0., 1., 1.)], 0.5),
++        '\u{2593}' => (&[(0., 0., 1., 1.)], 0.75),
++        '\u{2594}' => (&[(0., 0., 1., 1. / 8.)], 1.),
++        '\u{2595}' => (&[(7. / 8., 0., 1., 1.)], 1.),
++        '\u{2596}' => (&[(0., 0.5, 0.5, 1.)], 1.),
++        '\u{2597}' => (&[(0.5, 0.5, 1., 1.)], 1.),
++        '\u{2598}' => (&[(0., 0., 0.5, 0.5)], 1.),
++        '\u{2599}' => (&[(0., 0., 0.5, 1.), (0.5, 0.5, 1., 1.)], 1.),
++        '\u{259A}' => (&[(0., 0., 0.5, 0.5), (0.5, 0.5, 1., 1.)], 1.),
++        '\u{259B}' => (&[(0., 0., 1., 0.5), (0., 0.5, 0.5, 1.)], 1.),
++        '\u{259C}' => (&[(0., 0., 1., 0.5), (0.5, 0.5, 1., 1.)], 1.),
++        '\u{259D}' => (&[(0.5, 0., 1., 0.5)], 1.),
++        '\u{259E}' => (&[(0.5, 0., 1., 0.5), (0., 0.5, 0.5, 1.)], 1.),
++        '\u{259F}' => (&[(0., 0.5, 1., 1.), (0.5, 0., 1., 0.5)], 1.),
++        _ => return None,
++    };
++    Some(entry)
++}
++
++fn paint_block_element(ch: char, bounds: Bounds<Pixels>, scale: f32, color: Rgba, window: &mut Window) -> bool {
++    let Some((rects, alpha)) = block_element_quads(ch) else { return false };
++    let (l, t, w, h) = (f32::from(bounds.left()), f32::from(bounds.top()), f32::from(bounds.size.width), f32::from(bounds.size.height));
++    let scale = scale.max(1.);
++    let snap = |origin: f32, span: f32, ratio: f32| {
++        if ratio <= 0. {
++            origin
++        } else if ratio >= 1. {
++            origin + span
++        } else {
++            origin + (span * ratio * scale).round() / scale
++        }
++    };
++    let fill_color = if alpha < 1. { Rgba { a: color.a * alpha, ..color } } else { color };
++    for &(rx0, ry0, rx1, ry1) in rects {
++        let x0 = snap(l, w, rx0);
++        let y0 = snap(t, h, ry0);
++        let x1 = snap(l, w, rx1);
++        let y1 = snap(t, h, ry1);
++        window.paint_quad(fill(Bounds::new(point(px(x0), px(y0)), size(px(x1 - x0), px(y1 - y0))), fill_color));
++    }
++    true
+ }
+ 
+ /// xterm.js `CustomGlyphDefinitions.ts` (`terminal.integrated.customGlyphs`): draws Powerline geometric separators
+@@ -715,7 +785,7 @@ pub fn cell_at(bounds: Bounds<Pixels>, position: gpui::Point<Pixels>, instance:
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::{custom_powerline, skip_contrast_ratio};
++    use super::{block_element_quads, custom_glyph, skip_contrast_ratio};
+     use ghostty_vt::Cell;
+ 
+     #[gpui::test]
+@@ -795,13 +865,40 @@ mod tests {
+     fn custom_glyphs_only_replace_single_powerline_separators() {
+         for c in ['\u{E0B0}', '\u{E0B5}', '\u{E0BF}', '\u{E0C4}', '\u{E0D2}', '\u{E0D4}'] {
+             let mut cell = Cell { c, ..Cell::default() };
+-            assert!(custom_powerline(&cell, true));
+-            assert!(!custom_powerline(&cell, false));
++            assert!(custom_glyph(&cell, true));
++            assert!(!custom_glyph(&cell, false));
+             cell.zerowidth.push('\u{301}');
+-            assert!(!custom_powerline(&cell, true));
++            assert!(!custom_glyph(&cell, true));
+         }
+         for c in ['x', '\u{E0A0}', '\u{E0D6}', '\u{E0D7}', '\u{F303}'] {
+-            assert!(!custom_powerline(&Cell { c, ..Cell::default() }, true));
++            assert!(!custom_glyph(&Cell { c, ..Cell::default() }, true));
++        }
++    }
++
++    #[test]
++    fn block_element_custom_glyphs_cover_full_unicode_block() {
++        for c in '\u{2580}'..='\u{259F}' {
++            let mut cell = Cell { c, ..Cell::default() };
++            assert!(custom_glyph(&cell, true), "U+{:04X} should use a custom glyph", c as u32);
++            assert!(!custom_glyph(&cell, false), "U+{:04X} should respect customGlyphs=false", c as u32);
++            cell.zerowidth.push('\u{301}');
++            assert!(!custom_glyph(&cell, true), "U+{:04X} with combining mark should keep font shaping", c as u32);
++            let (rects, alpha) = block_element_quads(c).expect("every block element has quads");
++            assert!(!rects.is_empty());
++            assert!(alpha > 0. && alpha <= 1.);
++            for &(x0, y0, x1, y1) in rects {
++                assert!(0. <= x0 && x0 < x1 && x1 <= 1., "bad x bounds for U+{:04X}", c as u32);
++                assert!(0. <= y0 && y0 < y1 && y1 <= 1., "bad y bounds for U+{:04X}", c as u32);
++            }
++        }
++        assert_eq!(block_element_quads('\u{2588}'), Some((&[(0., 0., 1., 1.)][..], 1.)));
++        assert_eq!(block_element_quads('\u{2591}').unwrap().1, 0.25);
++        assert_eq!(block_element_quads('\u{2592}').unwrap().1, 0.5);
++        assert_eq!(block_element_quads('\u{2593}').unwrap().1, 0.75);
++        assert_eq!(block_element_quads('\u{259B}'), Some((&[(0., 0., 1., 0.5), (0., 0.5, 0.5, 1.)][..], 1.)));
++        assert_eq!(block_element_quads('\u{259C}'), Some((&[(0., 0., 1., 0.5), (0.5, 0.5, 1., 1.)][..], 1.)));
++        for c in ['A', '\u{257F}', '\u{25A0}'] {
++            assert!(block_element_quads(c).is_none());
+         }
+     }
+ 

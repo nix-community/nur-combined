@@ -26,7 +26,7 @@
   version,
   vscodeSrc,
   libghostty-vt,
-  lto ? "thin",
+  lto ? "fat",
   meta,
   ...
 }:
@@ -36,7 +36,30 @@ rustPlatform.buildRustPackage {
   inherit src version meta;
 
   patches = [
+    # Tier 1: Hyprland / Wayland / Webview stability
     ./pr-1693-webview-wayland-clipboard.patch
+    ./pr-1859-webview-wayland-selection.patch
+    ./pr-1978-webview-linux-cursor.patch
+    ./pr-2016-webview-navigator-clipboard.patch
+    ./pr-2068-media-preview-copy-image.patch
+    ./pr-1337-webview-linux-cert-trust.patch
+    ./pr-1533-wayland-teardown-selection.patch
+
+    # Tier 2: Linux / Shell / Nix / Editor workflow
+    ./pr-1327-terminal-linux-settings.patch
+    ./pr-1737-terminal-osc8-links.patch
+    ./pr-2052-terminal-unicode-block-glyphs.patch
+    ./pr-1875-files-symlink-watches.patch
+    ./pr-1736-exthost-save-reentrancy.patch
+    ./pr-2053-exthost-globalstate-sync.patch
+    ./pr-1535-treesitter-utf8-boundary.patch
+
+    # Already merged on upstream main since v1.151.0.6
+    ./pr-1940-gpui-ignore-standalone-alt.patch
+    ./pr-2031-editor-skip-clipboard-reads.patch
+    ./pr-1993-linux-reject-window-no-display.patch
+    ./pr-1953-webview-contributed-colors.patch
+    ./pr-1692-terminal-restore-shell-integration.patch
   ];
 
   cargoRoot = "native";

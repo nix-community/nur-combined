@@ -1,0 +1,1105 @@
+diff --git a/native/crates/app/src/extension_host_start.rs b/native/crates/app/src/extension_host_start.rs
+index cfffb0466c0..cf3fef70de5 100644
+--- a/native/crates/app/src/extension_host_start.rs
++++ b/native/crates/app/src/extension_host_start.rs
+@@ -29,7 +29,7 @@ use storage::state::FileStorage;
+ 
+ use crate::host_sync::{HostMessage, HostSync};
+ use crate::languages::Languages;
+-use crate::main_thread::{HostEvent, HostRequest, WorkbenchMainThread};
++use crate::main_thread::{HostEvent, HostRequest, WorkbenchMainThread, WorkbenchOutbox};
+ use crate::theme::ThemeKind;
+ use crate::workbench::Workbench;
+ use crate::workbench::command_line::normalize_path;
+@@ -84,7 +84,7 @@ impl Workbench {
+         let (main_thread_sender, main_thread_requests) = unbounded::<HostRequest>();
+         let user = self.extensions_viewlet.user.as_ref().expect("the user extensions are set at startup").clone_for_profile();
+         let extensions = WindowExtensions { builtins: self.extensions_viewlet.builtins.clone(), user, running: self.extensions.clone(), proposed_api: self.proposed_api.clone() };
+-        let main_thread = WorkbenchMainThread { events: request_sender, requests: main_thread_sender, messages, waiting: Vec::new(), content_providers: Default::default(), extensions };
++        let main_thread = WorkbenchMainThread { requests: main_thread_sender, outbox: WorkbenchOutbox::new(messages, request_sender), content_providers: Default::default(), extensions };
+         let window_state = WindowState {
+             launch,
+             app_root: self.app_root.clone(),
+@@ -250,7 +250,7 @@ fn run_extension_host(
+             MainThreadSecretState::in_memory()
+         }),
+     });
+-    let workbench_requests = main_thread.events.clone();
++    let workbench_requests = main_thread.outbox.lock().unwrap().events.clone();
+     session.forward(main_thread_commands::path, move |request| {
+         let _ = workbench_requests.unbounded_send(HostEvent::Request(request));
+     }, workbench_replies);
+diff --git a/native/crates/app/src/main_thread.rs b/native/crates/app/src/main_thread.rs
+index ce39e426ed8..8d4ea07f2b5 100644
+--- a/native/crates/app/src/main_thread.rs
++++ b/native/crates/app/src/main_thread.rs
+@@ -1,13 +1,15 @@
+ //! The workbench's side of `exthost::main_thread::MainThread`: a request the workbench answers goes to the GPUI
+ //! thread while the session thread waits, and what the workbench queued for the host goes out before the reply.
+ 
++use std::collections::VecDeque;
+ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
++use std::sync::{Arc, Mutex};
+ use std::time::Duration;
+ 
+ use base64::Engine;
+ use base64::engine::general_purpose::STANDARD;
+ use exthost::extension_management::WindowExtensions;
+-use exthost::main_thread::{MainThread, Path, serialized_error};
++use exthost::main_thread::{MainThread, Outbox, Path, SharedOutbox, serialized_error};
+ use exthost::main_thread_files::{Providers, resource};
+ use exthost::rpc::{Arg, Reply};
+ use exthost::session::{CallResult, ForwardedRequest, Session, URL_PROTOCOL};
+@@ -47,12 +49,8 @@ pub struct PendingCall {
+ }
+ 
+ pub struct WorkbenchMainThread {
+-    pub events: UnboundedSender<HostEvent>,
+     pub requests: UnboundedSender<HostRequest>,
+-    pub messages: Receiver<HostMessage>,
+-    /// Host calls the workbench made with `HostSync::call`, waiting for their answer, and whether a dropped receiver
+-    /// still has to cancel the request.
+-    pub waiting: Vec<PendingCall>,
++    pub outbox: Arc<Mutex<WorkbenchOutbox>>,
+     pub content_providers: ContentProviders,
+     pub extensions: WindowExtensions,
+ }
+@@ -127,7 +125,7 @@ impl MainThread for WorkbenchMainThread {
+                 Err(error) => Err(serialized_error(&format!("cannot open {}. Detail: {error}", uri_text(&args[0])))),
+             },
+             ("$trySaveDocument", true) => self.save_through_provider(session, &args[0]),
+-            ("$trySaveDocument", false) => self.ask_while_pumping(session, proxy, method, args),
++            ("$trySaveDocument", false) => return self.save(session, proxy, method, args),
+             ("$tryOpenDocument", false) if self.has_content_provider(&args[0]) && self.ask("workbench", "hasModel", vec![args[0].clone()]) == Ok(json!(false)) => {
+                 match self.provide_text_content(session, &args[0]) {
+                     Ok(text) => {
+@@ -143,64 +141,114 @@ impl MainThread for WorkbenchMainThread {
+     }
+ 
+     fn polls(&self) -> bool {
+-        self.waiting.iter().any(|call| call.cancellable)
++        let outbox = self.outbox.lock().unwrap();
++        !outbox.saves.is_empty() || outbox.waiting.iter().any(|call| call.cancellable)
++    }
++
++    fn outbox(&self) -> Option<SharedOutbox> {
++        Some(self.outbox.clone())
+     }
+ 
+     fn flush(&mut self, session: &mut Session) {
+-        for message in self.messages.try_iter() {
++        // Unlocked while a message's work waits for the host, so that `send_answers` runs meanwhile.
++        while let Some(message) = { let mut outbox = self.outbox.lock().unwrap(); outbox.send_up_to_work(session) } {
+             if let Some(work) = message.files {
+                 work.run(&mut Providers { session: &mut *session });
+-                continue;
+-            }
+-            if let Some((job, reply)) = message.extensions {
++            } else if let Some((job, reply)) = message.extensions {
+                 let _ = reply.send(self.extensions.run(session, job).map_err(|error| format!("{error:#}")));
+-                continue;
+-            }
+-            if (message.proxy, message.method) == ("workbench", "stopExtensionHost") {
++            } else if message.method == "stopExtensionHost" {
+                 session.host.terminate();
+-                continue;
+-            }
+-            if (message.proxy, message.method) == ("workbench", "setWorkspaceFolders") {
+-                if let Some(workspace) = session.workspace.as_mut() {
+-                    workspace.set_folders(message.args.iter().filter_map(exthost::session::folder_of_data).collect());
+-                }
+-                continue;
+-            }
+-            if (message.proxy, message.method) == ("workbench", "resolveTextContent") {
++            } else {
++                assert_eq!(message.method, "resolveTextContent");
+                 let content = self.resolve_text_content(session, &message.args[0]);
+                 drop(message.reply.expect("resolveTextContent waits for its answer").send(content));
+-                continue;
+             }
+-            if std::env::var_os("EXTHOST_TRACE").is_some() {
+-                eprintln!("main> {}.{} {}", message.proxy, message.method, Value::Array(message.args.clone()));
++        }
++        self.outbox.lock().unwrap().take_results(session);
++    }
++}
++
++/// What goes to the host: the workbench's messages and the answers of its saves.
++pub struct WorkbenchOutbox {
++    messages: Receiver<HostMessage>,
++    /// Where the host's forwarded requests go too, so an activation's result stays behind the `$registerCommand` calls
++    /// the host made before it.
++    pub events: UnboundedSender<HostEvent>,
++    /// Messages `send_answers` left for `flush`: their work runs on the session thread, one after the other.
++    work: VecDeque<HostMessage>,
++    /// Host calls the workbench made with `HostSync::call`, waiting for their answer, and whether a dropped receiver
++    /// still has to cancel the request.
++    waiting: Vec<PendingCall>,
++    /// The host's saves the workbench has not answered yet, by their `req`.
++    saves: Vec<(u32, Receiver<Result<Value, Value>>)>,
++    /// Answers that go out after the messages queued before them.
++    answered: Vec<(u32, Result<Value, Value>)>,
++}
++
++impl Outbox for WorkbenchOutbox {
++    /// Upstream sends the host's messages while a file operation or a content provider is awaited. The port does so only
++    /// while a save is not answered, since the provider may await it, and the save a formatter's result.
++    fn send_answers(&mut self, session: &mut Session) -> bool {
++        if self.saves.is_empty() && self.answered.is_empty() {
++            return false;
++        }
++        self.take_answers();
++        while let Ok(message) = self.messages.try_recv() {
++            match runs_here(&message) {
++                true => self.work.push_back(message),
++                false => self.send(session, message),
+             }
+-            let command_activation = (message.proxy, message.method) == ("ExtHostExtensionService", "$activateByEvent")
+-                && message.args.first().and_then(Value::as_str).is_some_and(|event| event.starts_with("onCommand:"));
+-            let req = if message.cancellable {
+-                session.notify_cancellable(message.proxy, message.method, message.args)
+-            } else {
+-                let mut args: Vec<Arg> = message.args.into_iter().map(Arg::from_value).collect();
+-                // extHostWebview.ts `$onMessage` reads its last argument as a SerializableObjectWithBuffers of VSBuffers,
+-                // which the workbench passes as base64 strings.
+-                if (message.proxy, message.method) == ("ExtHostWebviews", "$onMessage") && let Some(Arg::Json(encoded)) = args.pop() {
+-                    let buffers: Vec<Vec<u8>> = encoded.as_array().into_iter().flatten().map(|text| STANDARD.decode(text.as_str().unwrap_or_default()).unwrap_or_default()).collect();
+-                    let json = (0..buffers.len()).map(|index| json!({ "$$ref$$": index })).collect();
+-                    args.push(Arg::JsonWithBuffers { json, buffers });
+-                }
+-                // webviewViewPane.ts passes the title it was never given as `undefined`, which the view's getter returns.
+-                if (message.proxy, message.method) == ("ExtHostWebviewViews", "$resolveWebviewView") && matches!(args.get(2), Some(Arg::Json(Value::Null))) {
+-                    args[2] = Arg::Undefined;
+-                }
+-                match TOKEN_METHODS.contains(&(message.proxy, message.method)) {
+-                    true => session.send_cancellable_request(message.proxy, message.method, args),
+-                    false => session.send_request(message.proxy, message.method, args),
+-                }
++        }
++        self.reply_answered(session);
++        self.take_results(session);
++        !self.saves.is_empty()
++    }
++}
++
++/// Work of the session thread that may wait for the host, not a message to it.
++fn runs_here(message: &HostMessage) -> bool {
++    message.files.is_some() || message.extensions.is_some() || message.proxy == "workbench" && message.method != "setWorkspaceFolders"
++}
++
++impl WorkbenchOutbox {
++    pub fn new(messages: Receiver<HostMessage>, events: UnboundedSender<HostEvent>) -> Arc<Mutex<Self>> {
++        Arc::new(Mutex::new(Self { messages, events, work: VecDeque::new(), waiting: Vec::new(), saves: Vec::new(), answered: Vec::new() }))
++    }
++
++    /// Before the messages are taken: what the workbench queued before it answered goes first.
++    fn take_answers(&mut self) {
++        self.saves.retain(|(req, answer)| {
++            let result = match answer.try_recv() {
++                Ok(result) => result,
++                Err(TryRecvError::Empty) => return true,
++                Err(TryRecvError::Disconnected) => Err(serialized_error("Canceled")),
+             };
+-            match message.reply {
+-                Some(reply) => self.waiting.push(PendingCall { req, cancellable: message.cancellable, command_activation, reply }),
+-                None => session.forget_result(req),
++            self.answered.push((*req, result));
++            false
++        });
++    }
++
++    fn reply_answered(&mut self, session: &mut Session) {
++        for (req, result) in self.answered.drain(..) {
++            session.reply(req, result);
++        }
++    }
++
++    /// Sends the messages up to one whose work `flush` has to do, or all of them and then the answers.
++    fn send_up_to_work(&mut self, session: &mut Session) -> Option<HostMessage> {
++        self.take_answers();
++        while let Some(message) = self.work.pop_front().or_else(|| self.messages.try_recv().ok()) {
++            if runs_here(&message) {
++                return Some(message);
+             }
++            self.send(session, message);
+         }
++        self.reply_answered(session);
++        None
++    }
++
++    /// Hands the host's answers to the workbench.
++    fn take_results(&mut self, session: &mut Session) {
+         let mut still_waiting = Vec::new();
+         for mut call in self.waiting.drain(..) {
+             match session.take_result(call.req) {
+@@ -219,6 +267,45 @@ impl MainThread for WorkbenchMainThread {
+         }
+         self.waiting = still_waiting;
+     }
++
++    fn send(&mut self, session: &mut Session, message: HostMessage) {
++        // The session's own search folders, in their turn: the host hears of them next.
++        if message.method == "setWorkspaceFolders" {
++            if let Some(workspace) = session.workspace.as_mut() {
++                workspace.set_folders(message.args.iter().filter_map(exthost::session::folder_of_data).collect());
++            }
++            return;
++        }
++        if std::env::var_os("EXTHOST_TRACE").is_some() {
++            eprintln!("main> {}.{} {}", message.proxy, message.method, Value::Array(message.args.clone()));
++        }
++        let command_activation = (message.proxy, message.method) == ("ExtHostExtensionService", "$activateByEvent")
++            && message.args.first().and_then(Value::as_str).is_some_and(|event| event.starts_with("onCommand:"));
++        let req = if message.cancellable {
++            session.notify_cancellable(message.proxy, message.method, message.args)
++        } else {
++            let mut args: Vec<Arg> = message.args.into_iter().map(Arg::from_value).collect();
++            // extHostWebview.ts `$onMessage` reads its last argument as a SerializableObjectWithBuffers of VSBuffers,
++            // which the workbench passes as base64 strings.
++            if (message.proxy, message.method) == ("ExtHostWebviews", "$onMessage") && let Some(Arg::Json(encoded)) = args.pop() {
++                let buffers: Vec<Vec<u8>> = encoded.as_array().into_iter().flatten().map(|text| STANDARD.decode(text.as_str().unwrap_or_default()).unwrap_or_default()).collect();
++                let json = (0..buffers.len()).map(|index| json!({ "$$ref$$": index })).collect();
++                args.push(Arg::JsonWithBuffers { json, buffers });
++            }
++            // webviewViewPane.ts passes the title it was never given as `undefined`, which the view's getter returns.
++            if (message.proxy, message.method) == ("ExtHostWebviewViews", "$resolveWebviewView") && matches!(args.get(2), Some(Arg::Json(Value::Null))) {
++                args[2] = Arg::Undefined;
++            }
++            match TOKEN_METHODS.contains(&(message.proxy, message.method)) {
++                true => session.send_cancellable_request(message.proxy, message.method, args),
++                false => session.send_request(message.proxy, message.method, args),
++            }
++        };
++        match message.reply {
++            Some(reply) => self.waiting.push(PendingCall { req, cancellable: message.cancellable, command_activation, reply }),
++            None => session.forget_result(req),
++        }
++    }
+ }
+ 
+ impl WorkbenchMainThread {
+@@ -233,25 +320,15 @@ impl WorkbenchMainThread {
+         receiver.recv().unwrap_or_else(|_| Err(serialized_error("Canceled")))
+     }
+ 
+-    /// `ask` for an answer that waits on the workbench's dialogs and host calls (a save's dialogs and format on save):
+-    /// the workbench's calls go out and their answers come in meanwhile; the host's own requests wait, as in `serve`.
+-    fn ask_while_pumping(&mut self, session: &mut Session, proxy: &'static str, method: &str, args: Vec<Value>) -> Result<Value, Value> {
+-        let (reply, receiver) = channel();
+-        let request = HostRequest { proxy, method: method.to_string(), args, reply };
+-        if self.requests.unbounded_send(request).is_err() {
+-            return Err(serialized_error("Canceled"));
+-        }
+-        loop {
+-            match receiver.try_recv() {
+-                Ok(result) => return result,
+-                Err(TryRecvError::Disconnected) => return Err(serialized_error("Canceled")),
+-                Err(TryRecvError::Empty) => {}
+-            }
+-            self.flush(session);
+-            if !matches!(session.pump(Duration::from_millis(20)), Ok(true)) {
+-                return Err(serialized_error("Canceled"));
+-            }
++    /// `$trySaveDocument` is async upstream: the save waits on the workbench's dialogs and host calls (format on save),
++    /// which may need other requests of the host answered first. `flush` sends the answer.
++    fn save(&mut self, session: &mut Session, proxy: &'static str, method: &str, args: Vec<Value>) -> Option<Result<Reply, Value>> {
++        let (reply, answer) = channel();
++        if self.requests.unbounded_send(HostRequest { proxy, method: method.to_string(), args, reply }).is_err() {
++            return Some(Err(serialized_error("Canceled")));
+         }
++        self.outbox.lock().unwrap().saves.push((session.defer_reply(), answer));
++        None
+     }
+ 
+     fn has_content_provider(&self, uri: &Value) -> bool {
+diff --git a/native/crates/app/src/main_thread/tests.rs b/native/crates/app/src/main_thread/tests.rs
+index a17db20a2f9..e4a02a8b237 100644
+--- a/native/crates/app/src/main_thread/tests.rs
++++ b/native/crates/app/src/main_thread/tests.rs
+@@ -9,7 +9,7 @@ use exthost::session::Session;
+ use exthost::{ExtensionHost, Inbox, proxy_id};
+ use serde_json::json;
+ 
+-use super::WorkbenchMainThread;
++use super::{WorkbenchMainThread, WorkbenchOutbox};
+ 
+ /// mainThreadLanguageFeatures.ts `$resolvePasteFileData`: the bytes of the data transfer's file, read on the session
+ /// thread once the workbench named the file.
+@@ -23,7 +23,7 @@ fn resolve_paste_file_data_answers_the_files_bytes() {
+     session.forward(crate::main_thread_commands::path, move |request| drop(forward.unbounded_send(request.method)), std::sync::mpsc::channel().1);
+     let (requests, mut asked) = futures::channel::mpsc::unbounded();
+     let extensions = WindowExtensions { builtins: Vec::new(), user: UserExtensions::new(std::env::temp_dir(), "1.148.0"), running: Vec::new(), proposed_api: ProposedApi::unbuilt() };
+-    session.main_thread = Some(Box::new(WorkbenchMainThread { events: futures::channel::mpsc::unbounded().0, requests, messages: std::sync::mpsc::channel().1, waiting: Vec::new(), content_providers: Default::default(), extensions }));
++    session.main_thread = Some(Box::new(WorkbenchMainThread { requests, outbox: WorkbenchOutbox::new(std::sync::mpsc::channel().1, futures::channel::mpsc::unbounded().0), content_providers: Default::default(), extensions }));
+ 
+     let args = vec![Arg::Json(json!(7)), Arg::Json(json!(1)), Arg::Json(json!("file-id"))];
+     let request = Message::Request { req: 1, rpc_id: proxy_id("MainThreadLanguageFeatures"), method: "$resolvePasteFileData".into(), args, cancellable: false };
+@@ -73,7 +73,7 @@ fn workspace_folders_sent_by_the_workbench_become_the_sessions_search_folders()
+     session.workspace = Some(exthost::main_thread_workspace::MainThreadWorkspace::new(Vec::new(), settings, std::path::Path::new("/app"), waker));
+     let (sender, messages) = std::sync::mpsc::channel();
+     let extensions = WindowExtensions { builtins: Vec::new(), user: UserExtensions::new(root.clone(), "1.148.0"), running: Vec::new(), proposed_api: ProposedApi::unbuilt() };
+-    let mut main_thread = WorkbenchMainThread { events: futures::channel::mpsc::unbounded().0, requests: futures::channel::mpsc::unbounded().0, messages, waiting: Vec::new(), content_providers: Default::default(), extensions };
++    let mut main_thread = WorkbenchMainThread { requests: futures::channel::mpsc::unbounded().0, outbox: WorkbenchOutbox::new(messages, futures::channel::mpsc::unbounded().0), content_providers: Default::default(), extensions };
+ 
+     crate::host_sync::HostSync::new(sender).send_workspace_data(&config::workspace::Workspace::folder(root.clone()));
+     exthost::main_thread::MainThread::flush(&mut main_thread, &mut session);
+@@ -95,7 +95,7 @@ fn command_activation_waits_for_the_forwarded_registration() {
+     session.forward(crate::main_thread_commands::path, move |request| drop(forward.unbounded_send(HostEvent::Request(request))), std::sync::mpsc::channel().1);
+     let (sender, messages) = std::sync::mpsc::channel();
+     let extensions = WindowExtensions { builtins: Vec::new(), user: UserExtensions::new(std::env::temp_dir(), "1.151.0"), running: Vec::new(), proposed_api: ProposedApi::unbuilt() };
+-    session.main_thread = Some(Box::new(WorkbenchMainThread { events, requests: unbounded().0, messages, waiting: Vec::new(), content_providers: Default::default(), extensions }));
++    session.main_thread = Some(Box::new(WorkbenchMainThread { requests: unbounded().0, outbox: WorkbenchOutbox::new(messages, events), content_providers: Default::default(), extensions }));
+     let mut activation = HostSync::new(sender).call("ExtHostExtensionService", "$activateByEvent", vec![json!("onCommand:example.typescript.answer"), json!(0)]);
+     session.flush_main_thread();
+     let registration = Message::Request {
+@@ -128,3 +128,265 @@ fn command_activation_waits_for_the_forwarded_registration() {
+     reply.send(result).unwrap();
+     assert_eq!(activation.try_recv().unwrap(), Some(Ok(json!(null))));
+ }
++
++/// mainThreadDocuments.ts `$trySaveDocument` is async: while a save waits, the host's other requests are answered,
++/// forwarded ones and another save included. A formatter that awaits one could not finish otherwise, nor the save that
++/// waits for it.
++#[test]
++fn a_waiting_save_holds_back_no_other_request() {
++    let (host, mut peer) = ExtensionHost::silent(Inbox::default());
++    let mut session = Session::new(host);
++    let settings = std::sync::Arc::new(std::sync::Mutex::new(config::service::Settings::load(config::registry::Registry::with_extensions(&[]), std::env::temp_dir().join("User"), None)));
++    session.files = Some(exthost::main_thread_files::MainThreadFiles::new(&Default::default(), &[], settings, Inbox::default().waker(), std::sync::Arc::new(|_| {})));
++    let (answers, replies) = std::sync::mpsc::channel();
++    session.forward(crate::main_thread_commands::path, move |request| drop(answers.send((request.req, Ok(json!(request.method))))), replies);
++    let (requests, mut asked) = futures::channel::mpsc::unbounded::<super::HostRequest>();
++    let extensions = WindowExtensions { builtins: Vec::new(), user: UserExtensions::new(std::env::temp_dir(), "1.151.0"), running: Vec::new(), proposed_api: ProposedApi::unbuilt() };
++    session.main_thread = Some(Box::new(WorkbenchMainThread { requests, outbox: WorkbenchOutbox::new(std::sync::mpsc::channel().1, futures::channel::mpsc::unbounded().0), content_providers: Default::default(), extensions }));
++    let mut bytes = Vec::new();
++    for (id, proxy, method, path) in [
++        (1, "MainThreadDocuments", "$trySaveDocument", "/a.txt"),
++        (2, "MainThreadDocuments", "$tryOpenDocument", "/config.json"),
++        (3, "MainThreadMessageService", "$showMessage", ""),
++        (4, "MainThreadDocuments", "$trySaveDocument", "/b.txt"),
++    ] {
++        let args = vec![Arg::Json(json!({ "scheme": "file", "path": path }))];
++        let request = Message::Request { req: id, rpc_id: proxy_id(proxy), method: method.into(), args, cancellable: false };
++        encode_frame(&Frame { kind: FrameType::Regular, id, ack: 0, data: rpc::encode(&request) }, &mut bytes);
++    }
++    peer.write_all(&bytes).unwrap();
++    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
++    let stopped = stop.clone();
++    // As `extension_host_start.rs` runs it.
++    let session = std::thread::spawn(move || {
++        while !stopped.load(std::sync::atomic::Ordering::Relaxed) {
++            session.flush_main_thread();
++            session.pump(session.idle_timeout().min(Duration::from_millis(50))).unwrap();
++        }
++    });
++
++    let mut next = |method: &str| {
++        let deadline = Instant::now() + Duration::from_secs(5);
++        loop {
++            match asked.try_recv() {
++                Ok(request) if request.method == "isDirty" => request.reply.send(Ok(json!(false))).unwrap(),
++                Ok(request) => {
++                    assert_eq!(request.method, method);
++                    break request;
++                }
++                Err(_) => {
++                    assert!(Instant::now() < deadline, "the session never asked for {method}");
++                    std::thread::sleep(Duration::from_millis(5));
++                }
++            }
++        }
++    };
++    peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
++    let mut reader = FrameReader::default();
++    let mut host = peer.try_clone().unwrap();
++    let provide = std::cell::Cell::new(None);
++    let mut answered = |count: usize| {
++        let (mut chunk, mut replies) = (vec![0; 64 * 1024], Vec::new());
++        while replies.len() < count {
++            match reader.next_frame().unwrap() {
++                Some(frame) => {
++                    if frame.kind != FrameType::Regular {
++                        continue;
++                    }
++                    match rpc::decode(&frame.data) {
++                        Ok(Message::ReplyOk { req, value: Reply::Json(value) }) => replies.push((req, value)),
++                        Ok(Message::Request { req, method, .. }) if method == "$provideTextDocumentContent" => provide.set(Some(req)),
++                        _ => {}
++                    }
++                }
++                None => {
++                    let read = peer.read(&mut chunk).expect("the session answers");
++                    reader.push(&chunk[..read]);
++                }
++            }
++        }
++        replies.sort_by_key(|(req, _)| *req);
++        replies
++    };
++    let first = next("$trySaveDocument");
++    next("$tryOpenDocument").reply.send(Ok(json!("opened"))).unwrap();
++    let second = next("$trySaveDocument");
++    assert_eq!(answered(2), [(2, json!("opened")), (3, json!("$showMessage"))]);
++    first.reply.send(Ok(json!(true))).unwrap();
++    assert_eq!(answered(1), [(1, json!(true))], "the second save still waits");
++    second.reply.send(Ok(json!(false))).unwrap();
++    assert_eq!(answered(1), [(4, json!(false))]);
++
++    // A content provider that awaits a save before it answers: its document is opened by a handler that waits for it.
++    let mut send = |id, message| {
++        let mut bytes = Vec::new();
++        encode_frame(&Frame { kind: FrameType::Regular, id, ack: 0, data: rpc::encode(&message) }, &mut bytes);
++        host.write_all(&bytes).unwrap();
++    };
++    let request = |req, proxy, method: &str, args: Vec<serde_json::Value>| Message::Request { req, rpc_id: proxy_id(proxy), method: method.into(), args: args.into_iter().map(Arg::Json).collect(), cancellable: false };
++    send(5, request(5, "MainThreadDocumentContentProviders", "$registerTextContentProvider", vec![json!(1), json!("virtual")]));
++    send(6, request(6, "MainThreadDocuments", "$trySaveDocument", vec![json!({ "scheme": "file", "path": "/c.txt" })]));
++    send(7, request(7, "MainThreadDocuments", "$tryOpenDocument", vec![json!({ "scheme": "virtual", "path": "/d.txt" })]));
++    let save = next("$trySaveDocument");
++    next("hasModel").reply.send(Ok(json!(false))).unwrap();
++    save.reply.send(Ok(json!(true))).unwrap();
++    assert_eq!(answered(1), [(6, json!(true))], "the open still waits for its provider");
++    send(8, Message::ReplyOk { req: provide.get().expect("sent before the save's answer"), value: Reply::Json(json!("text")) });
++    let open = next("$tryOpenDocument");
++    assert_eq!(open.args[2], json!("text"));
++    open.reply.send(Ok(json!("opened"))).unwrap();
++    assert_eq!(answered(1), [(7, json!("opened"))]);
++    stop.store(true, std::sync::atomic::Ordering::Relaxed);
++    session.join().unwrap();
++}
++
++/// The workbench's queue waits for a content provider, which awaits two saves: one was answered before, the other needs
++/// its formatter first. The messages, the formatter's result and the answers pass meanwhile, the queue's own work does not.
++#[test]
++fn saves_are_answered_while_the_queue_waits_for_a_provider() {
++    let (host, mut peer) = ExtensionHost::silent(Inbox::default());
++    let mut session = Session::new(host);
++    let (to_session, messages) = std::sync::mpsc::channel();
++    let extensions = WindowExtensions { builtins: Vec::new(), user: UserExtensions::new(std::env::temp_dir(), "1.151.0"), running: Vec::new(), proposed_api: ProposedApi::unbuilt() };
++    let mut main_thread = WorkbenchMainThread { requests: futures::channel::mpsc::unbounded().0, outbox: WorkbenchOutbox::new(messages, futures::channel::mpsc::unbounded().0), content_providers: Default::default(), extensions };
++    main_thread.content_providers.register(json!(1), "virtual".into());
++    let [first_save, second_save] = [8, 9].map(|req| {
++        let (save, answer) = std::sync::mpsc::channel();
++        main_thread.outbox.lock().unwrap().saves.push((req, answer));
++        save
++    });
++    session.main_thread = Some(Box::new(main_thread));
++    let send = |proxy, method, args| {
++        let (reply, answer) = futures::channel::oneshot::channel();
++        to_session.send(crate::host_sync::HostMessage { proxy, method, args, reply: Some(reply), cancellable: false, files: None, extensions: None }).unwrap();
++        answer
++    };
++    let _saved = send("ExtHostDocuments", "$acceptModelSaved", Vec::new());
++    let contents = ["/a.txt", "/b.txt"].map(|path| send("workbench", "resolveTextContent", vec![json!({ "scheme": "virtual", "path": path })]));
++    let _dirty = send("ExtHostDocuments", "$acceptDirtyStateChanged", Vec::new());
++    let formatted = send("ExtHostLanguageFeatures", "$provideDocumentFormattingEdits", Vec::new());
++    first_save.send(Ok(json!(true))).unwrap();
++    std::thread::spawn(move || session.flush_main_thread());
++
++    peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
++    let mut host = peer.try_clone().unwrap();
++    let (mut reader, mut chunk) = (FrameReader::default(), vec![0; 64 * 1024]);
++    let mut next = || loop {
++        let Some(frame) = reader.next_frame().unwrap() else {
++            let read = peer.read(&mut chunk).expect("the session goes on");
++            reader.push(&chunk[..read]);
++            continue;
++        };
++        if frame.kind == FrameType::Regular {
++            match rpc::decode(&frame.data) {
++                Ok(Message::Request { req, method, .. }) => return (method, req),
++                Ok(Message::ReplyOk { req, .. }) => return ("answer".into(), req),
++                _ => {}
++            }
++        }
++    };
++    let mut id = 0;
++    let mut answer = |req, value| {
++        id += 1;
++        let mut bytes = Vec::new();
++        encode_frame(&Frame { kind: FrameType::Regular, id, ack: 0, data: rpc::encode(&Message::ReplyOk { req, value: Reply::Json(value) }) }, &mut bytes);
++        host.write_all(&bytes).unwrap();
++    };
++    let result = |mut receiver: futures::channel::oneshot::Receiver<Result<serde_json::Value, serde_json::Value>>| {
++        let deadline = Instant::now() + Duration::from_secs(5);
++        loop {
++            if let Some(result) = receiver.try_recv().unwrap() {
++                return result;
++            }
++            assert!(Instant::now() < deadline, "no result");
++            std::thread::sleep(Duration::from_millis(5));
++        }
++    };
++    assert_eq!(next().0, "$acceptModelSaved");
++    let (method, provide) = next();
++    assert_eq!(method, "$provideTextDocumentContent");
++    assert_eq!(next().0, "$acceptDirtyStateChanged");
++    let (method, format) = next();
++    assert_eq!(method, "$provideDocumentFormattingEdits");
++    assert_eq!(next(), ("answer".into(), 8));
++    answer(format, json!([]));
++    assert_eq!(result(formatted), Ok(json!([])));
++    second_save.send(Ok(json!(true))).unwrap();
++    assert_eq!(next(), ("answer".into(), 9));
++    answer(provide, json!("a"));
++    let (method, provide) = next();
++    assert_eq!(method, "$provideTextDocumentContent", "the second one waited for its turn");
++    answer(provide, json!("b"));
++    assert_eq!(contents.map(result), [Ok(json!("a")), Ok(json!("b"))]);
++}
++
++/// While a provider holds the queue and a save waits, a folder change is the session's before the host hears of it, and
++/// a command's activation completes, behind the registrations that came before it.
++#[test]
++fn folder_changes_and_activations_pass_a_waiting_provider() {
++    use super::HostEvent;
++    use exthost::main_thread::Outbox;
++
++    let root = std::env::temp_dir();
++    let settings = std::sync::Arc::new(std::sync::Mutex::new(config::service::Settings::load(config::registry::Registry::with_extensions(&[]), root.join("User"), None)));
++    let inbox = Inbox::default();
++    let waker = inbox.waker();
++    let (host, mut peer) = ExtensionHost::silent(inbox);
++    let mut session = Session::new(host);
++    session.workspace = Some(exthost::main_thread_workspace::MainThreadWorkspace::new(Vec::new(), settings, std::path::Path::new("/app"), waker));
++    let (events, mut queue) = futures::channel::mpsc::unbounded();
++    let forward = events.clone();
++    session.forward(crate::main_thread_commands::path, move |request| drop(forward.unbounded_send(HostEvent::Request(request))), std::sync::mpsc::channel().1);
++    let (to_session, messages) = std::sync::mpsc::channel();
++    let outbox = WorkbenchOutbox::new(messages, events);
++    let mut outbox = outbox.lock().unwrap();
++    let (_save, answer) = std::sync::mpsc::channel();
++    outbox.saves.push((9, answer));
++    let host_sync = crate::host_sync::HostSync::new(to_session);
++    let _content = host_sync.call("workbench", "resolveTextContent", vec![json!({ "scheme": "virtual", "path": "/a.txt" })]);
++    host_sync.send_workspace_data(&config::workspace::Workspace::folder(root.clone()));
++    let _activation = host_sync.call("ExtHostExtensionService", "$activateByEvent", vec![json!("onCommand:example.format"), json!(0)]);
++
++    assert!(outbox.send_answers(&mut session));
++    assert_eq!(session.workspace.as_ref().unwrap().file_folders(), [root]);
++    assert_eq!(outbox.work.iter().map(|message| message.method).collect::<Vec<_>>(), ["resolveTextContent"]);
++
++    peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
++    let (mut reader, mut chunk) = (FrameReader::default(), vec![0; 64 * 1024]);
++    let mut sent = Vec::new();
++    while sent.last().is_none_or(|(method, _)| method != "$activateByEvent") {
++        let Some(frame) = reader.next_frame().unwrap() else {
++            let read = peer.read(&mut chunk).expect("the activation is sent");
++            reader.push(&chunk[..read]);
++            continue;
++        };
++        if frame.kind == FrameType::Regular && let Ok(Message::Request { req, method, .. }) = rpc::decode(&frame.data) {
++            sent.push((method, req));
++        }
++    }
++    assert_eq!(sent[0].0, "$acceptWorkspaceData");
++    let registration = Message::Request {
++        req: 2,
++        rpc_id: proxy_id("MainThreadCommands"),
++        method: "$registerCommand".into(),
++        args: vec![Arg::Json(json!("example.format"))],
++        cancellable: false,
++    };
++    let mut bytes = Vec::new();
++    for (id, message) in [(1, registration), (2, Message::ReplyOk { req: sent.last().unwrap().1, value: Reply::Empty })] {
++        encode_frame(&Frame { kind: FrameType::Regular, id, ack: 0, data: rpc::encode(&message) }, &mut bytes);
++    }
++    peer.write_all(&bytes).unwrap();
++    let deadline = Instant::now() + Duration::from_secs(5);
++    let mut received = Vec::new();
++    while received.len() < 2 {
++        assert!(Instant::now() < deadline, "the activation did not complete");
++        session.pump(Duration::from_millis(50)).unwrap();
++        outbox.send_answers(&mut session);
++        while let Ok(event) = queue.try_recv() {
++            received.push(event);
++        }
++    }
++    assert!(matches!(&received[0], HostEvent::Request(request) if request.method == "$registerCommand"));
++    assert!(matches!(received[1], HostEvent::CommandActivated(..)));
++}
+diff --git a/native/crates/app/src/workbench/extension_host_restart.rs b/native/crates/app/src/workbench/extension_host_restart.rs
+index 21487877d33..02f6d00eccb 100644
+--- a/native/crates/app/src/workbench/extension_host_restart.rs
++++ b/native/crates/app/src/workbench/extension_host_restart.rs
+@@ -360,8 +360,15 @@ pub fn serve_main_thread_requests(mut requests: UnboundedReceiver<HostRequest>,
+             let request = ForwardedRequest { req: 0, proxy, method, args };
+             let result = match workbench.update_in(cx, |workbench, window, cx| workbench.handle_host_request(request, window, cx)) {
+                 Ok(Outcome::Ready(result)) => result,
+-                // A save waits on its dialogs; the session pumps meanwhile (main_thread.rs `ask_while_pumping`).
+-                Ok(Outcome::Pending(pending)) => pending.await.unwrap_or_else(|_| Err(exthost::main_thread::serialized_error("Canceled"))),
++                // A save waits on its dialogs and formatter, which may need the answer to another request.
++                Ok(Outcome::Pending(pending)) => {
++                    cx.background_executor()
++                        .spawn(async move {
++                            let _ = reply.send(pending.await.unwrap_or_else(|_| Err(exthost::main_thread::serialized_error("Canceled"))));
++                        })
++                        .detach();
++                    continue;
++                }
+                 Err(_) => Err(exthost::main_thread::serialized_error("Canceled")),
+             };
+             let _ = reply.send(result);
+diff --git a/native/crates/app/src/workbench/host_requests/tests.rs b/native/crates/app/src/workbench/host_requests/tests.rs
+index 4164617743b..4c6d6aff421 100644
+--- a/native/crates/app/src/workbench/host_requests/tests.rs
++++ b/native/crates/app/src/workbench/host_requests/tests.rs
+@@ -664,6 +664,13 @@ fn save_document_answers_after_the_save_dialog(cx: &mut TestAppContext) {
+     requests.unbounded_send(crate::main_thread::HostRequest { proxy: "MainThreadDocuments", method: "$trySaveDocument".into(), args: vec![uri], reply }).unwrap();
+     cx.run_until_parked();
+     assert!(answer.try_recv().is_err(), "no answer while the save dialog is open");
++    // Another request of the host is answered meanwhile: a formatter may need it before the save goes on.
++    let other = dir.join("other.txt");
++    std::fs::write(&other, "other").unwrap();
++    let (reply, opened) = std::sync::mpsc::channel();
++    requests.unbounded_send(crate::main_thread::HostRequest { proxy: "MainThreadDocuments", method: "$tryOpenDocument".into(), args: vec![file_uri(&other), Value::Null, Value::Null, json!(true)], reply }).unwrap();
++    cx.run_until_parked();
++    assert_eq!(opened.try_recv().unwrap().unwrap()["path"], file_uri(&other)["path"]);
+     let target = dir.join("saved.txt");
+     workbench.update_in(cx, |workbench, window, cx| {
+         workbench.with_current_quick_input(window, cx, |input| input.edit_input(|input_box| input_box.set_value(target.to_string_lossy().into_owned())));
+diff --git a/native/crates/app/src/workbench/text_files.rs b/native/crates/app/src/workbench/text_files.rs
+index 7dac5f6739d..73d2fac0913 100644
+--- a/native/crates/app/src/workbench/text_files.rs
++++ b/native/crates/app/src/workbench/text_files.rs
+@@ -3,7 +3,7 @@
+ //! `suggestSavePath`), Save without Formatting, revert, and models following their file on disk
+ //! (textFileEditorModelManager.ts and textFileEditorModel.ts `onDidFilesChange`, editorService.ts watchers).
+ 
+-use std::cell::OnceCell;
++use std::cell::{OnceCell, RefCell};
+ use std::collections::{HashMap, HashSet};
+ use std::rc::{Rc, Weak};
+ use std::path::{Path, PathBuf};
+@@ -30,7 +30,7 @@ use super::text_input::SavePhase;
+ use crate::commands::Outcome;
+ use crate::editor::model_service::compute_edits;
+ use crate::editor::view_state::{self, ViewStates};
+-use crate::editor::{EditReason, OpenEditor, OpenError, TextDocument, on_disk, uri_string};
++use crate::editor::{EditReason, OpenEditor, OpenError, TextDocument, TextModel, on_disk, uri_string};
+ use crate::host_sync::FileJob;
+ use crate::languages::{BINARY_TEXT_FILE_MODE, PLAINTEXT};
+ use crate::notifications::{Action, Notification, Run, Severity};
+@@ -87,6 +87,8 @@ pub(super) struct TextFiles {
+     pub(super) stats: HashMap<(String, PathBuf), Stat>,
+     pending_files: Vec<Weak<PathBuf>>,
+     closing_drafts: Vec<Weak<CloseOrigin>>,
++    /// The untitled models that were reverted, once for each time.
++    reverted_drafts: Vec<Weak<RefCell<TextModel>>>,
+     /// textFileEditorModel.ts `preferredLanguageId`: models whose language was picked, which `files.associations`
+     /// leaves alone.
+     pub preferred_languages: HashSet<(String, PathBuf)>,
+@@ -110,6 +112,16 @@ pub(super) struct TextFiles {
+     shown_model: Option<u32>,
+ }
+ 
++/// An untitled model, and how often it was reverted: upstream a revert disposes it, here another group can still show it.
++type Draft = (Weak<RefCell<TextModel>>, usize);
++
++fn same_draft(before: &Option<Draft>, now: &Option<Draft>) -> bool {
++    match (before, now) {
++        (Some((before, reverts)), Some((now, reverts_now))) => Weak::ptr_eq(before, now) && reverts == reverts_now,
++        (before, now) => before.is_none() && now.is_none(),
++    }
++}
++
+ impl Workbench {
+     pub(super) fn register_text_file_commands(&mut self) {
+         // fileCommands.ts NEW_UNTITLED_FILE_COMMAND_ID.
+@@ -554,6 +566,7 @@ impl Workbench {
+             return self.save_custom_document_as(&path, cx);
+         }
+         let (sender, receiver) = oneshot::channel();
++        let draft = self.draft(&scheme, &path);
+         let suggested = self.suggest_save_path(&scheme, &path);
+         let picked = self.pick_file_to_save(suggested, cx);
+         cx.spawn(async move |workbench, cx| {
+@@ -561,7 +574,10 @@ impl Workbench {
+                 let _ = sender.send(false);
+                 return;
+             };
+-            let saved = workbench.update(cx, |workbench, cx| workbench.save_as_to(scheme, path, target, options, cx));
++            let saved = workbench.update(cx, |workbench, cx| match same_draft(&draft, &workbench.draft(&scheme, &path)) {
++                true => workbench.save_as_to(scheme, path, target, options, cx),
++                false => saved_already(false),
++            });
+             let saved = match saved {
+                 Ok(saved) => saved.await.unwrap_or(false),
+                 Err(_) => false,
+@@ -572,6 +588,14 @@ impl Workbench {
+         receiver
+     }
+ 
++    /// The model of an untitled editor. Its name is free once it is saved, so a dialog that is still open for it could
++    /// find a new draft there, or the emptied one in another group.
++    fn draft(&self, scheme: &str, path: &Path) -> Option<Draft> {
++        let model = Rc::downgrade(&self.editors.model(scheme, path).filter(|_| scheme == "untitled")?.model);
++        let reverts = self.text_files.reverted_drafts.iter().filter(|reverted| Weak::ptr_eq(reverted, &model)).count();
++        Some((model, reverts))
++    }
++
+     /// `saveAs(source, target)`: a read-only target asks to save anyway, an untitled model's associated file that
+     /// exists asks to be replaced (#67946); the source's own file saves in place.
+     fn save_as_to(&mut self, scheme: String, path: PathBuf, target: PathBuf, options: SaveOptions, cx: &mut Context<Self>) -> oneshot::Receiver<bool> {
+@@ -587,6 +611,7 @@ impl Workbench {
+         } else {
+             None
+         };
++        let draft = self.draft(&scheme, &path);
+         let readonly = self.readonly("file", &target).is_some();
+         let associated = scheme == "untitled" && self.editors.model(&scheme, &path).is_some_and(|model| model.text_model().associated_file);
+         let replace = associated && target == path && close_to.as_ref().map_or_else(|| target.exists(), |destination| destination.stat.is_some());
+@@ -622,7 +647,7 @@ impl Workbench {
+                             workbench.close_destination_unavailable(&target);
+                             return saved_already(false);
+                         }
+-                        if options.close_guard().is_some_and(|origin| !origin.is_current(workbench)) {
++                        if options.close_guard().is_some_and(|origin| !origin.is_current(workbench)) || !same_draft(&draft, &workbench.draft(&scheme, &path)) {
+                             return saved_already(false);
+                         }
+                         if readonly {
+@@ -905,6 +930,8 @@ impl Workbench {
+         let dirty = model.is_dirty();
+         model.text_model_mut().associated_file = false;
+         model.text_model_mut().host_reference = None;
++        self.text_files.reverted_drafts.retain(|reverted| reverted.strong_count() > 0);
++        self.text_files.reverted_drafts.push(Rc::downgrade(&model.model));
+         if dirty {
+             let model = self.editors.model("untitled", path).expect("found above");
+             self.host.send_dirty_state(&self.editors, model, false);
+diff --git a/native/crates/app/src/workbench/text_files/untitled_tests.rs b/native/crates/app/src/workbench/text_files/untitled_tests.rs
+index ccf3fbab35a..1c903734d69 100644
+--- a/native/crates/app/src/workbench/text_files/untitled_tests.rs
++++ b/native/crates/app/src/workbench/text_files/untitled_tests.rs
+@@ -179,6 +179,51 @@ fn close_save_as(s: &mut Untitled<'_>, destination: Option<PathBuf>) {
+     s.cx.run_until_parked();
+ }
+ 
++/// An extension may save a draft twice; the name is free after the first save, and a new draft takes it.
++#[gpui::test]
++fn a_second_save_dialog_of_a_saved_draft_leaves_the_new_draft_alone(cx: &mut TestAppContext) {
++    let mut s = untitled("second-save-dialog", "{}", cx);
++    s.workbench.update(s.cx, |w, _| w.skip_dialogs = false);
++    s.new_untitled_file(None);
++    s.set_value("Untitled-1", "first");
++    let uri = json!({ "scheme": "untitled", "path": "Untitled-1" });
++    let [mut first, mut second] = [(); 2].map(|()| s.workbench.update(s.cx, |w, cx| w.try_save_document(&uri, cx)).unwrap());
++    s.cx.run_until_parked();
++    let (saved, other) = (s.dir.join("first.txt"), s.dir.join("second.txt"));
++    s.cx.simulate_new_path_selection(|_| Some(saved.clone()));
++    s.cx.run_until_parked();
++    assert_eq!(first.try_recv().unwrap(), Some(true));
++    assert_eq!(std::fs::read(&saved).unwrap(), b"first");
++
++    s.new_untitled_file(None);
++    s.set_value("Untitled-1", "new draft");
++    s.cx.simulate_new_path_selection(|_| Some(other.clone()));
++    s.cx.run_until_parked();
++    assert_eq!(second.try_recv().unwrap(), Some(false));
++    assert!(!other.exists());
++    assert!(s.is_dirty("Untitled-1"));
++}
++
++/// The same with the draft in two groups: the group that still shows it has no text to write over the saved file.
++#[gpui::test]
++fn a_second_save_dialog_of_a_split_draft_keeps_the_saved_file(cx: &mut TestAppContext) {
++    let mut s = untitled("second-save-split", "{}", cx);
++    s.workbench.update(s.cx, |w, _| w.skip_dialogs = false);
++    s.new_untitled_file(None);
++    s.set_value("Untitled-1", "first");
++    s.run("workbench.action.splitEditor", vec![]);
++    let uri = json!({ "scheme": "untitled", "path": "Untitled-1" });
++    let [mut first, mut second] = [(); 2].map(|()| s.workbench.update(s.cx, |w, cx| w.try_save_document(&uri, cx)).unwrap());
++    s.cx.run_until_parked();
++    let saved = s.dir.join("first.txt");
++    for _ in 0..2 {
++        s.cx.simulate_new_path_selection(|_| Some(saved.clone()));
++        s.cx.run_until_parked();
++    }
++    assert_eq!((first.try_recv().unwrap(), second.try_recv().unwrap()), (Some(true), Some(false)));
++    assert_eq!(std::fs::read_to_string(&saved).unwrap(), "first");
++}
++
+ #[gpui::test]
+ fn close_save_as_preserves_a_dirty_hard_link_destination(cx: &mut TestAppContext) {
+     let mut s = untitled("close-save-hard-link", r#"{ "window.dialogStyle": "custom" }"#, cx);
+diff --git a/native/crates/exthost/src/main_thread.rs b/native/crates/exthost/src/main_thread.rs
+index a3fbde879b8..96ac3d2c979 100644
+--- a/native/crates/exthost/src/main_thread.rs
++++ b/native/crates/exthost/src/main_thread.rs
+@@ -2,6 +2,7 @@
+ //! clipboard), while `Session` keeps the ones it can answer alone.
+ 
+ use std::collections::VecDeque;
++use std::sync::{Arc, Mutex};
+ 
+ use serde_json::{Value, json};
+ 
+@@ -24,24 +25,42 @@ pub enum Path {
+ pub type PathOf = fn(proxy: &str, method: &str) -> Option<Path>;
+ 
+ pub trait MainThread: Send {
+-    /// Answers a host request, or `None` to leave it to the session. `Err` is a `SerializedError`.
++    /// Answers a host request, or `None` to leave it to the session or after `Session::defer_reply`. `Err` is a `SerializedError`.
+     /// The handler may call the host through `session` while it works (a file system provider read).
+     fn handle(&mut self, session: &mut Session, proxy: &'static str, method: &str, args: &[Arg]) -> Option<Result<Reply, Value>>;
+ 
+     /// Sends what the workbench queued for the host since the last call.
+     fn flush(&mut self, session: &mut Session);
+ 
+-    /// Whether the session must look again without a wake: a cancellable request's caller cancels it by dropping its
+-    /// receiver, which wakes nothing.
++    /// Whether the session must look again without a wake: an answer it deferred is still to come, or a cancellable
++    /// request's caller may cancel it by dropping its receiver, which wakes nothing.
+     fn polls(&self) -> bool {
+         false
+     }
++
++    /// Its deferred answers, which go out while a handler or `flush` itself waits for the host: a file system or content
++    /// provider may await one.
++    fn outbox(&self) -> Option<SharedOutbox> {
++        None
++    }
++}
++
++pub type SharedOutbox = Arc<Mutex<dyn Outbox>>;
++
++pub trait Outbox: Send {
++    /// Sends the answers that are ready, after what the workbench queued before them. Never waits for the host. Returns
++    /// whether answers are still to come.
++    fn send_answers(&mut self, session: &mut Session) -> bool;
+ }
+ 
+ /// Host requests that arrived while the main thread handler was calling the host; served once it returns.
+ #[derive(Default)]
+ pub(crate) struct Waiting {
+     pub busy: bool,
++    /// The outbox of the handler that is busy.
++    pub outbox: Option<SharedOutbox>,
++    /// The request the handler answers now, taken when it answers later (`Session::defer_reply`).
++    pub serving: Option<u32>,
+     pub requests: VecDeque<(u32, u8, String, Vec<Arg>)>,
+ }
+ 
+diff --git a/native/crates/exthost/src/session.rs b/native/crates/exthost/src/session.rs
+index a06e1839425..40e461455db 100644
+--- a/native/crates/exthost/src/session.rs
++++ b/native/crates/exthost/src/session.rs
+@@ -474,7 +474,7 @@ impl Session {
+         result
+     }
+ 
+-    /// Answers a forwarded request; an error is a `SerializedError`.
++    /// Answers a forwarded or deferred request; an error is a `SerializedError`.
+     pub fn reply(&mut self, req: u32, result: Result<Value, Value>) {
+         let message = match result {
+             Ok(Value::Null) => Message::ReplyOk { req, value: Reply::Empty },
+@@ -613,6 +613,19 @@ impl Session {
+                 Outgoing::Reply(reply) => self.host.send(rpc::encode(&reply)),
+             }
+         }
++        // A deferred answer goes out while the session waits for a reply of its own too: `$startExtensionHost` waits for
++        // an eager extension, which may wait for its save.
++        if !self.waiting.busy && self.main_thread.as_ref().is_some_and(|main_thread| main_thread.polls()) {
++            self.flush_main_thread();
++            timeout = timeout.min(Duration::from_millis(20));
++        }
++        if self.waiting.busy
++            && let Some(outbox) = self.waiting.outbox.clone()
++            && let Ok(mut outbox) = outbox.try_lock()
++            && outbox.send_answers(self)
++        {
++            timeout = timeout.min(Duration::from_millis(20));
++        }
+         if let Some(forward) = &mut self.forward {
+             let mut answered = std::mem::take(&mut forward.held);
+             answered.extend(forward.replies.try_iter());
+@@ -764,10 +777,16 @@ impl Session {
+         let handled = match self.main_thread.take() {
+             Some(mut main_thread) => {
+                 self.waiting.busy = true;
++                self.waiting.outbox = main_thread.outbox();
++                self.waiting.serving = Some(req);
+                 let handled = main_thread.handle(self, proxy, &method, &args);
++                let deferred = self.waiting.serving.take().is_none();
+                 main_thread.flush(self);
+                 self.waiting.busy = false;
+                 self.main_thread = Some(main_thread);
++                if deferred {
++                    return self.serve_next();
++                }
+                 handled
+             }
+             None => None,
+@@ -786,11 +805,21 @@ impl Session {
+             None => Message::ReplyOk { req, value: self.handle_host_request(proxy, &method, &args) },
+         };
+         self.host.send(rpc::encode(&message));
++        self.serve_next();
++    }
++
++    fn serve_next(&mut self) {
+         if let Some((req, rpc_id, method, args)) = self.waiting.requests.pop_front() {
+             self.serve(req, rpc_id, method, args);
+         }
+     }
+ 
++    /// For a workbench handler whose answer takes long: it sends the answer with `reply` and the `req` this returns, and
++    /// the host's other requests are served meanwhile.
++    pub fn defer_reply(&mut self) -> u32 {
++        self.waiting.serving.take().expect("the handler answers a request")
++    }
++
+     /// How long the session's own loop waits for its host: until a message or a `Waker` comes, or 20 ms while host
+     /// requests wait for their turn or the workbench may cancel one.
+     pub fn idle_timeout(&self) -> Duration {
+@@ -805,13 +834,12 @@ impl Session {
+         }
+         if let Some(mut main_thread) = self.main_thread.take() {
+             self.waiting.busy = true;
++            self.waiting.outbox = main_thread.outbox();
+             main_thread.flush(self);
+             self.waiting.busy = false;
+             self.main_thread = Some(main_thread);
+         }
+-        if let Some((req, rpc_id, method, args)) = self.waiting.requests.pop_front() {
+-            self.serve(req, rpc_id, method, args);
+-        }
++        self.serve_next();
+     }
+ 
+     /// Host console, errors and logger lines go to stderr, the port's log.
+@@ -1106,6 +1134,133 @@ mod tests {
+         assert_eq!(answer.recv_timeout(std::time::Duration::from_secs(5)).expect("ask_workbench hung"), Some(Ok(json!("answered"))));
+     }
+ 
++    /// An eager extension awaits a save, and `$startExtensionHost` answers once the extension is active.
++    #[test]
++    fn a_deferred_answer_goes_out_while_the_session_waits_for_a_reply() {
++        /// The save and when it is done: after the flush that ends its request.
++        #[derive(Default)]
++        struct DefersSaves(Option<(u32, Instant)>);
++        impl MainThread for DefersSaves {
++            fn handle(&mut self, session: &mut Session, _: &str, method: &str, _: &[Arg]) -> Option<Result<Reply, Value>> {
++                assert_eq!(method, "$trySaveDocument");
++                self.0 = Some((session.defer_reply(), Instant::now() + Duration::from_millis(50)));
++                None
++            }
++            fn flush(&mut self, session: &mut Session) {
++                if let Some((req, _)) = self.0.take_if(|(_, done)| *done <= Instant::now()) {
++                    session.reply(req, Ok(json!(true)));
++                }
++            }
++            fn polls(&self) -> bool {
++                self.0.is_some()
++            }
++        }
++
++        let (host, mut peer) = ExtensionHost::silent(crate::Inbox::default());
++        let mut session = Session::new(host);
++        session.main_thread = Some(Box::new(DefersSaves::default()));
++        std::thread::spawn(move || {
++            let send = |peer: &mut crate::Stream, id, message| {
++                let mut bytes = Vec::new();
++                crate::frame::encode_frame(&crate::frame::Frame { kind: crate::frame::FrameType::Regular, id, ack: 0, data: rpc::encode(&message) }, &mut bytes);
++                std::io::Write::write_all(peer, &bytes).unwrap();
++            };
++            send(&mut peer, 1, Message::Request { req: 7, rpc_id: crate::proxy_id("MainThreadDocuments"), method: "$trySaveDocument".into(), args: Vec::new(), cancellable: false });
++            let (mut reader, mut chunk, mut start) = (crate::frame::FrameReader::default(), vec![0; 64 * 1024], None);
++            loop {
++                while let Some(frame) = reader.next_frame().unwrap() {
++                    if frame.kind != crate::frame::FrameType::Regular {
++                        continue;
++                    }
++                    match rpc::decode(&frame.data) {
++                        Ok(Message::Request { req, .. }) => start = Some(req),
++                        Ok(Message::ReplyOk { req: 7, .. }) => {
++                            send(&mut peer, 2, Message::ReplyOk { req: start.expect("the start was sent first"), value: Reply::Empty });
++                        }
++                        _ => {}
++                    }
++                }
++                let read = std::io::Read::read(&mut peer, &mut chunk).unwrap();
++                if read == 0 {
++                    return;
++                }
++                reader.push(&chunk[..read]);
++            }
++        });
++        session.request("ExtHostExtensionService", "$startExtensionHost", Vec::new(), Some(Duration::from_secs(5))).expect("the save is answered");
++    }
++
++    /// A file system provider's `readFile` may await a save the workbench has answered meanwhile.
++    #[test]
++    fn a_deferred_answer_goes_out_while_a_handler_waits_for_the_host() {
++        use crate::main_thread::{Outbox, SharedOutbox};
++        #[derive(Default)]
++        struct Saves(Vec<u32>);
++        impl Outbox for Saves {
++            fn send_answers(&mut self, session: &mut Session) -> bool {
++                for req in self.0.drain(..) {
++                    session.reply(req, Ok(json!(true)));
++                }
++                false
++            }
++        }
++        #[derive(Default)]
++        struct ReadsForOpen(std::sync::Arc<std::sync::Mutex<Saves>>);
++        impl MainThread for ReadsForOpen {
++            fn handle(&mut self, session: &mut Session, _: &str, method: &str, _: &[Arg]) -> Option<Result<Reply, Value>> {
++                if method == "$trySaveDocument" {
++                    self.0.lock().unwrap().0.push(session.defer_reply());
++                    return None;
++                }
++                session.request("ExtHostFileSystem", "$readFile", Vec::new(), Some(Duration::from_secs(5))).expect("the provider heard of the save");
++                Some(Ok(Reply::Json(json!("opened"))))
++            }
++            fn flush(&mut self, _: &mut Session) {}
++            fn outbox(&self) -> Option<SharedOutbox> {
++                Some(self.0.clone())
++            }
++        }
++
++        let (host, mut peer) = ExtensionHost::silent(crate::Inbox::default());
++        let mut session = Session::new(host);
++        session.main_thread = Some(Box::new(ReadsForOpen::default()));
++        let mut send = {
++            let (mut peer, mut id) = (peer.try_clone().unwrap(), 0);
++            move |message| {
++                id += 1;
++                let mut bytes = Vec::new();
++                crate::frame::encode_frame(&crate::frame::Frame { kind: crate::frame::FrameType::Regular, id, ack: 0, data: rpc::encode(&message) }, &mut bytes);
++                std::io::Write::write_all(&mut peer, &bytes).unwrap();
++            }
++        };
++        for (req, method) in [(1, "$trySaveDocument"), (2, "$tryOpenDocument")] {
++            send(Message::Request { req, rpc_id: crate::proxy_id("MainThreadDocuments"), method: method.into(), args: Vec::new(), cancellable: false });
++        }
++        let provider = std::thread::spawn(move || {
++            let (mut reader, mut chunk, mut read_file) = (crate::frame::FrameReader::default(), vec![0; 64 * 1024], None);
++            loop {
++                while let Some(frame) = reader.next_frame().unwrap() {
++                    if frame.kind != crate::frame::FrameType::Regular {
++                        continue;
++                    }
++                    match rpc::decode(&frame.data) {
++                        Ok(Message::Request { req, .. }) => read_file = Some(req),
++                        Ok(Message::ReplyOk { req: 1, .. }) => send(Message::ReplyOk { req: read_file.expect("the read waits"), value: Reply::Empty }),
++                        Ok(Message::ReplyOk { req: 2, .. }) => return,
++                        _ => {}
++                    }
++                }
++                let read = std::io::Read::read(&mut peer, &mut chunk).unwrap();
++                assert!(read > 0, "the session ended");
++                reader.push(&chunk[..read]);
++            }
++        });
++        for _ in 0..2 {
++            session.pump(Duration::from_secs(5)).unwrap();
++        }
++        provider.join().unwrap();
++    }
++
+     // Issue 116: the reply to every model change the workbench sent stayed in `results`.
+     #[test]
+     fn replies_nobody_takes_are_dropped() {

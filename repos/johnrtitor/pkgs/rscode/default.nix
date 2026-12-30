@@ -7,6 +7,7 @@
   jq,
   wrapGAppsHook3,
   makeWrapper,
+  removeReferencesTo,
   glib-networking,
   gtk3,
   curl,
@@ -74,9 +75,12 @@ stdenvNoCC.mkDerivation {
   dontUnpack = true;
   dontWrapGApps = true;
 
+  disallowedReferences = [ vscodeSrc ];
+
   nativeBuildInputs = [
     jq
     makeWrapper
+    removeReferencesTo
     wrapGAppsHook3
   ];
 
@@ -122,6 +126,10 @@ stdenvNoCC.mkDerivation {
   '';
 
   postFixup = ''
+    # Drop the build-time VSCODE_SRC path baked into .rodata by dev-only fallbacks
+    # so the 368.5 MiB vscodeSrc tree isn't retained in the runtime closure.
+    remove-references-to -t ${vscodeSrc} "$out/lib/rscode/rscode"
+
     wrapGApp "$out/lib/rscode/rscode" \
       --suffix PATH : ${lib.makeBinPath [ curl ]}
   '';

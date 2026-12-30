@@ -1,0 +1,132 @@
+diff --git a/native/crates/app/src/main_thread_commands.rs b/native/crates/app/src/main_thread_commands.rs
+index 87590f8f95d6..299874933464 100644
+--- a/native/crates/app/src/main_thread_commands.rs
++++ b/native/crates/app/src/main_thread_commands.rs
+@@ -95,6 +95,11 @@ fn route(proxy: &str, method: &str) -> Option<(Path, Handler)> {
+         ("MainThreadConsole", "$logExtensionHostMessage") | ("MainThreadErrors", "$onUnexpectedError") | ("MainThreadExtensionService", "$onExtensionActivationError") => {
+             (Observed, |workbench, request, _, cx| workbench.handle_observed_request(&request, cx))
+         }
++        // The session writes the value; the other windows of the profile hear of it.
++        ("MainThreadStorage", "$setValue") => (Observed, |workbench, request, _, cx| {
++            workbench.share_extension_state(&request, cx);
++            Outcome::done()
++        }),
+         ("MainThreadDebugService", _) => (Forwarded, |workbench, request, window, cx| workbench.handle_debug_request(request, window, cx)),
+         ("MainThreadTesting", _) => (Forwarded, |workbench, request, window, cx| workbench.handle_testing_request(request, window, cx)),
+         ("MainThreadTerminalService" | "MainThreadTerminalShellIntegration", _) => (Forwarded, |workbench, request, window, cx| workbench.handle_terminal_request(request, window, cx)),
+@@ -402,6 +407,37 @@ impl Workbench {
+ }
+ 
+ impl Workbench {
++    /// mainThreadStorage.ts `onDidChangeValue` of `StorageScope.PROFILE`, in the other windows whose profile storage
++    /// is the same file: each takes the extension's new `globalState` into its cache, and its host gets
++    /// `$acceptValue`, so the next `update` there writes on top of it instead of over it. A removed value is not
++    /// sent, as `getExtensionStateRaw` then has no string to send.
++    fn share_extension_state(&mut self, request: &ForwardedRequest, cx: &mut Context<Self>) {
++        let state = arg(request, 2);
++        let Some(extension_id) = arg(request, 1).as_str().map(str::to_owned) else { return };
++        if arg(request, 0) != true || state.is_null() {
++            return;
++        }
++        let raw = state.to_string();
++        let storage = self.profile_storage.clone();
++        cx.defer(move |cx| {
++            let Some(path) = storage.lock().unwrap().path().map(std::path::Path::to_path_buf) else { return };
++            for handle in cx.windows().into_iter().filter_map(|handle| handle.downcast::<Workbench>()) {
++                let _ = handle.update(cx, |workbench, _, _| {
++                    if std::sync::Arc::ptr_eq(&workbench.profile_storage, &storage) {
++                        return;
++                    }
++                    let mut other = workbench.profile_storage.lock().unwrap();
++                    if other.path() != Some(path.as_path()) {
++                        return;
++                    }
++                    other.take_written(&extension_id, raw.clone());
++                    drop(other);
++                    workbench.host.send("ExtHostStorage", "$acceptValue", vec![json!(true), json!(extension_id), json!(raw)]);
++                });
++            }
++        });
++    }
++
+     /// `LanguageConfigurationService.onDidChange`: the open models of the language read its configuration again.
+     fn language_configuration_changed(&mut self, language: &str, cx: &mut Context<Self>) {
+         for editor in self.editors.all_editors() {
+diff --git a/native/crates/app/src/main_thread_commands/tests.rs b/native/crates/app/src/main_thread_commands/tests.rs
+index 52f0de567f28..e1105e60b2b8 100644
+--- a/native/crates/app/src/main_thread_commands/tests.rs
++++ b/native/crates/app/src/main_thread_commands/tests.rs
+@@ -79,3 +79,59 @@ fn an_unknown_method_of_a_routed_proxy_answers_an_error(cx: &mut TestAppContext)
+     let answer = workbench.update_in(cx, |workbench, window, cx| workbench.answer_host_request("MainThreadStatusBar", "$bar", &[], window, cx));
+     assert_eq!(answer, Err(exthost::main_thread::serialized_error("Unknown method $bar on actor MainThreadStatusBar")));
+ }
++
++/// mainThreadStorage.ts: an extension's `globalState` written in one window reaches the other windows of the profile.
++/// Each takes it into its cache and its host gets `$acceptValue`, so the next `update` there keeps the new key.
++#[gpui::test]
++fn global_state_written_in_one_window_reaches_the_other_windows(cx: &mut TestAppContext) {
++    use std::sync::mpsc::Receiver;
++    use std::sync::{Arc, Mutex};
++
++    use crate::host_sync::HostMessage;
++
++    let dir = std::env::temp_dir().join(format!("rscode-global-state-windows-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).unwrap();
++    let file = dir.join("state.vscdb");
++    let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
++    let window = |cx: &mut TestAppContext| {
++        let theme = load_theme(&[scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
++        let (sender, receiver) = std::sync::mpsc::channel();
++        let storage = Arc::new(Mutex::new(storage::Storage::open(&file)));
++        let app_root = app_root.clone();
++        let handle = cx.add_window(move |_, cx| {
++            let mut workbench = Workbench::new(theme, app_root, None, Languages::new(&[]), crate::default_settings(), HostSync::new(sender), cx);
++            workbench.restore_profile_state(storage.clone(), storage);
++            workbench
++        });
++        (handle, receiver)
++    };
++    let ((first, first_host), (second, second_host)) = (window(cx), window(cx));
++    cx.run_until_parked();
++    let accepted = |host: &Receiver<HostMessage>| host.try_iter().filter(|message| message.method == "$acceptValue").map(|message| message.args).collect::<Vec<_>>();
++    let set_value = |shared: bool, state: &Value, cx: &mut TestAppContext| {
++        first
++            .update(cx, |workbench, window, cx| {
++                // The session thread writes the value and the workbench gets a copy of the call.
++                if shared {
++                    workbench.profile_storage.lock().unwrap().set("pub.ext", state.to_string());
++                }
++                let request = ForwardedRequest { req: 1, proxy: "MainThreadStorage", method: "$setValue".into(), args: vec![json!(shared), json!("pub.ext"), state.clone()] };
++                drop(workbench.handle_host_request(request, window, cx));
++            })
++            .unwrap();
++        cx.run_until_parked();
++    };
++
++    let state = json!({ "x": 1 });
++    set_value(true, &state, cx);
++    assert_eq!(accepted(&second_host), [vec![json!(true), json!("pub.ext"), json!(state.to_string())]]);
++    let cached = second.update(cx, |workbench, _, _| workbench.profile_storage.lock().unwrap().get("pub.ext").map(str::to_owned)).unwrap();
++    assert_eq!(cached, Some(state.to_string()), "the other window's cache has it too");
++    assert_eq!(accepted(&first_host), Vec::<Vec<Value>>::new(), "the window that wrote it already has it");
++
++    set_value(false, &json!({ "y": 2 }), cx);
++    assert_eq!(accepted(&second_host), Vec::<Vec<Value>>::new(), "workspaceState stays in its window");
++    // The windows still hold state.vscdb open, which Windows refuses to delete.
++    let _ = std::fs::remove_dir_all(dir);
++}
+diff --git a/native/crates/exthost/src/main_thread_storage.rs b/native/crates/exthost/src/main_thread_storage.rs
+index 5d0a76bf8a81..e9afbed081fb 100644
+--- a/native/crates/exthost/src/main_thread_storage.rs
++++ b/native/crates/exthost/src/main_thread_storage.rs
+@@ -1,7 +1,7 @@
+ //! mainThreadStorage.ts with the ExtensionStorageService calls it makes: each extension's `globalState` is one
+ //! JSON string under its id in the global `state.vscdb`, its `workspaceState` the same in the workspace's.
+-//! Left out: `$acceptValue` for shared keys another window changed (the port has one window) and the
+-//! storage migration between extension ids.
++//! A shared key another window writes reaches this window's host as `$acceptValue` through the workbench
++//! (main_thread_commands.rs `share_extension_state`). Left out: the storage migration between extension ids.
+ 
+ use std::path::Path;
+ use std::sync::{Arc, Mutex};

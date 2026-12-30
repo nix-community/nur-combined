@@ -1,0 +1,144 @@
+diff --git a/native/crates/app/src/host_sync.rs b/native/crates/app/src/host_sync.rs
+index 0404df52da3..7210002d93c 100644
+--- a/native/crates/app/src/host_sync.rs
++++ b/native/crates/app/src/host_sync.rs
+@@ -768,7 +768,14 @@ fn visible_ranges(editor: &OpenEditor, lines: &[(usize, usize)]) -> Value {
+ /// The cursors' `ISelection`s, primary first, 1-based with UTF-16 columns as the text model counts them.
+ fn selections(editor: &OpenEditor) -> Value {
+     let lines = &editor.document().lines;
+-    let column = |position: Position| utf16_len(&lines[position.line].chars().take(position.column).collect::<String>()) + 1;
++    let clamp = |position: Position| {
++        let line = position.line.min(lines.len() - 1);
++        Position::new(line, position.column.min(lines[line].chars().count()))
++    };
++    let column = |position: Position| {
++        let position = clamp(position);
++        utf16_len(&lines[position.line].chars().take(position.column).collect::<String>()) + 1
++    };
+     let selection = |&Selection { anchor, head }: &Selection| {
+         json!({ "selectionStartLineNumber": anchor.line + 1, "selectionStartColumn": column(anchor), "positionLineNumber": head.line + 1, "positionColumn": column(head) })
+     };
+@@ -1081,6 +1088,24 @@ mod tests {
+         assert_eq!(delta["addedDocuments"][0]["uri"]["path"], "/w/small.log");
+     }
+ 
++    /// rscode#1529: a stale cursor past the end of a shortened model must not panic while the selection is
++    /// serialized for the extension host.
++    #[test]
++    fn a_selection_past_the_document_is_clamped_when_sent() {
++        let (sender, receiver) = channel();
++        let sync = HostSync::new(sender);
++        let mut group = EditorGroup::default();
++        group.open(document("/w/a.txt", "plaintext"), true);
++        let editor = group.active_mut().unwrap();
++        editor.selections = vec![Selection::caret(Position::new(99, 99))];
++        sync.send_selection(editor, "keyboard");
++        let sent = drain(&receiver);
++        assert_eq!(sent.len(), 1);
++        let selection = &sent[0].args[1]["selections"]["selections"][0];
++        assert_eq!(selection["positionLineNumber"], 2);
++        assert_eq!(selection["positionColumn"], 1);
++    }
++
+     #[test]
+     fn the_sync_limit_is_50_mb_of_utf16_units() {
+         assert!(!crate::editor::too_large_for_syncing(&"a".repeat(50 * 1024 * 1024)));
+diff --git a/native/crates/app/src/workbench/editor_view/diff_editor_view/tests.rs b/native/crates/app/src/workbench/editor_view/diff_editor_view/tests.rs
+index d00dedbca05..4a1ffd07231 100644
+--- a/native/crates/app/src/workbench/editor_view/diff_editor_view/tests.rs
++++ b/native/crates/app/src/workbench/editor_view/diff_editor_view/tests.rs
+@@ -99,6 +99,41 @@ fn workbench_diff_opens_a_diff_editor_of_two_files(cx: &mut TestAppContext) {
+     std::fs::remove_dir_all(dir).unwrap();
+ }
+ 
++/// rscode#1529: a reload from disk edits the model through its owner, not the active diff side editor. Sync the
++/// active side before telling the host its selection, so the cursor follows the shrunken model instead of panicking
++/// in `host_sync::selections` with the old line index.
++#[gpui::test]
++fn a_model_reload_syncs_the_active_diff_cursor_before_the_host_hears_its_selection(cx: &mut TestAppContext) {
++    use crate::editor::Position;
++    let (dir, workbench, receiver, cx) = workbench_in("diff-reload-cursor", cx);
++    let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
++    std::fs::write(&a, "one\ntwo\nthree\n").unwrap();
++    std::fs::write(&b, "one\ntwo\nthree\n\n\n").unwrap();
++    let (a_uri, b_uri) = (file_uri(&a), file_uri(&b));
++    workbench.update_in(cx, |workbench, window, cx| drop(workbench.execute_command("_workbench.diff", vec![a_uri, b_uri], window, cx)));
++    cx.run_until_parked();
++    workbench.update(cx, |workbench, _| {
++        let editor = workbench.editors.active_mut().unwrap();
++        assert!(editor.document().is("file", &b));
++        editor.move_to(Position::new(4, 0), false);
++    });
++    workbench.update(cx, |workbench, cx| assert!(workbench.update_model("file", &b, "one\ntwo\nthree", true, cx)));
++    cx.run_until_parked();
++    let head = workbench.read_with(cx, |workbench, _| workbench.editors.active().unwrap().selection().head);
++    assert_eq!((head.line, head.column), (2, 5));
++    let selection = receiver
++        .try_iter()
++        .filter(|message| message.method == "$acceptEditorPropertiesChanged")
++        .filter_map(|message| message.args.get(1)?.get("selections")?.get("selections")?.get(0).cloned())
++        .last()
++        .expect("the host heard the selection after the model changed");
++    assert_eq!(selection["selectionStartLineNumber"], 3);
++    assert_eq!(selection["selectionStartColumn"], 6);
++    assert_eq!(selection["positionLineNumber"], 3);
++    assert_eq!(selection["positionColumn"], 6);
++    std::fs::remove_dir_all(dir).unwrap();
++}
++
+ /// diffEditorOptions.ts: changing the algorithm invalidates a cached diff even with unchanged models.
+ #[gpui::test]
+ fn diff_algorithm_switches_between_package_and_builtin(cx: &mut TestAppContext) {
+diff --git a/native/crates/app/src/workbench/model_events.rs b/native/crates/app/src/workbench/model_events.rs
+index dd1dd48aca2..34b4fc051d3 100644
+--- a/native/crates/app/src/workbench/model_events.rs
++++ b/native/crates/app/src/workbench/model_events.rs
+@@ -89,6 +89,11 @@ impl Workbench {
+     /// in the active editor: false for a model it does not show (a host edit, a save participant), which can show
+     /// anywhere, and for one the Search view has matches in; `None` for a move without an active editor.
+     fn announce_model_change(&mut self, change: Option<ContentChanged>, cursor: Cursor, cx: &mut Context<Self>) -> Option<bool> {
++        if change.is_some() {
++            // A host edit or a reload edits another editor of a shared model first (`model_mut`); sync the active
++            // editor before reading its selection, as the render does before drawing it (rscode#909, rscode#1529).
++            self.sync_editors(cx);
++        }
+         let Some(change) = change else {
+             self.editors.active()?;
+             self.editor_listeners(None, cursor, cx);
+diff --git a/native/vendor/gpui-fast/crates/gpui/src/app.rs b/native/vendor/gpui-fast/crates/gpui/src/app.rs
+index 1fe615fc719..af0961337d7 100644
+--- a/native/vendor/gpui-fast/crates/gpui/src/app.rs
++++ b/native/vendor/gpui-fast/crates/gpui/src/app.rs
+@@ -1077,6 +1077,17 @@ pub struct App {
+     _ref_counts: Arc<RwLock<EntityRefCounts>>,
+ }
+ 
++impl Drop for App {
++    fn drop(&mut self) {
++        // Drop windows before the platform closes the display connection: a Wayland window's renderer releases
++        // its Vulkan swapchain through that connection. An orderly quit clears windows in `shutdown`; a panic
++        // that unwinds out of the event loop does not (rscode#1529).
++        self.windows.clear();
++        self.window_handles.clear();
++        self.platform_owned_drag = None;
++    }
++}
++
+ #[derive(Clone)]
+ pub(crate) struct WindowUpdateEntry {
+     window_id: WindowId,
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
+index 887e2bb37e7..321d109cb8b 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/platform.rs
+@@ -551,6 +551,10 @@ impl LinuxPlatform {
+ 
+ impl Drop for LinuxPlatform {
+     fn drop(&mut self) {
++        // The shared GPU context holds objects Mesa's Wayland WSI keeps on the display connection; release it
++        // before the connection closes, as a switch to headless does in `apply_pending_mode`.
++        #[cfg(any(feature = "wayland", feature = "x11"))]
++        gpui_renderer_wgpu::release_gpu_context();
+         self.replace_connection(DisplayConnection::Headless(HeadlessConnection::new()));
+         #[cfg(feature = "x11")]
+         crate::linux::wait_for_clipboard_handovers();

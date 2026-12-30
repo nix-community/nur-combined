@@ -1,0 +1,223 @@
+diff --git a/native/crates/app/src/terminal.rs b/native/crates/app/src/terminal.rs
+index 83049a3a1dc6..7c043ad88083 100644
+--- a/native/crates/app/src/terminal.rs
++++ b/native/crates/app/src/terminal.rs
+@@ -51,6 +51,7 @@ pub struct ShellLaunchConfig {
+     pub name: Option<String>,
+     pub executable: PathBuf,
+     pub args: Vec<String>,
++    pub injected_args: Option<Vec<String>>,
+     pub cwd: PathBuf,
+     pub env: HashMap<String, String>,
+     pub icon: Option<String>,
+@@ -279,7 +280,8 @@ impl TerminalInstance {
+         let (sender, receiver) = unbounded();
+         let flow_control = FlowControl::new();
+         let launch = &self.launch;
+-        match Pty::spawn(&launch.executable, &launch.args, &launch.cwd, &launch.env, cols, rows, conpty_inherit_cursor, sender, flow_control.clone()) {
++        let args = launch.injected_args.as_ref().unwrap_or(&launch.args);
++        match Pty::spawn(&launch.executable, args, &launch.cwd, &launch.env, cols, rows, conpty_inherit_cursor, sender, flow_control.clone()) {
+             Ok(pty) => {
+                 self.pid = Some(pty.pid);
+                 self.pty = Some(pty);
+diff --git a/native/crates/app/src/terminal/injection.rs b/native/crates/app/src/terminal/injection.rs
+index 0de472533a02..b96144a3a422 100644
+--- a/native/crates/app/src/terminal/injection.rs
++++ b/native/crates/app/src/terminal/injection.rs
+@@ -16,7 +16,7 @@ pub struct Injection {
+ }
+ 
+ /// `None` where upstream answers `IShellIntegrationInjectionFailure`. `path_prefix` is the PATH the extensions
+-/// prepend (`addEnvMixinPathPrefix`), `zdotdir` the temp folder for zsh and `user_zdotdir` the user's own.
++/// prepend (`addEnvMixinPathPrefix`), `zdotdir` the folder its zsh dotfiles go to and `user_zdotdir` the user's own.
+ pub fn injection(executable: &Path, args: &[String], nonce: &str, scripts: &Path, path_prefix: &str, zdotdir: &Path, user_zdotdir: &str) -> Option<Injection> {
+     let shell = executable.file_name()?.to_string_lossy().into_owned();
+     let mut env = HashMap::from([("VSCODE_INJECTION".to_owned(), "1".to_owned())]);
+diff --git a/native/crates/app/src/terminal/tests.rs b/native/crates/app/src/terminal/tests.rs
+index bdaa9599ebe3..52f1777a1e7e 100644
+--- a/native/crates/app/src/terminal/tests.rs
++++ b/native/crates/app/src/terminal/tests.rs
+@@ -94,6 +94,18 @@ fn read_until_exit(receiver: &mut PtyReceiver) -> (Vec<u8>, Option<i32>) {
+     }
+ }
+ 
++#[cfg(unix)]
++#[test]
++fn injected_arguments_start_the_shell_instead_of_the_users() {
++    let mut launch = shell("printf user", "");
++    launch.injected_args = Some(vec!["-c".into(), "printf injected".into()]);
++    let (_instance, receiver) = TerminalInstance::new(1, launch, 40, 5, Config::default());
++    let mut receiver = receiver.expect("the shell spawned");
++    let (output, code) = read_until_exit(&mut receiver);
++    assert_eq!(output, b"injected");
++    assert_eq!(code, Some(0));
++}
++
+ #[cfg(unix)]
+ #[test]
+ fn an_unacknowledged_flood_stops_after_one_read_past_the_high_watermark() {
+diff --git a/native/crates/app/src/workbench/localization.rs b/native/crates/app/src/workbench/localization.rs
+index 3e2f61fc32d1..6210018ba670 100644
+--- a/native/crates/app/src/workbench/localization.rs
++++ b/native/crates/app/src/workbench/localization.rs
+@@ -43,7 +43,7 @@ impl Workbench {
+         });
+     }
+ 
+-    fn user_data(&self) -> PathBuf {
++    pub(super) fn user_data(&self) -> PathBuf {
+         self.settings.lock().unwrap().user_home().parent().expect("the user home is <user data>/User").to_path_buf()
+     }
+ 
+diff --git a/native/crates/app/src/workbench/terminal_editor.rs b/native/crates/app/src/workbench/terminal_editor.rs
+index 565de57babe9..31fe8244d60b 100644
+--- a/native/crates/app/src/workbench/terminal_editor.rs
++++ b/native/crates/app/src/workbench/terminal_editor.rs
+@@ -418,11 +418,16 @@ impl Workbench {
+         let terminal = stored["state"].as_array()?.iter().find(|terminal| terminal["id"] == *id)?;
+         let (launch, details, replay) = (&terminal["shellLaunchConfig"], &terminal["processDetails"], &terminal["replayEvent"]["events"][0]);
+         let cwd = PathBuf::from(details["cwd"].as_str()?);
++        let mut args: Vec<String> = launch["args"].as_array().into_iter().flatten().filter_map(|arg| arg.as_str().map(str::to_owned)).collect();
++        // Builds from before rscode#1652 saved the injected arguments.
++        if args.iter().any(|arg| arg.contains(crate::terminal::injection::SCRIPTS_DIR)) {
++            args.clear();
++        }
+         // A name only for a title the API gave, a freshly resolved environment.
+         let launch = ShellLaunchConfig {
+             name: (details["titleSource"] == TITLE_SOURCE_API).then(|| details["title"].as_str().map(str::to_owned)).flatten(),
+             executable: PathBuf::from(launch["executable"].as_str()?),
+-            args: launch["args"].as_array().into_iter().flatten().filter_map(|arg| arg.as_str().map(str::to_owned)).collect(),
++            args,
+             env: self.terminal_environment(&Default::default()),
+             cwd,
+             icon: details["icon"]["id"].as_str().map(str::to_owned),
+diff --git a/native/crates/app/src/workbench/terminal_editor/tests.rs b/native/crates/app/src/workbench/terminal_editor/tests.rs
+index d137b37f6f1b..b81a8aee2643 100644
+--- a/native/crates/app/src/workbench/terminal_editor/tests.rs
++++ b/native/crates/app/src/workbench/terminal_editor/tests.rs
+@@ -912,6 +912,88 @@ fn panel_terminals_revive_in_their_groups_after_a_restart(cx: &mut TestAppContex
+     });
+ }
+ 
++/// ptyService.ts `serializeTerminalState` stores the launch without the arguments terminalProcess.ts injects, so a
++/// revived shell gets shell integration again (rscode#1652). Older builds stored bash with the injected ones.
++#[cfg(unix)]
++#[gpui::test]
++fn revived_shells_get_shell_integration_again(cx: &mut TestAppContext) {
++    let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
++    let dir = std::env::temp_dir().join(format!("code-gpui-terminal-integration-restore-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).unwrap();
++    let settings = std::sync::Arc::new(std::sync::Mutex::new(config::service::Settings::load(config::registry::Registry::with_extensions(&[]), dir.join("User"), None)));
++    let new_workbench = || {
++        let theme = load_theme(&[scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
++        let (app_root, settings) = (app_root.clone(), settings.clone());
++        move |_: &mut gpui::Window, cx: &mut gpui::Context<Workbench>| Workbench::new(theme, app_root, None, Languages::new(&[]), settings, HostSync::new(std::sync::mpsc::channel().0), cx)
++    };
++    let launches = |workbench: &Workbench| {
++        let ids = workbench.terminal_view.group_instances().concat();
++        ids.into_iter()
++            .map(|id| {
++                let launch = &workbench.terminal_view.instance(id).unwrap().launch;
++                (launch.executable.clone(), launch.args.clone(), launch.env.get("VSCODE_INJECTION").cloned())
++            })
++            .collect::<Vec<_>>()
++    };
++
++    let (first, first_cx) = cx.add_window_view(new_workbench());
++    let storage = first.update_in(first_cx, |workbench, window, cx| {
++        workbench.auxiliary_windows.main_window = Some(window.window_handle());
++        for (shell, args) in [("/bin/bash", vec![]), ("/bin/zsh", vec!["-l".to_owned()])] {
++            let launch = crate::terminal::ShellLaunchConfig { executable: shell.into(), args, cwd: std::env::temp_dir(), ..Default::default() };
++            workbench.add_terminal(launch, None, window, cx);
++        }
++        workbench.persist_terminal_state();
++        let mut stored = workbench.stored_buffer_state().unwrap();
++        assert_eq!(stored["state"][0]["shellLaunchConfig"]["args"], serde_json::json!([]));
++        assert_eq!(stored["state"][1]["shellLaunchConfig"]["args"], serde_json::json!(["-l"]));
++        let script = app_root.join(crate::terminal::injection::SCRIPTS_DIR).join("shellIntegration-bash.sh");
++        stored["state"][0]["shellLaunchConfig"]["args"] = serde_json::json!(["--init-file", script]);
++        workbench.workspace_storage.lock().unwrap().set("terminal.integrated.bufferState", stored.to_string());
++        workbench.workspace_storage.clone()
++    });
++
++    let (second, second_cx) = cx.add_window_view(new_workbench());
++    second.update_in(second_cx, |workbench, window, cx| {
++        workbench.auxiliary_windows.main_window = Some(window.window_handle());
++        workbench.workspace_storage = storage;
++        workbench.revive_terminals(window, cx);
++        let injected = Some("1".to_owned());
++        assert_eq!(launches(workbench), [("/bin/bash".into(), vec![], injected.clone()), ("/bin/zsh".into(), vec!["-l".to_owned()], injected)]);
++    });
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++/// A zsh whose startup files cannot be copied starts as the user configured it.
++#[cfg(unix)]
++#[gpui::test]
++fn zsh_starts_without_shell_integration_when_its_files_cannot_be_copied(cx: &mut TestAppContext) {
++    let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
++    let theme = load_theme(&[scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
++    let dir = std::env::temp_dir().join(format!("code-gpui-terminal-no-integration-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).unwrap();
++    let settings = std::sync::Arc::new(std::sync::Mutex::new(config::service::Settings::load(config::registry::Registry::with_extensions(&[]), dir.join("User"), None)));
++    let (workbench, cx) = cx.add_window_view(|_, cx| Workbench::new(theme, app_root, None, Languages::new(&[]), settings, HostSync::new(std::sync::mpsc::channel().0), cx));
++    workbench.update(cx, |workbench, _| {
++        let launch = crate::terminal::ShellLaunchConfig { executable: "/bin/zsh".into(), args: vec!["-l".into()], cwd: std::env::temp_dir(), nonce: "nonce".into(), ..Default::default() };
++        let mut prepared = launch.clone();
++        workbench.prepare_terminal_launch(&mut prepared);
++        assert_eq!(prepared.injected_args, Some(vec!["-il".to_owned()]));
++        let zdotdir = dir.join("CachedData/shell-integration-zsh");
++        assert_eq!(prepared.env.get("ZDOTDIR").map(Path::new), Some(zdotdir.as_path()));
++        assert!(zdotdir.join(".zshrc").is_file());
++
++        // No scripts to copy there.
++        workbench.app_root = dir.clone();
++        let mut prepared = launch.clone();
++        workbench.prepare_terminal_launch(&mut prepared);
++        assert_eq!(prepared, launch);
++    });
++    std::fs::remove_dir_all(&dir).unwrap();
++}
++
+ /// terminalService.ts `_shouldReviveProcesses`, case by case.
+ #[test]
+ fn processes_revive_as_the_revive_setting_and_the_shutdown_reason_ask() {
+diff --git a/native/crates/app/src/workbench/terminal_host.rs b/native/crates/app/src/workbench/terminal_host.rs
+index 43df2ff38742..ea05e165a31d 100644
+--- a/native/crates/app/src/workbench/terminal_host.rs
++++ b/native/crates/app/src/workbench/terminal_host.rs
+@@ -256,6 +256,7 @@ impl Workbench {
+             name: config["name"].as_str().map(str::to_owned),
+             executable: if extension_pty { PathBuf::new() } else { executable },
+             args: if extension_pty { Vec::new() } else { args },
++            injected_args: None,
+             cwd,
+             env,
+             icon: config["icon"]["id"].as_str().map(str::to_owned),
+@@ -344,18 +345,19 @@ impl Workbench {
+         let scripts = self.app_root.join(injection::SCRIPTS_DIR);
+         let home = std::env::var("HOME").unwrap_or_default();
+         let user_zdotdir = launch.env.get("ZDOTDIR").cloned().unwrap_or(home);
+-        let user = std::env::var("USER").unwrap_or_default();
+-        // terminalProcess.ts: `${tmpdir}/${username}-${applicationName}-zsh`.
+-        let zdotdir = std::env::temp_dir().join(format!("{user}-rscode-zsh"));
++        // terminalEnvironment.ts uses the temp folder all users share. Absolute, as zsh starts in the terminal's folder.
++        let zdotdir = self.user_data().join("CachedData/shell-integration-zsh");
++        let zdotdir = std::path::absolute(&zdotdir).unwrap_or(zdotdir);
+         let path_prefix = launch.env.get("VSCODE_PATH_PREFIX").cloned().unwrap_or_default();
+         let Some(injection) = injection::injection(&launch.executable, &launch.args, &launch.nonce, &scripts, &path_prefix, &zdotdir, &user_zdotdir) else { return };
+         for (source, dest) in &injection.files_to_copy {
+-            let copied = dest.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::copy(source, dest));
++            let copied = std::fs::read(source).and_then(|script| config::service::write_user_data_file(dest, &script));
+             if let Err(error) = copied {
+                 eprintln!("[terminal] shell integration: copying {} failed: {error}", source.display());
++                return;
+             }
+         }
+-        launch.args = injection.args;
++        launch.injected_args = Some(injection.args);
+         launch.env.extend(injection.env);
+     }
+ 

@@ -1,0 +1,741 @@
+diff --git a/native/crates/app/src/webview.rs b/native/crates/app/src/webview.rs
+index a4aeb9fb01d..3af54440ac8 100644
+--- a/native/crates/app/src/webview.rs
++++ b/native/crates/app/src/webview.rs
+@@ -281,6 +281,11 @@ impl Webview {
+         self.native.evaluate(&format!("globalThis.__vscodeFind?.find({previous})"));
+     }
+ 
++    /// Resolves a `rscode-clipboard` request from `clipboard.js` in the host page.
++    pub fn reply_clipboard(&self, id: u64, ok: bool, value: &Value) {
++        self.native.evaluate(&clipboard_reply_script(id, ok, value));
++    }
++
+     /// The engine's own developer tools, as the Electron webview's.
+     pub fn open_inspector(&self) {
+         self.native.open_inspector();
+@@ -568,6 +573,54 @@ fn host_page_url(id: &str, origin: &str, extension_id: &str) -> String {
+     format!("{HOST_SCHEME}://{}/index.html?{}", parent_origin_hash(PARENT_ORIGIN, origin), query.join("&"))
+ }
+ 
++/// The channel `clipboard.js` posts on for `navigator.clipboard` calls inside extension frames (rscode#2014).
++pub const CLIPBOARD_CHANNEL: &str = "rscode-clipboard";
++/// Maximum clipboard text payload accepted from a webview (16 MiB).
++const MAX_CLIPBOARD_BYTES: usize = 16 * 1024 * 1024;
++
++/// A clipboard operation requested by `clipboard.js` from an extension frame.
++#[derive(Debug, PartialEq, Eq)]
++pub enum ClipboardRequest {
++    WriteText { id: u64, text: String },
++    ReadText { id: u64 },
++}
++
++/// Outcome of parsing a webview message as a clipboard request.
++#[derive(Debug, PartialEq, Eq)]
++pub enum ClipboardParse {
++    NotClipboard,
++    Valid(ClipboardRequest),
++    Rejected { id: Option<u64>, message: &'static str },
++}
++
++/// Parses a `rscode-clipboard` message posted by `clipboard.js`, distinguishing rejected clipboard requests from
++/// unrelated channels so the caller can settle the page's promise with an error instead of dropping it.
++pub fn parse_clipboard_request(channel: &str, data: &Value) -> ClipboardParse {
++    if channel != CLIPBOARD_CHANNEL {
++        return ClipboardParse::NotClipboard;
++    }
++    let Some(id) = data["id"].as_u64() else {
++        return ClipboardParse::Rejected { id: None, message: "Missing clipboard request id" };
++    };
++    match data["op"].as_str() {
++        Some("writeText") => {
++            let text = data["text"].as_str().unwrap_or_default();
++            if text.len() > MAX_CLIPBOARD_BYTES {
++                ClipboardParse::Rejected { id: Some(id), message: "Clipboard payload exceeds 16 MiB limit" }
++            } else {
++                ClipboardParse::Valid(ClipboardRequest::WriteText { id, text: text.to_owned() })
++            }
++        }
++        Some("readText") => ClipboardParse::Valid(ClipboardRequest::ReadText { id }),
++        _ => ClipboardParse::Rejected { id: Some(id), message: "Unsupported clipboard operation" },
++    }
++}
++
++/// Formats the host-page reply script for `Webview::reply_clipboard`.
++pub fn clipboard_reply_script(id: u64, ok: bool, value: &Value) -> String {
++    format!("globalThis.__vscodeClipboardReply?.({id}, {ok}, {value})")
++}
++
+ /// A `{ channel, data }` the bridge script posted to the native message handler, as the event of webview `id`.
+ fn host_message(id: &str, text: &str) -> Option<WebviewEvent> {
+     let Ok(Value::Object(mut message)) = serde_json::from_str(text) else { return None };
+@@ -786,15 +839,18 @@ const BRIDGE_SCRIPT: &str = concat!(
+ })();
+ "#,
+     include_str!("webview/edit_context.js"),
+-    include_str!("webview/highlight_style.js")
++    include_str!("webview/highlight_style.js"),
++    include_str!("webview/clipboard.js")
+ );
+ 
+ /// `Webview::save_selection` in the host page: the content frame (index.html's `active-frame`, same origin) keeps a
+-/// copy of its selection while a `contenteditable` has the focus.
++/// copy of its selection while a GPUI menu has the keyboard, for both `contenteditable` fields and regular document
++/// selections (inputs and textareas restore their own caret/selection).
+ const SAVE_SELECTION_SCRIPT: &str = r#"(() => {
+   const doc = document.getElementById('active-frame')?.contentDocument;
++  const tag = doc?.activeElement?.tagName;
+   const selection = doc?.getSelection();
+-  globalThis.__vscodeSelection = doc?.activeElement?.isContentEditable && selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
++  globalThis.__vscodeSelection = tag !== 'INPUT' && tag !== 'TEXTAREA' && selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
+ })()"#;
+ 
+ /// `Webview::restore_selection` in the host page.
+@@ -1091,6 +1147,225 @@ mod tests {
+         assert_eq!(font_ligatures(&json!(false)), "\"liga\" off, \"calt\" off");
+     }
+ 
++    #[test]
++    fn parses_and_encodes_webview_clipboard_requests() {
++        assert_eq!(parse_clipboard_request("other", &json!({ "id": 1, "op": "readText" })), ClipboardParse::NotClipboard);
++        assert_eq!(
++            parse_clipboard_request(CLIPBOARD_CHANNEL, &json!({ "id": 1, "op": "writeText", "text": "hello" })),
++            ClipboardParse::Valid(ClipboardRequest::WriteText { id: 1, text: "hello".into() })
++        );
++        assert_eq!(
++            parse_clipboard_request(CLIPBOARD_CHANNEL, &json!({ "id": 2, "op": "readText" })),
++            ClipboardParse::Valid(ClipboardRequest::ReadText { id: 2 })
++        );
++        assert_eq!(
++            parse_clipboard_request(CLIPBOARD_CHANNEL, &json!({ "id": 3, "op": "writeText", "text": "x".repeat(MAX_CLIPBOARD_BYTES + 1) })),
++            ClipboardParse::Rejected { id: Some(3), message: "Clipboard payload exceeds 16 MiB limit" }
++        );
++        assert_eq!(
++            parse_clipboard_request(CLIPBOARD_CHANNEL, &json!({ "id": 4, "op": "write" })),
++            ClipboardParse::Rejected { id: Some(4), message: "Unsupported clipboard operation" }
++        );
++        assert_eq!(
++            parse_clipboard_request(CLIPBOARD_CHANNEL, &json!({ "op": "readText" })),
++            ClipboardParse::Rejected { id: None, message: "Missing clipboard request id" }
++        );
++        assert_eq!(clipboard_reply_script(7, true, &json!("ok")), "globalThis.__vscodeClipboardReply?.(7, true, \"ok\")");
++        assert_eq!(clipboard_reply_script(8, false, &json!("err")), "globalThis.__vscodeClipboardReply?.(8, false, \"err\")");
++        assert!(BRIDGE_SCRIPT.contains("__vscodeClipboardReply"));
++        assert!(BRIDGE_SCRIPT.contains("MessageChannel"));
++        assert!(BRIDGE_SCRIPT.contains("userActivation"));
++        assert!(SAVE_SELECTION_SCRIPT.contains("INPUT") && SAVE_SELECTION_SCRIPT.contains("TEXTAREA"));
++    }
++
++    fn run_js_harness(script: &str) {
++        let candidates = ["/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc", "node", "bun"];
++        let mut last_error = None;
++        for bin in candidates {
++            let output = std::process::Command::new(bin).arg("-e").arg(script).output();
++            match output {
++                Ok(out) if out.status.success() => return,
++                Ok(out) => panic!("{bin} failed:\nstdout: {}\nstderr: {}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)),
++                Err(err) => last_error = Some(err),
++            }
++        }
++        panic!("no JS runtime (jsc/node/bun) found to run webview JS tests: {last_error:?}");
++    }
++
++    #[test]
++    fn clipboard_js_enforces_transport_origin_activation_and_delegation() {
++        let clipboard_js = serde_json::to_string(include_str!("webview/clipboard.js")).unwrap();
++        let harness = format!(
++            r#"
++const src = {clipboard_js};
++const hostPosted = [];
++let frameMessageListeners = [];
++let loadListeners = [];
++let injectedScript = null;
++let topUserActive = false;
++
++class FakePort {{
++  constructor() {{ this.onmessage = null; this.other = null; this.closed = false; }}
++  postMessage(data) {{
++    if (this.closed || this.other.closed) throw new Error('closed');
++    if (this.other.onmessage) this.other.onmessage({{ data }});
++  }}
++  close() {{ this.closed = true; }}
++}}
++class FakeMessageChannel {{
++  constructor() {{
++    this.port1 = new FakePort();
++    this.port2 = new FakePort();
++    this.port1.other = this.port2;
++    this.port2.other = this.port1;
++  }}
++}}
++globalThis.MessageChannel = FakeMessageChannel;
++globalThis.MutationObserver = class {{ observe() {{}} }};
++globalThis.DOMException = class extends Error {{ constructor(msg, name) {{ super(msg); this.name = name; }} }};
++globalThis.DOMParser = class {{
++  parseFromString() {{
++    return {{
++      createElement: () => ({{ textContent: '' }}),
++      head: {{ prepend: el => {{ injectedScript = el.textContent; }} }},
++    }};
++  }}
++}};
++let capturedPortToFrame = null;
++let capturedToken = null;
++const activeFrame = {{
++  contentWindow: {{
++    postMessage(data, origin, transfer) {{
++      capturedPortToFrame = transfer[0];
++      capturedToken = data.__rscodeClipboardInit;
++      for (const fn of frameMessageListeners) {{
++        fn({{ data, origin: 'vscode-webview://abc', ports: transfer }});
++      }}
++    }},
++  }},
++  addEventListener(ev, fn) {{ if (ev === 'load') loadListeners.push(fn); }},
++}};
++globalThis.document = {{ getElementById: id => (id === 'active-frame' ? activeFrame : null) }};
++globalThis.window = {{
++  location: {{ origin: 'vscode-webview://abc' }},
++  navigator: {{ get userActivation() {{ return {{ isActive: topUserActive }}; }} }},
++  webkit: {{ messageHandlers: {{ vscodeWebviewHost: {{ postMessage: msg => hostPosted.push(JSON.parse(msg)) }} }} }},
++}};
++new Function(src)();
++new DOMParser().parseFromString('<html></html>', 'text/html');
++if (!injectedScript) throw new Error('install script not injected');
++
++let frameUserActive = false;
++let focused = false;
++let origWriteCalls = 0;
++let origReadCalls = 0;
++const iframeNav = {{
++  clipboard: {{
++    async write(items) {{ origWriteCalls++; return items.length; }},
++    async read() {{ origReadCalls++; return ['native-read']; }},
++  }},
++  get userActivation() {{ return {{ isActive: frameUserActive }}; }},
++}};
++const iframeDoc = {{ hasFocus: () => focused }};
++const iframeWin = {{
++  addEventListener(ev, fn) {{ if (ev === 'message') frameMessageListeners.push(fn); }},
++  postMessage() {{ throw new Error('must not use window.parent.postMessage'); }},
++}};
++iframeWin.parent = iframeWin;
++
++new Function('window', 'navigator', 'document', 'DOMException', 'ClipboardItem', 'Blob', injectedScript)(
++  iframeWin,
++  iframeNav,
++  iframeDoc,
++  globalThis.DOMException,
++  class ClipboardItem {{ constructor(r) {{ this.record = r; }} }},
++  class Blob {{ constructor(parts, opts) {{ this.parts = parts; this.type = opts?.type; }} }}
++);
++
++// Spoofed origin handshake must be ignored.
++const spoofPort = new FakePort();
++for (const fn of frameMessageListeners) {{
++  fn({{ data: {{ __rscodeClipboardInit: 'wrong' }}, origin: 'https://evil.com', ports: [spoofPort] }});
++}}
++// Real host handshake on load.
++for (const fn of loadListeners) fn();
++
++// Direct MessagePort bypass attempt for readText without top-frame userActivation must be rejected by the top frame.
++let bypassReply = null;
++const origOnMessage = capturedPortToFrame.onmessage;
++capturedPortToFrame.onmessage = ev => {{ bypassReply = ev.data; origOnMessage(ev); }};
++capturedPortToFrame.postMessage({{ __rscodeClipboard: capturedToken, id: 999, op: 'readText' }});
++if (!bypassReply || bypassReply.ok !== false || hostPosted.length !== 0) {{
++  throw new Error('top frame failed to block unauthorized direct port readText');
++}}
++
++let failedRead = false;
++let failedWrite = false;
++iframeNav.clipboard.readText().catch(e => {{ failedRead = e.name === 'NotAllowedError'; }});
++iframeNav.clipboard.writeText('x').catch(e => {{ failedWrite = e.name === 'NotAllowedError'; }});
++
++// Rich/PNG write delegates to native origWrite (preserving notebook copyOutputImage).
++focused = true;
++iframeNav.clipboard.write([{{ types: ['image/png'], getType: async () => new Blob([]) }}]);
++
++// Authorized writeText & readText round-trip through MessageChannel.
++frameUserActive = true;
++topUserActive = true;
++let writeDone = false;
++iframeNav.clipboard.writeText('hello').then(() => {{ writeDone = true; }});
++if (hostPosted.length !== 1 || hostPosted[0].data.op !== 'writeText' || hostPosted[0].data.text !== 'hello') {{
++  throw new Error('writeText did not reach host');
++}}
++globalThis.__vscodeClipboardReply(hostPosted[0].data.id, true, null);
++
++let readResult = null;
++iframeNav.clipboard.readText().then(v => {{ readResult = v; }});
++if (hostPosted.length !== 2 || hostPosted[1].data.op !== 'readText') {{
++  throw new Error('readText did not reach host');
++}}
++globalThis.__vscodeClipboardReply(hostPosted[1].data.id, true, 'native text');
++
++let readDelegated = null;
++iframeNav.clipboard.read().then(v => {{ readDelegated = v; }});
++
++Promise.resolve().then(() => Promise.resolve()).then(() => {{
++  if (!failedRead) throw new Error('readText should reject without userActivation');
++  if (!failedWrite) throw new Error('writeText should reject without focus/activation');
++  if (origWriteCalls !== 1) throw new Error('PNG write should delegate to origWrite');
++  if (origReadCalls !== 1 || readDelegated?.[0] !== 'native-read') throw new Error('read() should delegate to origRead');
++  if (!writeDone) throw new Error('writeText promise did not resolve');
++  if (readResult !== 'native text') throw new Error('readText promise got ' + readResult);
++}});
++"#
++        );
++        run_js_harness(&harness);
++    }
++
++    #[test]
++    fn save_selection_script_keeps_document_selection_and_skips_inputs() {
++        let script = serde_json::to_string(SAVE_SELECTION_SCRIPT).unwrap();
++        let harness = format!(
++            r#"
++const run = tagName => {{
++  globalThis.__vscodeSelection = 'stale';
++  const cloned = {{ tag: tagName }};
++  const doc = {{
++    activeElement: tagName ? {{ tagName }} : null,
++    getSelection: () => ({{ rangeCount: 1, getRangeAt: () => ({{ cloneRange: () => cloned }}) }}),
++  }};
++  globalThis.document = {{ getElementById: () => ({{ contentDocument: doc }}) }};
++  new Function({script})();
++  return globalThis.__vscodeSelection;
++}};
++if (!run('DIV') || run('DIV').tag !== 'DIV') throw new Error('non-editable document selection must be saved');
++if (!run(null)) throw new Error('selection with no activeElement must be saved');
++if (run('INPUT') !== undefined) throw new Error('INPUT selection must not be saved');
++if (run('TEXTAREA') !== undefined) throw new Error('TEXTAREA selection must not be saved');
++"#
++        );
++        run_js_harness(&harness);
++    }
++
+     /// themeing.test.ts "Webview find colors" (1.151.0, #352678): both high contrast themes export the find match
+     /// backgrounds and foregrounds, and a customization wins.
+     #[test]
+diff --git a/native/crates/app/src/webview/clipboard.js b/native/crates/app/src/webview/clipboard.js
+new file mode 100644
+index 00000000000..3df6e82284a
+--- /dev/null
++++ b/native/crates/app/src/webview/clipboard.js
+@@ -0,0 +1,263 @@
++// Bridges `navigator.clipboard` text operations (`writeText`, `readText`, and `text/plain`-only `write`) inside
++// extension frames (`active-frame`) to the workbench's native clipboard through `vscodeWebviewHost` on all platforms
++// (rscode#2014). Rich/image `write()` (such as `copyOutputImage`'s `image/png`) and `read()` delegate to the engine's
++// native implementation when present.
++// WKWebView on macOS blocks `navigator.clipboard.writeText` in `vscode-webview://` iframes and shows a native "Paste"
++// callout on `readText`; WebKitGTK on Wayland and WebView2 on Windows similarly restrict async clipboard APIs.
++// Runs in the top frame before index.html's script and injects the frame-side shim at the head of each document
++// `toContentHtml` parses, as edit_context.js and highlight_style.js do.
++// Upstream's `_vscodeApiScript` overwrites `window.parent = window` inside the extension frame, so the top frame
++// establishes a dedicated `MessageChannel` with `active-frame` on load rather than relying on `window.parent`.
++(() => {
++  const native = window.webkit?.messageHandlers?.vscodeWebviewHost;
++  if (!native) {
++    return;
++  }
++  const token = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Math.random().toString(36).slice(2)}${Date.now()}`;
++  const expectedOrigin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '*';
++  const pending = new Map();
++  let nextHostId = 1;
++  let boundFrame = null;
++  let activePort = null;
++
++  globalThis.__vscodeClipboardReply = (id, ok, value) => {
++    const entry = pending.get(id);
++    if (!entry) {
++      return;
++    }
++    pending.delete(id);
++    try {
++      entry.port.postMessage({ __rscodeClipboardReply: token, id: entry.clientId, ok, value });
++    } catch {
++      // The frame or port was closed before the reply arrived.
++    }
++  };
++
++  const connectFrame = frame => {
++    if (!frame?.contentWindow) {
++      return;
++    }
++    if (activePort) {
++      try {
++        activePort.close();
++      } catch {
++        // Ignore close errors on an already-detached port.
++      }
++      activePort = null;
++    }
++    const channel = new MessageChannel();
++    const hostPort = channel.port1;
++    activePort = hostPort;
++    hostPort.onmessage = event => {
++      const message = event.data;
++      if (!message || message.__rscodeClipboard !== token) {
++        return;
++      }
++      // Enforce read authorization outside the extension-controlled frame: even if a script in `active-frame`
++      // posts directly to the transferred MessagePort, reject reads unless the top-level browsing context has
++      // transient user activation (which HTML propagates from child iframes to ancestors on trusted input).
++      if (message.op === 'readText' && !window.navigator?.userActivation?.isActive) {
++        try {
++          hostPort.postMessage({
++            __rscodeClipboardReply: token,
++            id: message.id,
++            ok: false,
++            value: 'Clipboard read requires user activation',
++          });
++        } catch {
++          // Port closed.
++        }
++        return;
++      }
++      const id = nextHostId++;
++      pending.set(id, { port: hostPort, clientId: message.id });
++      native.postMessage(
++        JSON.stringify({
++          channel: 'rscode-clipboard',
++          data: {
++            id,
++            op: message.op,
++            text: message.text,
++          },
++        }),
++      );
++    };
++    try {
++      frame.contentWindow.postMessage({ __rscodeClipboardInit: token }, expectedOrigin, [channel.port2]);
++    } catch {
++      hostPort.close();
++      if (activePort === hostPort) {
++        activePort = null;
++      }
++    }
++  };
++
++  const watchActiveFrame = () => {
++    const frame = document.getElementById('active-frame');
++    if (!frame || frame === boundFrame) {
++      return;
++    }
++    boundFrame = frame;
++    frame.addEventListener('load', () => connectFrame(frame));
++    if (frame.contentWindow) {
++      connectFrame(frame);
++    }
++  };
++
++  const observer = new MutationObserver(watchActiveFrame);
++  observer.observe(document, { childList: true, subtree: true });
++  watchActiveFrame();
++
++  const install = (bridgeToken, parentOrigin) => {
++    const inFlight = new Map();
++    const queued = [];
++    let hostPort = null;
++    let nextId = 1;
++
++    const existing = navigator.clipboard;
++    const origWrite = existing && typeof existing.write === 'function' ? existing.write.bind(existing) : null;
++    const origRead = existing && typeof existing.read === 'function' ? existing.read.bind(existing) : null;
++
++    const hasUserActivation = () => Boolean(navigator.userActivation?.isActive);
++
++    const onPortMessage = event => {
++      const message = event.data;
++      if (!message || message.__rscodeClipboardReply !== bridgeToken) {
++        return;
++      }
++      const entry = inFlight.get(message.id);
++      if (!entry) {
++        return;
++      }
++      inFlight.delete(message.id);
++      if (message.ok) {
++        entry.resolve(message.value);
++      } else {
++        entry.reject(new DOMException(String(message.value || 'Clipboard request failed'), 'NotAllowedError'));
++      }
++    };
++
++    window.addEventListener('message', event => {
++      if (parentOrigin !== '*' && event.origin !== parentOrigin) {
++        return;
++      }
++      const message = event.data;
++      if (!message || message.__rscodeClipboardInit !== bridgeToken || !event.ports?.[0]) {
++        return;
++      }
++      if (hostPort) {
++        try {
++          hostPort.close();
++        } catch {
++          // Ignore close errors on a previous port.
++        }
++      }
++      hostPort = event.ports[0];
++      hostPort.onmessage = onPortMessage;
++      while (queued.length) {
++        hostPort.postMessage(queued.shift());
++      }
++    });
++
++    const request = (op, payload) =>
++      new Promise((resolve, reject) => {
++        const id = nextId++;
++        const message = { __rscodeClipboard: bridgeToken, id, op, ...payload };
++        inFlight.set(id, { resolve, reject });
++        if (hostPort) {
++          hostPort.postMessage(message);
++        } else {
++          queued.push(message);
++        }
++      });
++
++    const methods = {
++      writeText(text) {
++        if (!hasUserActivation() && !document.hasFocus()) {
++          return Promise.reject(new DOMException('Clipboard write requires focus or user activation', 'NotAllowedError'));
++        }
++        return request('writeText', { text: String(text ?? '') }).then(() => undefined);
++      },
++      readText() {
++        if (!hasUserActivation()) {
++          return Promise.reject(new DOMException('Clipboard read requires user activation', 'NotAllowedError'));
++        }
++        return request('readText', {}).then(value => (typeof value === 'string' ? value : ''));
++      },
++      async write(items) {
++        if (!hasUserActivation() && !document.hasFocus()) {
++          throw new DOMException('Clipboard write requires focus or user activation', 'NotAllowedError');
++        }
++        const list = Array.from(items ?? []);
++        let text;
++        let hasOtherTypes = false;
++        for (const item of list) {
++          if (!item || !Array.isArray(item.types)) {
++            continue;
++          }
++          for (const type of item.types) {
++            if (type === 'text/plain') {
++              if (text === undefined) {
++                const blob = await item.getType('text/plain');
++                text = await blob.text();
++              }
++            } else {
++              hasOtherTypes = true;
++            }
++          }
++        }
++        if (text !== undefined && !hasOtherTypes) {
++          await request('writeText', { text });
++          return;
++        }
++        if (origWrite) {
++          return origWrite(list);
++        }
++        throw new DOMException('Only text/plain clipboard writes are supported in this webview', 'NotSupportedError');
++      },
++      async read() {
++        if (!hasUserActivation()) {
++          throw new DOMException('Clipboard read requires user activation', 'NotAllowedError');
++        }
++        if (origRead) {
++          return origRead();
++        }
++        const value = await request('readText', {});
++        if (typeof value !== 'string' || value.length === 0 || typeof ClipboardItem === 'undefined') {
++          return [];
++        }
++        return [new ClipboardItem({ 'text/plain': new Blob([value], { type: 'text/plain' }) })];
++      },
++    };
++
++    let patched = false;
++    if (existing) {
++      try {
++        for (const [name, fn] of Object.entries(methods)) {
++          Object.defineProperty(existing, name, { value: fn, configurable: true, writable: true });
++        }
++        patched = true;
++      } catch {
++        patched = false;
++      }
++    }
++    if (!patched) {
++      try {
++        Object.defineProperty(navigator, 'clipboard', { value: methods, configurable: true });
++      } catch {
++        // Leave navigator.clipboard untouched if the engine marks it non-configurable.
++      }
++    }
++  };
++
++  const parseFromString = DOMParser.prototype.parseFromString;
++  DOMParser.prototype.parseFromString = function (text, type) {
++    const parsed = parseFromString.call(this, text, type);
++    if (type === 'text/html') {
++      const script = parsed.createElement('script');
++      script.textContent = `(${install})(${JSON.stringify(token)}, ${JSON.stringify(expectedOrigin)});`;
++      parsed.head.prepend(script);
++    }
++    return parsed;
++  };
++})();
+diff --git a/native/crates/app/src/workbench/editor_insets.rs b/native/crates/app/src/workbench/editor_insets.rs
+index 1bfde64498d..a10fab308ab 100644
+--- a/native/crates/app/src/workbench/editor_insets.rs
++++ b/native/crates/app/src/workbench/editor_insets.rs
+@@ -42,6 +42,10 @@ impl Drop for EditorInset {
+ }
+ 
+ impl Workbench {
++    pub(super) fn editor_inset_webview(&self, id: &str) -> Option<&Webview> {
++        self.webview_panels.insets.iter().find(|inset| format!("{INSET_ID_PREFIX}{}", inset.handle) == id).and_then(|inset| inset.webview.as_ref())
++    }
++
+     pub(crate) fn handle_editor_insets_request(&mut self, method: &str, args: &[Value], cx: &mut Context<Self>) -> Outcome {
+         let handle = args.first().and_then(Value::as_i64).unwrap_or_default();
+         let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
+diff --git a/native/crates/app/src/workbench/extension_editor.rs b/native/crates/app/src/workbench/extension_editor.rs
+index db7bc887cd5..eeb2fcb171a 100644
+--- a/native/crates/app/src/workbench/extension_editor.rs
++++ b/native/crates/app/src/workbench/extension_editor.rs
+@@ -263,6 +263,10 @@ impl Workbench {
+         }
+     }
+ 
++    pub(super) fn extension_editor_webview(&self, id: &str) -> Option<&crate::webview::Webview> {
++        self.extension_editors.iter().find(|editor| format!("extension-editor-{}", editor.id.to_lowercase()) == id).and_then(|editor| editor.webview.as_ref().map(|(_, webview)| webview))
++    }
++
+     /// A webview event of an extension editor.
+     pub(super) fn handle_extension_editor_event(&mut self, id: &str, channel: &str, data: &Value, window: &mut Window, cx: &mut Context<Self>) {
+         let Some(editor) = self.extension_editors.iter_mut().find(|editor| format!("extension-editor-{}", editor.id.to_lowercase()) == id) else { return };
+diff --git a/native/crates/app/src/workbench/notebook_editor.rs b/native/crates/app/src/workbench/notebook_editor.rs
+index ac2734e0a43..c3405e3d262 100644
+--- a/native/crates/app/src/workbench/notebook_editor.rs
++++ b/native/crates/app/src/workbench/notebook_editor.rs
+@@ -519,6 +519,10 @@ impl Workbench {
+         })
+     }
+ 
++    pub(super) fn notebook_webview(&self, tab: u32) -> Option<&crate::webview::Webview> {
++        self.notebook_views.views.get(&tab).and_then(|view| view.webview.as_ref()).map(|back| &back.webview)
++    }
++
+     /// The webview's events for the notebook editor of tab `tab` (backLayerWebView.ts `_initialize` handlers).
+     pub(super) fn handle_notebook_webview_event(&mut self, tab: u32, channel: &str, data: &Value, window: &mut Window, cx: &mut Context<Self>) {
+         let Some(back_layer) = self.notebook_views.views.get_mut(&tab).and_then(|view| view.webview.as_mut()) else { return };
+diff --git a/native/crates/app/src/workbench/webview_panels.rs b/native/crates/app/src/workbench/webview_panels.rs
+index 0fe90eb066b..75ec2e40883 100644
+--- a/native/crates/app/src/workbench/webview_panels.rs
++++ b/native/crates/app/src/workbench/webview_panels.rs
+@@ -584,6 +584,9 @@ impl Workbench {
+             let bytes = self.host.read_file(read.resource);
+             return cx.spawn(async move |_, _| (read.respond)(bytes.await.ok().and_then(Result::ok))).detach();
+         }
++        if self.handle_webview_clipboard(&event, cx) {
++            return;
++        }
+         // A panel's view may be an element (macOS), which GPUI already gave its keys; the other webviews never are.
+         if event.channel == "did-keydown" && self.webview_panel_mut(&event.id).is_none() {
+             return page_keydown(&event.data, false, window, cx);
+@@ -968,6 +971,52 @@ impl Workbench {
+         }
+     }
+ 
++    /// Handles `rscode-clipboard` messages from `clipboard.js` across all platforms (rscode#2014).
++    fn handle_webview_clipboard(&mut self, event: &WebviewEvent, cx: &mut Context<Self>) -> bool {
++        let has_keyboard = self.webview_by_id(&event.id).is_some_and(Webview::has_keyboard);
++        let Some(reply) = self.process_webview_clipboard(event, has_keyboard, cx) else { return false };
++        if let Some((id, ok, value)) = reply
++            && let Some(webview) = self.webview_by_id(&event.id)
++        {
++            webview.reply_clipboard(id, ok, &value);
++        }
++        true
++    }
++
++    fn process_webview_clipboard(&mut self, event: &WebviewEvent, has_keyboard: bool, cx: &mut Context<Self>) -> Option<Option<(u64, bool, Value)>> {
++        match webview::parse_clipboard_request(&event.channel, &event.data) {
++            webview::ClipboardParse::NotClipboard => None,
++            webview::ClipboardParse::Rejected { id, message } => Some(id.map(|id| (id, false, json!(message)))),
++            webview::ClipboardParse::Valid(webview::ClipboardRequest::WriteText { id, text }) => {
++                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
++                Some(Some((id, true, Value::Null)))
++            }
++            webview::ClipboardParse::Valid(webview::ClipboardRequest::ReadText { id }) => {
++                if !has_keyboard {
++                    return Some(Some((id, false, json!("Clipboard read requires focused webview"))));
++                }
++                let text = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
++                Some(Some((id, true, json!(text))))
++            }
++        }
++    }
++
++    fn webview_by_id(&self, id: &str) -> Option<&Webview> {
++        if let Some(panel) = self.webview_panels.panels.iter().find(|panel| panel.handle == id) {
++            return panel.webview.as_ref();
++        }
++        if id.starts_with("extension-editor-") {
++            return self.extension_editor_webview(id);
++        }
++        if id.starts_with(super::editor_insets::INSET_ID_PREFIX) {
++            return self.editor_inset_webview(id);
++        }
++        if let Some(tab) = id.strip_prefix(super::notebook_editor::WEBVIEW_ID_PREFIX).and_then(|tab| tab.parse().ok()) {
++            return self.notebook_webview(tab);
++        }
++        None
++    }
++
+     pub(super) fn webview_panel_mut(&mut self, handle: &str) -> Option<&mut WebviewPanel> {
+         self.webview_panels.panels.iter_mut().find(|panel| panel.handle == handle)
+     }
+@@ -1593,4 +1642,40 @@ mod tests {
+         cx.run_until_parked();
+         assert!(!workbench.read_with(cx, |workbench, _| workbench.workspace_trust.is_trusted()));
+     }
++
++    #[gpui::test]
++    fn webview_clipboard_events_bridge_to_gpui_clipboard(cx: &mut gpui::TestAppContext) {
++        let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
++        let theme = crate::theme::load_theme(&[exthost::scan::scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
++        let (workbench, cx) = cx.add_window_view(|_, cx| Workbench::new(theme, app_root.clone(), None, crate::languages::Languages::new(&[]), crate::default_settings(), crate::host_sync::HostSync::new(std::sync::mpsc::channel().0), cx));
++        workbench.update_in(cx, |workbench, _window, cx| {
++            // Unrelated channels pass through.
++            let other = WebviewEvent { id: "h1".into(), channel: "did-focus".into(), data: Value::Null, read: None };
++            assert_eq!(workbench.process_webview_clipboard(&other, true, cx), None);
++
++            // ReadText is rejected when the webview does not hold keyboard focus.
++            let read_unfocused = WebviewEvent { id: "h1".into(), channel: webview::CLIPBOARD_CHANNEL.into(), data: json!({ "id": 1, "op": "readText" }), read: None };
++            assert_eq!(workbench.process_webview_clipboard(&read_unfocused, false, cx), Some(Some((1, false, json!("Clipboard read requires focused webview")))));
++
++            // Empty clipboard returns empty string when focused.
++            assert_eq!(workbench.process_webview_clipboard(&read_unfocused, true, cx), Some(Some((1, true, json!("")))));
++
++            // WriteText updates GPUI clipboard and ReadText returns it.
++            let write = WebviewEvent { id: "h1".into(), channel: webview::CLIPBOARD_CHANNEL.into(), data: json!({ "id": 2, "op": "writeText", "text": "copied from webview" }), read: None };
++            assert_eq!(workbench.process_webview_clipboard(&write, true, cx), Some(Some((2, true, Value::Null))));
++            assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("copied from webview"));
++
++            let read = WebviewEvent { id: "h1".into(), channel: webview::CLIPBOARD_CHANNEL.into(), data: json!({ "id": 3, "op": "readText" }), read: None };
++            assert_eq!(workbench.process_webview_clipboard(&read, true, cx), Some(Some((3, true, json!("copied from webview")))));
++
++            // Oversized writeText settles with an error reply instead of being dropped.
++            let oversized = WebviewEvent { id: "h1".into(), channel: webview::CLIPBOARD_CHANNEL.into(), data: json!({ "id": 4, "op": "writeText", "text": "x".repeat(16 * 1024 * 1024 + 1) }), read: None };
++            assert_eq!(workbench.process_webview_clipboard(&oversized, true, cx), Some(Some((4, false, json!("Clipboard payload exceeds 16 MiB limit")))));
++
++            // webview_by_id routes cleanly across all owner prefixes without panicking when views are absent.
++            for id in ["h1", "extension-editor-pub.ext", "editor-inset-1", "notebook-1"] {
++                assert!(workbench.webview_by_id(id).is_none(), "{id}");
++            }
++        });
++    }
+ }

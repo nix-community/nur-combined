@@ -1,0 +1,285 @@
+diff --git a/native/crates/app/src/terminal.rs b/native/crates/app/src/terminal.rs
+index da81b6647c4..92d320623c3 100644
+--- a/native/crates/app/src/terminal.rs
++++ b/native/crates/app/src/terminal.rs
+@@ -1024,7 +1024,7 @@ fn paste_data(text: &str, bracketed: bool) -> String {
+ }
+ 
+ /// terminalEnvironment.ts `createTerminalEnvironment` for a local terminal: the window's environment, the
+-/// `terminal.integrated.env.osx` and profile overrides (a null value unsets), then `addTerminalEnvironmentKeys`.
++/// `terminal.integrated.env.<platform>` and profile overrides (a null value unsets), then `addTerminalEnvironmentKeys`.
+ pub fn create_environment(base: impl Iterator<Item = (String, String)>, overrides: &[HashMap<String, Option<String>>], version: &str, locale: &str, detect_locale: &str) -> HashMap<String, String> {
+     let mut env: HashMap<String, String> = base.collect();
+     for (from, to) in [("VSCODE_NODE_OPTIONS", "NODE_OPTIONS"), ("VSCODE_NODE_REPL_EXTERNAL_MODULE", "NODE_REPL_EXTERNAL_MODULE")] {
+diff --git a/native/crates/app/src/terminal/profiles.rs b/native/crates/app/src/terminal/profiles.rs
+index 07e71261301..c06f4c1640a 100644
+--- a/native/crates/app/src/terminal/profiles.rs
++++ b/native/crates/app/src/terminal/profiles.rs
+@@ -23,7 +23,7 @@ pub struct Profile {
+ }
+ 
+ /// `detectAvailableUnixProfiles`: the shells of /etc/shells (named by basename, `name (2)` for the second
+-/// with that name), then `terminal.integrated.profiles.osx` over them; each kept only if its path exists.
++/// with that name), then `terminal.integrated.profiles.<platform>` over them; each kept only if its path exists.
+ pub fn detect(configured: &Value, shells_file: &str, env_path: Option<&str>) -> Vec<Profile> {
+     let mut entries: Vec<(String, Value)> = Vec::new();
+     let mut counts: HashMap<String, usize> = HashMap::new();
+@@ -39,7 +39,35 @@ pub fn detect(configured: &Value, shells_file: &str, env_path: Option<&str>) ->
+         entries.push((name, json!({ "path": line, "isAutoDetected": true })));
+     }
+     apply_config_profiles(&mut entries, configured);
+-    entries.into_iter().filter_map(|(name, value)| validate(name, &value, env_path)).collect()
++    let context = crate::variables::VariableContext { env: std::env::vars().collect(), home: std::env::home_dir(), ..Default::default() };
++    entries
++        .into_iter()
++        .filter_map(|(name, mut value)| {
++            value["path"] = json!(resolved_paths(&value["path"], &context)?);
++            validate(name, &value, env_path)
++        })
++        .collect()
++}
++
++/// terminalTaskSystem.ts `_createShellLaunchConfig`: the arguments that make the shell `executable` run a command line.
++pub fn run_command_args(executable: &Path, windows: bool) -> &'static [&'static str] {
++    let name = executable.to_string_lossy().rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
++    match (windows, name.as_str()) {
++        (true, "powershell.exe" | "pwsh.exe") => &["-Command"],
++        (true, "wsl.exe") => &["-e"],
++        (false, _) | (true, "bash.exe" | "zsh.exe" | "nu.exe") => &["-c"],
++        (true, _) => &["/d", "/c"],
++    }
++}
++
++/// `getValidatedProfile`'s `variableResolver` over a profile's path or paths; a path that does not resolve stays as written.
++fn resolved_paths(path: &Value, context: &crate::variables::VariableContext) -> Option<Vec<String>> {
++    let paths = match path {
++        Value::String(_) => std::slice::from_ref(path),
++        Value::Array(paths) => paths,
++        _ => return None,
++    };
++    Some(paths.iter().filter_map(Value::as_str).map(|path| crate::variables::resolve(path, context, &|_| None).unwrap_or_else(|_| path.to_owned())).collect())
+ }
+ 
+ /// `applyConfigProfilesToMap`: null or a profile without a path or source removes it; a new one keeps the old icon.
+@@ -65,9 +93,11 @@ fn apply_config_profiles(entries: &mut Vec<(String, Value)>, configured: &Value)
+     }
+ }
+ 
+-/// The setting `name` of this platform: `terminal.integrated.<name>.windows` on Windows, else `.osx`.
++/// The setting `name` of this platform: `terminal.integrated.<name>.windows`, `.osx` or `.linux` (terminal.ts
++/// `TerminalSettingPrefix` with the platform key). Linux read `.osx` and ignored its own settings (rscode#1280).
+ pub fn setting(name: &str) -> String {
+-    format!("terminal.integrated.{name}.{}", if cfg!(windows) { "windows" } else { "osx" })
++    let platform = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "osx" } else { "linux" };
++    format!("terminal.integrated.{name}.{platform}")
+ }
+ 
+ /// `detectAvailableWindowsProfiles`: PowerShell, Windows PowerShell, Git Bash, Command Prompt, Cygwin, MSYS2 and
+@@ -109,13 +139,8 @@ pub fn detect_windows(configured: &Value, env: &HashMap<String, String>, wsl_dis
+             Some(_) => continue,
+             None => {}
+         }
+-        let paths: Vec<Value> = match &value["path"] {
+-            Value::String(path) => vec![json!(path)],
+-            Value::Array(paths) => paths.clone(),
+-            _ => continue,
+-        };
+-        let resolved: Vec<String> = paths.iter().filter_map(Value::as_str).map(|path| crate::variables::resolve(path, &context, &|_| None).unwrap_or_else(|_| path.to_owned())).collect();
+-        value["path"] = json!(resolved);
++        let Some(paths) = resolved_paths(&value["path"], &context) else { continue };
++        value["path"] = json!(paths);
+         let required = value["requiresPath"].as_str().or_else(|| value["requiresPath"]["path"].as_str());
+         if required.is_some_and(|required| !Path::new(required).is_file()) {
+             continue;
+@@ -348,7 +373,7 @@ pub fn find_executable(name: &str, env_path: Option<&str>) -> Option<PathBuf> {
+     None
+ }
+ 
+-/// `getDefaultProfile`: the configured `terminal.integrated.defaultProfile.osx` if it names a configured profile,
++/// `getDefaultProfile`: the configured `terminal.integrated.defaultProfile.<platform>` if it names a configured profile,
+ /// else the profile of the system shell ($SHELL), else a generated one that launches a zsh or bash as a login
+ /// shell (`_getUnresolvedFallbackDefaultProfile`).
+ pub fn default_profile(profiles: &[Profile], default_name: Option<&str>, system_shell: &str) -> Profile {
+@@ -417,6 +442,40 @@ mod tests {
+     use super::*;
+     use serde_json::json;
+ 
++    /// terminal.ts: each platform reads its own `terminal.integrated.*` settings; Linux read macOS's (rscode#1280).
++    #[test]
++    fn terminal_settings_are_the_platform_s_own() {
++        #[cfg(windows)]
++        const PLATFORM: &str = "windows";
++        #[cfg(target_os = "macos")]
++        const PLATFORM: &str = "osx";
++        #[cfg(not(any(windows, target_os = "macos")))]
++        const PLATFORM: &str = "linux";
++        for name in ["profiles", "defaultProfile", "automationProfile", "env"] {
++            assert_eq!(setting(name), format!("terminal.integrated.{name}.{PLATFORM}"));
++        }
++    }
++
++    #[test]
++    fn a_shell_runs_a_command_line_with_its_own_flag() {
++        for (shell, args) in [("C:\\Windows\\System32\\cmd.exe", &["/d", "/c"][..]), ("C:\\pwsh.EXE", &["-Command"]), ("C:/Git/bin/bash.exe", &["-c"]), ("wsl.exe", &["-e"])] {
++            assert_eq!(run_command_args(Path::new(shell), true), args, "{shell}");
++        }
++        assert_eq!(run_command_args(Path::new("/usr/bin/pwsh"), false), ["-c"]);
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_configured_path_resolves_its_variables() {
++        let context = crate::variables::VariableContext { env: HashMap::from([("SHELLS".into(), "/opt/shells".into())]), home: Some("/srv/alice".into()), ..Default::default() };
++        assert_eq!(resolved_paths(&json!("${userHome}/bin/sh"), &context), Some(vec!["/srv/alice/bin/sh".to_owned()]));
++        assert_eq!(resolved_paths(&json!(["${env:SHELLS}/zsh", "/bin/sh"]), &context), Some(vec!["/opt/shells/zsh".to_owned(), "/bin/sh".into()]));
++        assert_eq!(resolved_paths(&Value::Null, &context), None);
++        // `detect` resolves before it looks for the file: an unset variable is empty, which leaves the path of a shell.
++        let configured = json!({ "sh": { "path": "${env:RSCODE_TEST_NOT_SET}/bin/sh" } });
++        assert_eq!(detect(&configured, "", None).into_iter().map(|profile| profile.path).collect::<Vec<_>>(), [PathBuf::from("/bin/sh")]);
++    }
++
+     // macOS only: a container's user may have no passwd entry.
+     #[cfg(target_os = "macos")]
+     #[test]
+diff --git a/native/crates/app/src/workbench/task_service.rs b/native/crates/app/src/workbench/task_service.rs
+index bf1faa59827..9ec5bc3f633 100644
+--- a/native/crates/app/src/workbench/task_service.rs
++++ b/native/crates/app/src/workbench/task_service.rs
+@@ -732,10 +732,9 @@ impl Workbench {
+                 let (executable, mut args) = match options["executable"].as_str() {
+                     Some(shell) => (PathBuf::from(shell), options["shellArgs"].as_array().into_iter().flatten().filter_map(|arg| arg.as_str().map(str::to_owned)).collect()),
+                     None => {
+-                        let profile = self.default_terminal_profile();
+-                        let mut args = profile.args;
+-                        args.push("-c".into());
+-                        (profile.path, args)
++                        let (shell, mut args) = self.automation_shell();
++                        args.extend(crate::terminal::profiles::run_command_args(&shell, cfg!(windows)).iter().map(|arg| arg.to_string()));
++                        (shell, args)
+                     }
+                 };
+                 args.push(command_line.clone());
+@@ -1184,6 +1183,38 @@ mod tests {
+         std::fs::remove_dir_all(dir).unwrap();
+     }
+ 
++    /// terminalTaskSystem.ts `_createShellLaunchConfig` (`allowAutomationShell`): a shell task runs in the automation
++    /// profile's shell with its arguments, and in the default profile's without one or for one that has no path.
++    #[gpui::test]
++    fn a_shell_task_runs_in_the_automation_profile(cx: &mut gpui::TestAppContext) {
++        let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
++        let theme = crate::theme::load_theme(&[exthost::scan::scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
++        let dir = std::env::temp_dir().join(format!("rscode-automation-shell-{}", std::process::id()));
++        let workspace = config::workspace::Workspace { file: None, folders: vec![config::workspace::WorkspaceFolder::file(dir.clone(), "folder".into())], transient: false };
++        let (workbench, cx) = cx.add_window_view(|_, cx| Workbench::new(theme, app_root.clone(), Some(workspace), crate::languages::Languages::new(&[]), crate::default_settings(), crate::host_sync::HostSync::new(std::sync::mpsc::channel().0), cx));
++        let mut launch = |automation: Value| {
++            let key = crate::terminal::profiles::setting("automationProfile");
++            std::fs::create_dir_all(dir.join("User")).unwrap();
++            std::fs::write(dir.join("User/settings.json"), json!({ key: automation }).to_string()).unwrap();
++            let settings = config::service::Settings::load(config::registry::Registry::with_extensions(&[]), dir.join("User"), None);
++            workbench.update(cx, |workbench, _| {
++                *workbench.settings.lock().unwrap() = settings;
++                let (launch, _) = workbench.task_launch_config(&Task::default(), &json!({ "commandLine": "cd /tmp" }));
++                (launch.executable, launch.args, workbench.default_terminal_profile())
++            })
++        };
++        let (executable, args, _) = launch(json!({ "path": "/opt/automation/bash", "args": ["--norc"] }));
++        let run = |shell: &Path, args: &[String]| [args.to_vec(), crate::terminal::profiles::run_command_args(shell, cfg!(windows)).iter().map(|arg| arg.to_string()).collect(), vec!["cd /tmp".into()]].concat();
++        assert_eq!((&executable, args), (&PathBuf::from("/opt/automation/bash"), run(&executable, &["--norc".into()])));
++        let (executable, args, _) = launch(json!({ "path": "${workspaceFolder}/tools/bash", "args": ["${workspaceFolder}", "${env:"] }));
++        assert_eq!((&executable, args), (&PathBuf::from(format!("{}/tools/bash", dir.display())), run(&executable, &[dir.to_string_lossy().into_owned(), "${env:".into()])));
++        for unset in [Value::Null, json!({ "args": ["--norc"] })] {
++            let (executable, args, default) = launch(unset);
++            assert_eq!((&executable, args), (&default.path, run(&executable, &default.args)));
++        }
++        let _ = std::fs::remove_dir_all(dir);
++    }
++
+     /// problemCollectors.ts `openModels` follows `modelService.onModelAdded`: a file shown only in another group is
+     /// open for `applyTo: openDocuments`.
+     #[gpui::test]
+diff --git a/native/crates/app/src/workbench/terminal_host.rs b/native/crates/app/src/workbench/terminal_host.rs
+index 92dd3dbb61d..39f5763d9c5 100644
+--- a/native/crates/app/src/workbench/terminal_host.rs
++++ b/native/crates/app/src/workbench/terminal_host.rs
+@@ -53,7 +53,7 @@ impl Workbench {
+             "icon": profile.icon,
+             "color": profile.color,
+         });
+-        // `allowAutomationShell` resolves `terminal.integrated.automationProfile.osx`, else the same default.
++        // `allowAutomationShell` resolves `terminal.integrated.automationProfile.<platform>`, else the same default.
+         let automation = self.setting(&crate::terminal::profiles::setting("automationProfile"));
+         let automation = if automation.is_object() { json!({ "profileName": "automationProfile", "path": automation["path"], "args": automation["args"], "isDefault": true }) } else { dto.clone() };
+         self.host.send("ExtHostTerminalService", "$acceptDefaultProfile", vec![dto, automation]);
+diff --git a/native/crates/app/src/workbench/terminal_view.rs b/native/crates/app/src/workbench/terminal_view.rs
+index 3d410019a81..7337f8f6eb9 100644
+--- a/native/crates/app/src/workbench/terminal_view.rs
++++ b/native/crates/app/src/workbench/terminal_view.rs
+@@ -199,7 +199,7 @@ pub enum ProfilePick {
+ }
+ 
+ impl ProfilePick {
+-    /// `profileName`: what `terminal.integrated.defaultProfile.osx` names the profile by.
++    /// `profileName`: what `terminal.integrated.defaultProfile.<platform>` names the profile by.
+     fn name(&self) -> &str {
+         match self {
+             ProfilePick::Shell(profile) => &profile.name,
+@@ -988,6 +988,22 @@ impl Workbench {
+         profiles::default_profile(&profiles, default_name.as_str(), &profiles::system_shell(&env))
+     }
+ 
++    /// `getDefaultProfile` with `allowAutomationShell`, a task's shell: the path and arguments of
++    /// `terminal.integrated.automationProfile.<platform>` (`_isValidAutomationProfile`: one with a path), else the default profile's.
++    /// Their variables resolve in the last active folder, and one that does not resolve stays as written (`_resolveProfile`).
++    pub(super) fn automation_shell(&self) -> (PathBuf, Vec<String>) {
++        let automation = self.setting(&profiles::setting("automationProfile"));
++        let folder = self.last_active_workspace_root().map(PathBuf::from);
++        let resolved = |value: &str| self.resolve_variables(&json!(value), folder.clone()).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| value.to_owned());
++        match automation["path"].as_str() {
++            Some(path) => (resolved(path).into(), automation["args"].as_array().into_iter().flatten().filter_map(Value::as_str).map(resolved).collect()),
++            None => {
++                let profile = self.default_terminal_profile();
++                (profile.path, profile.args)
++            }
++        }
++    }
++
+     fn terminal_profiles(&self) -> Vec<Profile> {
+         let configured = self.setting(&profiles::setting("profiles"));
+         if cfg!(windows) {
+@@ -999,7 +1015,7 @@ impl Workbench {
+     }
+ 
+     /// terminalProfileService.ts `contributedProfiles`: `contributes.terminal.profiles` with a string icon or none
+-    /// (`hasValidTerminalIcon`), without the titles `terminal.integrated.profiles.osx` sets to null or a profile of
++    /// (`hasValidTerminalIcon`), without the titles `terminal.integrated.profiles.<platform>` sets to null or a profile of
+     /// the user's takes.
+     pub(super) fn contributed_terminal_profiles(&self) -> Vec<ContributedProfile> {
+         let configured = self.setting(&profiles::setting("profiles"));
+@@ -1023,7 +1039,7 @@ impl Workbench {
+         contributed
+     }
+ 
+-    /// `getContributedDefaultProfile`: the contributed profile `terminal.integrated.defaultProfile.osx` names.
++    /// `getContributedDefaultProfile`: the contributed profile `terminal.integrated.defaultProfile.<platform>` names.
+     fn contributed_default_profile(&self) -> Option<ContributedProfile> {
+         let default_name = self.setting(&profiles::setting("defaultProfile"));
+         self.contributed_terminal_profiles().into_iter().find(|profile| default_name == profile.title.as_str())
+@@ -1103,7 +1119,7 @@ impl Workbench {
+         }
+     }
+ 
+-    /// `createTerminalEnvironment` with `terminal.integrated.env.osx`, then the launch's own variables.
++    /// `createTerminalEnvironment` with `terminal.integrated.env.<platform>`, then the launch's own variables.
+     pub(super) fn terminal_environment(&self, launch_env: &HashMap<String, Option<String>>) -> HashMap<String, String> {
+         let configured_env: HashMap<String, Option<String>> = match self.setting(&profiles::setting("env")) {
+             Value::Object(map) => map.into_iter().map(|(key, value)| (key, value.as_str().map(str::to_owned))).collect(),
+@@ -1402,7 +1418,7 @@ impl Workbench {
+     }
+ 
+     /// `TerminalProfileQuickpick.showAndGetResult`: configured profiles, then the contributed ones, then the detected
+-    /// ones, each list with the profile `terminal.integrated.defaultProfile.osx` names first (`getDefaultProfileName`),
++    /// ones, each list with the profile `terminal.integrated.defaultProfile.<platform>` names first (`getDefaultProfileName`),
+     /// then by name.
+     fn show_terminal_profiles(&mut self, set_default: bool, in_editor: bool, window: &mut Window, cx: &mut Context<Self>) {
+         let default_name = self.setting(&profiles::setting("defaultProfile")).as_str().unwrap_or_default().to_owned();

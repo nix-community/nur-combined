@@ -1,0 +1,86 @@
+diff --git a/native/crates/app/src/workbench/suggest_controller.rs b/native/crates/app/src/workbench/suggest_controller.rs
+index 90dca3006cd..e1149bcbaa2 100644
+--- a/native/crates/app/src/workbench/suggest_controller.rs
++++ b/native/crates/app/src/workbench/suggest_controller.rs
+@@ -63,6 +63,8 @@ pub(super) struct Suggest {
+     /// `_requestedProviders` (empty for all of them) and `_showedItems`: only a request that is no retrigger resets them.
+     requested_providers: Vec<u64>,
+     showed_items: bool,
++    #[cfg(test)]
++    clipboard_reads: usize,
+ }
+ 
+ struct PendingAdditionalEdits {
+@@ -837,7 +839,19 @@ impl Workbench {
+     pub(super) fn insert_suggestion(&mut self, index: usize, flags: InsertFlags, window: &mut Window, cx: &mut Context<Self>) {
+         let Some(session) = self.suggest.session.as_mut() else { return };
+         let Some(item) = session.model.as_mut().and_then(|model| model.items().get(index).cloned()) else { return };
+-        let clipboard = session.options.clipboard.clone().or_else(|| cx.read_from_clipboard().and_then(|clipboard| clipboard.text()));
++        let as_snippet = item.insert_text_rules & INSERT_AS_SNIPPET != 0;
++        // suggest.ts checks InsertAsSnippet before snippetParser.ts's guessNeedsClipboard.
++        let clipboard = if as_snippet && (item.insert_text.contains("$CLIPBOARD") || item.insert_text.contains("${CLIPBOARD")) {
++            session.options.clipboard.clone().or_else(|| {
++                #[cfg(test)]
++                {
++                    self.suggest.clipboard_reads += 1;
++                }
++                cx.read_from_clipboard().and_then(|clipboard| clipboard.text())
++            })
++        } else {
++            None
++        };
+         self.memorize_suggestion(&item, cx);
+         self.inline_completions_suggest_accepted(&item);
+         let (overwrite_before, overwrite_after) = self.suggest_overwrite(&item, flags.alternative_overwrite);
+@@ -868,7 +882,7 @@ impl Workbench {
+                 .collect();
+             change = editor.execute_edits(edits, None, EditReason::Unknown("suggestController.additionalTextEdits.sync"));
+         }
+-        let template = match item.insert_text_rules & INSERT_AS_SNIPPET != 0 {
++        let template = match as_snippet {
+             true => item.insert_text.clone(),
+             false => escape_snippet(&item.insert_text),
+         };
+diff --git a/native/crates/app/src/workbench/suggest_controller/tests.rs b/native/crates/app/src/workbench/suggest_controller/tests.rs
+index f7b8b20a40a..361423049b1 100644
+--- a/native/crates/app/src/workbench/suggest_controller/tests.rs
++++ b/native/crates/app/src/workbench/suggest_controller/tests.rs
+@@ -184,6 +184,38 @@ fn accepting_replaces_the_typed_prefix(cx: &mut TestAppContext) {
+     assert!(shown(&workbench, cx).is_empty());
+ }
+ 
++/// suggest.ts `provideSuggestionItems` and suggestModel.ts `trigger`: only snippet insertions can use the clipboard.
++#[gpui::test]
++fn accepting_a_suggestion_reads_the_clipboard_only_for_clipboard_snippets(cx: &mut TestAppContext) {
++    use crate::workbench::goto_symbol::tests::{answer, open};
++
++    cx.write_to_clipboard(gpui::ClipboardItem::new_string("copied".into()));
++    for (name, rules, insert, cached, expected, reads) in [
++        ("word", 0, "hello", None, "hello", 0),
++        ("literal", 0, "$CLIPBOARD", None, "$CLIPBOARD", 0),
++        ("placeholder", INSERT_AS_SNIPPET, "hello ${1:name}", None, "hello name", 0),
++        ("variable", INSERT_AS_SNIPPET, "$CLIPBOARD", None, "copied", 1),
++        ("braced", INSERT_AS_SNIPPET | 1, "${CLIPBOARD:fallback}", None, "copied", 1),
++        ("cached", INSERT_AS_SNIPPET, "$CLIPBOARD", Some("saved"), "saved", 0),
++    ] {
++        let (workbench, cx, receiver, dir) = open(cx, &format!("suggest-clipboard-{name}"), "");
++        workbench.update(cx, |workbench, _| {
++            workbench.language_features.register("$registerCompletionsProvider", vec![json!(5), json!("*"), json!([]), json!(false)]);
++        });
++        run(&workbench, cx, "editor.action.triggerSuggest");
++        cx.executor().advance_clock(Duration::from_millis(100));
++        cx.run_until_parked();
++        let at = json!({ "startLineNumber": 1, "startColumn": 1, "endLineNumber": 1, "endColumn": 1 });
++        answer(&receiver, "$provideCompletionItems", json!({ "a": at, "b": [{ "a": name, "h": insert, "i": rules }] }), cx);
++        assert_eq!(shown(&workbench, cx), [name]);
++        workbench.update(cx, |workbench, _| workbench.suggest.session.as_mut().unwrap().options.clipboard = cached.map(str::to_owned));
++        run(&workbench, cx, "acceptSelectedSuggestion");
++        assert_eq!(text(&workbench, cx), expected, "{name}");
++        let _ = std::fs::remove_dir_all(dir);
++        assert_eq!(workbench.read_with(cx, |workbench, _| workbench.suggest.clipboard_reads), reads, "{name}");
++    }
++}
++
+ fn insert_snippet(workbench: &gpui::Entity<Workbench>, cx: &mut VisualTestContext, template: &str) {
+     workbench.update(cx, |workbench, cx| {
+         let head = workbench.editors.active().unwrap().selection().head;

@@ -1,0 +1,355 @@
+diff --git a/native/crates/app/src/menus.rs b/native/crates/app/src/menus.rs
+index 9c07e3740ff6..59f52cc8267c 100644
+--- a/native/crates/app/src/menus.rs
++++ b/native/crates/app/src/menus.rs
+@@ -588,6 +588,8 @@ const WORKBENCH_MENUS: &[Row] = &[
+     (MenuId::EditorContext, None, "editor.action.clipboardCopyAction", "Copy", "9_cutcopypaste", 2., None, None),
+     (MenuId::EditorContext, None, "editor.action.clipboardPasteAction", "Paste", "9_cutcopypaste", 4., Some("!editorReadonly"), None),
+     // webview.contribution.ts.
++    // mediaPreviewActions.ts `CopyImageAction`: the image viewer lives in a webview here.
++    (MenuId::WebviewContext, None, "imagePreview.copyImage", "Copy", "navigation", 1., Some("webviewId == 'imagePreview.previewEditor' && webviewSection == 'image'"), None),
+     (MenuId::WebviewContext, None, "editor.action.clipboardCutAction", "Cut", "5_cutcopypaste", 1., Some("!preventDefaultContextMenuItems"), None),
+     (MenuId::WebviewContext, None, "editor.action.clipboardCopyAction", "Copy", "5_cutcopypaste", 2., Some("!preventDefaultContextMenuItems"), None),
+     (MenuId::WebviewContext, None, "editor.action.clipboardPasteAction", "Paste", "5_cutcopypaste", 3., Some("!preventDefaultContextMenuItems"), None),
+@@ -1265,6 +1267,10 @@ fn build_workbench_menus(stable: bool) -> Vec<MenuItem> {
+             }
+             continue;
+         }
++        if matches!(&item.entry, Entry::Command { id, .. } if id == "imagePreview.copyImage") {
++            item.title = crate::nls::localize_key(Some("vs/workbench/contrib/mediaPreview/browser/mediaPreviewActions#imagePreview.copyImage"), &item.title).into_owned();
++            continue;
++        }
+         let scope = format!("{:?}", item.menu);
+         let translate = |title: &mut String| {
+             // Short titles and stable-only entries absent from the OSS reference's menu dump, and the menus it has
+diff --git a/native/crates/app/src/workbench/media_preview.rs b/native/crates/app/src/workbench/media_preview.rs
+index 74cd66f7d440..97c32a91ed97 100644
+--- a/native/crates/app/src/workbench/media_preview.rs
++++ b/native/crates/app/src/workbench/media_preview.rs
+@@ -96,6 +96,18 @@ pub(super) fn media_kind(editor_id: &str) -> Option<MediaKind> {
+ 
+ impl Workbench {
+     pub(super) fn register_media_preview_commands(&mut self) {
++        self.commands.register("imagePreview.copyImage", |workbench, args, _, _| {
++            // mediaPreviewActions.ts `getImageViewer`: a right click need not have focused that side of a diff.
++            let handle = if args.first().is_some_and(|arg| arg["webview"] == IMAGE_PREVIEW_EDITOR_ID) {
++                workbench.webview_panels.context_menu_panel.clone()
++            } else {
++                workbench.active_media_panel().map(|panel| panel.handle.clone())
++            };
++            if let Some(handle) = handle {
++                workbench.request_image_copy(handle);
++            }
++            Outcome::done()
++        });
+         self.commands.register("imagePreview.zoomIn", |workbench, _, _, _| workbench.post_to_active_image(json!({ "type": "zoom-in" })));
+         self.commands.register("imagePreview.zoomOut", |workbench, _, _, _| workbench.post_to_active_image(json!({ "type": "zoom-out" })));
+         self.commands.register(SELECT_IMAGE_ZOOM_LEVEL_COMMAND_ID, |workbench, _, window, cx| {
+@@ -404,6 +416,40 @@ impl Workbench {
+         cx.notify();
+     }
+ 
++    pub(super) fn request_image_copy(&mut self, handle: String) -> bool {
++        let Some(panel) = self.webview_panel_mut(&handle) else { return false };
++        if !panel.media.as_ref().is_some_and(|media| media.kind == MediaKind::Image && media.dimensions.is_some()) {
++            return false;
++        }
++        post_media_message(panel, json!({ "type": "copy-image" }));
++        self.webview_panels.pending_image_copy = Some(handle);
++        true
++    }
++
++    /// imageViewer.ts `copyImage`: the page returns the displayed PNG as an ArrayBuffer. The file may have changed.
++    pub(super) fn finish_image_copy(&mut self, handle: &str, mut data: Value, cx: &mut Context<Self>) {
++        use base64::Engine;
++
++        if self.webview_panels.pending_image_copy.as_deref() != Some(handle) {
++            return;
++        }
++        self.webview_panels.pending_image_copy = None;
++        let encoded = data["buffers"].get_mut(0).map(Value::take);
++        let image = cx.background_executor().spawn(async move {
++            let Value::String(encoded) = encoded? else { return None };
++            let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).ok()?;
++            bytes.starts_with(b"\x89PNG\r\n\x1a\n").then(|| gpui::Image::from_bytes(gpui::ImageFormat::Png, bytes))
++        });
++        cx.spawn(async move |workbench, cx| {
++            let image = image.await;
++            let _ = workbench.update(cx, |workbench, cx| match image {
++                Some(image) => cx.write_to_clipboard(gpui::ClipboardItem { entries: vec![gpui::ClipboardEntry::Image(image)] }),
++                None => workbench.notify_error(crate::nls::localize_key(Some("rscode/mediaPreview#copyImageError"), "Could not copy the image to the clipboard.").into_owned()),
++            });
++        })
++        .detach();
++    }
++
+     fn post_to_active_image(&mut self, message: Value) -> Outcome {
+         let active = self.active_media_panel().filter(|panel| panel.media.as_ref().is_some_and(|media| media.kind == MediaKind::Image));
+         if let Some(handle) = active.map(|panel| panel.handle.clone()) {
+@@ -926,6 +972,50 @@ mod tests {
+         });
+     }
+ 
++    /// mediaPreviewActions.ts `getImageViewer`: the context menu's viewer wins over the focused side.
++    #[gpui::test]
++    fn copy_image_uses_the_displayed_png_of_the_right_clicked_preview(cx: &mut gpui::TestAppContext) {
++        use crate::menus::MenuAction;
++        use crate::webview::WebviewEvent;
++        use base64::Engine;
++
++        let (workbench, cx, host, files) = open_image_diff(git_image(""), cx);
++        answer_files(files, &host, cx);
++        let [original, modified] = workbench.read_with(cx, |workbench, _| diff_side_handles(workbench));
++        let png = include_bytes!("../../../../../port/fixtures/webviews/image.png");
++        let reply = |handle: &str| WebviewEvent {
++            id: handle.into(),
++            channel: "onmessage".into(),
++            data: json!({ "message": r#"{"type":"copy-image"}"#, "buffers": [base64::engine::general_purpose::STANDARD.encode(png)] }),
++            read: None,
++        };
++        cx.write_to_clipboard(gpui::ClipboardItem::new_string("keep".into()));
++        workbench.update_in(cx, |workbench, window, cx| {
++            for handle in [&original, &modified] {
++                workbench.handle_media_preview_message(handle, &json!({ "type": "image-info", "width": 2, "height": 1 }), window, cx);
++            }
++            assert_eq!(workbench.active_media_panel().unwrap().handle, modified);
++            let data = json!({ "context": { "preventDefaultContextMenuItems": true } });
++            workbench.handle_webview_event(WebviewEvent { id: original.clone(), channel: "did-context-menu".into(), data, read: None }, window, cx);
++            assert!(workbench.context_menu.is_none(), "no Copy while loading or showing a load error");
++            let data = json!({ "context": { "preventDefaultContextMenuItems": true, "webviewSection": "image" } });
++            workbench.handle_webview_event(WebviewEvent { id: original.clone(), channel: "did-context-menu".into(), data, read: None }, window, cx);
++            let menu = workbench.context_menu.as_ref().expect("the image preview has a context menu");
++            let [MenuAction::Command { id, title, enabled: true, .. }] = menu.levels[0].actions.as_slice() else { panic!("expected only Copy") };
++            assert_eq!((id.as_str(), title.as_str()), ("imagePreview.copyImage", "Copy"));
++            drop(workbench.execute_command("imagePreview.copyImage", menu.args.clone(), window, cx));
++            workbench.handle_webview_event(reply(&modified), window, cx);
++        });
++        cx.run_until_parked();
++        assert_eq!(cx.read_from_clipboard().unwrap().text().as_deref(), Some("keep"));
++        workbench.update_in(cx, |workbench, window, cx| workbench.handle_webview_event(reply(&original), window, cx));
++        cx.run_until_parked();
++        let clipboard = cx.read_from_clipboard().unwrap();
++        let [gpui::ClipboardEntry::Image(image)] = clipboard.entries() else { panic!("expected a clipboard image") };
++        assert_eq!(image.format, gpui::ImageFormat::Png);
++        assert_eq!(image.bytes, png.as_slice());
++    }
++
+     /// mediaPreviewErrors.test.ts 'opens previews shown in diffs separately'.
+     #[gpui::test]
+     fn an_image_diffs_open_in_text_editor_keeps_the_diff(cx: &mut gpui::TestAppContext) {
+diff --git a/native/crates/app/src/workbench/media_preview/image.html b/native/crates/app/src/workbench/media_preview/image.html
+index 94b860480313..b92a43fe5a03 100644
+--- a/native/crates/app/src/workbench/media_preview/image.html
++++ b/native/crates/app/src/workbench/media_preview/image.html
+@@ -3,7 +3,7 @@
+ <!-- imagePreviewEditor.ts and imageViewer.ts with their CSS, drawn in a webview where upstream draws them in the workbench DOM. -->
+ <head>
+ 	<meta charset="UTF-8">
+-	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{csp_source}}; script-src 'nonce-{{nonce}}'; style-src 'nonce-{{nonce}}';">
++	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; connect-src {{csp_source}}; script-src 'nonce-{{nonce}}'; style-src 'nonce-{{nonce}}';">
+ 	<style nonce="{{nonce}}">
+ 		html, body {
+ 			width: 100%;
+@@ -248,26 +248,70 @@
+ 				document.body.classList.toggle('has-message', message !== undefined);
+ 			};
+ 
+-			// imagePreviewEditor.ts `_showImage`: decoded before it replaces the current image, so a reload doesn't flash.
+-			const setSource = async (src, viewState) => {
++			// imageViewer.ts `copyImage`: keep the displayed PNG bytes. Other formats copy at the original size.
++			let source;
++			let loadId = 0;
++			const copyImage = async () => {
++				if (!source) {
++					return;
++				}
++				const { blob, loader } = source;
++				let png = blob;
++				const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
++				if (![137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => signature[i] === byte)) {
++					const canvas = document.createElement('canvas');
++					canvas.width = loader.naturalWidth;
++					canvas.height = loader.naturalHeight;
++					canvas.getContext('2d').drawImage(loader, 0, 0, canvas.width, canvas.height);
++					png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
++				}
++				const bytes = await png.arrayBuffer();
++				vscode.postMessage({ type: 'copy-image', bytes }, [bytes]);
++			};
++
++			// Fetch once so a later copy still uses the image on screen even if the file has changed.
++			const loadImage = async src => {
++				if (!src) {
++					return;
++				}
+ 				const loader = new Image();
+-				loader.src = src;
+-				let decoded = true;
+ 				try {
+-					await loader.decode();
++					const response = await fetch(src);
++					if (response.ok) {
++						const blob = await response.blob();
++						loader.src = URL.createObjectURL(blob);
++						await loader.decode();
++						return { blob, loader };
++					}
+ 				} catch {
+-					decoded = false;
++					URL.revokeObjectURL(loader.src);
++				}
++			};
++
++			// imagePreviewEditor.ts `_showImage`: decoded before it replaces the current image, so a reload doesn't flash.
++			const setSource = async (src, viewState) => {
++				const id = ++loadId;
++				const next = await loadImage(src);
++				if (id !== loadId) {
++					if (next) {
++						URL.revokeObjectURL(next.loader.src);
++					}
++					return;
+ 				}
+ 				const keep = hasImage && scale !== 'fit' ? { scale, scrollLeft: container.scrollLeft, scrollTop: container.scrollTop } : viewState;
+-				image.src = src;
+-				hasImage = decoded;
+-				container.classList.toggle('ready', decoded);
+-				showMessage(decoded ? undefined : {{load_error}});
+-				if (!decoded) {
++				URL.revokeObjectURL(image.src);
++				source = next;
++				hasImage = !!source;
++				container.dataset.vscodeContext = hasImage ? '{"webviewSection":"image"}' : '{}';
++				container.classList.toggle('ready', hasImage);
++				showMessage(hasImage ? undefined : {{load_error}});
++				if (!hasImage) {
++					image.removeAttribute('src');
+ 					applyScale('fit');
+ 					return;
+ 				}
+-				needsExplicitSize = !hasIntrinsicWidth(loader);
++				image.src = source.loader.src;
++				needsExplicitSize = !hasIntrinsicWidth(source.loader);
+ 				lastFitSize = undefined;
+ 				applyScale('fit');
+ 				if (keep && keep.scale !== 'fit') {
+@@ -326,6 +370,7 @@
+ 				switch (e.data?.type) {
+ 					case 'set-source': setSource(e.data.src, e.data.viewState); break;
+ 					case 'set-scale': applyScale(e.data.scale); break;
++					case 'copy-image': copyImage().catch(() => vscode.postMessage({ type: 'copy-image' })); break;
+ 					case 'zoom-in': zoomIn(); break;
+ 					case 'zoom-out': zoomOut(); break;
+ 				}
+diff --git a/native/crates/app/src/workbench/webview_panels.rs b/native/crates/app/src/workbench/webview_panels.rs
+index a98b6589ae99..7acd7f29fdf3 100644
+--- a/native/crates/app/src/workbench/webview_panels.rs
++++ b/native/crates/app/src/workbench/webview_panels.rs
+@@ -47,7 +47,9 @@ pub struct WebviewPanels {
+     /// The view states the host heard last.
+     view_states: Value,
+     /// The panel whose `webview/context` menu showed last, where its Cut, Copy and Paste run.
+-    context_menu_panel: Option<String>,
++    pub(super) context_menu_panel: Option<String>,
++    /// Only the image viewer asked to copy may answer with clipboard bytes.
++    pub(super) pending_image_copy: Option<String>,
+ }
+ 
+ /// webviewEditorInput.ts `WebviewInput.resource`: `webview-panel/webview-<providerId>-<resourceId>`, the provider id
+@@ -615,8 +617,12 @@ impl Workbench {
+                 self.handle_release_notes_message(&message);
+             }
+             "onmessage" if panel.media.is_some() => {
+-                let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
+-                self.handle_media_preview_message(&event.id, &message, window, cx);
++                let message: Value = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
++                if message["type"] == "copy-image" {
++                    self.finish_image_copy(&event.id, data, cx);
++                } else {
++                    self.handle_media_preview_message(&event.id, &message, window, cx);
++                }
+             }
+             "onmessage" => {
+                 // serializeWebviewMessage ran in the host page's bridge: JSON text, the ArrayBuffers as base64.
+@@ -945,6 +951,14 @@ impl Workbench {
+     /// On Windows the host page leaves paste shortcuts to WebView2.
+     /// shortcut: a custom menu's item (`action-menu-item`) with the focus does not count as the active webview editor's.
+     pub(super) fn run_in_webview(&mut self, command: &str, args: &[Value]) -> bool {
++        // mediaPreviewActions.ts `registerImageViewerCopyCommand`: a focused viewer copies the image, not a selection.
++        if command == "copy" && args.is_empty()
++            && let Some(panel) = self.active_media_panel()
++            && panel.webview.as_ref().is_some_and(Webview::has_keyboard)
++            && self.request_image_copy(panel.handle.clone())
++        {
++            return true;
++        }
+         let webview = if args.first().is_some_and(|arg| arg.get("webview").is_some()) {
+             let Some(handle) = self.webview_panels.context_menu_panel.clone() else { return false };
+             self.webview_panel_mut(&handle).and_then(|panel| panel.webview.as_mut())
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
+index 4227c23f15be..c21a00392383 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/wayland/client.rs
+@@ -1488,7 +1488,7 @@ impl WaylandConnection {
+         self.0.borrow().clipboard.read_format(format)
+     }
+ 
+-    fn own_clipboard(&self, item: Option<gpui::ClipboardItem>, formats: Vec<(String, Vec<u8>)>) {
++    fn own_clipboard(&self, item: Option<gpui::ClipboardItem>, mut formats: Vec<(String, Vec<u8>)>) {
+         let mut state = self.0.borrow_mut();
+         let (Some(data_device_manager), Some(data_device)) = (
+             state.globals.data_device_manager.clone(),
+@@ -1497,7 +1497,16 @@ impl WaylandConnection {
+             return;
+         };
+         if state.mouse_focused_window.is_some() || state.keyboard_focused_window.is_some() {
+-            let has_text = item.is_some();
++            // A client may prefer text over an image. Offering text for an image-only selection
++            // makes it paste an empty string even when the PNG is available.
++            let has_text = match item.as_ref().map(gpui::ClipboardItem::entries) {
++                Some([gpui::ClipboardEntry::Image(image)]) => {
++                    formats.push((image.format.mime_type().to_owned(), image.bytes.clone()));
++                    false
++                }
++                Some(_) => true,
++                None => false,
++            };
+             state.clipboard.set(item, formats);
+             let Some(serial) = state.serial_tracker.selection_serial() else {
+                 log::warn!(
+diff --git a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
+index 3f12f69a4b96..da46ae915bde 100644
+--- a/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
++++ b/native/vendor/gpui-fast/crates/gpui_platform_linux/src/linux/x11/client.rs
+@@ -1886,15 +1886,23 @@ impl X11Client {
+ 
+     pub(crate) fn write_to_clipboard(&self, item: gpui::ClipboardItem) {
+         let mut state = self.0.borrow_mut();
+-        state
+-            .clipboard
+-            .set_text(
++        let selection = clipboard::ClipboardKind::Clipboard;
++        let wait = clipboard::WaitConfig::None;
++        match item.entries() {
++            [gpui::ClipboardEntry::Image(image)] => state.clipboard.set_formats(
++                None,
++                vec![(image.format.mime_type().to_owned(), image.bytes.clone())],
++                selection,
++                wait,
++            ),
++            _ => state.clipboard.set_text(
+                 std::borrow::Cow::Owned(item.text().unwrap_or_default()),
+-                clipboard::ClipboardKind::Clipboard,
+-                clipboard::WaitConfig::None,
+-            )
+-            .context("X11: Failed to write to clipboard (clipboard)")
+-            .log_with_level(log::Level::Debug);
++                selection,
++                wait,
++            ),
++        }
++        .context("X11: Failed to write to clipboard (clipboard)")
++        .log_with_level(log::Level::Debug);
+         state.clipboard_item.replace(item);
+     }
+ 

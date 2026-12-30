@@ -1,0 +1,170 @@
+diff --git a/native/crates/app/src/webview/linux.rs b/native/crates/app/src/webview/linux.rs
+index a39951534d3..5b6f65e496e 100644
+--- a/native/crates/app/src/webview/linux.rs
++++ b/native/crates/app/src/webview/linux.rs
+@@ -20,7 +20,7 @@ use base64::Engine;
+ use futures::channel::oneshot;
+ use futures::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+ use gpui::{
+-    AnyWindowHandle, App, Bounds, ContentMask, DevicePixels, DispatchPhase, DynamicTexture, Hitbox, HitboxBehavior, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, ScrollDelta, ScrollEvent, TouchPhase,
++    AnyWindowHandle, App, Bounds, ContentMask, CursorStyle, DevicePixels, DispatchPhase, DynamicTexture, Hitbox, HitboxBehavior, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, ScrollDelta, ScrollEvent, TouchPhase,
+     Window, canvas, point, prelude::*, px, size,
+ };
+ use gtk::glib::translate::{FromGlibPtrFull, ToGlibPtr};
+@@ -328,16 +328,62 @@ fn live_views() -> Vec<Rc<Offscreen>> {
+ 
+ fn upload_painted(cx: &mut App) {
+     for view in live_views() {
++        // A cursor change alone damages no pixels. Repaint just the view that registered the hitboxes.
++        if let Some(cursor) = view.pending_cursor.take() {
++            let mut state = view.state.borrow_mut();
++            if std::mem::replace(&mut state.cursor, cursor) != cursor && let Some(id) = state.painted_in {
++                cx.notify(id);
++            }
++        }
+         let Some(handle) = view.state.borrow().window.filter(|_| view.state.borrow().damage.is_some()) else { continue };
+         let _ = handle.update(cx, |_, window, cx| view.upload(window, cx));
+     }
+ }
+ 
++/// WebKit uses named GDK cursors, all of type GDK_CURSOR_IS_PIXMAP. Both GTK 3 backends cache
++/// them by name on the display, so compare the objects only when WebKit changes the cursor.
++fn web_cursor(target: &gdk::Window) -> CursorStyle {
++    use CursorStyle::*;
++
++    let Some(cursor) = target.cursor() else { return Arrow };
++    let display = target.display();
++    for (name, style) in [
++        ("default", Arrow),
++        ("text", IBeam),
++        ("pointer", PointingHand),
++        ("crosshair", Crosshair),
++        ("grab", OpenHand),
++        ("grabbing", ClosedHand),
++        ("not-allowed", OperationNotAllowed),
++        ("no-drop", OperationNotAllowed),
++        ("ew-resize", ResizeLeftRight),
++        ("ns-resize", ResizeUpDown),
++        ("col-resize", ResizeColumn),
++        ("row-resize", ResizeRow),
++        ("w-resize", ResizeLeft),
++        ("e-resize", ResizeRight),
++        ("n-resize", ResizeUp),
++        ("s-resize", ResizeDown),
++        ("nwse-resize", ResizeUpLeftDownRight),
++        ("nesw-resize", ResizeUpRightDownLeft),
++        ("vertical-text", IBeamCursorForVerticalLayout),
++        ("alias", DragLink),
++        ("copy", DragCopy),
++        ("context-menu", ContextualMenu),
++    ] {
++        if gdk::Cursor::from_name(&display, name).as_ref() == Some(&cursor) {
++            return style;
++        }
++    }
++    Arrow
++}
++
+ /// A WebKitGTK view in a GTK offscreen window, and the texture GPUI draws it from.
+ pub struct Offscreen {
+     web: webkit2gtk::WebView,
+     window: gtk::OffscreenWindow,
+     state: RefCell<OffscreenState>,
++    pending_cursor: Cell<Option<CursorStyle>>,
+     /// The keys typed since the last press until its page reports it (`PressOrder`).
+     order: RefCell<press_order::PressOrder<Keystroke>>,
+ }
+@@ -357,6 +403,7 @@ struct OffscreenState {
+     texture: Option<(DynamicTexture, gpui::Size<DevicePixels>)>,
+     /// What GTK painted since the last upload, in device pixels from the view's origin.
+     damage: Option<Bounds<DevicePixels>>,
++    cursor: CursorStyle,
+     keyboard: bool,
+     /// The view was sent Control's press and not its release (`send_control`).
+     control: bool,
+@@ -535,7 +582,7 @@ impl Offscreen {
+         }
+         window.set_app_paintable(true);
+         window.add(&web);
+-        let view = Rc::new(Offscreen { web, window, state: RefCell::new(OffscreenState { zoom: 1., ..Default::default() }), order: RefCell::default() });
++        let view = Rc::new(Offscreen { web, window, state: RefCell::new(OffscreenState { zoom: 1., ..Default::default() }), pending_cursor: Cell::default(), order: RefCell::default() });
+         view.follow_press_reports();
+         let weak = Rc::downgrade(&view);
+         view.window.connect_damage_event(move |window, event| {
+@@ -548,6 +595,15 @@ impl Offscreen {
+             false
+         });
+         view.window.show_all();
++        // Upstream's webviewElement.ts iframe owns the cursor. Here GPUI owns the visible window.
++        if let Some(target) = view.web.window() {
++            let weak = Rc::downgrade(&view);
++            target.connect_cursor_notify(move |target| {
++                if let Some(view) = weak.upgrade() {
++                    view.pending_cursor.set(Some(web_cursor(target)));
++                }
++            });
++        }
+         // The anchor sits at the view's origin, so offscreen and embedder coordinates are the same.
+         if let Some(offscreen) = view.window.window() {
+             for signal in ["to-embedder", "from-embedder"] {
+@@ -628,7 +684,12 @@ impl Offscreen {
+         let mut element = canvas(
+             move |_, window, _| hit.iter().map(|rect| window.insert_hitbox(*rect, HitboxBehavior::BlockMouse)).collect::<Vec<Hitbox>>(),
+             move |_, hitboxes, window, _| {
+-                view.state.borrow_mut().painted_in = Some(window.current_view());
++                let mut state = view.state.borrow_mut();
++                state.painted_in = Some(window.current_view());
++                for hitbox in &hitboxes {
++                    window.set_cursor_style(state.cursor, hitbox);
++                }
++                drop(state);
+                 if let Some((texture, _)) = view.state.borrow().texture {
+                     let shown = view.state.borrow().shown;
+                     let logical = |pixels: DevicePixels| px(pixels.0 as f32 / scale);
+@@ -2025,6 +2086,46 @@ mod tests {
+         false
+     }
+ 
++    /// WebKit can change its cursor without changing a pixel. Only the webview's hitbox should get that cursor.
++    #[gpui::test]
++    fn a_webviews_cursor_follows_webkit_without_pixel_damage(cx: &mut gpui::TestAppContext) {
++        use gpui::{Bounds, CursorStyle, InteractiveElement, IntoElement, ParentElement, Styled, canvas, deferred, div, point, px, size};
++        use gtk::prelude::*;
++
++        if !in_gtk_child("a_webviews_cursor_follows_webkit_without_pixel_damage") {
++            return;
++        }
++        struct Page(super::View);
++        impl gpui::Render for Page {
++            fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
++                let view = self.0.clone();
++                let bounds = Bounds::new(point(px(0.), px(0.)), size(px(100.), px(100.)));
++                let page = canvas(move |_, window, cx| super::place(&view, window, bounds, cx), |_, _, _, _| {}).size_full();
++                // A menu above the page, as in webview_panels.rs `over_webviews`.
++                let menu = div().absolute().top_0().left_0().size(px(25.)).occlude().cursor(CursorStyle::Crosshair);
++                div().size_full().child(page).child(deferred(menu).with_priority(2))
++            }
++        }
++        let view = super::Offscreen::new(webkit2gtk::WebView::new());
++        let target = view.web.window().unwrap();
++        let (_, cx) = cx.add_window_view(|_, _| Page(view.clone()));
++        cx.update(|window, cx| drop(window.draw(cx)));
++        cx.simulate_mouse_move(point(px(50.), px(50.)), None, Modifiers::none());
++        let cursor = |cx: &gpui::VisualTestContext| cx.read(|app| app.debug_state()["windows"][0]["cursor_style"].clone());
++        for (name, expected) in [(Some("text"), "IBeam"), (None, "Arrow"), (Some("pointer"), "PointingHand")] {
++            let shape = name.map(|name| gdk::Cursor::from_name(&target.display(), name).unwrap());
++            target.set_cursor(shape.as_ref());
++            view.state.borrow_mut().damage = None;
++            cx.cx.update(super::upload_painted);
++            cx.run_until_parked();
++            assert_eq!(cursor(cx), expected);
++        }
++        cx.simulate_mouse_move(point(px(10.), px(10.)), None, Modifiers::none());
++        assert_eq!(cursor(cx), "Crosshair");
++        cx.simulate_mouse_move(point(px(150.), px(50.)), None, Modifiers::none());
++        assert!(cursor(cx).is_null());
++    }
++
+     /// A view on an anchor at `position` in an X window of its own, with GPUI's XCB connection played by `connection`.
+     fn anchored_view(connection: &x11rb::xcb_ffi::XCBConnection, position: (i32, i32)) -> (std::rc::Rc<super::Offscreen>, x11::xlib::Window) {
+         use gtk::gdk;

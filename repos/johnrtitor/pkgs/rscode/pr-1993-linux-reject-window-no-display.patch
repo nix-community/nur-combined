@@ -1,0 +1,58 @@
+diff --git a/native/crates/app/src/cli.rs b/native/crates/app/src/cli.rs
+index b5e70cf98e8..6e5113d0938 100644
+--- a/native/crates/app/src/cli.rs
++++ b/native/crates/app/src/cli.rs
+@@ -130,7 +130,12 @@ pub fn main(process_args: Vec<String>, working_dir: &Path, app_root: &Path) -> i
+             Err(_) => {}
+         }
+     }
+-    let shows_output = parsed.flag("verbose") || parsed.flag("status");
++    // Without a display the app can only forward to a running instance or report a startup error.
++    #[cfg(target_os = "linux")]
++    let missing_display = crate::missing_display();
++    #[cfg(not(target_os = "linux"))]
++    let missing_display = false;
++    let shows_output = missing_display || parsed.flag("verbose") || parsed.flag("status");
+     let mut child = match spawn_app(&argv, shows_output) {
+         Ok(child) => child,
+         Err(error) => {
+@@ -152,7 +157,10 @@ pub fn main(process_args: Vec<String>, working_dir: &Path, app_root: &Path) -> i
+         let _ = reader.join();
+     }
+     if shows_output {
+-        let _ = child.wait();
++        let status = child.wait();
++        if missing_display {
++            return status.ok().and_then(|status| status.code()).unwrap_or(1);
++        }
+     }
+     0
+ }
+diff --git a/native/crates/app/src/main.rs b/native/crates/app/src/main.rs
+index 92f9157c6bc..884dd633ffb 100644
+--- a/native/crates/app/src/main.rs
++++ b/native/crates/app/src/main.rs
+@@ -164,6 +164,11 @@ pub(crate) fn guess_compositor() -> &'static str {
+     }
+ }
+ 
++#[cfg(target_os = "linux")]
++fn missing_display() -> bool {
++    std::env::var_os("GPUI_HEADLESS").is_none() && guess_compositor() == "headless"
++}
++
+ use std::path::{Path, PathBuf};
+ use std::sync::{Arc, Mutex};
+ use std::time::Duration;
+@@ -257,6 +262,11 @@ fn main() -> anyhow::Result<()> {
+     if launch::send_to_running_instance(&socket, &args, &working_dir) {
+         return Ok(());
+     }
++    // A shell without a display can forward to an existing window, but must not claim the socket itself.
++    #[cfg(target_os = "linux")]
++    if missing_display() {
++        anyhow::bail!("Missing X server or $DISPLAY");
++    }
+     let launches = launch::listen(&socket);
+     #[cfg(unix)]
+     let listening = launches.is_some();

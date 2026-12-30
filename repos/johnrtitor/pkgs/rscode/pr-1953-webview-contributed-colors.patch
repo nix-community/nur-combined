@@ -1,0 +1,152 @@
+diff --git a/native/crates/app/src/theme.rs b/native/crates/app/src/theme.rs
+index cd81b3cd066..40491f61bee 100644
+--- a/native/crates/app/src/theme.rs
++++ b/native/crates/app/src/theme.rs
+@@ -1,6 +1,7 @@
+ //! Color themes as `ColorThemeData` resolves them: the theme file's `include` chain merged, then the
+ //! color registry default for every key the theme leaves out (src/vs/platform/theme/common/colorUtils.ts).
+ 
++use std::cell::RefCell;
+ use std::collections::HashMap;
+ use std::path::{Path, PathBuf};
+ use std::sync::Arc;
+@@ -459,12 +460,28 @@ impl Theme {
+             // `parseColorValue`: a `#` value is a color, anything else the id of another color.
+             return match defaults[index].as_deref()? {
+                 hex if hex.starts_with('#') => parse_hex(hex),
+-                id => self.resolve(id),
++                id => self.referenced_color(key, id),
+             };
+         }
+         self.evaluate(&registry_default(key, self.kind))
+     }
+ 
++    /// The color `id`, which the contributed color `key` has as its default. None when it leads back to `key` or is too
++    /// far away: upstream's `getColor` runs out of stack on those and throws, which here ends the app.
++    fn referenced_color(&self, key: &str, id: &str) -> Option<Rgba> {
++        const MOST: usize = 32;
++        thread_local! {
++            static FOLLOWED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
++        }
++        if FOLLOWED.with_borrow(|keys| keys.len() == MOST || keys.iter().any(|followed| followed == key)) {
++            return None;
++        }
++        FOLLOWED.with_borrow_mut(|keys| keys.push(key.to_owned()));
++        let color = self.resolve(id);
++        FOLLOWED.with_borrow_mut(|keys| keys.pop());
++        color
++    }
++
+     /// `ColorThemeData.defines`: the theme file or a customization sets the color, `"default"` unsets it.
+     pub fn defines(&self, key: &str) -> bool {
+         match self.custom_colors.get(key) {
+@@ -654,6 +671,11 @@ impl Theme {
+         self.extension_colors = Arc::new(extension_colors(extensions));
+     }
+ 
++    /// The color ids that colorExtensionPoint.ts adds to the color registry.
++    pub fn extension_color_ids(&self) -> impl Iterator<Item = &str> {
++        self.extension_colors.keys().map(String::as_str)
++    }
++
+     /// `ColorThemeData.setCustomColors` and `setCustomTokenColors`: the settings' values, then those of every
+     /// `[theme id]` block matching this theme, with the token rules appended after the theme's own.
+     pub fn set_customizations(&mut self, colors: &Value, token_colors: &Value) {
+@@ -2212,6 +2234,30 @@ mod tests {
+         assert_eq!(hex(darken(color("#3794ff80"), 0.3)), "#0065d980");
+     }
+ 
++    /// The webviews get every contributed color, so one that names itself, or the first of a very long row, must not end
++    /// the app. `editorInlayHint.foreground` names itself through a core color, whose default it is.
++    #[test]
++    fn contributed_colors_that_name_each_other_have_no_color() {
++        let defaults = scan_extension(&Path::new(env!("VSCODE_SRC")).join("extensions/theme-defaults"), true).unwrap();
++        let mut extension = defaults.clone();
++        let color = |id: &str, default: &str| json!({ "id": id, "description": "", "defaults": { "dark": default, "light": default } });
++        let mut colors = vec![
++            color("ext.itself", "ext.itself"),
++            color("ext.one", "ext.two"),
++            color("ext.two", "ext.one"),
++            color("ext.chain", "ext.end"),
++            color("ext.end", "#010203"),
++            color("editorInlayHint.foreground", "editorInlayHint.typeForeground"),
++        ];
++        colors.extend((0..20_000).map(|index| color(&format!("ext.far{index}"), &format!("ext.far{}", index + 1))));
++        extension.description = Arc::new(json!({ "contributes": { "colors": colors } }));
++        let theme = load_theme(&[defaults, extension], "Dark Modern").unwrap();
++        for id in ["ext.itself", "ext.one", "ext.two", "editorInlayHint.foreground", "editorInlayHint.typeForeground", "ext.far0"] {
++            assert_eq!(theme.color(id), None, "{id}");
++        }
++        assert_eq!(theme.color("ext.chain").map(hex).as_deref(), Some("#010203ff"));
++    }
++
+     /// colorExtensionPoint.ts: git's `gitDecoration.modifiedResourceForeground` default for dark themes, and a default
+     /// naming another color resolves through it.
+     #[test]
+diff --git a/native/crates/app/src/webview.rs b/native/crates/app/src/webview.rs
+index 24ffa57d457..a4aeb9fb01d 100644
+--- a/native/crates/app/src/webview.rs
++++ b/native/crates/app/src/webview.rs
+@@ -612,10 +612,11 @@ pub fn theme_data(theme: &Theme, theme_label: &str, editor: &Value, underline_li
+     let font_size = editor["fontSize"].as_f64().filter(|size| *size != 0.).unwrap_or(12.);
+     styles.insert("vscode-editor-font-size".into(), json!(format!("{font_size}px")));
+     styles.insert("text-link-decoration".into(), json!(if underline_links { "underline" } else { "none" }));
+-    for id in include_str!("webview/color_ids.txt").lines() {
++    // `getColorRegistry().getColors()`: the core colors and those that extensions contribute.
++    for id in include_str!("webview/color_ids.txt").lines().chain(theme.extension_color_ids()) {
+         if let Some(color) = theme.color(id) {
+-            // colorUtils.ts `asCssVariableName`: every dot.
+-            styles.insert(format!("vscode-{}", id.replace('.', "-")), json!(css_color(color)));
++            // Only the first dot, unlike `asCssVariableName`: GitLens reads `--vscode-gitlens-decorations\.branchAheadForegroundColor`.
++            styles.insert(format!("vscode-{}", id.replacen('.', "-", 1)), json!(css_color(color)));
+         }
+     }
+     for (id, value) in SIZES {
+@@ -1116,4 +1117,27 @@ mod tests {
+             assert_eq!(values, ["#123456", "#ffffff", "rgba(35, 69, 103, 0.5)", "#eeeeee"], "{id}");
+         }
+     }
++
++    /// themeing.ts `getWebviewThemeData` exports the whole color registry, the `contributes.colors` of extensions
++    /// included, with the first dot of an id replaced (rscode#1944).
++    #[test]
++    fn webviews_get_the_colors_that_extensions_contribute() {
++        let root = std::path::Path::new(env!("VSCODE_SRC")).join("extensions");
++        let scan = |name: &str| exthost::scan::scan_extension(&root.join(name), true).unwrap();
++        let (defaults, git) = (scan("theme-defaults"), scan("git"));
++        let mut gitlens = git.clone();
++        let color = json!({ "id": "gitlens.decorations.branchAheadForegroundColor", "description": "", "defaults": { "dark": "#010203", "light": "#040506" } });
++        gitlens.description = std::sync::Arc::new(json!({ "contributes": { "colors": [color] } }));
++        // git's values are the reference's, port/fixtures/theme-colors.
++        for (id, added, dotted) in [("Dark Modern", "#81b88b", "#010203"), ("Light Modern", "#587c0c", "#040506")] {
++            let mut theme = crate::theme::load_theme(&[defaults.clone(), git.clone(), gitlens.clone()], id).unwrap();
++            let styles = |theme: &Theme| theme_data(theme, id, &json!({}), false, false)["styles"].clone();
++            let exported = styles(&theme);
++            assert_eq!(exported["vscode-gitDecoration-addedResourceForeground"], added, "{id}");
++            assert_eq!(exported["vscode-gitlens-decorations.branchAheadForegroundColor"], dotted, "{id}");
++            assert!(exported["vscode-editorBracketHighlight-unexpectedBracket.foreground"].is_string(), "{id}: a core color with two dots");
++            theme.set_customizations(&json!({ "gitDecoration.addedResourceForeground": "#123456" }), &json!({}));
++            assert_eq!(styles(&theme)["vscode-gitDecoration-addedResourceForeground"], "#123456", "{id}");
++        }
++    }
+ }
+diff --git a/native/crates/app/src/workbench/themes/tests.rs b/native/crates/app/src/workbench/themes/tests.rs
+index b31616cc328..4c8dacb2923 100644
+--- a/native/crates/app/src/workbench/themes/tests.rs
++++ b/native/crates/app/src/workbench/themes/tests.rs
+@@ -550,6 +550,7 @@ fn set_running_extensions_reloads_contributed_theme_colors(cx: &mut TestAppConte
+         assert!((color.g - (0x99 as f32 / 255.)).abs() < 0.01, "{color:?}");
+         assert!((color.b - (0x99 as f32 / 255.)).abs() < 0.01, "{color:?}");
+         assert!((color.a - (0x59 as f32 / 255.)).abs() < 0.02, "{color:?}");
++        assert_eq!(workbench.webview_styles()["styles"]["vscode-gitlens-trailingLineForegroundColor"], "rgba(153, 153, 153, 0.35)");
+     });
+ 
+     workbench.update(cx, |workbench, cx| {
+@@ -559,6 +560,7 @@ fn set_running_extensions_reloads_contributed_theme_colors(cx: &mut TestAppConte
+ 
+     workbench.read_with(cx, |workbench, _| {
+         assert_eq!(workbench.theme.color("gitlens.trailingLineForegroundColor"), None);
++        assert_eq!(workbench.webview_styles()["styles"].get("vscode-gitlens-trailingLineForegroundColor"), None);
+     });
+     let _ = std::fs::remove_dir_all(dir);
+ }
