@@ -8,7 +8,10 @@ file: home: {
 			values: {
 				onboarding: false
 				theme: {name: "catppuccin"}
-				ui: {agent_panel_sort: "priority"}
+				ui: {
+					agent_panel_sort: "priority"
+					pane_scrollbars:   false
+				}
 			}
 		}
 	}
