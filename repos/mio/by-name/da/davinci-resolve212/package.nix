@@ -57,7 +57,7 @@ let
   davinci = (
     stdenv.mkDerivation rec {
       pname = "davinci-resolve${lib.optionalString studioVariant "-studio"}";
-      version = "21.2.2";
+      version = "21.2";
 
       nativeBuildInputs = [
         appimageTools.appimage-exec
@@ -79,7 +79,7 @@ let
             outputHashAlgo = "sha256";
             outputHash =
               if studioVariant then
-                "sha256-I/xiICXWL12mzNDTLFCUkwl9hVTLXbA3VUfbSBt5uec="
+                "sha256-t4vrDa2LmDoBd0NVV+jQkg68X9KmQbuUXquRgjVLYGM="
               else
                 "sha256-FABP4dPD/gkK7KvAWOGuy6ZqtFPDfv/piZE1YgeT8/w=";
 
@@ -504,7 +504,7 @@ buildFHSEnv {
         sed -i -e "s/""$latestLinuxVersion""/""$currentVersion""/" "$drv"
 
         latestStudioLinuxVersion="$(echo "$downloadsJSON" | jq '[.downloads[] | select(.urls.Linux) | .urls.Linux[] | select(.downloadTitle | test("DaVinci Resolve")) | .downloadTitle]' | grep -oP 'DaVinci Resolve Studio \K\d+\.\d+(\.\d+)?' | sort | tail -n 1)"
-        update-source-version davinci-resolve-studio212 "$latestStudioLinuxVersion" --source-key=davinci.src
+        update-source-version davinci-resolve212 "$latestStudioLinuxVersion" --source-key=davinci.src
       '';
     };
   };
