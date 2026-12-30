@@ -13,7 +13,7 @@
 
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "edk2-cix-codgician";
-  version = "1.3.3-unstable-2026-12-24";
+  version = "1.3.3-unstable-2026-12-30";
 
   # codgician/edk2-cix supplies the board build glue (src/Makefile) and records
   # which revisions of the three firmware trees belong together. Its submodules
@@ -21,16 +21,16 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2-cix";
-    rev = "f21acb5be0ddadb71d170e24b501fd0d13055b8d";
-    hash = "sha256-yK5g4+deI5YVIwsXw7o0k60GrDwrE3+RzvdB5d44gR4=";
+    rev = "f9f748a0a298ea1c8d45f2c1d01d091a5c6b1a29";
+    hash = "sha256-fQ3LpKamrYgbK6/ujlv7AkgOre0O/KC+tHOiRDRe4W4=";
   };
 
   edk2 = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2";
-    rev = "9f0c850dedd9df64d6f1258d644a02c96bf5041d";
+    rev = "a4cd9e6f5bd9e116044d1e404c792c4db4bc56a5";
     fetchSubmodules = true;
-    hash = "sha256-mC9IXCkxxkB9NckvxAu5dnYe21u0fIrdc0SGOezJnfo=";
+    hash = "sha256-qIBCKyD9IZbNfrmgg+gMb1WQmk9ppqq8f974MgLoP1E=";
   };
 
   edk2Platforms = fetchFromGitHub {
@@ -49,7 +49,7 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
 
   # Commit time of the newest firmware-tree pin. It sets the SMBIOS release date
   # and PrePi's __DATE__/__TIME__, so the same pins always give the same volumes.
-  env.SOURCE_DATE_EPOCH = "1798123606";
+  env.SOURCE_DATE_EPOCH = "1798603788";
 
   sourceRoot = "${finalAttrs.src.name}/src";
 
