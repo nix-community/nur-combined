@@ -5,7 +5,8 @@ repo=$TANGLED_REPO_REPO_DID
 
 git fetch --depth=1 origin "$TANGLED_REPO_DEFAULT_BRANCH"
 git checkout -B "$branch" FETCH_HEAD
-updates=$(tack update | tee /dev/stderr)
+updates=$(tack update)
+echo "$updates"
 git add .tack
 if git diff --cached --quiet; then
   echo "tack pins are already up to date"
