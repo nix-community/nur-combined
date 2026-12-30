@@ -16,7 +16,6 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `autocli` | [Usage](https://github.com/nashsu/autocli) |
 | `bakamusic` | [Usage](https://github.com/Zencok/BakaMusic) |
 | `caddy-naive` | [Usage](https://github.com/klzgrad/forwardproxy) |
-| `clash2sing-box` | [Usage](https://github.com/MZWNET/clash2sing-box) |
 | `claude-code-wakatime` | [Usage](https://github.com/wakatime/claude-code-wakatime) |
 | `claude-hud` | [Usage](https://github.com/jarrodwatts/claude-hud) |
 | `cliproxyapiplus` | [Usage](https://github.com/kaitranntt/CLIProxyAPIPlus) |
