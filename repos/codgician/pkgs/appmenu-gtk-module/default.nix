@@ -17,13 +17,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "appmenu-gtk-module";
-  version = "26.12";
+  version = "26.12.1";
 
   src = fetchFromGitLab {
     owner = "vala-panel-project";
     repo = "vala-panel-appmenu";
     tag = finalAttrs.version;
-    hash = "sha256-540wdELiJHg/M4V2IeGv7P8KfBW5AvOm+yHaMOq7ebQ=";
+    hash = "sha256-3K1yWGT66V78WflG/R1r7fVP6wO0lJO3Y85+FzX0cls=";
   };
 
   sourceRoot = "source/subprojects/appmenu-gtk-module";
