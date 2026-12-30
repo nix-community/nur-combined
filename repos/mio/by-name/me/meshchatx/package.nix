@@ -4,7 +4,7 @@
 # the release tag from that rns:// remote with the repository's fetchrns fetcher.
 # It builds the web frontend, packages the Python backend as the headless web
 # application (`meshchatx --headless --host 127.0.0.1`), and builds the Wails v3
-# Linux desktop shell (`meshchatx-desktop`). The retired Electron wrapper and
+# desktop shell (`meshchatx-desktop`) for Linux and Darwin. The retired Electron wrapper and
 # the Android app are not built here.
 {
   lib,
@@ -65,6 +65,21 @@ let
         old.postInstall;
   });
 
+  # nixpkgs' libftdi1 python bindings fail to link on Darwin (pyftdi1), and
+  # tinygo only uses avrdude/openocd for flashing, so build them without the
+  # bindings.
+  tinygo' =
+    if stdenv.hostPlatform.isDarwin then
+      let
+        libftdi1' = pkgs.libftdi1.override { pythonSupport = false; };
+      in
+      pkgs.tinygo.override {
+        avrdude = pkgs.avrdude.override { libftdi1 = libftdi1'; };
+        openocd = pkgs.openocd.override { libftdi1 = libftdi1'; };
+      }
+    else
+      tinygo;
+
   frontend = stdenv.mkDerivation (finalAttrs: {
     pname = "meshchatx-frontend";
     inherit version src;
@@ -80,7 +95,7 @@ let
       pnpm
       nodejs_24
       go
-      tinygo
+      tinygo'
       python3
     ];
 
@@ -103,9 +118,9 @@ let
       export HOME=$TMPDIR/home
       export GOCACHE=$TMPDIR/go-cache
       mkdir -p "$HOME" "$GOCACHE"
-      export TINYGO=${tinygo}/bin/tinygo
-      export VISUALISER_GO_WASM_EXEC=${tinygo}/share/tinygo/targets/wasm_exec.js
-      export GEO_GO_WASM_EXEC=${tinygo}/share/tinygo/targets/wasm_exec.js
+      export TINYGO=${tinygo'}/bin/tinygo
+      export VISUALISER_GO_WASM_EXEC=${tinygo'}/share/tinygo/targets/wasm_exec.js
+      export GEO_GO_WASM_EXEC=${tinygo'}/share/tinygo/targets/wasm_exec.js
 
       # The offline path of copy-bergamot-wasm only checks for these files;
       # copy them from the installed npm dependency first.
@@ -191,30 +206,36 @@ let
       python.pkgs.wheel
     ];
 
-    dependencies = with python.pkgs; [
-      aiohttp
-      aioquic
-      lxmf
-      psutil
-      pyserial
-      rns
-      websockets
-      bcrypt
-      aiohttp-session
-      packaging
-      cryptography
-      pycparser
-      audioop-lts
-      lxst
-      miniaudio
-      cborx
-      wasmtime
-      bleak
-      httpx
-      h2
-      landlockpy
-      seccompy
-    ];
+    dependencies =
+      with python.pkgs;
+      [
+        aiohttp
+        aioquic
+        lxmf
+        psutil
+        pyserial
+        rns
+        websockets
+        bcrypt
+        aiohttp-session
+        packaging
+        cryptography
+        pycparser
+        audioop-lts
+        lxst
+        miniaudio
+        cborx
+        wasmtime
+        bleak
+        httpx
+        h2
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        # Linux-only sandbox helpers. The backend guards their imports by
+        # sys.platform, so they are not needed on Darwin.
+        landlockpy
+        seccompy
+      ];
 
     preBuild = ''
       mkdir -p meshchatx/public meshchatx/src/backend/data/map
@@ -250,8 +271,8 @@ let
       longDescription = ''
         MeshChatX is an all-in-one Reticulum client built with a Python backend
         and a web frontend. This package provides the headless web application
-        (`meshchatx --headless --host 127.0.0.1`) and the Wails v3 Linux
-        desktop application (`meshchatx-desktop`). The Android app is not
+        (`meshchatx --headless --host 127.0.0.1`) and the Wails v3 desktop
+        application (`meshchatx-desktop`). The Android app is not
         included.
 
         The source is fetched from the canonical rngit repository over Reticulum
@@ -264,14 +285,14 @@ let
         lib.licenses.mit
       ];
       mainProgram = "meshchatx";
-      platforms = lib.platforms.linux;
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
       sourceProvenance = [ lib.sourceTypes.fromSource ];
     };
   });
 
-  # The upstream desktop shell is Wails v3 on Linux (GTK 4 + WebKitGTK 6.0).
-  # Its Linux build task uses these production flags and bundles the frozen
-  # Python backend; here the backend wrapper points at the Nix Python app.
+  # The upstream desktop shell is Wails v3 on Linux (GTK 4 + WebKitGTK 6.0) and
+  # Darwin (WebKit). Its build tasks use these production flags and bundle the
+  # frozen Python backend; here the backend wrapper points at the Nix Python app.
   desktop = buildGoModule {
     pname = "meshchatx-desktop";
     inherit version;
@@ -297,10 +318,21 @@ let
 
     postInstall = ''
       mv $out/bin/desktop $out/bin/meshchatx-desktop
+    ''
+    + lib.optionalString stdenv.hostPlatform.isLinux ''
       mkdir -p $out/lib/reticulum-meshchatx/backend
       ln -s ${pythonApp}/bin/meshchatx $out/lib/reticulum-meshchatx/backend/ReticulumMeshChatX
       install -Dm644 build/linux/meshchatx-desktop.desktop $out/share/applications/meshchatx-desktop.desktop
       install -Dm644 build/appicon.png $out/share/icons/hicolor/128x128/apps/meshchatx.png
+    ''
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
+      app=$out/Applications/MeshChatX.app
+      mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/backend"
+      cp build/darwin/Info.plist "$app/Contents/Info.plist"
+      cp build/darwin/icons.icns "$app/Contents/Resources/icons.icns"
+      mv $out/bin/meshchatx-desktop "$app/Contents/MacOS/meshchatx-desktop"
+      ln -s ${pythonApp}/bin/meshchatx "$app/Contents/Resources/backend/ReticulumMeshChatX"
+      ln -s "$app/Contents/MacOS/meshchatx-desktop" $out/bin/meshchatx-desktop
     '';
 
     meta = {
@@ -311,7 +343,7 @@ let
         lib.licenses.mit
       ];
       mainProgram = "meshchatx-desktop";
-      platforms = lib.platforms.linux;
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
       sourceProvenance = [ lib.sourceTypes.fromSource ];
     };
   };
