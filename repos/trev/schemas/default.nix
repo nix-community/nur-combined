@@ -56,5 +56,6 @@ in
   libs = import ./libs.nix { inherit helpers; };
   nixpkgs = import ./nixpkgs.nix { inherit helpers; };
   packages = import ./packages.nix { inherit helpers lib; };
+  releases = import ./releases.nix { inherit helpers; };
   schemas = import ./schemas.nix { inherit helpers; };
 }

@@ -184,6 +184,12 @@ let
     }
   );
 
+  releasesFixture = self.libs.mkFlake (
+    _system: _fixturePkgs: {
+      releases.server.server = throw "a released package was evaluated";
+    }
+  );
+
   crossLazyFixture = self.libs.mkFlake (
     _system: fixturePkgs: {
       packages = {
@@ -422,6 +428,18 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     # the checks build them already
     assert !inventory.app.isFlakeCheck;
     pkgs.runCommand "mkFlake-check-packages" { } ''
+      touch $out
+    '';
+
+  # Listing the outputs doesn't evaluate the packages in releases, which may be missing on
+  # the systems that a flake isn't released from
+  releases =
+    let
+      inventory = self.schemas.releases.inventory releasesFixture.releases;
+    in
+    assert builtins.attrNames releasesFixture.releases.x86_64-linux == [ "server" ];
+    assert !(builtins.deepSeq inventory inventory).children.x86_64-linux.isFlakeCheck;
+    pkgs.runCommand "mkFlake-releases" { } ''
       touch $out
     '';
 
