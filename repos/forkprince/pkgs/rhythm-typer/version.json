@@ -1,0 +1,20 @@
+{
+  "name": "Rhythm Typer",
+  "source": {
+    "type": "github-release",
+    "repo": "andrewli336/RhythmTyper",
+    "skip_prerelease": true,
+    "tag_prefix": "desktop-v"
+  },
+  "version": "1.0.0",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "Rhythm.Typer-{version}-arm64.dmg",
+      "hash": "sha256-dBJEEmyAtathqKqOuIKmCu22mX2tKLNIvl+jTXpY4Y8="
+    },
+    "x86_64-linux": {
+      "file": "Rhythm.Typer-{version}.AppImage",
+      "hash": "sha256-x+aTxLsuh4LmUHEBRaeEyqxzjEQ/+J5UI+Ix8L5Of38="
+    }
+  }
+}

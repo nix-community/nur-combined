@@ -43,6 +43,7 @@
     app-librescore = lib.callPackage ./pkgs/app-librescore {};
     wiiudownloader = lib.callPackage ./pkgs/wiiudownloader {};
     materialcraft = lib.callPackage ./pkgs/materialcraft {};
+    rhythm-typer = lib.callPackage ./pkgs/rhythm-typer {};
     elixiroffice = lib.callPackage ./pkgs/elixiroffice {};
     sms-launcher = lib.callPackage ./pkgs/sms-launcher {};
     texturecraft = lib.callPackage ./pkgs/texturecraft {};
