@@ -1,8 +1,6 @@
-diff --git a/src/external/darling-dmg/CMakeLists.txt b/src/external/darling-dmg/CMakeLists.txt
-index 517c2a9..fb1266f 100644
 --- a/src/external/darling-dmg/CMakeLists.txt
 +++ b/src/external/darling-dmg/CMakeLists.txt
-@@ -151,7 +151,7 @@ SET(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib")
+@@ -306,7 +306,7 @@
  SET(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE) 
  SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
  
@@ -11,7 +9,7 @@ index 517c2a9..fb1266f 100644
  install(TARGETS darling-dmg RUNTIME DESTINATION bin)
  
  # This is used in Darling build.
-@@ -163,15 +163,16 @@ else (NOT DARLING)
+@@ -318,15 +318,16 @@
  
  	add_definitions(-D_FILE_OFFSET_BITS=64 -DCOMPILE_WITH_LZFSE=1)
  
@@ -30,17 +28,9 @@ index 517c2a9..fb1266f 100644
  
  	include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
  
-
-diff --git a/src/external/darling-dmg/src/main-fuse.cpp b/src/external/darling-dmg/src/main-fuse.cpp
-index 59a1693..2fbeae2 100644
 --- a/src/external/darling-dmg/src/main-fuse.cpp
 +++ b/src/external/darling-dmg/src/main-fuse.cpp
-@@ -31,3 +31,3 @@
- // FUSE calls this when the file system runs, in the process that stays.
--static void* startCacheExpiry(struct fuse_conn_info*)
-+static void* startCacheExpiry(struct fuse_conn_info*, struct fuse_config*)
- {
-@@ -195,7 +195,7 @@ static int handle_exceptions_bsd(std::function<int()> func)
+@@ -163,7 +163,7 @@
  	}
  }
  
@@ -49,7 +39,7 @@ index 59a1693..2fbeae2 100644
  {
  	return handle_exceptions([&]() {
  #ifndef DARLING
-@@ -263,7 +263,7 @@ int hfs_release(const char* path, struct fuse_file_info* info)
+@@ -231,7 +231,7 @@
  	});
  }
  
@@ -58,7 +48,7 @@ index 59a1693..2fbeae2 100644
  {
  	return handle_exceptions([&]() {
  		std::map<std::string, struct stat> contents;
-@@ -280,7 +280,7 @@ int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offse
+@@ -259,7 +259,7 @@
  #else
  			const auto* entry = &it->second;
  #endif
@@ -67,18 +57,94 @@ index 59a1693..2fbeae2 100644
  				return -ENOMEM;
  		}
  
-diff --git a/src/external/darling-dmg/src/main-fuse.h b/src/external/darling-dmg/src/main-fuse.h
-index 7d79bf4..4400368 100644
+@@ -442,7 +442,7 @@
+ {
+ 	if (path.empty())
+ 		return -hostError(ESTALE);
+-	const int result = hfs_getattr(path.c_str(), reinterpret_cast<struct stat*>(&st));
++	const int result = hfs_getattr(path.c_str(), reinterpret_cast<struct stat*>(&st), nullptr);
+ 	if (g_uid >= 0)
+ 		st.st_uid = g_uid;
+ 	if (g_gid >= 0)
+@@ -503,7 +503,7 @@
+ 	});
+ }
+ 
+-static void nodeForget(fuse_req_t req, fuse_ino_t node, unsigned long lookups)
++static void nodeForget(fuse_req_t req, fuse_ino_t node, uint64_t lookups)
+ {
+ 	g_nodes.forget(node, lookups);
+ 	fuse_reply_none(req);
+@@ -601,12 +601,12 @@
+ 		{
+ 			listed = 0;
+ 			listing.clear();
+-			const auto add = [](void* to, const char* name, const struct stat* st, off_t) -> int {
++			const auto add = [](void* to, const char* name, const struct stat* st, off_t, enum fuse_fill_dir_flags) -> int {
+ 				static_cast<Listing*>(to)->emplace_back(name, *reinterpret_cast<const HostStat*>(st));
+ 				return 0;
+ 			};
+ 			const std::string path = g_nodes.path(node);
+-			const int result = path.empty() ? -hostError(ESTALE) : hfs_readdir(path.c_str(), &listing, add, 0, info);
++			const int result = path.empty() ? -hostError(ESTALE) : hfs_readdir(path.c_str(), &listing, add, 0, info, FUSE_READDIR_DEFAULTS);
+ 			if (result < 0)
+ 			{
+ 				fuse_reply_err(req, -result);
+@@ -680,10 +680,11 @@
+ 		{"gid=%d", offsetof(Owner, gid), 0},
+ 		FUSE_OPT_END
+ 	};
+-	char* mountPoint = nullptr;
+-	int foreground = 0, result = -1;
+-	if (fuse_opt_parse(args, &owner, options, nullptr) != 0 || fuse_parse_cmdline(args, &mountPoint, nullptr, &foreground) != 0 || !mountPoint)
++	struct fuse_cmdline_opts cmdline{};
++	int result = -1;
++	if (fuse_opt_parse(args, &owner, options, nullptr) != 0 || fuse_parse_cmdline(args, &cmdline) != 0 || !cmdline.mountpoint)
+ 		return 1;
++	char* mountPoint = cmdline.mountpoint;
+ 	g_uid = owner.uid;
+ 	g_gid = owner.gid;
+ 
+@@ -705,20 +706,19 @@
+ 	ops.listxattr = nodeListxattr;
+ 	ops.statfs = nodeStatfs;
+ 
+-	if (struct fuse_chan* channel = fuse_mount(mountPoint, args))
++	if (struct fuse_session* session = fuse_session_new(args, &ops, sizeof(ops), nullptr))
+ 	{
+-		if (struct fuse_session* session = fuse_lowlevel_new(args, &ops, sizeof(ops), nullptr))
++		if (fuse_set_signal_handlers(session) == 0)
+ 		{
+-			if (fuse_daemonize(foreground) == 0 && fuse_set_signal_handlers(session) == 0)
++			if (fuse_session_mount(session, mountPoint) == 0)
+ 			{
+-				fuse_session_add_chan(session, channel);
+-				result = fuse_session_loop(session);
+-				fuse_remove_signal_handlers(session);
+-				fuse_session_remove_chan(channel);
++				if (fuse_daemonize(cmdline.foreground) == 0)
++					result = fuse_session_loop(session);
++				fuse_session_unmount(session);
+ 			}
+-			fuse_session_destroy(session);
++			fuse_remove_signal_handlers(session);
+ 		}
+-		fuse_unmount(mountPoint, channel);
++		fuse_session_destroy(session);
+ 	}
+ 	free(mountPoint);
+ 	return result == 0 ? 0 : 1;
 --- a/src/external/darling-dmg/src/main-fuse.h
 +++ b/src/external/darling-dmg/src/main-fuse.h
-@@ -1,18 +1,18 @@
+@@ -1,6 +1,6 @@
  #ifndef MAIN_FUSE_H
  #define MAIN_FUSE_H
 -#define FUSE_USE_VERSION 26
 +#define FUSE_USE_VERSION 31
  
  #include <fuse.h>
- 
+ #ifdef DARLING
+@@ -12,12 +12,12 @@
  static void showHelp(const char* argv0);
  static void openDisk(const char* path);
  
@@ -93,15 +159,3 @@ index 7d79bf4..4400368 100644
  #if defined(__APPLE__) && !defined(DARLING)
    int hfs_getxattr(const char* path, const char* name, char* value, size_t vlen, uint32_t position);
  #else
-diff --git a/src/external/darling-dmg/src/main-mount.cpp b/src/external/darling-dmg/src/main-mount.cpp
---- a/src/external/darling-dmg/src/main-mount.cpp
-+++ b/src/external/darling-dmg/src/main-mount.cpp
-@@ -17,7 +17,7 @@
- 
- #define main main_fuse
- #define BEFORE_MOUNT_EXTRA ops.init = mountReady
--static void* mountReady(struct fuse_conn_info* conn);
-+static void* mountReady(struct fuse_conn_info* conn, struct fuse_config* config);
- #include "main-fuse.cpp"
- #undef main
- 

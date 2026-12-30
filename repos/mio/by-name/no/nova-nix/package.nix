@@ -10,11 +10,11 @@
 
 let
   pname = "nova-nix";
-  version = "0.18.0.0";
+  version = "0.26.0.0";
 
   src = fetchzip {
     url = "https://github.com/Novavero-AI/nova-nix/releases/download/v${version}/nova-nix-windows-x64.zip";
-    hash = "sha256-ccYxBljblr7j+nL+HePbZHm6YwlCdxeYR4LyLJDmy1o=";
+    hash = "sha256-LW2GwTHeoGQEiipY3Y0cBHfckZ2rUWGIpmOaxqUEFZY=";
   };
 
   launcher = writeShellApplication {

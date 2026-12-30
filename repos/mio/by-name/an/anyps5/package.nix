@@ -46,7 +46,7 @@ let
     owner = "boykopovar";
     repo = "AnyPS5";
     tag = "v0.1.7";
-    hash = "sha256-O42NZIPHI8Lm5TA4rIeOfVCtmJnyncndOlc9Vz6s8ls=";
+    hash = "sha256-El0Mw4g4NSwshYhwBfJrgxBKer4g8VnZWFCX8Yy2Y/c=";
   };
 
   # Submodules, pinned by the superproject. The build reads each one straight
@@ -77,6 +77,13 @@ let
     repo = "SPIRV-Tools";
     rev = "262bdab48146c937467f826699a40da0fdfc0f1a";
     hash = "sha256-H+t7ZH4SB+XgWTLj9XaJWZwAWk8M2QeC98Zi5ay8PBc=";
+  };
+
+  openxrSdk = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "OpenXR-SDK";
+    rev = "24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8";
+    hash = "sha256-ilKprabWXClobxm9QgmakJOu99qURqKAqLxtHLnsf9I=";
   };
 
   vulkanHeaders = fetchFromGitHub {
@@ -358,6 +365,7 @@ stdenv.mkDerivation {
   + lib.optionalString stdenv.hostPlatform.isLinux ''
     cp -rT ${libAtrac9} 3rdparty/LibAtrac9
     cp -rT ${sdl2} 3rdparty/SDL2
+    cp -rT ${openxrSdk} 3rdparty/OpenXR-SDK
     cp -rT ${spirvHeaders} 3rdparty/SPIRV-Headers
     cp -rT ${spirvTools} 3rdparty/SPIRV-Tools
     cp -rT ${vulkanHeaders} 3rdparty/Vulkan-Headers

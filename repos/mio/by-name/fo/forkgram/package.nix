@@ -56,7 +56,7 @@ let
   # Qt rebuilds the window style mask from the flags. Nixpkgs' qtbase lacks it,
   # so macOS draws the native title bar and Forkgram's custom title bar as two
   # rows. ./update.py moves these pins with the app source.
-  qtPatchesRev = "cd9c2782daac50d674a02c696dae4d257a1ea4b2";
+  qtPatchesRev = "0d3c64f3fc7703e7f54379b178bf8568ba6dda77";
   qtPatchesQt = "6.12.1";
   qtbaseTitlePatch = fetchurl {
     url = "https://raw.githubusercontent.com/desktop-app/patches/${qtPatchesRev}/qtbase_${qtPatchesQt}/0027-preserve-fullsizecontentview-style-mask.patch";
@@ -82,9 +82,9 @@ let
   # BEGIN pinned-deps
   pins = {
     tgOwt = {
-      version = "0-unstable-2026-12-09";
-      rev = "b0f60203a4348eb4062346a18276170a499f9234";
-      hash = "sha256-5Br3actWZQGU/CRjB41oi7piGkJpUqspjk3Rrw73FjY=";
+      version = "0-unstable-2026-12-25";
+      rev = "6ead2b16525ec47a88c5fabce5169c5267577df7";
+      hash = "sha256-f1B+1cRkzRwbVIV7Pvx3PWLCF3qu2cMXOQdZWpXK+5Y=";
     };
     tinyasr = {
       version = "0.1.0-unstable-2026-12-11";
@@ -298,7 +298,7 @@ let
   unwrapped = forkgramUnwrappedBase.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-unwrapped";
-      version = "7.5.4";
+      version = "7.6.0";
 
       src = fetchFromGitHub {
         name = "forkgram-source";
@@ -306,7 +306,7 @@ let
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
         fetchSubmodules = true;
-        hash = "sha256-vJrtwbWuTzwXmB5KTUvptlmfU0jh3awJCxLXW//8gCw=";
+        hash = "sha256-UCC/KlendhXo6Osj5fBzy1G0qqtbfSBZrU1Uq/VSg50=";
       };
 
       # nixpkgs pins the twidget cargo vendor hash for its own release; reuse

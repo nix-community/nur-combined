@@ -1,26 +1,26 @@
 {
   "reef": {
     "amd64": {
-      "version": "0.1-unstable-2026-12-22",
-      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261222161638.2861f27+ci20261222234500_amd64.deb",
-      "hash": "sha256-t4ReFdxXDnwh9rqcyROM+OSbWWZk9G1Q6L/9bXo0VCU="
+      "version": "0.1-unstable-2026-12-29",
+      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261229181143.9d1fc06+ci20261230014947_amd64.deb",
+      "hash": "sha256-N/z0mRy37cU/VRo0FpPWcdL6+IZyztRWLYS1V0cCZfw="
     },
     "arm64": {
-      "version": "0.1-unstable-2026-12-22",
-      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261222161638.2861f27+ci20261222234500_arm64.deb",
-      "hash": "sha256-ppkRJ+J/pzxLwUaKH0ZAsoOJi3T+tCzCXBZFNnjqxtY="
+      "version": "0.1-unstable-2026-12-29",
+      "url": "https://download.cutefish.org/reef/pool/trixie-nightly/main/cutefish-reef/cutefish-reef_0.1~git20261229181143.9d1fc06+ci20261230014947_arm64.deb",
+      "hash": "sha256-w0PozekvoeUXPVcQnrRz7sjk3zdXals/quSfOuxz5Rc="
     }
   },
   "webkit": {
     "amd64": {
-      "version": "2.54.2-unstable-2026-12-07",
-      "url": "https://download.cutefish.org/debian/pool/trixie-nightly/main/cutefish-webkit/cutefish-webkit_2.54.2~git20261207111508.8094ce5-1+ci20261207214855_amd64.deb",
-      "hash": "sha256-9vPV/QY28+CQTpGKEWMrpEwY7BHDSME74JZ/rAG8WFg="
+      "version": "2.54.6-unstable-2026-12-26",
+      "url": "https://download.cutefish.org/debian/pool/trixie-nightly/main/cutefish-webkit/cutefish-webkit_2.54.6~git20261226123808.4116152-1+ci20261226183723_amd64.deb",
+      "hash": "sha256-m/06eM4a4qduan9Bnlr8yn5naNlj9ncj/oIg9DEiFeg="
     },
     "arm64": {
-      "version": "2.54.2-unstable-2026-12-07",
-      "url": "https://download.cutefish.org/debian/pool/trixie-nightly/main/cutefish-webkit/cutefish-webkit_2.54.2~git20261207111508.8094ce5-1+ci20261207214855_arm64.deb",
-      "hash": "sha256-LOtlpj1gThzhUnSPoFGKFPXy8hyyzY8QF3YyK9YVMd0="
+      "version": "2.54.6-unstable-2026-12-26",
+      "url": "https://download.cutefish.org/debian/pool/trixie-nightly/main/cutefish-webkit/cutefish-webkit_2.54.6~git20261226123808.4116152-1+ci20261226183723_arm64.deb",
+      "hash": "sha256-HHkJXiAOvFDVPcvlwW4tbQlQX9cLJvimfnTeugdXBBc="
     }
   }
 }

@@ -34,13 +34,13 @@
 }:
 
 let
-  version = "0.1.4";
+  version = "0.1.5";
 
   src = fetchFromGitHub {
     owner = "SpeedBreakerProject";
     repo = "speedbreaker-carbon";
     tag = "v${version}";
-    hash = "sha256-wSnDXX8DKHEG8CqZbTMe6FXxGVW5cmUsFkbQUV4ypjc=";
+    hash = "sha256-xGoPL7dq+e8Q9tnTeVwr/0WGYTEQPMhfBfW24rOkb8g=";
   };
 
   # SpeedBreaker's setup script pins XenonRecomp independently of its release

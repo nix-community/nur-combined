@@ -6,7 +6,7 @@ venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
 
 --- a/install.py
 +++ b/install.py
-@@ -32,9 +32,13 @@
+@@ -31,9 +31,13 @@
  ROOT = os.path.dirname(os.path.abspath(__file__))
  MOD_SRC = os.path.join(ROOT, "mod", "beamng_earth")
  MOD_NAME = "beamng_earth"
@@ -22,25 +22,13 @@ venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
  REQ_STAMP = os.path.join(VENV, ".requirements.sha256")
  STEAM_APP_ID = "284160"
  MIN_PY = (3, 10)
-@@ -334,5 +334,6 @@
-         # the textures made before that would be made the same now stay (an update encodes only the changed ones)
-         keep = modtextures.reusable(dest, todo)
-+        _make_writable(dest)
-         _sync_tree_in_place(MOD_SRC, dest, keep | set(GENERATED))
-         status = "updated"
-     elif dry_run:
-@@ -342,6 +343,9 @@
-         status = "installed"
-         os.makedirs(os.path.dirname(dest), exist_ok=True)
-         shutil.copytree(MOD_SRC, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
-                         dirs_exist_ok=True)
-+    # A Nix store source is read-only, and copytree keeps those modes: the
-+    # texture encoder (and a later update) must write here.
-+    _make_writable(dest)
-     if len(keep) < len(todo):
-         say(f"Mod: making its textures ({len(todo) - len(keep)} of {len(todo)}; once per update) ...")
-@@ -378,6 +386,14 @@
-                 os.rmdir(full)
+@@ -191,10 +195,28 @@
+         raise
+     return native.install_apply(
+         user_dir, (assume_yes, dry_run, quiet), enabled, todo,
+-        (MOD_SRC, MOD_NAME, os, shutil, modtextures),
++        (MOD_SRC, MOD_NAME, os, _ModShutil, modtextures),
+         (tree_hash, _sync_tree_in_place, GENERATED), (say, fail, ask))
  
  
 +def _make_writable(root):
@@ -51,10 +39,28 @@ venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
 +            os.chmod(os.path.join(dirpath, name), 0o644)
 +
 +
++class _ModShutil:
++    ignore_patterns = staticmethod(shutil.ignore_patterns)
++
++    @staticmethod
++    def copytree(src, dst, **kwargs):
++        result = shutil.copytree(src, dst, **kwargs)
++        _make_writable(dst)
++        return result
++
++
  # The game packs a terrain material's textures into its own cache (temp/art/terrainMaterialCache) and packs them again,
  # 1.5-3 s each on its main thread, whenever a source file is newer than its cache entry ("cache outdated" in its log).
  # An update copied every file with the build's times (a fresh checkout's: new), so the first session after each one
-@@ -542,10 +558,14 @@
+@@ -207,6 +229,7 @@
+     core_levels to drop beamng_earth and break the pause menu/map). Preserves `keep`
+     ('/'-separated paths relative to dest) and exact (atime_ns, mtime_ns) on unchanged files."""
+     import filecmp
++    _make_writable(dest)
+     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
+     keep_set = set(keep)
+     want_files = set()
+@@ -367,10 +390,14 @@
  # --- the server's Python environment ------------------------------------------------------------
  
  def venv_python():
@@ -69,9 +75,11 @@ venv when BEAMNG_EARTH_SYSTEM_PYTHON is set (the wrappers set it).
      py = venv_python()
      if dry_run:
          say(f"(dry run) would {'reuse' if os.path.isfile(py) else 'create'} the virtual environment {VENV} "
-@@ -597,4 +617,5 @@
+@@ -421,6 +448,7 @@
+     if dry_run:
          say(f"(dry run) would write {CONFIG}: {cfg}")
          return
 +    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
      with open(CONFIG, "w", encoding="utf-8") as f:
          json.dump(cfg, f, indent=2)
+ 

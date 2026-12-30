@@ -199,7 +199,7 @@ diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
 diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 --- a/src/gt5p_linux_link_stubs.c
 +++ b/src/gt5p_linux_link_stubs.c
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,106 @@
 +/*
 + * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
 + * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
@@ -302,6 +302,10 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 +long rsx_d3d12_backend_race_gen(void) { return 0; }
 +void rsx_d3d12_backend_race_predict_pair(uint64_t vs_shc, uint64_t ps_plain, uint64_t ps_mv, int is_track)
 +{ (void)vs_shc; (void)ps_plain; (void)ps_mv; (void)is_track; }
++void ppu_thread_set_prio_rest(int level) { (void)level; }
++void rsx_d3d12_set_scale_drop(int drop) { (void)drop; }
++int rsx_d3d12_scale_drops(void) { return 0; }
++double rsx_d3d12_scale_pixels(int drop) { (void)drop; return 1.0; }
 diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 --- a/src/gt5p_linux_ui_stubs.cpp
 +++ b/src/gt5p_linux_ui_stubs.cpp
@@ -945,7 +949,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
          }
      }
      /* GT5P_PEEK=<ea>[,<ea>...] (hex): with each dump, follow the pointer
-@@ -180,6 +189,30 @@ uint32_t cellGcmResolveIO(uint32_t offset);
+@@ -180,6 +189,30 @@
  int  cellGcm_take_flip_pending(void);
  
  }
@@ -973,7 +977,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
 +static inline void rsx_linux_backend_set_fg_base_fps(int) {}
 +#endif
 +
-
+ 
  static int backend_init(const char* title)
  {
 @@ -715,7 +748,9 @@
@@ -1049,7 +1053,58 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  }
  extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
  extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
-@@ -896,12 +945,14 @@ static void stall_dump_check(unsigned long long presents_total, bool suspended =
+@@ -837,15 +886,33 @@
+ /* How busy the PC was in the last seconds: a game that stands still because other programs have the CPUs
+  * looks in every other line of a dump like one that waits for itself. In percent of all logical CPUs. */
+ static unsigned long long s_cpu_all0, s_cpu_idle0, s_cpu_own0; static ULONGLONG s_cpu_ms0;
++#ifndef _WIN32
++#include <sys/sysinfo.h>
++#endif
+ static void pc_cpu_read(unsigned long long* all, unsigned long long* idle, unsigned long long* own)
+ {
++#ifdef _WIN32
+     auto v = [](const FILETIME& f) { return (unsigned long long)f.dwHighDateTime << 32 | f.dwLowDateTime; };
+     FILETIME i{}, k{}, u{}, a{}, b{}; *all = *idle = *own = 0;
+     if (GetSystemTimes(&i, &k, &u)) { *all = v(k) + v(u); *idle = v(i); }
+     if (GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u)) *own = v(k) + v(u);
++#else
++    *all = *idle = *own = 0;
++    FILE* f = fopen("/proc/stat", "r");
++    if (!f) return;
++    unsigned long long user, nice, system, idle_v, iowait, irq, softirq, steal;
++    int n = fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
++                   &user, &nice, &system, &idle_v, &iowait, &irq, &softirq, &steal);
++    fclose(f);
++    if (n >= 4) {
++        *all = user + nice + system + idle_v + iowait + irq + softirq + steal;
++        *idle = idle_v + iowait;
++    }
++#endif
+ }
+ static void pc_cpu_say(void)
+ {
++#ifdef _WIN32
+     unsigned long long all, idle, own; pc_cpu_read(&all, &idle, &own);
+     const double n = (double)(all - s_cpu_all0);
+     MEMORYSTATUSEX m; m.dwLength = sizeof m; m.ullAvailPhys = 0; GlobalMemoryStatusEx(&m);
+@@ -853,6 +920,16 @@
+     const double busy = 100.0 * (n - (double)(idle - s_cpu_idle0)) / n, mine = 100.0 * (double)(own - s_cpu_own0) / n;
+     fprintf(stderr, "[stall] the PC in the last %.1f s: CPUs %.0f%% busy, %.0f%% of it by other programs; %llu MB of memory free\n",
+             (GetTickCount64() - s_cpu_ms0) * 0.001, busy, busy > mine && busy > 0 ? 100.0 * (busy - mine) / busy : 0.0, m.ullAvailPhys >> 20);
++#else
++    unsigned long long all, idle, own; pc_cpu_read(&all, &idle, &own);
++    const double n = (double)(all - s_cpu_all0);
++    struct sysinfo si; unsigned long long free_mb = 0;
++    if (sysinfo(&si) == 0) free_mb = ((unsigned long long)si.freeram + (unsigned long long)si.bufferram) * si.mem_unit >> 20;
++    if (!s_cpu_ms0 || n <= 0) return;
++    const double busy = 100.0 * (n - (double)(idle - s_cpu_idle0)) / n;
++    fprintf(stderr, "[stall] the PC in the last %.1f s: CPUs %.0f%% busy; %llu MB of memory free\n",
++            (GetTickCount64() - s_cpu_ms0) * 0.001, busy, free_mb);
++#endif
+ }
+ 
+ static void stall_dump_check(unsigned long long presents_total, bool suspended = false)
+@@ -922,12 +999,14 @@
          stall_print_stack(tag, tid);
      }
      /* The game's frame thread and its simulation thread: where they are. The registers above can be old. */
@@ -1064,7 +1119,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
      /* The SPU lock-line lock's holder (Phase 32: every lane of a frozen race
       * waits on it). Its thread id matches a [THREAD] hosttid above. */
      { unsigned long long held = 0;
-@@ -939,8 +990,10 @@
+@@ -965,8 +1044,10 @@
  extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
  extern "C" volatile long g_rsx_gpu_n;
  
@@ -1075,7 +1130,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  extern "C" void gt5p_disc_shaders_run(void);
  extern "C" void gt5p_disc_pipelines_run(void);
  static HANDLE s_startup_ready;
-@@ -1068,7 +1121,11 @@
+@@ -1094,7 +1175,11 @@
              const ppu_thread_info* t = &g_ppu_threads[i];
              if (t->state != PPU_THREAD_STATE_FREE && t->host_thread &&
                  strcmp(t->name, "9qstY") == 0) {

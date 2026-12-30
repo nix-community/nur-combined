@@ -136,7 +136,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-29";
+  version = "0.1.20260608-unstable-2026-12-30";
 
   src = fetchgit {
     # The swift submodule stores its prebuilt libraries through Git LFS, and
@@ -145,10 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "3cfe8a79b51babf8088b322f86026a265ad1f9e9";
+    rev = "0d45a13b83da047edc2dfa75c5a87907987d30cd";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-TclzqmFJn/d8Sbi8/0fK3oR3SPJ9i28ABdTvu/zLnVo=";
+    hash = "sha256-HEsMlzgau/ifyXI+ScZlOeltRA3+1az61MsH1raH7Io=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
@@ -229,11 +229,6 @@ stdenv.mkDerivation (finalAttrs: {
             unzip -p ${icuData} icudt78l.dat \
               | xz -9e -T0 -c > src/external/icu/darling/data/icudt78l.dat.xz
 
-            substituteInPlace src/external/darling-dmg/src/main-mount.cpp \
-              --replace-fail 'static void* mountReady(struct fuse_conn_info* conn)' \
-                             'static void* mountReady(struct fuse_conn_info* conn, struct fuse_config* config)' \
-              --replace-fail 'return startCacheExpiry(conn);' \
-                             'return startCacheExpiry(conn, config);'
   '';
 
   nativeBuildInputs = [
@@ -382,12 +377,25 @@ stdenv.mkDerivation (finalAttrs: {
           return 1
         }
 
+        # --version=branch can use a CI branch name as the base version. Keep
+        # the base from the current version (the latest upstream release) and
+        # only take the commit date from nix-update.
+        package_file="$(git rev-parse --show-toplevel)/by-name/da/darling/package.nix"
+        old_base="$(sed -n 's/^  version = "\(.*\)-unstable-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";$/\1/p' "$package_file")"
+        normalize_version() {
+          if [ -n "$old_base" ]; then
+            sed -i -E "s|^(  version = \")[^\"]*-unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})\";$|\1''${old_base}-unstable-\2\";|" "$package_file"
+          fi
+        }
+
         if ! nix-update "$@"; then
+          normalize_version
           echo "nix-update failed; updating the hash for the pinned revision" >&2
           update_hash_retry || true
           exit 1
         fi
 
+        normalize_version
         update_hash_retry "$@"
       '';
     };

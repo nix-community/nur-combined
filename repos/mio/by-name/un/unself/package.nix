@@ -7,7 +7,7 @@
 
 stdenv.mkDerivation rec {
   pname = "unself";
-  version = "0-unstable-2026-11-30";
+  version = "0.65-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     owner = "Mava-b";

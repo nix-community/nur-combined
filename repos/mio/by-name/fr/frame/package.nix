@@ -32,16 +32,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "frame";
-  version = "0.35.0";
+  version = "0.36.0";
 
   src = fetchFromGitHub {
     owner = "66HEX";
     repo = "frame";
     rev = finalAttrs.version;
-    hash = "sha256-PJSgDT3PVHlAy2twZC4f5x7vJrjD3QuAlzkILWo8f4o=";
+    hash = "sha256-EV+Wmsnl2/Sy2mIoiKg+bYJGjHGw8AB8v2LkD0MRjl0=";
   };
 
-  cargoHash = "sha256-W2+K/+J0fIWj7+ebcwdn8OXu6K5mco2pqgCWkEn548s=";
+  cargoHash = "sha256-cBW7QH+Zz1BCiPUEbWUIkFmZUN965cw4o+93pbAr74s=";
 
   buildAndTestSubdir = "frame-app";
   cargoBuildFlags = appPackageFlags ++ [
@@ -53,6 +53,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # Native GPUI tests need an active macOS window server. Run the upstream tests
   # on Linux, where the package is built in a normal Nix sandbox.
   doCheck = !stdenv.hostPlatform.isDarwin;
+
+  preCheck = ''
+    export HOME=$TMPDIR/home
+    export XDG_CACHE_HOME=$TMPDIR/.cache
+    mkdir -p "$HOME" "$XDG_CACHE_HOME/fontconfig"
+    export FONTCONFIG_FILE=${fontconfig.out}/etc/fonts/fonts.conf
+    # The accessibility tests read element IDs from debug builds.
+    export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true
+  '';
 
   nativeBuildInputs = [
     pkg-config

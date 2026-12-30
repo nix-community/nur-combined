@@ -115,8 +115,8 @@ rustPlatform.buildRustPackage {
   src = fetchFromGitHub {
     owner = "ViceVerse-cz";
     repo = "Serein";
-    rev = "3862a181feb97a334bbcaaeadba298db440e2cc5";
-    hash = "sha256-WuH+yYooXDINzCK7lM5bcLL+JNQf1bM4trk8ownvVl0=";
+    rev = "8b9d98a3c4f44a46b9587cd8bc18542f7d07c16e";
+    hash = "sha256-CKiid3Pg0P4NMxkdB6be+c2yummVP+XHEThTHPbH70g=";
   };
 
   # Keep bundled symbols local so each copy stays consistent.

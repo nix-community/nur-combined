@@ -42,9 +42,9 @@ let
   version = "0.1.0-unstable-2026-12-29";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
-    tag = "v20261229-1406";
+    tag = "v20261229-1647";
     fetchSubmodules = true;
-    hash = "sha256-JR0XukAmMRI6z5lvitlChAGd29iQrPqhEF4CKcWJLhI=";
+    hash = "sha256-631mvfdDGgXa+x1nDMGQLdzYsWwLI/DzRmXFzAbyzOE=";
   };
 
   # Python with ps3recomp tool dependencies for the lift pipeline.

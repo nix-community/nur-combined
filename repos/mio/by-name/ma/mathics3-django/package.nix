@@ -11,7 +11,7 @@ let
 in
 python3Packages.buildPythonApplication rec {
   pname = "Mathics3-Frontend-django";
-  version = "10.0.0-unstable-2026-12-28";
+  version = "10.0.0-unstable-2026-12-29";
   pyproject = true;
 
   # setuptools rejects Nix's "-unstable-" version suffix; use a PEP 440 local version.

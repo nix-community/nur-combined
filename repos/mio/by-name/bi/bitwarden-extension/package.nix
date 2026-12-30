@@ -13,7 +13,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "bitwarden-extension";
-  version = "2026.11.2";
+  version = "2026.11.3";
 
   extid = "{446900e4-71c2-419f-a6a7-df9c091e268b}";
 
@@ -21,7 +21,7 @@ buildNpmPackage (finalAttrs: {
     owner = "bitwarden";
     repo = "clients";
     tag = "browser-v${finalAttrs.version}";
-    hash = "sha256-bgoucTpahOnd23H6dtqK6bIWs7m0QbB2KUoHQPQTGNU=";
+    hash = "sha256-CeWV7ub+YTwI3ztADOsJQhrieYuSZcMTHhm8gjflwa4=";
   };
 
   nodejs = nodejs_22;
@@ -33,7 +33,7 @@ buildNpmPackage (finalAttrs: {
 
   npmWorkspace = "apps/browser";
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-asyBd8tmWDYeKx/qHPmGevSB3RNz5UrI7mUky3GdCzU=";
+  npmDepsHash = "sha256-vvb7KRtgZG3xc0BKlmKC3ajTHFzZqF0KhM7dzCRY7oE=";
 
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
 

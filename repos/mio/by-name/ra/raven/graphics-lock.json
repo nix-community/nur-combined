@@ -4,8 +4,8 @@
     "archive": "dxvk-3.2.1.tar.gz",
     "url": "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
     "hash": "sha256-GHmJFzOcGJprMQ9/cqUvuFu//DsslHt5NLXSceUiQFw=",
-    "sourceUrl": "https://github.com/doitsujin/dxvk/archive/refs/tags/v3.2.1.tar.gz",
-    "sourceHash": "sha256-Iy5fLzFSjAQmqVZk8p5VJbYbEC9f/SqwLLd7a/09vOc="
+    "sourceRev": "83247ae03db742faee609d31619a86dcdbfe0a3e",
+    "sourceHash": "sha256-isJjFQHymgW72N4SXBoRTDSI5Nj8Ih5dCJoYVLganoc="
   },
   "vkd3dProton": {
     "version": "3.2",

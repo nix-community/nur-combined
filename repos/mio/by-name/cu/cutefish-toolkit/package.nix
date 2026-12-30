@@ -32,8 +32,8 @@ let
   skiaSrc = fetchFromGitHub {
     owner = "google";
     repo = "skia";
-    rev = "ea1e651d7a105f5ca327dfd65d28957957279e2e";
-    hash = "sha256-V1cKIFv6YCbEjqQk9hAgeITKyQaD2xYUnEWFW6772OE=";
+    rev = "9512aca3e71f1f5b9d8148e3936b43e7213d3c91";
+    hash = "sha256-s/zUgWF7PVFf5l7JV+XmXYVYWyt2VyQr0CA4vihTY0I=";
   };
 in
 mkCutefishDerivation {

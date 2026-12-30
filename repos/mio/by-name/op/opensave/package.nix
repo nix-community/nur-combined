@@ -21,13 +21,13 @@ buildGoModule (
   finalAttrs:
   {
     pname = "opensave";
-    version = "2.5.0";
+    version = "2.5.1";
 
     src = fetchFromGitHub {
       owner = "Liquid-co";
       repo = "OpenSave";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-ADqV/UNh7D+UiaXcvWKOd0f//Sx92Tfk9UlJGaiYUxQ=";
+      hash = "sha256-dW+hEvlsdbrWMjP7KDD78DxdQZldfZtK6XmjlglpTFU=";
     };
 
     vendorHash = "sha256-5DYbNFV7FEVFwXdkYzcTLsPkc19P4+jU+XGTckoC7h4=";

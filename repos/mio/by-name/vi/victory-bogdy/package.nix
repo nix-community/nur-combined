@@ -30,13 +30,13 @@
 }:
 
 let
-  version = "3.2.0-unstable-2026-12-28";
-  commit = "cfc193715699ce0116f261140bd9c8db2b2b7aa1";
+  version = "3.4.1-unstable-2026-12-29";
+  commit = "b7ba3a7d7195aa2f3e1e736bebd2733ae3aec9e4";
 
   src = fetchgit {
     url = "https://oak.radicle.garden/rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk.git";
     rev = commit;
-    hash = "sha256-+bo5W8pq6sbCZ9AULM4ake5Im99Esp9344TdOmOXuTU=";
+    hash = "sha256-AZnPex1g4iEc7oW8e8xz88dRv+1Lv2qUO2l0y1sqRXI=";
   };
 
   # Upstream 3.2.0 removed the Linux scripts. Keep them pinned to the last

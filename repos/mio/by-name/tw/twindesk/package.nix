@@ -5,12 +5,12 @@
   writeShellApplication,
 }:
 let
-  version = "3.6.3";
+  version = "3.6.5";
   src = fetchFromGitHub {
     owner = "InukaAsith";
     repo = "TwinDesk";
     tag = "v${version}";
-    hash = "sha256-GZj7OA/ICVM9XTWlHcArITEfISSSTA8FUPLiFk7xsP0=";
+    hash = "sha256-6GmGS44BJZUD89DIuzRo17cwMhONGBQ0M3bcIIqi4dI=";
   };
 
   updateScript = writeShellApplication {
@@ -85,7 +85,7 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     npmDeps = pkgs.fetchNpmDeps {
       inherit src;
       postPatch = "cp mac/package-lock.json package-lock.json";
-      hash = "sha256-rPDtO/Kzeae6pram4gOX9/qYDVJEWYHFRDebI7hQqaw=";
+      hash = "sha256-cybRgCZCTyg9QB8aeX+n24Ygg/YfnwGqZZGRWcC8XMA=";
     };
 
     nativeBuildInputs = [

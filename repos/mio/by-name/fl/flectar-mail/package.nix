@@ -19,13 +19,13 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flectar-mail";
-  version = "0.1.0-beta.2-unstable-2026-12-29";
+  version = "0.1.0-beta.2-unstable-2026-12-30";
 
   src = fetchFromGitHub {
     owner = "flectar";
     repo = "mail";
-    rev = "4684d73f8802f8a3652e506d6fe95d5b594eac9e";
-    hash = "sha256-sX2osWMvQSEEPFfMxboixfTkTtcTzuS2wIrzbTaHBB8=";
+    rev = "d5171fcb2bd52a17f4a1a35d6e665c1fa6c58237";
+    hash = "sha256-1HrH8dieMWgceVXiWv+relw4WX9zTAqNf0MZ68gIcYY=";
   };
 
   cargoHash = "sha256-LQ6narRjjGuFxXDubCMEp6mle88fGZ4YQWpnp2gVAZM=";
