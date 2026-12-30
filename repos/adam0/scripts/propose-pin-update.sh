@@ -1,6 +1,7 @@
 # Update the tack pins and open a pull request for them. Runs in a Tangled workflow.
 : "${APP_PASSWORD:?secret is not set}"
 branch=update-pins
+base=origin/$TANGLED_REPO_DEFAULT_BRANCH
 repo=$TANGLED_REPO_REPO_DID
 
 git fetch --depth=1 origin "$TANGLED_REPO_DEFAULT_BRANCH"
@@ -17,26 +18,35 @@ fi
 body=$(sed -nE 's/^([^ ]+): (.+) -> (.+)$/- \1: \2 → \3/p' <<<"$updates")
 git commit --message "Update tack pins" --message "${body:-No pin moved to a new version.}"
 
-# Leaves a pull request alone, open or closed, if it has the same updates.
-if git fetch --depth=1 origin "$branch" && git diff --quiet FETCH_HEAD HEAD -- .tack; then
-  echo "these updates were already proposed"
-  exit 0
-fi
-
 tg auth login "$TANGLED_REPO_DID" --password-stdin --insecure <<<"$APP_PASSWORD"
 tg auth setup-git --repo "$repo"
 
-open=$(tg pr list "$repo" --state open --json |
-  jq -r --arg branch "$branch" '[.items[] | select(.sourceBranch == $branch)][0].rkey // empty')
+# Usage: pulls <state> [commit], for pull requests from this branch.
+pulls() {
+  tg pr list "$repo" --state "$1" --json |
+    jq -r --arg branch "$branch" --arg head "${2:-}" \
+      '.items[] | select(.sourceBranch == $branch and ($head == "" or .head == $head)).rkey'
+}
+
+# Leaves a pull request alone, open or closed, if it has the same updates.
+if git fetch --depth=1 origin "$branch" && git diff --quiet FETCH_HEAD HEAD -- .tack; then
+  proposed=$(git rev-parse FETCH_HEAD)
+  if [[ -n $(pulls open "$proposed")$(pulls closed "$proposed") ]]; then
+    echo "these updates were already proposed"
+    exit 0
+  fi
+fi
+
+open=$(pulls open)
 git push --force origin "$branch"
 if [[ -n $open ]]; then
-  tg pr update "$open" --repo "$repo" &&
-    tg pr edit "$open" --repo "$repo" --body "$(git log -1 --format=%b)"
-else
-  tg pr create --repo "$repo" --head "$branch" \
-    --base "$TANGLED_REPO_DEFAULT_BRANCH" --fill
-fi || {
-  # Without the branch, the next run tries again.
-  git push origin --delete "$branch"
-  exit 1
-}
+  tg pr update "$open" --repo "$repo" --head HEAD --base "$base"
+  tg pr edit "$open" --repo "$repo" --body "$(git log -1 --format=%b)"
+  exit 0
+fi
+# Tangled can take a moment to see the pushed branch.
+for delay in 5 10 20 0; do
+  tg pr create --repo "$repo" --head "$branch" --base "$base" --fill && exit 0
+  sleep "$delay"
+done
+exit 1
