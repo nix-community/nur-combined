@@ -5,7 +5,7 @@ let
   # fast and the daily update run picks up every new commit. Only the pin lives
   # here; the build recipe comes from upstream's own nix/package.nix, evaluated
   # against our nixpkgs (see docs/adding-packages.md).
-  rev = "f138e630c57adb508b2f2f23740c0dff80cc408d";
+  rev = "17eab390e0f21e48e2862e78888822993099b11c";
   date = "2026-12-29";
 
   # Upstream's nix/package.nix keeps its own vendorHash, but it lags behind
@@ -18,7 +18,7 @@ let
   # on a cold runner when evaluating the flake's package list.
   src = builtins.fetchTarball {
     url = "https://github.com/MichaelKinsy/PiG/archive/${rev}.tar.gz";
-    sha256 = "sha256-DOhRQEwnTLcT/Fvi6kUqhNyuY6Np8rKW+UENvmm/I+c=";
+    sha256 = "sha256-JQP1YG0wOwJQHDC3v9p7xiudqNi1sEdIGHrc2u24HXE=";
   };
 
   # `make set-version` writes this constant on a release; on a development commit
