@@ -13,7 +13,7 @@
 
 stdenv.mkDerivation {
   pname = "gallant";
-  version = "0.1-unstable-2026-10-10";
+  version = "0.1-unstable-2026-12-30";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -21,8 +21,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "NanoBillion";
     repo = "gallant";
-    rev = "ed9de4dfe047322d181618ed68a485ce8fa153e3";
-    hash = "sha256-TGhT1NzSfDQPFCEySRGwINnKCPCbapMnVc3JitfX08w=";
+    rev = "50bf945f0c9a7d863419c3388e7d595ff9b16b6b";
+    hash = "sha256-Sei7Tqyz2RWDlRBV1Ce4DWAbdbkqCYAts9Eatt07Y9Q=";
   };
 
   nativeBuildInputs = [

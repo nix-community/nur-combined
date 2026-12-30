@@ -4,11 +4,11 @@
 
 sing-box-dashboard.overrideAttrs (previousAttrs: {
   pname = previousAttrs.pname + "-beta";
-  version = "0-unstable-2026-12-28";
+  version = "0-unstable-2026-12-30";
 
   src = previousAttrs.src.override {
-    rev = "17264c8b76f83da4779ebc63360390ef01beda4e";
-    hash = "sha256-KEz9QSkQCKWlSAfIVkLi6TbXcUuRpG9pvZ/MdLiuf5c=";
+    rev = "54b276640bdbb0ad26845d44f1bf59f206b60514";
+    hash = "sha256-fxIZ8hHH6lVyLR8FourJ9tXNwM+czqMHaf62lDux7p8=";
   };
 
   pnpmDeps = previousAttrs.pnpmDeps.override {

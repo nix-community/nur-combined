@@ -1,16 +1,16 @@
 {
   "aarch64-darwin": {
-    "version": "8.12.7",
+    "version": "8.13.10",
     "src": {
-      "url": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/efd8a17e/Feishu-darwin_arm64-8.12.7-signed.dmg",
-      "hash": "sha256-3ULPMadRAfUnp/eWw2t2unIQDNqUy6SHnNtIbN9QBe8="
+      "url": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/93c4f342/Feishu-darwin_arm64-8.13.10-signed.dmg",
+      "hash": "sha256-rr5ff/SANV2N/RNphEa5c4K/jmLa4n11/wtybgidgyU="
     }
   },
   "x86_64-darwin": {
-    "version": "8.12.7",
+    "version": "8.13.10",
     "src": {
-      "url": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/4121dda0/Feishu-darwin_x64-8.12.7-signed.dmg",
-      "hash": "sha256-9kOdLGyH+2sMxKQuvdM0yuLmiMtc5CIEp1x2RI78Ca0="
+      "url": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/dd9d212d/Feishu-darwin_x64-8.13.10-signed.dmg",
+      "hash": "sha256-g0oJcvX2VJAYeTM7Ae8I7RB3HNWz8DjUudz9HDEtd7E="
     }
   }
 }

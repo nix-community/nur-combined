@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-agent-browser-native";
-  version = "0.9.23";
+  version = "0.9.98";
 
   __structuredAttrs = true;
 
@@ -14,11 +14,11 @@ buildNpmPackage (finalAttrs: {
     owner = "fitchmultz";
     repo = "pi-agent-browser-native";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-l4FIf/n8JVBde31K8L5ZpX0sc2BeKo+jZdPUjVQSW4o=";
+    hash = "sha256-ByRAiIjWUmVVyzVIgPmmBvmVQPxgI/N6P+OGfMzyiEE=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-qlmKTWDQUpxYQ6QBEw5a9zTiWXNGvwtXXXqPbMdVNFQ=";
+  npmDepsHash = "sha256-IqylHMSj4eM/CEx/LQJSGQ89Qe/v0cIdmkxPslJ7D4s=";
 
   meta = {
     description = "Pi extension that exposes agent-browser as a native tool for browser automation";
