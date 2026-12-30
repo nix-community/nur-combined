@@ -36,14 +36,14 @@ let
 in
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-coreboot";
-  version = "26.12-unstable.62-g53987e624aeb";
+  version = "26.12-unstable.88-g3275f8957f3f";
 
   src = fetchFromGitHub {
     owner = "MrChromebox";
     repo = "coreboot";
-    rev = "53987e624aeb5273092da57b0b8956b7ecf5ed70";
+    rev = "3275f8957f3f0fd27b1109e81ce5b0eba7071081";
     fetchSubmodules = true;
-    hash = "sha256-zY2BUrJydlRiP0ehLa5lm0lGJaws7fR97R6FqRte9tQ=";
+    hash = "sha256-7PqFinH0JUKX6zgnBQMCKUfzDz6JW/G0OTUgYVG77oM=";
   };
 
   nativeBuildInputs = [
