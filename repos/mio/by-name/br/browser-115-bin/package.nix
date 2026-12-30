@@ -43,16 +43,16 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "browser-115-bin";
-  version = "36.0.0";
+  version = "36.0.1";
 
   src = fetchurl {
     url = "https://down.115.com/client/115pc/lin/115br_v${finalAttrs.version}.deb";
-    hash = "sha256-E5+0421/SPHheTF+WtK9ixKHnnHTxP+Z2iaGVmG0/Eg=";
+    hash = "sha256-om+EYltcHKGn9uLrWokyfElif7fwTbG3HifEiQS4jYs=";
   };
 
   privacy = fetchurl {
     url = "https://115.com/privacy.html";
-    hash = "sha256-E9H4Dd4CJLQ6iJGc6wJ++SeAvGFnLlYoL5/Tw2UiG6Y=";
+    hash = "sha256-FjNuhuF19XxQQdgBEQGDcLp7J4Gge0rhjptQ4BGmPSU=";
   };
 
   copyright = fetchurl {
@@ -127,7 +127,8 @@ stdenv.mkDerivation (finalAttrs: {
     fi
 
     substituteInPlace "$out/usr/share/applications/115Browser.desktop" \
-      --replace-fail "/usr/local" "/opt/115"
+      --replace-fail "Exec=/usr/local/115Browser/115.sh" "Exec=$out/bin/115-browser" \
+      --replace-fail "Icon=/usr/local/115Browser/res/115Browser.png" "Icon=$out/opt/115/115Browser/res/115Browser.png"
 
     substituteInPlace "$out/opt/115/115Browser/115.sh" \
       --replace-fail "/usr/local" "/opt/115" \
@@ -166,6 +167,17 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
+  # Qt shim libraries are optional, dlopen()'d helpers. Only the shims need
+  # these Qt libraries, and the browser falls back when they are absent.
+  autoPatchelfIgnoreMissingDeps = [
+    "libQt5Core.so.5"
+    "libQt5Gui.so.5"
+    "libQt5Widgets.so.5"
+    "libQt6Core.so.6"
+    "libQt6Gui.so.6"
+    "libQt6Widgets.so.6"
+  ];
+
   dontStrip = true;
 
   postFixup = ''
@@ -179,6 +191,8 @@ stdenv.mkDerivation (finalAttrs: {
     patchelf --set-rpath "$rpath" "$out/opt/115/115Browser/chrome_crashpad_handler"
   '';
 
+  # Package layout, desktop entry and dependency notes follow the AUR
+  # package 115-browser-bin (https://aur.archlinux.org/packages/115-browser-bin).
   meta = {
     description = "115 Browser";
     homepage = "https://115.com/product_browser";
