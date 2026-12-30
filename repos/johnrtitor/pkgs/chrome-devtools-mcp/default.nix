@@ -17,7 +17,6 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     makeBinaryWrapper
-    nodejs
   ];
 
   dontConfigure = true;
@@ -26,24 +25,33 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    tar -xzf $src
-
     mkdir -p $out/lib/chrome-devtools-mcp
-    cp -r package/* $out/lib/chrome-devtools-mcp/
+    cp -r ./* $out/lib/chrome-devtools-mcp/
 
     mkdir -p $out/bin
-    makeWrapper ${nodejs}/bin/node $out/bin/chrome-devtools-mcp \
-      --add-flags "$out/lib/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js" \
-      --prefix PATH : ${lib.makeBinPath [ nodejs ]} \
-      --set NODE_PATH "$out/lib/chrome-devtools-mcp/node_modules"
+    for bin in chrome-devtools-mcp chrome-devtools; do
+      makeWrapper ${lib.getExe nodejs} $out/bin/$bin \
+        --add-flags "$out/lib/chrome-devtools-mcp/out/Default/gen/src/bin/$bin.js" \
+        --prefix PATH : ${lib.makeBinPath [ nodejs ]} \
+        --set CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS 1
+    done
 
     runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    export HOME="$TMPDIR"
+    "$out/bin/chrome-devtools-mcp" --version | grep -Fx '${finalAttrs.version}'
+    "$out/bin/chrome-devtools" --help > /dev/null
+    runHook postInstallCheck
   '';
 
   meta = {
     description = "Chrome DevTools MCP server for AI coding agents";
     homepage = "https://github.com/ChromeDevTools/chrome-devtools-mcp";
-    license = lib.licenses.asl20;
+    license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ natsukium ];
     mainProgram = "chrome-devtools-mcp";
   };
