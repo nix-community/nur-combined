@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Limit patches to Nix packaging. Leave existing upstream bugs to upstream.
+#
+# On Linux, launches, restarts and saved commands must follow the original
+# Nix profile across upgrades. Identity and metadata checks and the standalone
+# helper need the real executable. Preserve user desktop settings. On Darwin,
+# keep the bundle native and set MAGPIE_BUN in the app.
+#
+# Keep patches simple and reuse upstream code. Match Go syntax and intent with
+# ast-grep, avoiding file paths and function names where possible. Run goimports
+# after rewriting and test runtime behavior, including a profile switch.
+
 # ast-grep metavariables must remain literal.
 # shellcheck disable=SC2016
 
@@ -20,21 +31,14 @@ globs=(
 
 rewrite() {
 	local pattern=$1 to=$2
-	if ! ast-grep run --lang go --pattern "$pattern" \
-		--rewrite "$to" --update-all . "${globs[@]}"; then
-		echo "warning: no $pattern found" >&2
-	fi
-}
-
-replace_function() {
-	local signature=$1 body=$2
-	rewrite "func $signature { \$\$\$BODY }" "func $signature { $body }"
+	ast-grep run --lang go --pattern "$pattern" \
+		--rewrite "$to" --update-all "${3:-.}" "${globs[@]}"
 }
 
 go_files() {
 	grep -rl --include='*.go' --exclude='*_test.go' \
 		--exclude-dir=third_party --exclude-dir=vendor --exclude-dir=appdir \
-		"$1" . || true
+		"$1" .
 }
 
 if [[ $platform == darwin ]]; then
@@ -51,6 +55,27 @@ fi
 
 marker=$(mktemp)
 trap 'rm -f "$marker"' EXIT
+
+# Only the main program has a launcher. Keep appdir out of the standalone
+# helper, even when it inherits the main program's environment.
+ast-grep scan --inline-rules '
+id: nix-helper-program
+language: Go
+rule:
+  pattern: os.Executable()
+  inside:
+    kind: function_declaration
+    stopBy: end
+    has:
+      pattern: tuitools.NewBridge($TOOLS, $$$REST)
+      stopBy: end
+fix: MCPExecutable()
+' --update-all . "${globs[@]}"
+helper_file=$(go_files 'MCPExecutable()')
+printf '\nvar MCPExecutable = os.Executable\n' >>"$helper_file"
+ast-grep run --lang go --pattern 'if $ERR := tuihelper.Run($ARGS); $ERR != nil { $$$BODY }' \
+	--rewrite 'tuihelper.MCPExecutable = func() (string, error) { return appdir.LaunchProgram(os.Executable) }; if $ERR := tuihelper.Run($ARGS); $ERR != nil { $$$BODY }' \
+	--update-all . "${globs[@]}"
 
 # Only substitute the launcher in code that names or starts magpie. Leave
 # appdir's own discovery and code identifying or inspecting the running file.
@@ -72,27 +97,23 @@ rule:
                 field: name
                 regex: "^(Executable|ownMagpie|keepWebData|appIconFor|sourceKey|wslFirewallCommand|cpuProfile|heapProfile|goroutineDump)$"
             - has:
+                pattern: appContainer($$$ARGS, filepath.Base($EXE))
+                stopBy: end
+            - all:
+                - has:
+                    pattern: $FILE, $ERR := os.Executable()
+                    stopBy: end
+                - has:
+                    pattern: $INFO, $STATERR := os.Stat($FILE)
+                    stopBy: end
+                - has:
+                    pattern: $INFO.ModTime()
+                    stopBy: end
+            - has:
                 pattern: appdir.Launcher()
                 stopBy: end
 fix: appdir.LaunchProgram(os.Executable)
 ' --update-all . "${globs[@]}" --globs '!internal/appdir/**'
-
-# The standalone helper reports its own executable as the MCP command. Find
-# the helper call site by the bridge it creates, so an upstream file move does
-# not make this depend on tuihelper's current path.
-helper_files=$(go_files 'tuitools\.NewBridge')
-if [[ -n $helper_files ]]; then
-	mapfile -t helper_file_list <<<"$helper_files"
-	ast-grep scan --inline-rules '
-id: nix-helper-program
-language: Go
-rule:
-  kind: field_identifier
-  regex: "^LaunchProgram$"
-fix: HelperProgram
-' --update-all "${helper_file_list[@]}"
-	goimports -w "${helper_file_list[@]}"
-fi
 
 # Self-alias checks need the running binary and its wrapper, even after a profile switch.
 ast-grep run --lang go \
@@ -120,11 +141,10 @@ rule:
               any:
                 - pattern: relaunchBinary($EXE, $$$ARGS)
                 - pattern: beginHandover($BUNDLE, $EXE, $$$ARGS)
-                - pattern: update.Reexec($EXE, $$$ARGS)
+                - pattern: update.Restart($EXE, $$$ARGS)
                 - pattern: takeOver($EXE)
-          - has:
-              field: name
-              regex: "^(newServeFollow|DataAfterExit)$"
+                - pattern: startAfter(proc.Command($EXE, $$$ARGS))
+                - pattern: return &program{$EXE, $STAT}
 constraints:
   RESOLVE:
     regex: "^(executable|update\\.Executable)$"
@@ -132,13 +152,14 @@ fix: appdir.LaunchProgram($RESOLVE)
 ' --update-all . "${globs[@]}"
 
 # Persistent commands and restarts should both follow the original profile.
-ast-grep run --lang go --pattern 'func Launcher() string { $$$BODY }' \
-	--rewrite 'func Launcher() string { if _, err := exec.LookPath(invokedLauncher); err == nil { return invokedLauncher }; $$$BODY }' \
-	--update-all internal/appdir/launcher.go
+rewrite 'func Launcher() string { $$$BODY }' \
+	'func Launcher() string { if invokedLauncher != "" && !InvalidProfile(invokedLauncher) { return invokedLauncher }; $$$BODY }' internal/appdir
 
-# A profile switch can replace the launcher with one of the same size and mtime.
+# serve follows the profile directly. A new wrapper can have the same size and mtime.
+rewrite 'func Replaced($EXE string, $STARTED os.FileInfo) bool { $$$BODY }' \
+	'func Replaced($EXE string, $STARTED os.FileInfo) bool { if appdir.InvalidProfile($EXE) { return false }; $$$BODY }' internal/update
 rewrite 'now.Size() != $STARTED.Size() || !now.ModTime().Equal($STARTED.ModTime())' \
-	'!os.SameFile(now, $STARTED) || now.Size() != $STARTED.Size() || !now.ModTime().Equal($STARTED.ModTime())'
+	'!os.SameFile(now, $STARTED) || now.Size() != $STARTED.Size() || !now.ModTime().Equal($STARTED.ModTime())' internal/update
 
 # Keep the package manager's install target empty. Only follow the profile
 # for external-update detection and for launching the desktop successor.
@@ -148,7 +169,7 @@ rewrite 'bundle, exe := updates.bundle, updates.exe' \
 	'bundle, exe := updates.bundle, updates.exe; if updates.packaged != nil { exe = appdir.ChangedProfile() }'
 
 # Refresh old Nix paths without enabling disabled entries or changing custom commands.
-replace_function 'refresh() error' '
+rewrite 'func refresh() error { return nil }' 'func refresh() error {
 	body, err := os.ReadFile(record())
 	if os.IsNotExist(err) { return nil }
 	if err != nil { return err }
@@ -158,12 +179,11 @@ replace_function 'refresh() error' '
 	if i < 0 { return nil }
 	launcher := appdir.Launcher()
 	if launcher == "" { return nil }
-	q := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", `$`, `\$`).Replace(launcher)
-	replacement := "Exec=\"" + q + "\" " + Arg
+	replacement := "Exec=" + deskentry.Quoted(launcher) + " " + Arg
 	if lines[i] == replacement { return nil }
 	lines[i] = replacement
 	return writeRecord(strings.Join(lines, "\n"))
-'
+}' internal/autostart
 
 # The packaged desktop entry wins once a legacy Nix entry stops shadowing it.
 # Leave unpackaged builds' registration and user-owned entries alone.
@@ -214,9 +234,15 @@ var invokedLauncher = func() string {
 	return ""
 }()
 
+func InvalidProfile(path string) bool {
+	if path == "" || path != invokedLauncher { return false }
+	_, err := exec.LookPath(path)
+	return err != nil || !isRegular(path)
+}
+
 func ChangedProfile() string {
 	target, err := filepath.EvalSymlinks(invokedLauncher)
-	if invokedLauncher != "" && err == nil && target != os.Getenv("MAGPIE_EXECUTABLE") && isRegular(target) {
+	if invokedLauncher != "" && err == nil && target != os.Getenv("MAGPIE_EXECUTABLE") && !InvalidProfile(invokedLauncher) {
 		return invokedLauncher
 	}
 	return ""
@@ -231,13 +257,6 @@ func LaunchProgram(executable func() (string, error)) (string, error) {
 		return p, nil
 	}
 	return executable()
-}
-
-func HelperProgram(executable func() (string, error)) (string, error) {
-	if os.Getenv("MAGPIE_HELPER_EXE") != "" {
-		return executable()
-	}
-	return LaunchProgram(executable)
 }
 
 func desktopKey(lines []string, wanted string) int {
@@ -276,7 +295,7 @@ func NixDesktopExec(lines []string, arg string) int {
 	}
 	pkg, rel, _ := strings.Cut(storePath, "/")
 	_, name, _ := strings.Cut(pkg, "-")
-	if name != "magpie" && !strings.HasPrefix(name, "magpie-") {
+	if ok, _ := regexp.MatchString(`^magpie(-[0-9]+(\.[0-9]+)*)?$`, name); !ok {
 		return -1
 	}
 	switch rel {
@@ -321,6 +340,11 @@ Terminal=false
 ` {
 		return nil
 	}
+	// The packaged entry runs magpie by name, so visibility alone is insufficient.
+	command, err := exec.LookPath("magpie")
+	if err != nil || resolvedPath(command) != resolvedPath(wrapper) {
+		return nil
+	}
 	share := filepath.Join(filepath.Dir(wrapper), "..", "share")
 	packaged, err := os.Stat(filepath.Join(share, "applications", desktop))
 	if err != nil {
@@ -352,21 +376,17 @@ Terminal=false
 EOF
 
 # Give newly patched call sites their import wherever they are in the tree.
-files=$(go_files 'appdir\.\(HelperProgram\|LaunchProgram\|ChangedProfile\|NixDesktopExec\|RetireNixDesktopEntry\)')
+files=$(go_files 'appdir\.\(LaunchProgram\|ChangedProfile\|NixDesktopExec\|RetireNixDesktopEntry\)')
 if [[ -n $files ]]; then
 	mapfile -t files_list <<<"$files"
 	for file in "${files_list[@]}"; do
 		if ! grep -Fq "\"$appdir\"" "$file"; then
 			ast-grep run --lang go --pattern 'import ($$$IMPORTS)' \
-				--rewrite "import (\$\$\$IMPORTS; \"$appdir\")" --update-all "$file" || true
+				--rewrite "import (\$\$\$IMPORTS; \"$appdir\")" --update-all "$file"
 		fi
 	done
-	goimports -w "${files_list[@]}"
 fi
 
 # Only what this patch changed is formatted; upstream files stay as they are.
 find . \( -path ./vendor -o -path ./third_party \) -prune -o \
 	-name '*.go' -newer "$marker" -exec goimports -w {} +
-if [[ -n $helper_files ]]; then
-	goimports -w "${helper_file_list[@]}"
-fi
