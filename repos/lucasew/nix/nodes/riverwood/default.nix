@@ -19,7 +19,6 @@ in
     ./kvm.nix
     ./networking.nix
     ./sshfs.nix
-    ./remote-build.nix
     ./tuning.nix
     ./earlyoom.nix
     ./plymouth.nix
@@ -99,7 +98,6 @@ in
   # started in user sessions.
   # programs.mtr.enable = true;
 
-  environment.dotd."/etc/trab/nhaa".enable = true;
   services.screenkey.enable = true;
 
   sops.secrets.claude-code = {
