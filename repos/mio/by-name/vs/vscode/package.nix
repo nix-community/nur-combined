@@ -9,6 +9,7 @@
   node-gyp,
   electron_43,
   zip,
+  gzip,
   buildVscode,
   writableTmpDirAsHomeHook,
   cctools,
@@ -29,14 +30,17 @@
   vscode-extensions,
   commandLineArgs ? "",
   extraPatches ? [ ],
+  disableTelemetry ? false,
   useVSCodeRipgrep ? false,
   pname ? "vscode",
-  description ? "Open source Visual Studio Code build from microsoft/vscode source",
+  description ? "Open source Visual Studio Code build from microsoft/vscode source (Microsoft stable product configuration)",
 }:
 
-# From-source upstream VS Code build, configured with the Microsoft stable
-# product identity (applicationName "code", config path ~/.config/Code,
-# data folder ~/.vscode).
+# From-source upstream VS Code build matching the official Microsoft stable
+# product configuration (product identity, marketplace, telemetry, auth,
+# configuration paths and updates).  `disableTelemetry` is for the patched
+# variant: it turns off Microsoft telemetry, experiments, crash reporting and
+# self-updates.
 #
 # Upstream 1.151 switched from npm to pnpm workspaces with separate root,
 # build/ and remote/ install roots.  The dependency stores are prefetched per
@@ -91,6 +95,18 @@ let
     url = "https://github.com/microsoft/vscode-js-profile-visualizer/releases/download/v1.0.11/ms-vscode.vscode-js-profile-table.1.0.11.vsix";
     hash = "sha256-qWKh5qO690yTVLf0f6lubW8EI6Y7/1XX+Xa2E0p0iuk=";
   };
+  # The official Microsoft release also ships TypeScriptTeam.jsts-chat-features.
+  # The Marketplace serves the VSIX gzip-compressed; fetch the archive and
+  # unpack it so the VSIX hash matches the product.json entry.
+  jstsChatFeaturesGz = fetchurl {
+    url = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/TypeScriptTeam/vsextensions/jsts-chat-features/0.0.9/vspackage";
+    hash = "sha256-fCcB5Hl4UNVU9gsavn4r0w2I0mUxr3nE0NvAswN8hpA=";
+  };
+  jstsChatFeatures =
+    runCommand "TypeScriptTeam.jsts-chat-features-0.0.9.vsix" { nativeBuildInputs = [ gzip ]; }
+      ''
+        gzip -dc ${jstsChatFeaturesGz} > "$out"
+      '';
 
   # Each of the three pnpm install roots (root, build/, remote/) has its own
   # lockfile, so prefetch a separate store per root.  The build extracts each
@@ -306,6 +322,14 @@ let
       export pnpm_config_store_dir="$REMOTE_STORE"
       (cd remote && pnpm rebuild --reporter append-only @parcel/watcher @vscode/fs-copyfile kerberos node-pty)
 
+      ${lib.optionalString disableTelemetry ''
+        # Disable Microsoft telemetry endpoints in the source tree, as
+        # VSCodium's undo_telemetry.sh does.
+        while IFS= read -r telemetry_file; do
+          sed -i -E 's|//[^/]+\.data\.microsoft\.com|//0\.0\.0\.0|g' "$telemetry_file"
+        done < <(${ripgrep}/bin/rg --no-ignore --hidden -l '\.data\.microsoft\.com' . || true)
+      ''}
+
       # Match the Nix Electron version used for native builds and packaging.
       jq --arg version "${electronVersion}" '.nativeBuild.target = $version' package.json > package.json.tmp
       mv package.json.tmp package.json
@@ -318,59 +342,49 @@ let
       mkdir -p "$electronCacheDir"
       ln -sfn "${electron-dist-zip}" "$electronCacheDir/electron-v${electronVersion}-${platform}-${arch}.zip"
 
+      # Use the official Microsoft VS Code stable product configuration
+      # (marketplace, telemetry, auth, tunnel, tips, ...).  The static file is
+      # extracted from the official 1.151.1 release, with the generated fields
+      # and build-only entries (electron/node feeds, darwin credits) omitted.
+      cp "${./product-microsoft.json}" product.json
+
       # Stage the built-in marketplace extensions as local VSIX files.
       mkdir -p .build/builtInExtensions
       ln -sfn "${jsDebugCompanion}" ./ms-vscode.js-debug-companion.vsix
       ln -sfn "${jsDebug}" ./ms-vscode.js-debug.vsix
       ln -sfn "${jsProfileTable}" ./ms-vscode.vscode-js-profile-table.vsix
+      ln -sfn "${jstsChatFeatures}" ./TypeScriptTeam.jsts-chat-features.vsix
       jq \
         --arg js_debug_companion_vsix_sha "$(sha256sum ./ms-vscode.js-debug-companion.vsix | cut -d' ' -f1)" \
         --arg js_debug_vsix_sha "$(sha256sum ./ms-vscode.js-debug.vsix | cut -d' ' -f1)" \
         --arg vscode_js_profile_table_vsix_sha "$(sha256sum ./ms-vscode.vscode-js-profile-table.vsix | cut -d' ' -f1)" \
+        --arg jsts_chat_features_vsix_sha "$(sha256sum ./TypeScriptTeam.jsts-chat-features.vsix | cut -d' ' -f1)" \
         '.builtInExtensions |=
-          map(if .name == "ms-vscode.js-debug-companion" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $js_debug_companion_vsix_sha
-            elif .name == "ms-vscode.js-debug" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $js_debug_vsix_sha
-            elif .name == "ms-vscode.vscode-js-profile-table" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $vscode_js_profile_table_vsix_sha
+          map(if .name == "ms-vscode.js-debug-companion" then .vsix = "./\(.name).vsix" | .sha256 = $js_debug_companion_vsix_sha
+            elif .name == "ms-vscode.js-debug" then .vsix = "./\(.name).vsix" | .sha256 = $js_debug_vsix_sha
+            elif .name == "ms-vscode.vscode-js-profile-table" then .vsix = "./\(.name).vsix" | .sha256 = $vscode_js_profile_table_vsix_sha
+            elif .name == "TypeScriptTeam.jsts-chat-features" then .vsix = "./\(.name).vsix" | .sha256 = $jsts_chat_features_vsix_sha
             else . end)' product.json > product.json.tmp && mv product.json.tmp product.json
 
-      # Use the Microsoft stable product identity so the built app has the same
-      # names, executable, desktop entries and configuration paths as the
-      # official VS Code binary release.
-      jq '
-        .nameShort = "Code"
-        | .nameLong = "Visual Studio Code"
-        | .applicationName = "code"
-        | .dataFolderName = ".vscode"
-        | .sharedDataFolderName = ".vscode-shared"
-        | .serverApplicationName = "code-server"
-        | .serverDataFolderName = ".vscode-server"
-        | .tunnelApplicationName = "code-tunnel"
-        | .urlProtocol = "vscode"
-        | .linuxDesktopName = "com.microsoft.VSCode"
-        | .linuxIconName = "vscode"
-        | .darwinBundleIdentifier = "com.microsoft.VSCode"
-        | .darwinExecutable = "VSCode"
-        | .darwinProfileUUID = "EBAE60D6-C8A2-4419-92FF-24F8AD5077AB"
-        | .darwinProfilePayloadUUID = "C6B5723A-6539-4F31-8A4E-3CC96E51F48C"
-        | .win32MutexName = "vscode"
-        | .win32DirName = "Microsoft VS Code"
-        | .win32NameVersion = "Microsoft Visual Studio Code"
-        | .win32RegValueName = "VSCode"
-        | .win32AppUserModelId = "Microsoft.VisualStudioCode"
-        | .win32ShellNameShort = "Code"
-        | .win32TunnelServiceMutex = "vscode-tunnelservice"
-        | .win32TunnelMutex = "vscode-tunnel"
-        | .win32x64AppId = "{{EA457B21-F73E-494C-ACAB-524FDE069978}"
-        | .win32arm64AppId = "{{A5270FC5-65AD-483E-AC30-2C276B63D0AC}"
-        | .win32x64UserAppId = "{{771FD6B0-FA20-440A-A002-3B3BAC16DC50}"
-        | .win32arm64UserAppId = "{{D9E514E7-1A56-452D-9337-2990C0DC4310}"
-        | .win32SetupExeBasename = "VSCodeSetup"
-        | .win32VersionedUpdate = true
-      ' product.json > product.json.tmp && mv product.json.tmp product.json
+      ${lib.optionalString disableTelemetry ''
+        # Telemetry, experiments, surveys, crash reporting and self-updates are
+        # disabled only in the patched variant; the base vscode package matches
+        # the official Microsoft release.
+        jq '
+          .enableTelemetry = false
+          | .showTelemetryOptOut = false
+          | del(.aiConfig, .appCenter, .surveys, .tasConfig, .updateUrl, .downloadUrl)
+        ' product.json > product.json.tmp && mv product.json.tmp product.json
+      ''}
 
       # The desktop and server packaging steps expect these generated files.
       (cd build && pnpm run copy-policy-dto)
+      # policyGenerator fetches marketplace language packs when extensionsGallery
+      # is set; hide the gallery for this offline step and restore it after.
+      cp product.json product.json.policy-saved
+      jq 'del(.extensionsGallery)' product.json.policy-saved > product.json
       node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
+      mv product.json.policy-saved product.json
 
       # Seed the remote server's Node binary.  The build scripts read the
       # target from remote/package.json and otherwise download it.
@@ -458,8 +472,9 @@ in
     mainProgram = "code";
     longDescription = ''
       Upstream microsoft/vscode sources, compiled in this repository instead
-      of using the upstream binary release, with the Microsoft stable product
-      identity and configuration paths.
+      of using the upstream binary release, with the official Microsoft VS Code
+      stable product configuration (identity, configuration paths, marketplace,
+      telemetry and updates).
     '';
     homepage = "https://code.visualstudio.com/";
     mainDarwinApp = "Visual Studio Code.app";
@@ -502,6 +517,16 @@ in
         done
         ln -sfn "$out/libexec/code-server/bin/code-server" "$out/bin/code-server"
         ln -sfn "$out/libexec/code-server-web/bin/code-server" "$out/bin/code-server-web"
+      ''
+      + lib.optionalString (hostPlatform.isLinux && !disableTelemetry) ''
+        # generic.nix deletes updateUrl to disable update checks; the base
+        # package keeps the official Microsoft update URL to match the official
+        # release.  The patched variant keeps updates disabled.
+        pj="$out/lib/vscode/resources/app/product.json"
+        tmpProductJson="$(mktemp)"
+        jq '.updateUrl = "https://update.code.visualstudio.com"' "$pj" > "$tmpProductJson"
+        chmod u+w "$pj"
+        mv "$tmpProductJson" "$pj"
       ''
       + lib.optionalString hostPlatform.isDarwin ''
         chmod -R u+w "$out/Applications/Visual Studio Code.app"
