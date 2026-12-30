@@ -835,6 +835,81 @@ in
                     --replace-fail 'if runtime.GOOS == "windows" {' 'if runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "android" {' \
                     --replace-fail 'winpowrprof.NewEventListener(r.notifyWindowsPowerEvent)' 'newPlatformPowerListener(r.notifyWindowsPowerEvent)'
                 fi
+                # Emit ICMP/ICMPv6 Port Unreachable for TPROXY UDP rejections carrying R.ErrReset and unwrap v4-mapped destinations
+                if [[ -d protocol/redirect ]]; then
+                  install -m 0644 ${./tproxy_icmp_linux.go} protocol/redirect/tproxy_icmp_linux.go
+                  install -m 0644 ${./tproxy_icmp_other.go} protocol/redirect/tproxy_icmp_other.go
+                  install -m 0644 ${./tproxy_icmp_linux_test.go} protocol/redirect/tproxy_icmp_linux_test.go
+                  if [[ -f protocol/redirect/tproxy.go ]]; then
+                    if ! grep -qF 'M.SocksaddrFromNetIP(destination).Unwrap()' protocol/redirect/tproxy.go; then
+                      substituteInPlace protocol/redirect/tproxy.go \
+                        --replace-fail 'M.SocksaddrFromNetIP(destination)' 'M.SocksaddrFromNetIP(destination).Unwrap()'
+                    fi
+                    if ! grep -qF 'icmpSender' protocol/redirect/tproxy.go; then
+                      substituteInPlace protocol/redirect/tproxy.go \
+                        --replace-fail \
+                        $'\tudpNat   *tun.UDPNat\n' \
+                        $'\tudpNat     *tun.UDPNat\n\ticmpSender *tproxyICMPSender\n' \
+                        --replace-fail \
+                        $'\t\tlogger:  logger,\n\t}\n' \
+                        $'\t\tlogger:     logger,\n\t\ticmpSender: newTProxyICMPSender(ctx, options.ListenOptions),\n\t}\n' \
+                        --replace-fail \
+                        $'\tscope.Add(t.listener.Close)\n' \
+                        $'\tscope.Add(t.listener.Close)\n\tscope.Add(t.icmpSender.close)\n' \
+                        --replace-fail \
+                        $'\treturn true, ctx, writer, func(it error) {\n' \
+                        $'\treturn true, ctx, writer, func(it error) {\n\t\tt.icmpSender.send(writer.source, writer.destination.AddrPort(), it)\n'
+                    fi
+                  fi
+                fi
+                # Prefer Mark==0 0xFFFF rules and live unicast default routes when detecting Android's default interface without PlatformInterface
+                if [[ -f replace/sing-tun/monitor_android.go ]] && ! grep -qF 'fallbackTableIndex' replace/sing-tun/monitor_android.go; then
+                  if ! grep -qF '"golang.org/x/sys/unix"' replace/sing-tun/monitor_android.go; then
+                    substituteInPlace replace/sing-tun/monitor_android.go \
+                      --replace-fail \
+                      $'\tE "github.com/sagernet/sing/common/exceptions"\n)' \
+                      $'\tE "github.com/sagernet/sing/common/exceptions"\n\n\t"golang.org/x/sys/unix"\n)'
+                  fi
+                  substituteInPlace replace/sing-tun/monitor_android.go \
+                    --replace-fail \
+                    $'\tvar defaultTableIndex int\n\tvar vpnEnabled bool\n' \
+                    $'\tvar defaultTableIndex int\n\tvar fallbackTableIndex int\n\tvar vpnEnabled bool\n' \
+                    --replace-fail \
+                    $'\t\tif rule.Mask == 0xFFFF {\n\t\t\tdefaultTableIndex = rule.Table\n\t\t\tbreak\n\t\t}\n\t}\n' \
+                    $'\t\tif rule.UIDRange != nil || rule.Table == 0 {\n\t\t\tcontinue\n\t\t}\n\t\tif rule.Mask == 0xFFFF {\n\t\t\tif rule.Mark == 0 {\n\t\t\t\tdefaultTableIndex = rule.Table\n\t\t\t\tbreak\n\t\t\t}\n\t\t\tif fallbackTableIndex == 0 {\n\t\t\t\tfallbackTableIndex = rule.Table\n\t\t\t}\n\t\t}\n\t}\n\tif defaultTableIndex == 0 {\n\t\tdefaultTableIndex = fallbackTableIndex\n\t}\n' \
+                    --replace-fail \
+                    $'\tvar link netlink.Link\n\tlink, err = netlink.LinkByIndex(routes[0].LinkIndex)\n' \
+                    $'\tlinkIndex := selectDefaultRouteLinkIndex(routes)\n\tif linkIndex == 0 {\n\t\treturn E.Extend(ErrNoRoute, "no usable route in default table ", defaultTableIndex)\n\t}\n\n\tvar link netlink.Link\n\tlink, err = netlink.LinkByIndex(linkIndex)\n'
+                  cat >> replace/sing-tun/monitor_android.go <<'EOF'
+
+        func selectDefaultRouteLinkIndex(routes []netlink.Route) int {
+        	for _, route := range routes {
+        		if route.Type != unix.RTN_UNICAST || route.Flags&unix.RTNH_F_DEAD != 0 {
+        			continue
+        		}
+        		linkIndex := route.LinkIndex
+        		if linkIndex == 0 {
+        			for _, nexthop := range route.MultiPath {
+        				if nexthop.Flags&unix.RTNH_F_DEAD == 0 && nexthop.LinkIndex > 0 {
+        					linkIndex = nexthop.LinkIndex
+        					break
+        				}
+        			}
+        		}
+        		if linkIndex <= 0 {
+        			continue
+        		}
+        		if route.Dst == nil {
+        			return linkIndex
+        		}
+        		if ones, _ := route.Dst.Mask.Size(); ones == 0 {
+        			return linkIndex
+        		}
+        	}
+        	return 0
+        }
+        EOF
+                fi
                 localReplaceRegex='^[[:space:]]*(replace[[:space:]]+)?([^[:space:]]+)([[:space:]]+[^[:space:]]+)?[[:space:]]*=>[[:space:]]*\./([^[:space:]]+)'
                 while IFS= read -r line; do
                   line="''${line%%//*}"
