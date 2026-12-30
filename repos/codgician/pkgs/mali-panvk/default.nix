@@ -51,6 +51,9 @@ stdenv.mkDerivation (finalAttrs: {
     # PANVK_DEBUG=pilot enables, and what it lacks.
     ./pilot-shaders.patch
     ./pilot-shaders-fixes.patch
+    # Programs that link pipelines from libraries draw what other things cover,
+    # and lose pixels where they clip.
+    ./clip-distances.patch
   ];
 
   # nixpkgs keeps Clang apart from LLVM.
