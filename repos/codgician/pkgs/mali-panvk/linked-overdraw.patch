@@ -1,26 +1,28 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: codgician <15964984+codgician@users.noreply.github.com>
-Date: Wed, 30 Dec 2026 21:39:46 +0800
+Date: Wed, 30 Dec 2026 23:00:58 +0800
 Subject: [PATCH] panvk: Let linked fragment shaders hide what is behind them
 
 A fragment shader that is compiled without its vertex shader tests clip
-distances as soon as the application enables shaderClipDistance. So it
-counted as one that discards: it hid nothing that was drawn before it, and
-wrote depth late, although few vertex shaders write a distance.
+distances as soon as the application enables shaderClipDistance, although
+few vertex shaders write one. So it counted as one that discards: it hid
+nothing that was drawn before it, and wrote depth late. And each pixel
+interpolated and compared eight distances that were not there.
 
 Now its info says only what the shader itself does, and each draw adds the
-discard when there are distances to test.
+discard when there are distances to test. Without any, the shader skips the
+test.
 
 On a Mali-G720, twelve opaque layers of 1920x1920 drawn back to front took
 28.8 ms with linked libraries and 2.9 ms as whole pipelines. Both now take
 2.9 ms.
 ---
- src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c | 11 +++++++----
- src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c  | 10 ++++++----
+ src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c | 11 ++++++----
+ src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c  | 10 +++++----
  src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c  |  7 +++++--
- src/panfrost/vulkan/panvk_cmd_draw.h        | 13 ++++++++++++-
- src/panfrost/vulkan/panvk_vX_shader.c       | 14 +++++++++++++-
- 5 files changed, 43 insertions(+), 12 deletions(-)
+ src/panfrost/vulkan/panvk_cmd_draw.h        | 13 +++++++++++-
+ src/panfrost/vulkan/panvk_vX_shader.c       | 23 ++++++++++++++++++++-
+ 5 files changed, 52 insertions(+), 12 deletions(-)
 
 diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
 index 777942a..c2d7184 100644
@@ -181,20 +183,43 @@ index 82c6ebe..4578ef9 100644
  
     /* If colour is written we need to execute */
 diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
-index 87226fd..74d1f4a 100644
+index 87226fd..8786ef4 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -2113,7 +2113,8 @@ static const struct vk_shader_ops panvk_shader_ops;
+@@ -2113,7 +2113,9 @@ static const struct vk_shader_ops panvk_shader_ops;
   *
   * A fragment shader compiled without its vertex shader (graphics pipeline libraries) does not
   * know which slots are which, and one that was not written may read as anything. So each draw
 - * tells it the limits (fs.clip_limits).
-+ * tells it the limits (fs.clip_limits). Without any distance, the draw does not count as one that
-+ * discards (panvk_clips_by_draw), or it could not hide what is behind it.
++ * tells it the limits (fs.clip_limits). Without any distance the shader skips the test, and the
++ * draw does not count as one that discards (panvk_clips_by_draw), or it could not hide what is
++ * behind it.
   */
  static bool
  panvk_nir_lower_cull_vs(nir_shader *nir, unsigned clip_count)
-@@ -2614,6 +2615,10 @@ panvk_compile_shader(struct panvk_device *dev,
+@@ -2307,6 +2309,12 @@ panvk_nir_lower_clip_cull_fs(nir_shader *nir, int clip_count, int cull_count)
+    nir_function_impl *impl = nir_shader_get_entrypoint(nir);
+    nir_builder b = nir_builder_at(nir_before_impl(impl));
+ 
++   /* Few draws have distances, and without a first one there are none. */
++   if (by_draw) {
++      nir_push_if(&b, nir_fneu_imm(&b, load_sysval(&b, graphics, 32, fs.clip_limits[0]),
++                                   -INFINITY));
++   }
++
+    nir_def *kill = nir_imm_false(&b);
+    nir_def *vals[2] = {NULL, NULL};
+    for (unsigned i = 0; i < total; i++) {
+@@ -2319,6 +2327,8 @@ panvk_nir_lower_clip_cull_fs(nir_shader *nir, int clip_count, int cull_count)
+       kill = nir_ior(&b, kill, nir_flt(&b, v, limit));
+    }
+    nir_discard_if(&b, kill);
++   if (by_draw)
++      nir_pop_if(&b, NULL);
+ 
+    nir_progress(true, impl, nir_metadata_none);
+    return true;
+@@ -2614,6 +2624,10 @@ panvk_compile_shader(struct panvk_device *dev,
        if (prev_clip_count < 0 && !dev->vk.enabled_features.shaderClipDistance &&
            !dev->vk.enabled_features.shaderCullDistance)
           prev_clip_count = prev_cull_count = 0;
@@ -205,7 +230,7 @@ index 87226fd..74d1f4a 100644
        NIR_PASS(_, nir, panvk_nir_lower_clip_cull_fs, prev_clip_count, prev_cull_count);
        if (prev_gs_viewport)
           NIR_PASS(_, nir, panvk_nir_lower_viewport_scissor_fs);
-@@ -2633,6 +2638,8 @@ panvk_compile_shader(struct panvk_device *dev,
+@@ -2633,6 +2647,8 @@ panvk_compile_shader(struct panvk_device *dev,
  
        panvk_lower_nir(dev, nir, info->set_layout_count, info->set_layouts,
                        info->robustness, state, &shader->desc_info, false);
@@ -214,7 +239,7 @@ index 87226fd..74d1f4a 100644
  
        nir_assign_io_var_locations(nir, nir_var_shader_out);
        panvk_lower_nir_io(nir);
-@@ -4070,6 +4077,7 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
+@@ -4070,6 +4086,7 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
  {
     struct panvk_cmd_buffer *cmd =
        container_of(vk_cmd, struct panvk_cmd_buffer, vk);
@@ -222,7 +247,7 @@ index 87226fd..74d1f4a 100644
  
     for (uint32_t i = 0; i < stage_count; i++) {
        struct panvk_shader *shader =
-@@ -4077,6 +4085,10 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
+@@ -4077,6 +4094,10 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
  
        panvk_cmd_bind_shader(cmd, stages[i], shader);
     }
