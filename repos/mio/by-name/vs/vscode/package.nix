@@ -30,11 +30,13 @@
   commandLineArgs ? "",
   extraPatches ? [ ],
   useVSCodeRipgrep ? false,
-  pname ? "vscode-oss",
-  description ? "Open source VS Code build from microsoft/vscode source (Code - OSS)",
+  pname ? "vscode",
+  description ? "Open source Visual Studio Code build from microsoft/vscode source",
 }:
 
-# From-source upstream VS Code (Code - OSS) build.
+# From-source upstream VS Code build, configured with the Microsoft stable
+# product identity (applicationName "code", config path ~/.config/Code,
+# data folder ~/.vscode).
 #
 # Upstream 1.151 switched from npm to pnpm workspaces with separate root,
 # build/ and remote/ install roots.  The dependency stores are prefetched per
@@ -331,6 +333,41 @@ let
             elif .name == "ms-vscode.vscode-js-profile-table" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $vscode_js_profile_table_vsix_sha
             else . end)' product.json > product.json.tmp && mv product.json.tmp product.json
 
+      # Use the Microsoft stable product identity so the built app has the same
+      # names, executable, desktop entries and configuration paths as the
+      # official VS Code binary release.
+      jq '
+        .nameShort = "Code"
+        | .nameLong = "Visual Studio Code"
+        | .applicationName = "code"
+        | .dataFolderName = ".vscode"
+        | .sharedDataFolderName = ".vscode-shared"
+        | .serverApplicationName = "code-server"
+        | .serverDataFolderName = ".vscode-server"
+        | .tunnelApplicationName = "code-tunnel"
+        | .urlProtocol = "vscode"
+        | .linuxDesktopName = "com.microsoft.VSCode"
+        | .linuxIconName = "vscode"
+        | .darwinBundleIdentifier = "com.microsoft.VSCode"
+        | .darwinExecutable = "VSCode"
+        | .darwinProfileUUID = "EBAE60D6-C8A2-4419-92FF-24F8AD5077AB"
+        | .darwinProfilePayloadUUID = "C6B5723A-6539-4F31-8A4E-3CC96E51F48C"
+        | .win32MutexName = "vscode"
+        | .win32DirName = "Microsoft VS Code"
+        | .win32NameVersion = "Microsoft Visual Studio Code"
+        | .win32RegValueName = "VSCode"
+        | .win32AppUserModelId = "Microsoft.VisualStudioCode"
+        | .win32ShellNameShort = "Code"
+        | .win32TunnelServiceMutex = "vscode-tunnelservice"
+        | .win32TunnelMutex = "vscode-tunnel"
+        | .win32x64AppId = "{{EA457B21-F73E-494C-ACAB-524FDE069978}"
+        | .win32arm64AppId = "{{A5270FC5-65AD-483E-AC30-2C276B63D0AC}"
+        | .win32x64UserAppId = "{{771FD6B0-FA20-440A-A002-3B3BAC16DC50}"
+        | .win32arm64UserAppId = "{{D9E514E7-1A56-452D-9337-2990C0DC4310}"
+        | .win32SetupExeBasename = "VSCodeSetup"
+        | .win32VersionedUpdate = true
+      ' product.json > product.json.tmp && mv product.json.tmp product.json
+
       # The desktop and server packaging steps expect these generated files.
       (cd build && pnpm run copy-policy-dto)
       node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
@@ -348,18 +385,32 @@ let
       pnpm run gulp -- vscode-reh-${platform}-${arch}-min
       pnpm run gulp -- vscode-reh-web-${platform}-${arch}-min
 
-      mkdir -p "$reh/libexec"
-      mv "../vscode-reh-${platform}-${arch}" "$reh/libexec/code-server-oss"
-      mv "../vscode-reh-web-${platform}-${arch}" "$reh/libexec/code-server-oss-web"
+      # Mark the packaged product as stable only after gulp packaging. Setting
+      # it before gulp makes packaging run the Node compile cache generation
+      # step, which crashes with SIGILL in this sandbox. The app handles a
+      # missing compile cache at runtime.
+      for p in "../vscode-reh-${platform}-${arch}/product.json" "../vscode-reh-web-${platform}-${arch}/product.json"; do
+        jq '.quality = "stable"' "$p" > "$p.tmp"
+        mv "$p.tmp" "$p"
+      done
     ''
     + lib.optionalString hostPlatform.isDarwin ''
-      mv "../VSCode-${platform}-${arch}/Code - OSS.app" $out
+      jq '.quality = "stable"' "../VSCode-${platform}-${arch}/Visual Studio Code.app/Contents/Resources/app/product.json" > "../VSCode-${platform}-${arch}/Visual Studio Code.app/Contents/Resources/app/product.json.tmp"
+      mv "../VSCode-${platform}-${arch}/Visual Studio Code.app/Contents/Resources/app/product.json.tmp" "../VSCode-${platform}-${arch}/Visual Studio Code.app/Contents/Resources/app/product.json"
     ''
     + lib.optionalString hostPlatform.isLinux ''
-      # Generic's postFixup expects the app's main binary at $out/<name>
-      # (executableName = "code"); upstream ships it as code-oss, so expose
-      # a "code" entry point for patchelf without renaming the real binary.
-      ln -s code-oss "../VSCode-${platform}-${arch}/code"
+      jq '.quality = "stable"' "../VSCode-${platform}-${arch}/resources/app/product.json" > "../VSCode-${platform}-${arch}/resources/app/product.json.tmp"
+      mv "../VSCode-${platform}-${arch}/resources/app/product.json.tmp" "../VSCode-${platform}-${arch}/resources/app/product.json"
+    ''
+    + ''
+      mkdir -p "$reh/libexec"
+      mv "../vscode-reh-${platform}-${arch}" "$reh/libexec/code-server"
+      mv "../vscode-reh-web-${platform}-${arch}" "$reh/libexec/code-server-web"
+    ''
+    + lib.optionalString hostPlatform.isDarwin ''
+      mv "../VSCode-${platform}-${arch}/Visual Studio Code.app" $out
+    ''
+    + lib.optionalString hostPlatform.isLinux ''
       mv "../VSCode-${platform}-${arch}" $out
     ''
     + ''
@@ -380,9 +431,9 @@ in
   vscodeVersion = vscodeTag;
 
   executableName = "code";
-  sourceExecutableName = if hostPlatform.isDarwin then "code" else "code-oss";
-  longName = "Code - OSS";
-  shortName = "Code - OSS";
+  sourceExecutableName = "code";
+  longName = "Visual Studio Code";
+  shortName = "Code";
   libraryName = "vscode";
   iconName = "vscode";
 
@@ -396,10 +447,12 @@ in
     inherit description;
     mainProgram = "code";
     longDescription = ''
-      Upstream microsoft/vscode (Code - OSS) sources, compiled in this
-      repository instead of using the upstream binary release.
+      Upstream microsoft/vscode sources, compiled in this repository instead
+      of using the upstream binary release, with the Microsoft stable product
+      identity and configuration paths.
     '';
-    homepage = "https://github.com/microsoft/vscode";
+    homepage = "https://code.visualstudio.com/";
+    mainDarwinApp = "Visual Studio Code.app";
     license = lib.licenses.mit;
     sourceProvenance = with lib.sourceTypes; [ fromSource ];
     platforms = [
@@ -437,17 +490,17 @@ in
             chmod +x "$b"
           fi
         done
-        ln -sfn "$out/libexec/code-server-oss/bin/code-server-oss" "$out/bin/code-server-oss"
-        ln -sfn "$out/libexec/code-server-oss-web/bin/code-server-oss" "$out/bin/code-server-oss-web"
+        ln -sfn "$out/libexec/code-server/bin/code-server" "$out/bin/code-server"
+        ln -sfn "$out/libexec/code-server-web/bin/code-server" "$out/bin/code-server-web"
       ''
       + lib.optionalString hostPlatform.isDarwin ''
-        chmod -R u+w "$out/Applications/Code - OSS.app"
-        rg_link=$(find "$out/Applications/Code - OSS.app" -type l -name rg | head -1)
+        chmod -R u+w "$out/Applications/Visual Studio Code.app"
+        rg_link=$(find "$out/Applications/Visual Studio Code.app" -type l -name rg | head -1)
         if [ -n "$rg_link" ]; then
           rm "$rg_link"
           cp ${ripgrep}/bin/rg "$rg_link"
           chmod +x "$rg_link"
         fi
-        /usr/bin/codesign --force --deep --sign - "$out/Applications/Code - OSS.app"
+        /usr/bin/codesign --force --deep --sign - "$out/Applications/Visual Studio Code.app"
       '';
   })
