@@ -1,10 +1,43 @@
-{ lib, stdenv, fetchurl, dpkg, autoPatchelfHook, makeWrapper
-, buildFHSEnv, bashInteractive, coreutils
-, alsa-lib, freetype, fontconfig, lcms2, libjpeg_turbo, libbsd, libxml2, zlib
-, libGL, vulkan-loader, util-linux
-, libx11, libxext, libxi, libxrender, libxtst
-, gtk3, glib, gdk-pixbuf, cairo, pango, atk
-, ffmpeg-full, yt-dlp, mediainfo, dvdauthor, exiftool, mkvtoolnix-cli, _7zz, xdg-utils
+{
+  lib,
+  stdenv,
+  fetchurl,
+  dpkg,
+  autoPatchelfHook,
+  makeWrapper,
+  buildFHSEnv,
+  bashInteractive,
+  coreutils,
+  alsa-lib,
+  freetype,
+  fontconfig,
+  lcms2,
+  libjpeg_turbo,
+  libbsd,
+  libxml2,
+  zlib,
+  libGL,
+  vulkan-loader,
+  util-linux,
+  libx11,
+  libxext,
+  libxi,
+  libxrender,
+  libxtst,
+  gtk3,
+  glib,
+  gdk-pixbuf,
+  cairo,
+  pango,
+  atk,
+  ffmpeg-full,
+  yt-dlp,
+  mediainfo,
+  dvdauthor,
+  exiftool,
+  mkvtoolnix-cli,
+  _7zz,
+  xdg-utils,
 }:
 
 let
@@ -20,14 +53,32 @@ let
 
     # libraries needed both at build time and at runtime
     runtimeLibs = [
-      libx11 libxext libxi libxrender libxtst
-      libGL vulkan-loader alsa-lib fontconfig freetype
+      libx11
+      libxext
+      libxi
+      libxrender
+      libxtst
+      libGL
+      vulkan-loader
+      alsa-lib
+      fontconfig
+      freetype
     ];
 
-    nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper ];
+    nativeBuildInputs = [
+      dpkg
+      autoPatchelfHook
+      makeWrapper
+    ];
 
     buildInputs = runtimeLibs ++ [
-      lcms2 libjpeg_turbo libbsd libxml2 zlib util-linux stdenv.cc.cc.lib
+      lcms2
+      libjpeg_turbo
+      libbsd
+      libxml2
+      zlib
+      util-linux
+      stdenv.cc.cc.lib
     ];
 
     autoPatchelfIgnoreMissingDeps = true;
@@ -47,12 +98,31 @@ let
       makeWrapper "$app/bin/Shutter Encoder" $out/bin/shutter-encoder \
         --unset WAYLAND_DISPLAY \
         --set _JAVA_AWT_WM_NONREPARENTING 1 \
-        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath (runtimeLibs ++ [
-          gtk3 glib gdk-pixbuf cairo pango atk
-        ])} \
-        --prefix PATH : ${lib.makeBinPath [
-          ffmpeg-full yt-dlp mediainfo dvdauthor exiftool mkvtoolnix-cli _7zz xdg-utils
-        ]}
+        --prefix LD_LIBRARY_PATH : ${
+          lib.makeLibraryPath (
+            runtimeLibs
+            ++ [
+              gtk3
+              glib
+              gdk-pixbuf
+              cairo
+              pango
+              atk
+            ]
+          )
+        } \
+        --prefix PATH : ${
+          lib.makeBinPath [
+            ffmpeg-full
+            yt-dlp
+            mediainfo
+            dvdauthor
+            exiftool
+            mkvtoolnix-cli
+            _7zz
+            xdg-utils
+          ]
+        }
 
       cp "$app/lib/Shutter_Encoder.png" \
         $out/share/icons/hicolor/256x256/apps/shutter-encoder.png
@@ -77,7 +147,11 @@ buildFHSEnv {
   inherit (unwrapped) version;
 
   # /bin/bash (and a normal FHS layout) now exists inside this environment
-  targetPkgs = _: [ unwrapped bashInteractive coreutils ];
+  targetPkgs = _: [
+    unwrapped
+    bashInteractive
+    coreutils
+  ];
   runScript = "shutter-encoder";
 
   # expose the launcher entry and icon

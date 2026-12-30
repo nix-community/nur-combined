@@ -35,19 +35,22 @@ appimageTools.wrapType2 {
   inherit pname version src;
 
   # Lap uses system GStreamer for video playback
-  extraPkgs = pkgs: [
-    pkgs.elfutils.out # libelf.so.1
-    pkgs.zstd.out # libzstd.so.1
-    pkgs.zlib
-    pkgs.xz.out
-    pkgs.bzip2.out
-  ] ++ (with pkgs.gst_all_1; [
-    gstreamer
-    gst-plugins-base
-    gst-plugins-good
-    gst-plugins-bad
-    gst-libav
-  ]);
+  extraPkgs =
+    pkgs:
+    [
+      pkgs.elfutils.out # libelf.so.1
+      pkgs.zstd.out # libzstd.so.1
+      pkgs.zlib
+      pkgs.xz.out
+      pkgs.bzip2.out
+    ]
+    ++ (with pkgs.gst_all_1; [
+      gstreamer
+      gst-plugins-base
+      gst-plugins-good
+      gst-plugins-bad
+      gst-libav
+    ]);
 
   extraInstallCommands = ''
     for f in ${contents}/*.desktop; do

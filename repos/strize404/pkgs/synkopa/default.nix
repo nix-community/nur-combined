@@ -1,19 +1,41 @@
-{ lib, stdenv, fetchurl, dpkg, autoPatchelfHook, wrapGAppsHook3
-, alsa-lib, webkitgtk_4_1, gtk3, cairo, gdk-pixbuf, libsoup_3, glib
-, glib-networking, dbus, libxkbcommon, wayland, libGL, vulkan-loader
-, pipewire, lilv
+{
+  lib,
+  stdenv,
+  fetchurl,
+  dpkg,
+  autoPatchelfHook,
+  wrapGAppsHook3,
+  alsa-lib,
+  webkitgtk_4_1,
+  gtk3,
+  cairo,
+  gdk-pixbuf,
+  libsoup_3,
+  glib,
+  glib-networking,
+  dbus,
+  libxkbcommon,
+  wayland,
+  libGL,
+  vulkan-loader,
+  pipewire,
+  lilv,
 }:
 
 stdenv.mkDerivation rec {
   pname = "synkopa";
-  version = "0.9.70";
+  version = "0.9.71";
 
   src = fetchurl {
     url = "https://github.com/miskibin/synkopa/releases/download/v${version}/Synkopa_${version}_amd64.deb";
-    hash =  "sha256-5lIS/tHHcQHjgiKE9fBgRQHfrDS+se6wDSSfAKpx5zo=";
+    hash = "sha256-iX40BOvk0a+QRja+W+iZTeMEN44lgWd6EDybVac/f/s=";
   };
 
-  nativeBuildInputs = [ dpkg autoPatchelfHook wrapGAppsHook3 ];
+  nativeBuildInputs = [
+    dpkg
+    autoPatchelfHook
+    wrapGAppsHook3
+  ];
 
   buildInputs = [
     stdenv.cc.cc.lib
@@ -35,7 +57,7 @@ stdenv.mkDerivation rec {
     libGL
     vulkan-loader
     pipewire.jack # JACK
-    lilv          # LV2 plugins
+    lilv # LV2 plugins
   ];
 
   unpackPhase = ''

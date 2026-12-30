@@ -1,24 +1,25 @@
-{ lib
-, stdenv
-, fetchurl
-, makeDesktopItem
-, autoPatchelfHook
-, makeWrapper
-, alsa-lib
-, file
-, fontconfig
-, freetype
-, libglvnd
-, libpulseaudio
-, libx11
-, libxext
-, libxi
-, libxrender
-, libxtst
-, libxrandr
-, libxinerama
-, zlib
-, openjdk
+{
+  lib,
+  stdenv,
+  fetchurl,
+  makeDesktopItem,
+  autoPatchelfHook,
+  makeWrapper,
+  alsa-lib,
+  file,
+  fontconfig,
+  freetype,
+  libglvnd,
+  libpulseaudio,
+  libx11,
+  libxext,
+  libxi,
+  libxrender,
+  libxtst,
+  libxrandr,
+  libxinerama,
+  zlib,
+  openjdk,
 }:
 
 stdenv.mkDerivation rec {
@@ -36,7 +37,10 @@ stdenv.mkDerivation rec {
     exec = "audio-relay";
     genericName = "AudioRelay audio bridge";
     comment = "AudioRelay sound server/player";
-    categories = [ "Network" "Audio" ];
+    categories = [
+      "Network"
+      "Audio"
+    ];
     desktopName = "AudioRelay";
     mimeTypes = [ ];
     icon = "audiorelay";
@@ -78,8 +82,14 @@ stdenv.mkDerivation rec {
   dontAutoPatchelf = true;
 
   autoPatchelfIgnoreMissingDeps = [
-    "libjava.so" "libjli.so" "libjvm.so" "libverify.so"
-    "libnet.so" "libnio.so" "libawt.so" "libawt_xawt.so"
+    "libjava.so"
+    "libjli.so"
+    "libjvm.so"
+    "libverify.so"
+    "libnet.so"
+    "libnio.so"
+    "libawt.so"
+    "libawt_xawt.so"
   ];
 
   postFixup = ''

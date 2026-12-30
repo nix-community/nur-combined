@@ -1,18 +1,37 @@
-{ lib, stdenv, fetchzip, autoPatchelfHook, copyDesktopItems, makeDesktopItem
-, openssl, alsa-lib, libxkbcommon, wayland, libGL, vulkan-loader
-, webkitgtk_4_1, gtk3, cairo, gdk-pixbuf, libsoup_3, glib, dbus
+{
+  lib,
+  stdenv,
+  fetchzip,
+  autoPatchelfHook,
+  copyDesktopItems,
+  makeDesktopItem,
+  openssl,
+  alsa-lib,
+  libxkbcommon,
+  wayland,
+  libGL,
+  vulkan-loader,
+  webkitgtk_4_1,
+  gtk3,
+  cairo,
+  gdk-pixbuf,
+  libsoup_3,
+  glib,
+  dbus,
 }:
 
 let
   runtimeLibs = [
-    stdenv.cc.cc.lib openssl alsa-lib
-    webkitgtk_4_1  # libwebkit2gtk-4.1, libjavascriptcoregtk-4.1
-    gtk3           # libgtk-3, libgdk-3
-    cairo          # libcairo
-    gdk-pixbuf     # libgdk_pixbuf-2.0
-    libsoup_3      # libsoup-3.0
-    glib           # libglib-2.0, libgio-2.0, libgobject-2.0
-    dbus           # libdbus-1
+    stdenv.cc.cc.lib
+    openssl
+    alsa-lib
+    webkitgtk_4_1 # libwebkit2gtk-4.1, libjavascriptcoregtk-4.1
+    gtk3 # libgtk-3, libgdk-3
+    cairo # libcairo
+    gdk-pixbuf # libgdk_pixbuf-2.0
+    libsoup_3 # libsoup-3.0
+    glib # libglib-2.0, libgio-2.0, libgobject-2.0
+    dbus # libdbus-1
   ];
 in
 stdenv.mkDerivation rec {
@@ -24,10 +43,18 @@ stdenv.mkDerivation rec {
     hash = "sha256-0GM3OqcAFB1lBMZeZ83NvcZ5XdHB593xcIi4+pbl6Mk=";
   };
 
-  nativeBuildInputs = [ autoPatchelfHook copyDesktopItems ];
+  nativeBuildInputs = [
+    autoPatchelfHook
+    copyDesktopItems
+  ];
   buildInputs = runtimeLibs;
 
-  runtimeDependencies = [ libxkbcommon wayland libGL vulkan-loader ];
+  runtimeDependencies = [
+    libxkbcommon
+    wayland
+    libGL
+    vulkan-loader
+  ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -47,8 +74,16 @@ stdenv.mkDerivation rec {
       desktopName = "Aeri";
       genericName = "Music Player";
       comment = "Native YouTube Music client";
-      categories = [ "AudioVideo" "Audio" "Player" ];
-      keywords = [ "youtube" "music" "player" ];
+      categories = [
+        "AudioVideo"
+        "Audio"
+        "Player"
+      ];
+      keywords = [
+        "youtube"
+        "music"
+        "player"
+      ];
       startupWMClass = "aeri";
       terminal = false;
     })
