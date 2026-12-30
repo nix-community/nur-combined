@@ -36,14 +36,14 @@ let
 in
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-coreboot";
-  version = "26.12-unstable.88-g3275f8957f3f";
+  version = "26.12-unstable.92-gdb7f5f58a6ed";
 
   src = fetchFromGitHub {
     owner = "MrChromebox";
     repo = "coreboot";
-    rev = "3275f8957f3f0fd27b1109e81ce5b0eba7071081";
+    rev = "db7f5f58a6ed8078993e45dd8b9d025a1d0b6720";
     fetchSubmodules = true;
-    hash = "sha256-7PqFinH0JUKX6zgnBQMCKUfzDz6JW/G0OTUgYVG77oM=";
+    hash = "sha256-JoJBKI+qP/90I2oFJ5cXDb+49zyyMff9v9/E2sKh3v4=";
   };
 
   nativeBuildInputs = [
@@ -84,9 +84,6 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     # Upstream unconditionally fetches/checks out EDK2 even when it is already
     # present. Nix supplies the complete pinned source before the build instead.
     ./edk2-offline.patch
-    # If these two pads are locked, a reboot leaves them in GPIO mode and the
-    # right USB-C port gets no USB4 link.
-    ./usb4-sideband-pads.patch
   ];
 
   postPatch = ''
