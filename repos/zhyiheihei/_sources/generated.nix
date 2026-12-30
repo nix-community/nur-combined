@@ -196,18 +196,18 @@
   };
   sublinkpro-linux-amd64 = {
     pname = "sublinkpro-linux-amd64";
-    version = "1.3.3";
+    version = "1.3.4";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-amd64";
-      hash = "sha256-qnLBr9botB3HRzji2aq1TtY0gU7K9hNZkqTup3grris=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.4/sublinkPro-linux-amd64";
+      hash = "sha256-qn/b6gF+PzO5dqVKLEcTb82CztmJQtgi2TvnZXQSbP4=";
     };
   };
   sublinkpro-linux-arm64 = {
     pname = "sublinkpro-linux-arm64";
-    version = "1.3.3";
+    version = "1.3.4";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-arm64";
-      hash = "sha256-ehudM5Z+tQv1wYLkdABBO2rCBdcvLGp//A4XwhNrA4s=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.4/sublinkPro-linux-arm64";
+      hash = "sha256-9mrNbhA0MDg44fM53TE7lv51ENSGUY7y7yUvQBgH8kM=";
     };
   };
   sun-panel = {
@@ -287,10 +287,10 @@
   };
   zcode = {
     pname = "zcode";
-    version = "4.2.1";
+    version = "4.2.3";
     src = fetchurl {
-      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.deb";
-      hash = "sha256-BFmrjTIa/6bfMCsoOZdjfAl6NDoX/43pvdjQCB5fsIc=";
+      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.3/linux-x64/ZCode-4.2.3-linux-x64.deb";
+      hash = "sha256-HX3RX4Ml1DGwPTqRWRFo13U8nIMit6MzrnANYByozA4=";
     };
   };
   zhconv-rs = {
