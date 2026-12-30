@@ -30,11 +30,11 @@ let
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      sha256 = "31e7a54bf3efbdd888d13ae9bb673160fe15975b4a586c4c11cbb262e7bc5925";
+      sha256 = "a266978d23dc5088bb39ad06cb11eecd150e3b0f4c80dab3a4b7f09ec0f8081a";
     };
     aarch64-linux = {
       arch = "aarch64";
-      sha256 = "2760417740bad93479a4229248ecd3399db087f0e37088c745250b9324fd2144";
+      sha256 = "2c3888fd2fad9a4971c02c9fa32a0eec7fadab7ed8ade5c195322be2b8aaa5e6";
     };
   };
   source =
@@ -54,11 +54,13 @@ let
     fontconfig
     freetype
     zstd
+    # Cisco's OpenH264, which Revue downloads for videos, needs libstdc++.
+    stdenv.cc.cc.lib
   ];
 in
 stdenv.mkDerivation rec {
   pname = "revue-bin";
-  version = "0.51.0";
+  version = "0.52.0";
   src = fetchurl {
     url = "https://forgejo.cleangame.dev/cleangamedev/revue/releases/download/v${version}/revue-v${version}-linux-${source.arch}.tar.gz";
     inherit (source) sha256;
