@@ -6,6 +6,7 @@ Personal [NUR](https://github.com/nix-community/NUR) package set (flake, `x86_64
 
 | Package | Description |
 | --- | --- |
+| `blood-hex-bin` | [Blood Hex](https://anoma.ly/hex/blood/) (Hex 4 beta): local voice dictation, from the upstream Linux tarball linked against nixpkgs libraries. On Wayland its shortcut needs your user in the `input` group |
 | `limusic` | [Limusic](https://github.com/SimoHypers/limusic): native desktop YouTube Music client (Tauri, ad-free playback via libmpv), from the upstream `.deb` linked against nixpkgs libraries |
 | `projections-bin` | [Projections](https://githubnext.com/projects/projections/) (GitHub Next): see the systems in a codebase, and how a change reshapes them, without reading code; the upstream static binary, with `git` and `gh` on its `PATH` |
 | `rpcs3-bin` | [RPCS3](https://rpcs3.net/) PlayStation 3 emulator, wrapped from the upstream nightly AppImage |
@@ -73,4 +74,5 @@ API rate limit). Notes:
   pre-releases are skipped.
 - **Normal packages** need nothing special: nix-update rewrites `version` + `hash`.
 - **Custom logic** goes in the derivation as `passthru.updateScript`, which `-u`
-  runs instead; see `pkgs/rpcs3-bin` (nightly AppImage whose URL embeds a commit).
+  runs instead; see `pkgs/rpcs3-bin` (nightly AppImage whose URL embeds a commit) and
+  `pkgs/blood-hex-bin` (betas published in a JSON feed instead of GitHub releases).
