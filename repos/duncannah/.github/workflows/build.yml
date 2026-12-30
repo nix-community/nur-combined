@@ -35,15 +35,17 @@ jobs:
       - name: Install nix
         uses: cachix/install-nix-action@v31
         with:
-          nix_path: "nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-${{ matrix.nixpkgs }}.tar.gz"
           extra_nix_config: |
             experimental-features = nix-command flakes
             access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
             substituters = https://cache.nixos.org https://duncannah-nur.cachix.org
             trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= duncannah-nur.cachix.org-1:miatqAoEE+7++VDIf6BxFOFe2Or4JJj7ixeKrd9TXdc=
 
-      - name: Show nixpkgs version
-        run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+      - name: Use the locked Nixpkgs input
+        run: |
+          nixpkgs_path=$(nix eval --impure --raw --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')
+          echo "NIX_PATH=nixpkgs=$nixpkgs_path" >> "$GITHUB_ENV"
+          nix-instantiate -I "nixpkgs=$nixpkgs_path" --eval -E '(import <nixpkgs> {}).lib.version'
 
       - name: Setup cachix
         uses: cachix/cachix-action@v17
@@ -54,8 +56,18 @@ jobs:
 
       - name: Check evaluation
         run: |
+          flake_uris=$(jq -r '
+            [
+              .nodes[].locked
+              | if .type == "github" then "github:\(.owner)/\(.repo)"
+                elif .type == "tarball" then .url
+                else empty
+                end
+            ] | unique | join(" ")
+          ' flake.lock)
+
           nix-env -f . -qa \* --meta --xml \
-            --allowed-uris https://static.rust-lang.org \
+            --allowed-uris "$flake_uris" \
             --option restrict-eval true \
             --option allow-import-from-derivation true \
             --drv-path --show-trace \

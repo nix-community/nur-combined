@@ -8,6 +8,7 @@ name: update-flake-lock
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: repository-updates
@@ -34,10 +35,22 @@ jobs:
         run: nix flake update
 
       - name: Commit and push changes
+        id: commit
         run: |
-          set -e
+          set -euo pipefail
+          git add flake.lock
+          if git diff --cached --quiet; then
+            echo "No lockfile updates."
+            exit 0
+          fi
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add flake.lock
-          git commit -m "chore(deps): update flake.lock" || echo "No changes to commit"
+          git commit -m "chore(deps): update flake.lock"
           git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger builds, cache uploads, and the NUR update
+        if: ${{ steps.commit.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main

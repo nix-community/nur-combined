@@ -1,5 +1,6 @@
 {
   pkgs ? import <nixpkgs> { },
+  nixpkgs-xr ? (import ./lib/locked-inputs.nix).nixpkgs-xr,
 }:
 
 {
@@ -11,4 +12,5 @@
   paintdotnet = pkgs.callPackage ./pkgs/paintdotnet { };
   proton-wineland = pkgs.callPackage ./pkgs/proton-wineland/package.nix { };
   tide = pkgs.fishPlugins.callPackage ./pkgs/tide { };
+  wivrn-nightly = import ./pkgs/wivrn-nightly { inherit pkgs nixpkgs-xr; };
 }
