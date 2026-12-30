@@ -33,15 +33,9 @@ let
 
   # Build terminal-browser's patched Electron runtime from source.  The
   # electron derivation applies the patch series from the pinned source tree.
-  # nixpkgs' Chromium/Electron source build is Linux-only, so Darwin uses the
-  # upstream prebuilt patched Electron from the -bin variant instead.
-  electron =
-    if stdenv.hostPlatform.isDarwin then
-      nixpkgs_pkgs.callPackage ../terminal-browser-bin/electron.nix { }
-    else
-      nixpkgs_pkgs.callPackage ./electron.nix {
-        inherit nixpkgs_pkgs src;
-      };
+  electron = nixpkgs_pkgs.callPackage ./electron.nix {
+    inherit nixpkgs_pkgs src;
+  };
 
   # Keep the pinned upstream source directory around for the update script.
   agentBrowserPin = "v0.38.1";
