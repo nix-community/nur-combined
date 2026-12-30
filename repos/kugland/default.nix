@@ -20,6 +20,7 @@ rec {
   neocities-deploy = pkgs.callPackage ./pkgs/neocities-deploy { };
   pd-midifile = pkgs.callPackage ./pkgs/pd-midifile { };
   pd-vstplugin = pkgs.callPackage ./pkgs/pd-vstplugin { };
+  psfnova = pkgs.callPackage ./pkgs/psfnova { };
   pysubs2 = pkgs.callPackage ./pkgs/pysubs2 { };
   rpl = pkgs.callPackage ./pkgs/rpl { };
 }

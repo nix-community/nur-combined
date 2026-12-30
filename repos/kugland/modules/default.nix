@@ -10,6 +10,7 @@
       google-authenticator-singlesecret = ./google-authenticator-singlesecret;
       issue = ./issue;
       locale-en-xx = ./locale-en-xx;
+      psfnova = ./psfnova;
       upnp = ./upnp;
     };
     homeManager = {

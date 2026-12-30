@@ -34,6 +34,8 @@
   **(Written by me)**
 - [pd-midifile](./pkgs/pd-midifile/): Read and write MIDI files (.mid) with Pd.
 - [pd-vstplugin](./pkgs/pd-vstplugin/): Pd external to load VST2 and VST3 plugins.
+- [psfnova](./pkgs/psfnova/): Bitmap font for the Linux console, in many charsets and two sizes. See
+  the [module](./modules/psfnova/) of the same name. **(Written by me)**
 - [pysubs2](./pkgs/pysubs2/): A Python library for editing subtitle files.
 - [rpl](./pkgs/rpl/): Command-line tool for renaming files using Perl expressions.
   **(Written by me)**
@@ -66,6 +68,8 @@ Each module's directory has a README with its options and more details.
   addresses of chosen network interfaces.
 - [locale-en-xx](./modules/locale-en-xx/) (`i18n.locale-en-xx`): Adds Xyne's `en_XX.UTF-8@POSIX`
   locale: English with ISO 8601 dates and 24-hour time.
+- [psfnova](./modules/psfnova/) (`console.psfnova`): Uses the PSF Nova font on the virtual consoles,
+  with the charsets and characters of your choice.
 - [upnp](./modules/upnp/) (`networking.upnp`): Forwards TCP/UDP ports on your router via UPnP,
   refreshed on a timer.
 
