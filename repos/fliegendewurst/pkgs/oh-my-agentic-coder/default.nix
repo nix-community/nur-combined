@@ -12,11 +12,12 @@
   # The sandbox disallows all UDP networking without an option to allow it.
   # Set this option to true to allow UDP unconditionally.
   allowUDP ? false,
+  withKdialog ? false,
 }:
 
 buildGoModule (finalAttrs: {
   pname = "oh-my-agentic-coder";
-  version = "0.17.0";
+  version = "0.18.0";
 
   __structuredAttrs = true;
 
@@ -24,10 +25,14 @@ buildGoModule (finalAttrs: {
     owner = "TNG";
     repo = "oh-my-agentic-coder";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zPFQPYTz/tNOwviuMxsLcMxpXzpNtzFcI9nBK0s2o5c=";
+    hash = "sha256-GkuCRlLaR3xxzS3AGYV0TlY5wEw5IIOJ6Bo8SeKGA3U=";
   };
 
   vendorHash = "sha256-n9hakGXsebo0Wo4FZGsMMKVTuCFE3r8XbcMjKvqHkY0=";
+
+  patches = [
+    ./allow-nix-store.patch
+  ];
 
   # By default the sandbox allows /bin, /sbin, etc.
   # For Nix it makes sense to allow reading the store directory.
@@ -59,12 +64,18 @@ buildGoModule (finalAttrs: {
   postInstall = ''
     wrapProgram $out/bin/omac \
       --prefix PATH : "${
-        lib.makeBinPath [
-          bubblewrap
-          kdePackages.kdialog
-          libnotify
-          zenity
-        ]
+        lib.makeBinPath (
+          [
+            bubblewrap
+            libnotify
+          ]
+          ++ lib.optionals withKdialog [
+            kdePackages.kdialog
+          ]
+          ++ lib.optionals (!withKdialog) [
+            zenity
+          ]
+        )
       }"
   '';
 
