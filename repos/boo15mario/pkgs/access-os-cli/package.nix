@@ -78,15 +78,35 @@ stdenv.mkDerivation rec {
     # The scripts, and the migration scripts in the share trees,
     # hardcode the FHS locations of the share trees, the libexec
     # helpers and the session sounds; rewrite them to this
-    # package's store paths.
-    grep -rl -e /usr/share/access-os -e /usr/libexec/access-os \
-      -e /usr/share/sounds/access-os $out/bin $out/libexec $out/share \
-      | while read -r f; do
-        substituteInPlace "$f" \
-          --replace-warn "/usr/share/access-os" "$out/share/access-os" \
-          --replace-warn "/usr/libexec/access-os" "$out/libexec/access-os" \
-          --replace-warn "/usr/share/sounds/access-os" "$out/share/sounds/access-os"
-      done
+    # package's store paths. The file list is explicit - it is
+    # exactly the set a grep for the three FHS paths matched in
+    # this package's installed tree - so a future file that gains
+    # an FHS path cannot slip through unrewritten; it has to be
+    # added here. (A listed file that disappears fails the build
+    # in substituteInPlace rather than being skipped silently.)
+    for f in \
+      bin/access-os \
+      libexec/access-os-hotkeys \
+      libexec/access-os-logoff \
+      libexec/access-os-sound-play \
+      libexec/access-os-wm-migrate \
+      share/access-os/wm/README.md \
+      share/access-os/wm/defaults/miracle-wm/config.yaml \
+      share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
+      share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh \
+      share/access-os/wm/migrations/README.md \
+      share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua \
+      share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
+      share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh \
+      share/access-os/wm-hyprland/migrations/2026122902-fix-autostart-login-sound.sh \
+      share/access-os/wm-hyprland/migrations/2026122903-fix-waytray-relaunch.sh \
+      share/sounds/access-os/README.md \
+    ; do
+      substituteInPlace "$out/$f" \
+        --replace-warn "/usr/share/access-os" "$out/share/access-os" \
+        --replace-warn "/usr/libexec/access-os" "$out/libexec/access-os" \
+        --replace-warn "/usr/share/sounds/access-os" "$out/share/sounds/access-os"
+    done
 
     # access-os-hotkeys is a PyGObject GTK4 window.
     substituteInPlace $out/libexec/access-os-hotkeys \
