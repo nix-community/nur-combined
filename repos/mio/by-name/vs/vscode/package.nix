@@ -108,6 +108,28 @@ let
         gzip -dc ${jstsChatFeaturesGz} > "$out"
       '';
 
+  # The official Microsoft build receives @vscode/vsce-sign (the extension
+  # signature verifier) and its platform binary from the private
+  # microsoft/vscode-distro dependency mixin.  Pin the npm packages here and
+  # stage them the same way, so signed Marketplace extensions can be verified.
+  vsceSignVersion = "2.1.1";
+  vsceSignNativeVersion = "2.0.8";
+  vsceSignTarget = "${platform}-${arch}";
+  vsceSign = fetchurl {
+    url = "https://registry.npmjs.org/@vscode/vsce-sign/-/vsce-sign-${vsceSignVersion}.tgz";
+    hash = "sha256-4WaECqE6rRsxZTYQUWa3IOGcjxawqWC3GBoiqDPg2U8=";
+  };
+  vsceSignNative = fetchurl {
+    url = "https://registry.npmjs.org/@vscode/vsce-sign-${vsceSignTarget}/-/vsce-sign-${vsceSignTarget}-${vsceSignNativeVersion}.tgz";
+    hash =
+      {
+        "linux-x64" = "sha256-6QZSYjQCd2uf48QNTrrKAIeM74r8fcatlqMMMdM1J0k=";
+        "linux-arm64" = "sha256-rZiYsHj5CvgNT70WRycpxRLsmbjnm8DQFzlyzpRxuYk=";
+        "darwin-arm64" = "sha256-rgdcp6rSCioTt3lRpPSAUWAqBAz6xxQvfz5srk9XLMs=";
+      }
+      .${vsceSignTarget} or (throw "Unsupported platform for @vscode/vsce-sign: ${vsceSignTarget}");
+  };
+
   # Each of the three pnpm install roots (root, build/, remote/) has its own
   # lockfile, so prefetch a separate store per root.  The build extracts each
   # into its own store directory and points pnpm at the right one per install.
@@ -394,6 +416,25 @@ let
       cp --remove-destination --no-preserve=mode ${nodejs}/bin/node "$node_seed/node"
       chmod u+w,a+x "$node_seed/node"
 
+      # Stage @vscode/vsce-sign the way the official build does: the distro
+      # dependency mixin places the package in node_modules and the packaging
+      # task includes it from .build/distro/npm/package.json.  Without it,
+      # Marketplace extension installs fail with "Signature verification was
+      # not executed."
+      mkdir -p .build/distro/npm node_modules/@vscode
+      printf '{"dependencies":{"@vscode/vsce-sign":"%s"}}\n' "${vsceSignVersion}" > .build/distro/npm/package.json
+      rm -rf node_modules/@vscode/vsce-sign .build/vsce-sign-tmp
+      mkdir -p .build/vsce-sign-tmp
+      tar -xzf "${vsceSign}" -C .build/vsce-sign-tmp
+      cp -r .build/vsce-sign-tmp/package node_modules/@vscode/vsce-sign
+      rm -rf .build/vsce-sign-tmp
+      mkdir -p .build/vsce-sign-tmp
+      tar -xzf "${vsceSignNative}" -C .build/vsce-sign-tmp
+      mkdir -p node_modules/@vscode/vsce-sign/bin
+      cp .build/vsce-sign-tmp/package/bin/vsce-sign node_modules/@vscode/vsce-sign/bin/vsce-sign
+      chmod +x node_modules/@vscode/vsce-sign/bin/vsce-sign
+      rm -rf .build/vsce-sign-tmp
+
       # Compile and package the desktop app, remote server and web server.
       pnpm run gulp -- vscode-${platform}-${arch}-min
       pnpm run gulp -- vscode-reh-${platform}-${arch}-min
@@ -466,6 +507,10 @@ in
 
   tests = { };
   updateScript = null;
+
+  # Restore and patch the original vsce-sign binary after autoPatchelfHook, as
+  # the official binary package does (it has integrity checks).
+  hasVsceSign = true;
 
   meta = {
     inherit description;
