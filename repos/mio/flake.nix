@@ -28,6 +28,10 @@
   inputs.wawona = {
     url = "github:Wawona/Wawona/master";
   };
+  inputs.nixpak = {
+    url = "github:nixpak/nixpak";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
   outputs =
     inputs@{
       self,
@@ -37,6 +41,7 @@
       claude-desktop-src,
       nixpkgs-darwin-amd64,
       wawona,
+      nixpak,
     }:
     let
       forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;

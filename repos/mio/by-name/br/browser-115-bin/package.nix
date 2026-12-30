@@ -126,7 +126,13 @@ stdenv.mkDerivation (finalAttrs: {
       rmdir "$out/usr/local" 2>/dev/null || true
     fi
 
-    substituteInPlace "$out/usr/share/applications/115Browser.desktop" \
+    if [ -d "$out/usr/share" ]; then
+      rmdir "$out/share" 2>/dev/null || true
+      mv "$out/usr/share" "$out/share"
+      rmdir "$out/usr" 2>/dev/null || true
+    fi
+
+    substituteInPlace "$out/share/applications/115Browser.desktop" \
       --replace-fail "Exec=/usr/local/115Browser/115.sh" "Exec=$out/bin/115-browser" \
       --replace-fail "Icon=/usr/local/115Browser/res/115Browser.png" "Icon=$out/opt/115/115Browser/res/115Browser.png"
 

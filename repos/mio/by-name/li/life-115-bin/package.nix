@@ -114,19 +114,16 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p "$out"
+    mkdir -p "$out/share"
     cp -a opt "$out/"
-    cp -a usr "$out/"
-
-    # The deb ships a symlink to /opt/115life; replace it with a wrapper.
-    rm -f "$out/usr/bin/115life"
+    cp -a usr/share/. "$out/share/"
 
     # The bundled ICU libraries have no SONAME symlinks.
     ln -s libicuuc.so.72.1.0.3 "$out/opt/115life/libicuuc.so.72"
     ln -s libicui18n.so.72.1.0.3 "$out/opt/115life/libicui18n.so.72"
     ln -s libicudata.so.72.1.0.3 "$out/opt/115life/libicudata.so.72"
 
-    substituteInPlace "$out/usr/share/applications/life115.desktop" \
+    substituteInPlace "$out/share/applications/life115.desktop" \
       --replace-fail 'Exec="/opt/115life/Life115" %U' "Exec=$out/bin/115-life %U"
 
     mkdir -p "$out/bin"
