@@ -31,7 +31,7 @@
 
 let
   # Upstream serves each release under the hash of its tarball.
-  sha256 = "c38a03720a81096b153a9324b1b44f7a81581075fd198679be16546eb4e30a26";
+  sha256 = "3898277b66ea19f3ea0216de5c4a15f88a2cf5de39c196d2eaa327bc3fb7a6dc";
 
   updateScript = writeShellApplication {
     name = "update-blood-hex-bin";
@@ -48,7 +48,7 @@ in
 # Upstream's beta binary: there is no Blood compiler in nixpkgs to build it.
 stdenv.mkDerivation (finalAttrs: {
   pname = "blood-hex";
-  version = "4.0.0-beta.35";
+  version = "4.0.0-beta.36";
 
   src = fetchurl {
     url = "https://anoma.ly/release/hex/files/${sha256}/Hex-linux-x64.tar.gz";
