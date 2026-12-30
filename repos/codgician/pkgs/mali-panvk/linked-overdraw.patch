@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 21:39:46 +0800
+Subject: [PATCH] panvk: Let linked fragment shaders hide what is behind them
+
+A fragment shader that is compiled without its vertex shader tests clip
+distances as soon as the application enables shaderClipDistance. So it
+counted as one that discards: it hid nothing that was drawn before it, and
+wrote depth late, although few vertex shaders write a distance.
+
+Now its info says only what the shader itself does, and each draw adds the
+discard when there are distances to test.
+
+On a Mali-G720, twelve opaque layers of 1920x1920 drawn back to front took
+28.8 ms with linked libraries and 2.9 ms as whole pipelines. Both now take
+2.9 ms.
+---
+ src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c | 11 +++++++----
+ src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c  | 10 ++++++----
+ src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c  |  7 +++++--
+ src/panfrost/vulkan/panvk_cmd_draw.h        | 13 ++++++++++++-
+ src/panfrost/vulkan/panvk_vX_shader.c       | 14 +++++++++++++-
+ 5 files changed, 43 insertions(+), 12 deletions(-)
+
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+index 777942a..c2d7184 100644
+--- a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+@@ -2508,6 +2508,7 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+       &cmdbuf->vk.dynamic_graphics_state.ia;
+ 
+    bool alpha_to_coverage = dyns->ms.alpha_to_coverage_enable;
++   bool clips = panvk_clips_by_draw(&cmdbuf->state.gfx);
+    bool writes_z = writes_depth(cmdbuf);
+    bool writes_s = writes_stencil(cmdbuf);
+    bool shader_modifies_coverage = false;
+@@ -2518,7 +2519,8 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+       out->rt_written = color_attachment_written_mask(fs, &dyns->cal);
+       out->rt_read = color_attachment_read_mask(fs, &dyns->ial, rt_mask);
+       shader_modifies_coverage = fs->info.fs.writes_coverage ||
+-                                 fs->info.fs.can_discard || alpha_to_coverage;
++                                 fs->info.fs.can_discard || clips ||
++                                 alpha_to_coverage;
+    }
+ 
+    bool msaa = dyns->ms.rasterization_samples > 1;
+@@ -2557,7 +2559,7 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+             VK_IMAGE_ASPECT_COLOR_BIT;
+ 
+          cfg.allow_forward_pixel_to_kill =
+-            fs->info.fs.can_fpk && !(rt_mask & ~out->rt_written) &&
++            fs->info.fs.can_fpk && !clips && !(rt_mask & ~out->rt_written) &&
+             !(out->rt_read & out->rt_written) && !alpha_to_coverage &&
+             !cmdbuf->state.gfx.cb.info.any_dest_read && !roa_color;
+ 
+@@ -2577,7 +2579,8 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+ 
+          out->earlyzs =
+             pan_earlyzs_get(fs->fs.earlyzs_lut, writes_zs || oq,
+-                            alpha_to_coverage, zs_always_passes, zs_read);
++                            alpha_to_coverage || (clips && (writes_zs || oq)),
++                            zs_always_passes, zs_read);
+ 
+          cfg.pixel_kill_operation = (enum mali_pixel_kill)out->earlyzs.kill;
+          cfg.zs_update_operation = (enum mali_pixel_kill)out->earlyzs.update;
+@@ -2664,7 +2667,7 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+             *   tex_lod operations. */
+          bool late_zs = out->earlyzs.update == MALI_PIXEL_KILL_FORCE_LATE;
+          cfg.hsr_can_be_culled =
+-            !fs->info.fs.sidefx &&
++            !fs->info.fs.sidefx && !clips &&
+             !fs->info.fs.hsr.wait_or_tile_access_before_atest_zsemit &&
+             !fs->info.fs.hsr.rasterizer_coverage_read &&
+             !fs->info.fs.hsr.ld_tile &&
+diff --git a/src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c b/src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c
+index fa3edb9..4505555 100644
+--- a/src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c
++++ b/src/panfrost/vulkan/jm/panvk_v9_cmd_draw.c
+@@ -579,6 +579,7 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+    const struct vk_rasterization_state *rs = &dyns->rs;
+ 
+    bool alpha_to_coverage = dyns->ms.alpha_to_coverage_enable;
++   bool clips = panvk_clips_by_draw(&cmdbuf->state.gfx);
+    bool writes_z = writes_depth(cmdbuf);
+    bool writes_s = writes_stencil(cmdbuf);
+    uint8_t rt_mask = cmdbuf->state.gfx.render.bound_attachments &
+@@ -590,7 +591,8 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+       rt_written = color_attachment_written_mask(fs, &dyns->cal);
+       rt_read = color_attachment_read_mask(fs, &dyns->ial, rt_mask);
+       shader_modifies_coverage = fs->info.fs.writes_coverage ||
+-                                 fs->info.fs.can_discard || alpha_to_coverage;
++                                 fs->info.fs.can_discard || clips ||
++                                 alpha_to_coverage;
+    }
+ 
+    bool msaa = dyns->ms.rasterization_samples > 1;
+@@ -612,7 +614,7 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+                           VK_IMAGE_ASPECT_COLOR_BIT;
+ 
+          cfg.allow_forward_pixel_to_kill =
+-            fs->info.fs.can_fpk && !(rt_mask & ~rt_written) &&
++            fs->info.fs.can_fpk && !clips && !(rt_mask & ~rt_written) &&
+             !(rt_read & rt_written) && !alpha_to_coverage &&
+             !cmdbuf->state.gfx.cb.info.any_dest_read && !roa_color;
+ 
+@@ -626,8 +628,8 @@ build_dcd_flags(struct panvk_cmd_buffer *cmdbuf,
+ 
+          struct pan_earlyzs_state earlyzs =
+             pan_earlyzs_get(fs->fs.earlyzs_lut, writes_z || writes_s || oq,
+-                            alpha_to_coverage, ds_test_always_passes(cmdbuf),
+-                            zs_read);
++                            alpha_to_coverage || (clips && (writes_z || writes_s || oq)),
++                            ds_test_always_passes(cmdbuf), zs_read);
+ 
+          cfg.pixel_kill_operation = (enum mali_pixel_kill)earlyzs.kill;
+          cfg.zs_update_operation = (enum mali_pixel_kill)earlyzs.update;
+diff --git a/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
+index a5fb0ab..8e47907 100644
+--- a/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
+@@ -390,9 +390,11 @@ panvk_draw_prepare_fs_rsd(struct panvk_cmd_buffer *cmdbuf,
+ 
+    pan_pack(rsd, RENDERER_STATE, cfg) {
+       bool alpha_to_coverage = dyns->ms.alpha_to_coverage_enable;
++      bool clips = panvk_clips_by_draw(&cmdbuf->state.gfx);
+ 
+       if (fs) {
+          pan_shader_prepare_rsd(fs_info, fs_code, &cfg);
++         cfg.properties.shader_modifies_coverage |= clips;
+ 
+          uint8_t rt_mask = cmdbuf->state.gfx.render.bound_attachments &
+                            MESA_VK_RP_ATTACHMENT_ANY_COLOR_BITS;
+@@ -406,7 +408,7 @@ panvk_draw_prepare_fs_rsd(struct panvk_cmd_buffer *cmdbuf,
+                : PAN_EARLYZS_ZS_TILEBUF_NOT_READ;
+ 
+          cfg.properties.allow_forward_pixel_to_kill =
+-            fs_info->fs.can_fpk && !(rt_mask & ~rt_written) &&
++            fs_info->fs.can_fpk && !clips && !(rt_mask & ~rt_written) &&
+             !(rt_read & rt_written) && !alpha_to_coverage &&
+             !binfo->any_dest_read;
+ 
+@@ -417,7 +419,8 @@ panvk_draw_prepare_fs_rsd(struct panvk_cmd_buffer *cmdbuf,
+ 
+          struct pan_earlyzs_state earlyzs =
+             pan_earlyzs_get(fs->fs.earlyzs_lut, writes_zs || oq,
+-                            alpha_to_coverage, zs_always_passes, zs_read);
++                            alpha_to_coverage || (clips && (writes_zs || oq)),
++                            zs_always_passes, zs_read);
+ 
+          /* early ZS check for FPK is performed by HW on v7+ */
+          cfg.properties.allow_forward_pixel_to_be_killed =
+diff --git a/src/panfrost/vulkan/panvk_cmd_draw.h b/src/panfrost/vulkan/panvk_cmd_draw.h
+index 82c6ebe..4578ef9 100644
+--- a/src/panfrost/vulkan/panvk_cmd_draw.h
++++ b/src/panfrost/vulkan/panvk_cmd_draw.h
+@@ -503,6 +503,17 @@ panvk_clip_source(const struct panvk_cmd_graphics_state *state)
+                              : panvk_shader_hw_variant(state->vs.shader);
+ }
+ 
++/* True when such a fragment shader has distances to test. It then discards, which its info does
++ * not say. A discard makes the depth and stencil update late only where there is one, or samples
++ * are counted; alpha to coverage always does. */
++static inline bool
++panvk_clips_by_draw(const struct panvk_cmd_graphics_state *state)
++{
++   const struct panvk_shader_variant *prev = panvk_clip_source(state);
++
++   return prev && prev->gs.vs_clip_count + prev->gs.vs_cull_count;
++}
++
+ static inline bool
+ fs_required(const struct panvk_cmd_graphics_state *state,
+             const struct vk_dynamic_graphics_state *dyn_state)
+@@ -517,7 +528,7 @@ fs_required(const struct panvk_cmd_graphics_state *state,
+       return false;
+ 
+    /* If we generally have side effects */
+-   if (fs_info->fs.sidefx)
++   if (fs_info->fs.sidefx || panvk_clips_by_draw(state))
+       return true;
+ 
+    /* If colour is written we need to execute */
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 87226fd..74d1f4a 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -2113,7 +2113,8 @@ static const struct vk_shader_ops panvk_shader_ops;
+  *
+  * A fragment shader compiled without its vertex shader (graphics pipeline libraries) does not
+  * know which slots are which, and one that was not written may read as anything. So each draw
+- * tells it the limits (fs.clip_limits).
++ * tells it the limits (fs.clip_limits). Without any distance, the draw does not count as one that
++ * discards (panvk_clips_by_draw), or it could not hide what is behind it.
+  */
+ static bool
+ panvk_nir_lower_cull_vs(nir_shader *nir, unsigned clip_count)
+@@ -2614,6 +2615,10 @@ panvk_compile_shader(struct panvk_device *dev,
+       if (prev_clip_count < 0 && !dev->vk.enabled_features.shaderClipDistance &&
+           !dev->vk.enabled_features.shaderCullDistance)
+          prev_clip_count = prev_cull_count = 0;
++      const bool clip_by_draw = prev_clip_count < 0;
++      if (clip_by_draw)
++         nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
++      const bool discards = nir->info.fs.uses_discard;
+       NIR_PASS(_, nir, panvk_nir_lower_clip_cull_fs, prev_clip_count, prev_cull_count);
+       if (prev_gs_viewport)
+          NIR_PASS(_, nir, panvk_nir_lower_viewport_scissor_fs);
+@@ -2633,6 +2638,8 @@ panvk_compile_shader(struct panvk_device *dev,
+ 
+       panvk_lower_nir(dev, nir, info->set_layout_count, info->set_layouts,
+                       info->robustness, state, &shader->desc_info, false);
++      if (clip_by_draw)
++         nir->info.fs.uses_discard = discards;
+ 
+       nir_assign_io_var_locations(nir, nir_var_shader_out);
+       panvk_lower_nir_io(nir);
+@@ -4070,6 +4077,7 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
+ {
+    struct panvk_cmd_buffer *cmd =
+       container_of(vk_cmd, struct panvk_cmd_buffer, vk);
++   const bool clips = panvk_clips_by_draw(&cmd->state.gfx);
+ 
+    for (uint32_t i = 0; i < stage_count; i++) {
+       struct panvk_shader *shader =
+@@ -4077,6 +4085,10 @@ panvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd, uint32_t stage_count,
+ 
+       panvk_cmd_bind_shader(cmd, stages[i], shader);
+    }
++
++   /* It decides whether the fragment shader has to run and whether it discards. */
++   if (panvk_clips_by_draw(&cmd->state.gfx) != clips)
++      gfx_state_set_dirty(cmd, FS);
+ }
+ 
+ const struct vk_device_shader_ops panvk_per_arch(device_shader_ops) = {

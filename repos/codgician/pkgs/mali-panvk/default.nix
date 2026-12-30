@@ -51,9 +51,11 @@ stdenv.mkDerivation (finalAttrs: {
     # PANVK_DEBUG=pilot enables, and what it lacks.
     ./pilot-shaders.patch
     ./pilot-shaders-fixes.patch
-    # Programs that link pipelines from libraries draw what other things cover,
-    # and lose pixels where they clip.
+    # Programs that link pipelines from libraries lose pixels, Direct3D 9 games
+    # among them.
     ./clip-distances.patch
+    # They also draw what other things cover.
+    ./linked-overdraw.patch
   ];
 
   # nixpkgs keeps Clang apart from LLVM.
