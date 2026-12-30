@@ -76,10 +76,18 @@ let
       rev = "v3.39.0";
       hash = "sha256-ovDQ8wGOr2vw87DcVCI/RqA7jbZOhFB6Uc9IM2IKPDk=";
     };
-    # 3.39 installs its documentation where this pin's expression
-    # does not gather it, leaving the declared doc output empty
-    # (which fails the build); the docs simply stay in out.
-    outputs = lib.filter (o: o != "doc") old.outputs;
+    # 3.39 installs its documentation where some pins' expressions
+    # do not gather it, leaving the declared doc output empty
+    # (which fails the build); dropping the output instead breaks
+    # other pins, whose install rules address $doc directly. Keep
+    # the outputs and put a marker in doc when nothing landed
+    # there, so both shapes of the expression build.
+    postInstall = (old.postInstall or "") + ''
+      if [ -n "''${doc:-}" ] && [ -z "$(ls -A "$doc" 2>/dev/null)" ]; then
+        mkdir -p "$doc/share/doc/liblouis"
+        touch "$doc/share/doc/liblouis/.empty"
+      fi
+    '';
   });
 
   # wxWidgets 3.3.4: this pin's wxwidgets_3_3 is 3.3.1, whose
