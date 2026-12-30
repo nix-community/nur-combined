@@ -10,6 +10,10 @@ reaper.overrideAttrs (old: {
     cp ${swell-wayland}/lib/libSwell.so $out/opt/REAPER
   '';
 
+  passthru = (old.passthru or { }) // {
+    updateScript = null;
+  };
+
   meta = old.meta // {
     maintainers = [ lib.maintainers.bandithedoge ];
   };

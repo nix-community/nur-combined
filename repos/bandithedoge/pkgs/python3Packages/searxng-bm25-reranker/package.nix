@@ -1,22 +1,31 @@
 {
-  lib,
-  python3Packages,
   fetchFromGitHub,
+  lib,
+  nix-update-script,
+  python3Packages,
 
   searxng,
 }:
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "searxng-bm25-reranker";
-  version = "0.2.0";
+  version = "0.4.1";
   src = fetchFromGitHub {
     owner = "Oaklight";
     repo = "searxng-bm25-reranker";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-5kzkebIKB1ztiuqiWb+xZiKzcJNNIMfXiElK5RfImaw=";
+    rev = "bm25-v${finalAttrs.version}";
+    hash = "sha256-umq/6jN2iRNOYIzNobyuniu5MwB66PM7Shs1BNjyPac=";
   };
+  sourceRoot = "source/packages/bm25_reranker";
 
   pyproject = true;
   build-system = with python3Packages; [ setuptools ];
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "bm25-v(.*)"
+    ];
+  };
 
   meta = {
     description = "BM25 reranking plugin for SearXNG using zero-dependency sparse search";

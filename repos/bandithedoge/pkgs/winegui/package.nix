@@ -13,12 +13,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "winegui";
-  version = "5.0.0";
+  version = "5.1.0";
   src = fetchFromGitHub {
     owner = "winegui";
     repo = "WineGUI";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-tQJFwikEEBOimFtm0cKfyftT6Zs4i/vr8E31pzVdNGc=";
+    hash = "sha256-RXodxwE7ZHw/8K+LUEmYa0qgDMdHP3z5zSeR3pAuLZ0=";
   };
 
   nativeBuildInputs = [

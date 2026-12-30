@@ -4,21 +4,26 @@
   stdenv,
   nix-update-script,
 
-  juceCmakeHook,
   juce,
+  juceCmakeHook,
+  libxcb,
 }:
 stdenv.mkDerivation {
   pname = "jdrummer";
-  version = "Windows-unstable-2026-05-25";
+  version = "Windows-unstable-2026-12-28";
   src = fetchFromGitHub {
     owner = "jmantra";
     repo = "jdrummer";
-    rev = "51a5540a9b85d398fa83a4c70533d685846c9661";
-    hash = "sha256-vxY5YEzYbTGGT+wZuq8vB0/i1vxSJFReAxJgMTtOlKg=";
+    rev = "d445f57c59e6a962492f5e0068c37f6339b21d9e";
+    hash = "sha256-YekR6vl+b0zkXRKwQIITlPAbwgaMYJxWbmQTqtACzsY=";
   };
 
   nativeBuildInputs = [
     juceCmakeHook
+  ];
+
+  buildInputs = [
+    libxcb
   ];
 
   cmakeFlags = [

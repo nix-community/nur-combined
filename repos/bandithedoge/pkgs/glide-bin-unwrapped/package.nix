@@ -21,15 +21,15 @@
   wrapGAppsHook3,
 }:
 let
-  version = "0.1.67a";
+  version = "0.1.68a";
   sources = {
     x86_64-linux = fetchzip {
       url = "https://github.com/glide-browser/glide/releases/download/${version}/glide.linux-x86_64.tar.xz";
-      sha256 = "sha256-Aq3dJRt0PPRtlwXJd3D06BgFt/W5/zc8mGKlai9Bqns=";
+      sha256 = "sha256-M1nkTuSCSSTHvLE71yonCq5/cuQuEPiRPTNbjVT+koE=";
     };
     aarch64-linux = fetchzip {
       url = "https://github.com/glide-browser/glide/releases/download/${version}/glide.linux-aarch64.tar.xz";
-      sha256 = "sha256-LFGtBZeR3CW0MwO5ONKbKsj/Poei+rxigOegL+oUQt8=";
+      sha256 = "sha256-a9h+4/YVIHJjuFdug7WkpNhTAYzeOh/hhfe4RtLuNz0=";
     };
   };
 

@@ -9,14 +9,14 @@
   symlinkJoin,
 }:
 let
-  version = "7.3.0-unstable-2026-12-27";
+  version = "7.3.0-unstable-2026-12-30";
 
   src = fetchFromGitHub {
     owner = "bethington";
     repo = "ghidra-mcp";
-    rev = "55a36fbf3271a6741ab29bf87bfefb81ea9f5391";
+    rev = "549f1e24d81aa6ace6ebc575f246c8706a537ff5";
     fetchSubmodules = false;
-    sha256 = "sha256-j+jaWA0wvXos/DJBlq8uw2w73kf1PTWWeYVH24nSY/0=";
+    sha256 = "sha256-/qHsQzX1B8oKi8/EIn/pb9jhdcnLdQ9dwZ4eirwKRjI=";
   };
 in
 symlinkJoin {

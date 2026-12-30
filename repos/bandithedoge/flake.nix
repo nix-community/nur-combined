@@ -78,7 +78,7 @@
               ) buildable;
               updatable = map sanitizeName (
                 builtins.attrNames (
-                  pkgs.lib.filterAttrs (_: value: builtins.hasAttr "updateScript" value) buildable
+                  pkgs.lib.filterAttrs (_: value: builtins.hasAttr "updateScript" value && value.updateScript != null) buildable
                 )
               );
             in
