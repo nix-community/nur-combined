@@ -77,7 +77,7 @@ nix.settings = {
 | ----- | ---- | ---- | ------- | ----------- |
 | `aarch64-linux` | `qrzCustomized.fex` | [fex](https://fex-emu.com/) | 2612.1 | FEX x86/x86-64 emulator for ARM64 Linux with DroidDeck Android/39-bit/thunk patches |
 |  | `qrzCustomized.musescore` | [musescore](https://musescore.org/) | 4.7.8 | Music notation and composition software |
-| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.23.0 | Paseo CLI and daemon from the official npm release |
+| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.23.2 | Paseo CLI and daemon from the official npm release |
 </details>
 
 <!-- PACKAGES_TABLE_END -->
