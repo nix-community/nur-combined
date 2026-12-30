@@ -72,7 +72,7 @@ Each module's directory has a README with its options and more details.
 ## Home Manager modules
 
 - [abnt2ext](./modules/abnt2ext/#home-manager) (`i18n.abnt2ext`): Installs the ABNT2 Extended
-  keyboard layout, and uses it in Sway and Hyprland.
+  keyboard layout, and uses it in Sway, Hyprland and KDE Plasma.
 
 # Overlays
 

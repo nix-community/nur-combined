@@ -24,19 +24,24 @@ Here `inputs.kugland` is this repository added as a flake input
 
 ## Where things are
 
-| Path                                  | Contents                                                             |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `modules/alpine-recovery/default.nix` | `boot.alpineRecovery` options, boot loader hooks                     |
-| `pkgs/alpine-recovery/iso.nix`        | Alpine version and ISO hash                                          |
-| `pkgs/alpine-recovery/apks.nix`       | All packages on the ISO, without most firmware                       |
-| `pkgs/alpine-recovery/rootfs.nix`     | Root tree: core packages, kernel modules, firmware                   |
-| `pkgs/alpine-recovery/default.nix`    | Arguments of the image, initramfs and UKI, static tools from nixpkgs |
-| `pkgs/alpine-recovery/stub.nix`       | systemd-stub, patched to accept only signed contents                 |
-| `pkgs/alpine-recovery/disks.nix`      | Generates the crypttab and fstab                                     |
-| `pkgs/alpine-recovery/install.nix`    | Copies the image to the ESP, signed if there is a key                |
-| `pkgs/alpine-recovery/files/`         | Init, helper commands and shell config of the image                  |
-| `pkgs/alpine-recovery/tests/`         | Flake checks, many of them in a QEMU VM                              |
-| `dev/`                                | Flake with the inputs that only the checks need, such as lanzaboote  |
+| Path                                      | Contents                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `modules/alpine-recovery/default.nix`     | `enable`, imports the other files                                    |
+| `modules/alpine-recovery/image.nix`       | The image for this host, its boot entry and general settings         |
+| `modules/alpine-recovery/contents.nix`    | Extra packages, programs, drivers and firmware, Wi-Fi, microcode     |
+| `modules/alpine-recovery/console.nix`     | Keymap, font, consoles and help text                                 |
+| `modules/alpine-recovery/disks.nix`       | Crypttab and fstab options, warnings about unsupported disks         |
+| `modules/alpine-recovery/boot-loader.nix` | Signing, boot loader hooks                                           |
+| `pkgs/alpine-recovery/iso.nix`            | Alpine version and ISO hash                                          |
+| `pkgs/alpine-recovery/apks.nix`           | All packages on the ISO, without most firmware                       |
+| `pkgs/alpine-recovery/rootfs.nix`         | Root tree: core packages, kernel modules, firmware                   |
+| `pkgs/alpine-recovery/default.nix`        | Arguments of the image, initramfs and UKI, static tools from nixpkgs |
+| `pkgs/alpine-recovery/stub.nix`           | systemd-stub, patched to accept only signed contents                 |
+| `pkgs/alpine-recovery/disks.nix`          | Generates the crypttab and fstab                                     |
+| `pkgs/alpine-recovery/install.nix`        | Copies the image to the ESP, signed if there is a key                |
+| `pkgs/alpine-recovery/files/`             | Init, helper commands and shell config of the image                  |
+| `pkgs/alpine-recovery/tests/`             | Flake checks, many of them in a QEMU VM                              |
+| `dev/`                                    | Flake with the inputs that only the checks need, such as lanzaboote  |
 
 ## How it works
 
@@ -149,7 +154,8 @@ native resolution, add `amdgpu` to `extraKernelModules` and the files for the ca
   program of the same name from Alpine, including a BusyBox applet, is used instead.
 - **Add a driver**: add the module to `modules` in `rootfs.nix`; its dependencies follow
   automatically. Only listed modules exist in the image. Add it to `files/modules-load` too if it
-  has to be loaded at boot instead of on demand. A filesystem also goes in `fsTypes` in `disks.nix`.
+  has to be loaded at boot instead of on demand. A filesystem also goes in `fsTypes` in
+  `pkgs/alpine-recovery/disks.nix`.
 - **Add a helper command**: put the script in `files/`, install it in the `initrd` derivation in
   `default.nix`, and describe it in the help text in `files/help`. Hosts that set `helpText` do not
   get the new text, unless they add to the default.

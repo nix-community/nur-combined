@@ -4,7 +4,7 @@ Options: `i18n.abnt2ext`
 
 Sets up [ABNT2 Extended](https://github.com/kugland/abnt2ext), an extended version of the Brazilian
 ABNT2 keyboard layout. There is a NixOS module for X11, the login screen and the consoles, and a
-Home Manager module for Wayland compositors.
+Home Manager module for Wayland compositors, including KDE Plasma.
 
 ## NixOS
 
@@ -43,6 +43,7 @@ other distributions.
 | `xkbOptions`        | `[ ]`                  | Further XKB options.             |
 | `hyprland.enable`   | if Hyprland is enabled | Use the layout in Hyprland.      |
 | `sway.enable`       | if Sway is enabled     | Use the layout in Sway.          |
+| `kde.enable`        | `false`                | Use the layout in KDE Plasma.    |
 | `keymap`            | read-only              | Complete keymap file, see below. |
 
 ```nix
@@ -64,6 +65,26 @@ off `wayland.windowManager.sway.checkConfig` by default.
 
 If you write Hyprland's `settings.input` or, for Lua, `settings.config` as a list, set
 `hyprland.enable = false` and add the layout yourself.
+
+Home Manager cannot tell whether you use KDE Plasma, so `kde.enable` is off by default:
+
+```nix
+{
+  i18n.abnt2ext = {
+    enable = true;
+    kde.enable = true;
+  };
+}
+```
+
+It sets the layout and the XKB options in `~/.config/kxkbrc`, through `qt.kde.settings`, and
+replaces the ones chosen in System Settings at each activation. Remove `LayoutList`, `VariantList`
+and `Options` of `kxkbrc` from your own `qt.kde.settings`: they take precedence. Plasma reads the
+changes at the next login.
+
+If you turn `kde.enable` off, the settings stay in the file, so choose another layout in System
+Settings. Do this before you turn `enable` off or remove the module: if Plasma does not find the
+layout, it uses its default one, usually US.
 
 ## Complete keymap file
 
