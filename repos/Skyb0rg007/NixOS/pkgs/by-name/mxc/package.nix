@@ -195,6 +195,19 @@ rustPlatform.buildRustPackage (finalAttrs: {
     substituteInPlace mxc-sdk/src/backends/lxc/common/network_address_spec.rs \
       --replace-fail ':/usr/bin:/bin"' ':/usr/bin:/bin:${lib.getBin coreutils}/bin"'
 
+    # The library-unload test looks for its example cdylib two directories above
+    # its own executable, which only holds for Cargo's old target/<profile>/deps
+    # layout. Newer Cargo runs tests from target/<profile>/build/<pkg>/<hash>/out.
+    substituteInPlace mxc-sdk/tests/module_lifetime.rs \
+      --replace-fail '.parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("examples")' '.ancestors()
+            .find(|dir| dir.join("examples").is_dir())
+            .unwrap()
+            .join("examples")'
+
     # The workload runs on the default sandbox PATH, which has no grep here.
     substituteInPlace mxc-sdk/tests/wxc_e2e_tests_e2e_bubblewrap_characterization.rs \
       --replace-fail "| grep -c " "| ${lib.getExe gnugrep} -c "
