@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1ypaqnq0gg7pb342m2asra2i1x7jw2dvfq2hdw1x9g3kpj0w96vj";
-    aarch64-linux = "00mcipvv9cw1l7v1c05jrqnj20fi25i5g1d7ngf9mdrwfnr6dnci";
-    x86_64-darwin = "1mafr6l1nh0a8iwa5wrrzli7zvf38dsqvl0zda2i7bnnc5hb790y";
-    aarch64-darwin = "0lbi5fia1w9s7hlwws4v6aybig1ayhg41pggklf6gnbqbwsic3sn";
+    x86_64-linux = "0np1dhrm0cvl22nicsmjz7czjhpq0gs5adk6a61nxcxi10sv2b95";
+    aarch64-linux = "1zaswnkgnccd8ai76jcasqwz47mdg398c8h83smrvx2z8b4a7mni";
+    x86_64-darwin = "19alxiwxb327mazq94qcq8185b5n8nhnxfw9hfhs2077fj3a5kb5";
+    aarch64-darwin = "0dir8nh56k0ay4qzl1djphhlaqfispww4kzdf9gfcmiwxmlmwbya";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/sylr/op-broker/releases/download/v0.4.0/op-broker_v0.4.0_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/sylr/op-broker/releases/download/v0.4.0/op-broker_v0.4.0_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.4.0/op-broker_v0.4.0_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.4.0/op-broker_v0.4.0_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "op-broker";
-  version = "0.3.0";
+  version = "0.4.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
