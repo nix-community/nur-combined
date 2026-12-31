@@ -1,0 +1,1307 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 03:04:29 +0800
+Subject: [PATCH] A copy past a texture's edge lands the texels inside it
+
+macOS's viewer of High Performance Screen Sharing puts a display of 3840x2160 together from four
+strips of 3840x544. The last one ends 16 rows past the display. The runtime refused that copy
+(`Refusal::TextureRegion`), so the bottom quarter of the viewer's window stayed green.
+
+Metal's validation layer stops such a call. Plain Metal takes it: every texel inside the destination
+is the source's, and no other changes. The new probe `copies_past_an_edge.m` finds that in each of
+2,800 copies of random regions on an Apple M2 Max, between textures of twelve formats, compressed,
+depth, stencil and multisample ones among them. So a copy between two textures that starts inside the
+destination and ends past its edge now stops there.
+
+A region past the source's edge stays refused, as plain Metal repeats the texels of that edge there,
+and so does one of a copy between a buffer and a texture, which no program is known to make.
+
+Conformance: copies-past-an-edge
+---
+ crates/metal2vulkan-conformance/README.md     |   1 +
+ .../probes/copies_past_an_edge.m              | 458 ++++++++++++++++++
+ crates/metal2vulkan-conformance/src/cases.rs  |   2 +
+ .../src/cases/copies_past_an_edge.rs          | 346 +++++++++++++
+ .../validated-refusals.txt                    |   1 +
+ crates/metal2vulkan-runtime/README.md         |  16 +-
+ crates/metal2vulkan-runtime/src/blit.rs       |  30 +-
+ crates/metal2vulkan-runtime/src/error.rs      |   5 +-
+ crates/metal2vulkan-runtime/src/tests/blit.rs | 149 +++++-
+ .../src/tests/small_levels.rs                 |  45 +-
+ docs/CONFORMANCE-COVERAGE.md                  |   5 +-
+ 11 files changed, 1006 insertions(+), 52 deletions(-)
+ create mode 100644 crates/metal2vulkan-conformance/probes/copies_past_an_edge.m
+ create mode 100644 crates/metal2vulkan-conformance/src/cases/copies_past_an_edge.rs
+
+diff --git a/crates/metal2vulkan-conformance/README.md b/crates/metal2vulkan-conformance/README.md
+index 8a18765a4..af96757b7 100644
+--- a/crates/metal2vulkan-conformance/README.md
++++ b/crates/metal2vulkan-conformance/README.md
+@@ -826,6 +826,7 @@ one.
+ | `function_blends` | Blends whose equation no Vulkan blend state gives for the attachment: source-over, screen and multiply into `BGRA10_XR` and `BGR10_XR` at attachment 1 and beside another written attachment, and at attachment 0 written alone beside an unwritten one, each by two draws over each other; and `RGB10A8_2P_XR10` under equations that weigh by the destination alpha, by either color or by the encoder's blend color, or subtract the source | not yet recorded |
+ | `seldom_forms` | Forms a program may ask for and seldom does: functions and generic pointers kept in an array, a structure of two names, a linked function's buffer of program scope, a `switch` over 64 bits, two planes viewed as sRGB and texels viewed in each other format of 32 bits | run on Metal |
+ | `copies_between_draws` | Buffers copied or filled between two render encoders of one target, whose bytes earlier draws, later draws or another copy read | run on Metal |
++| `copies_past_an_edge` | What a copy between two textures leaves of a destination whose edge its region ends past: below the two planes of a display that macOS puts together from strips, to the right, both ways, behind the images of a 3D texture, in a smaller level of an array's slice, images of a 3D texture into a 2D slice, and rows that move down in one texture | run on Metal |
+ | `own_target_reads` | A draw that reads its own target at texels no draw of the pass writes, each level of a texture rendered from the last through the whole texture, an indirect command buffer's draws that read their target by a range in a buffer, and one kernel at eighty threadgroup sizes | run on Metal |
+ | `device_counts` | Programs within Metal's limits and past one of a Vulkan device's: twelve layers of a mesh function and 1,100 of a vertex one, 4,200 samplers, a texture buffer past 2^27 texels, 120 varying components, 20 KiB of a mesh or object thread's memory and an indirect command of fourteen buffers | run on Metal |
+ | `forms_some_devices_refuse` | An indirect command that binds forty buffers, a surface a pass renders and reads, and SIMD groups that end short beside 32 KiB of threadgroup memory | run on Metal |
+diff --git a/crates/metal2vulkan-conformance/probes/copies_past_an_edge.m b/crates/metal2vulkan-conformance/probes/copies_past_an_edge.m
+new file mode 100644
+index 000000000..6ead98115
+--- /dev/null
++++ b/crates/metal2vulkan-conformance/probes/copies_past_an_edge.m
+@@ -0,0 +1,458 @@
++// What `copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:
++// destinationLevel:destinationOrigin:` leaves where its region ends past an edge of either texture.
++// Metal's validation layer stops such a call ("(destinationOrigin.y + destinationSize.height)(2176)
++// must be <= height(2160)."), and macOS makes it all the same: its viewer of High Performance Screen
++// Sharing puts a display of 3840x2160 together from four strips of 3840x544, the last of them at row
++// 1632, so that its 16 last rows lie past the display's.
++//
++//   xcrun clang -fobjc-arc -framework Metal -framework Foundation -framework IOSurface \
++//       -o copies_past_an_edge copies_past_an_edge.m
++//   ./copies_past_an_edge [COPIES]   # the strips, then COPIES (40) of random regions a row
++//   ./copies_past_an_edge case       # the copies of the case `copies-past-an-edge`, a hash of what each leaves
++//
++// Every texel of a source holds a value that follows from its place, below 0x80 in each byte, and
++// every texel of a destination one of 0x80 and above that follows from its own. Compressed formats
++// count in blocks, and a multisample texture's texel is its samples in order. After a copy, each
++// texel of the destination's level is one of
++//
++//   inside   the region and both textures: `source` where it holds the source's texel, or `other`
++//   past     the source's edge, in the region: `edge` where it holds the texel at the source's nearest
++//            edge, `kept` its own, `zero`, or `other`
++//   beside   the region: `kept` its own, or `other`
++//
++// It stops at the first command buffer that does not complete.
++//
++// WHAT IT MEASURED, Apple M2 Max, macOS 27.4 (Build 26D5036l), at 40 copies a row, 2,800 of each kind,
++// of the twelve formats below in 2D, 2D array, cube and 3D textures, Private and Shared:
++//
++//   - past the destination's edge every texel inside it is the source's and every other its own, and so
++//     where the region leaves the source too; a region that starts past the edge changes nothing;
++//   - the last strip of a display lands its 528 rows inside, luma and chroma;
++//   - of three images of a 3D texture into a slice of a 2D array the first lands, and the other slices
++//     keep theirs;
++//   - past the source's edge the texels of that edge are repeated;
++//   - within one level of one texture the source is read whole before any texel is written, but of a 3D
++//     texture, where 84 of 489,558 texels held one written before;
++//   - the bytes of the case's copies are the same under the validation layer, which stops each of them.
++
++#import <Foundation/Foundation.h>
++#import <IOSurface/IOSurface.h>
++#import <Metal/Metal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++typedef struct {
++    const char *name;
++    MTLPixelFormat format;
++    NSUInteger unit, block, samples;
++} Format;
++
++static const Format FORMATS[] = {
++    {"R8Unorm", MTLPixelFormatR8Unorm, 1, 1, 1},
++    {"RG8Unorm", MTLPixelFormatRG8Unorm, 2, 1, 1},
++    {"BGRA8Unorm", MTLPixelFormatBGRA8Unorm, 4, 1, 1},
++    {"RGB10A2Unorm", MTLPixelFormatRGB10A2Unorm, 4, 1, 1},
++    {"RGBA16Uint", MTLPixelFormatRGBA16Uint, 8, 1, 1},
++    {"RGBA32Uint", MTLPixelFormatRGBA32Uint, 16, 1, 1},
++    {"Depth16Unorm", MTLPixelFormatDepth16Unorm, 2, 1, 1},
++    {"Depth32Float", MTLPixelFormatDepth32Float, 4, 1, 1},
++    {"Stencil8", MTLPixelFormatStencil8, 1, 1, 1},
++    {"BC1_RGBA", MTLPixelFormatBC1_RGBA, 8, 4, 1},
++    {"BC3_RGBA", MTLPixelFormatBC3_RGBA, 16, 4, 1},
++    {"BGRA8Unorm, 4 samples", MTLPixelFormatBGRA8Unorm, 16, 1, 4},
++};
++
++// A slice and level of a texture, `extent` in blocks.
++typedef struct {
++    id<MTLTexture> texture;
++    Format format;
++    NSUInteger slice, level, extent[3];
++} Side;
++
++static id<MTLDevice> device;
++static id<MTLCommandQueue> queue;
++static uint32_t seed = 1;
++
++static NSUInteger pick(NSUInteger low, NSUInteger high) {
++    seed = seed * 1664525 + 1013904223;
++    return low + (seed >> 8) % (high - low + 1);
++}
++
++static void texel(Format f, BOOL source, const NSUInteger *at, uint8_t *out) {
++    for (NSUInteger k = 0; k < f.unit; k++) {
++        uint32_t h = (uint32_t)(at[0] * 73856093u ^ at[1] * 19349663u ^ at[2] * 83492791u ^ k * 2654435761u);
++        h = (h ^ (h >> 13)) * 1274126177u;
++        out[k] = (uint8_t)(((h >> 16) & 0x7f) | (source ? 0 : 0x80));
++    }
++    if (f.format == MTLPixelFormatDepth32Float) {
++        float depth = (out[0] | (out[1] & 0x7f) << 8) / 65536.f + (source ? 0 : .5f);
++        memcpy(out, &depth, sizeof depth);
++    }
++}
++
++static BOOL holds(const uint8_t *got, Format f, BOOL source, const NSUInteger *at) {
++    uint8_t want[16];
++    texel(f, source, at, want);
++    return memcmp(got, want, f.unit) == 0;
++}
++
++static void run(id<MTLCommandBuffer> cb, const char *what) {
++    [cb commit];
++    [cb waitUntilCompleted];
++    if (cb.status != MTLCommandBufferStatusCompleted) {
++        printf("%s: status %ld, error %s\n", what, (long)cb.status,
++               cb.error ? cb.error.description.UTF8String : "none");
++        exit(86);
++    }
++}
++
++// The bytes of a side's whole level: written into it, a source's or a destination's, or read.
++static id<MTLBuffer> level_bytes(Side s, BOOL source, BOOL write) {
++    NSUInteger row = s.extent[0] * s.format.unit, image = row * s.extent[1];
++    id<MTLBuffer> bytes = [device newBufferWithLength:image * s.extent[2]
++                                              options:MTLResourceStorageModeShared];
++    MTLSize size = MTLSizeMake(MAX(s.texture.width >> s.level, 1), MAX(s.texture.height >> s.level, 1),
++                               s.extent[2]);
++    id<MTLCommandBuffer> cb = [queue commandBuffer];
++    id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
++    if (write) {
++        uint8_t *to = bytes.contents;
++        for (NSUInteger z = 0; z < s.extent[2]; z++)
++            for (NSUInteger y = 0; y < s.extent[1]; y++)
++                for (NSUInteger x = 0; x < s.extent[0]; x++, to += s.format.unit)
++                    texel(s.format, source, (NSUInteger[3]){x, y, z}, to);
++        [blit copyFromBuffer:bytes
++                   sourceOffset:0
++              sourceBytesPerRow:row
++            sourceBytesPerImage:image
++                     sourceSize:size
++                      toTexture:s.texture
++               destinationSlice:s.slice
++               destinationLevel:s.level
++              destinationOrigin:MTLOriginMake(0, 0, 0)];
++    } else {
++        [blit copyFromTexture:s.texture
++                         sourceSlice:s.slice
++                         sourceLevel:s.level
++                        sourceOrigin:MTLOriginMake(0, 0, 0)
++                          sourceSize:size
++                            toBuffer:bytes
++                   destinationOffset:0
++              destinationBytesPerRow:row
++            destinationBytesPerImage:image];
++    }
++    [blit endEncoding];
++    run(cb, write ? "fill" : "read back");
++    return bytes;
++}
++
++typedef struct {
++    NSUInteger copies, source, other, edge, kept, zero, else_, beside, touched;
++} Count;
++
++// Copies `size` blocks from `from` in `a` to `to` in `b`, and counts what `b`'s level then holds.
++static void copy(Side a, const NSUInteger *from, Side b, const NSUInteger *to, const NSUInteger *size,
++                 Count *count) {
++    BOOL same = a.texture == b.texture;
++    level_bytes(a, YES, YES);
++    if (!same)
++        level_bytes(b, NO, YES);
++    NSUInteger n = a.format.block;
++    id<MTLCommandBuffer> cb = [queue commandBuffer];
++    id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
++    [blit copyFromTexture:a.texture
++              sourceSlice:a.slice
++              sourceLevel:a.level
++             sourceOrigin:MTLOriginMake(from[0] * n, from[1] * n, from[2])
++               sourceSize:MTLSizeMake(size[0] * n, size[1] * n, size[2])
++                toTexture:b.texture
++         destinationSlice:b.slice
++         destinationLevel:b.level
++        destinationOrigin:MTLOriginMake(to[0] * n, to[1] * n, to[2])];
++    [blit endEncoding];
++    run(cb, "copy");
++    const uint8_t *got = level_bytes(b, NO, NO).contents, zero[16] = {0};
++    for (NSUInteger z = 0; z < b.extent[2]; z++)
++        for (NSUInteger y = 0; y < b.extent[1]; y++)
++            for (NSUInteger x = 0; x < b.extent[0]; x++, got += b.format.unit) {
++                NSUInteger at[3] = {x, y, z}, of[3];
++                BOOL region = YES, has = YES;
++                for (int i = 0; i < 3; i++) {
++                    region &= at[i] >= to[i] && at[i] < to[i] + size[i];
++                    of[i] = at[i] >= to[i] ? at[i] - to[i] + from[i] : 0;
++                    has &= of[i] < a.extent[i];
++                    of[i] = MIN(of[i], a.extent[i] - 1);
++                }
++                BOOL kept = holds(got, b.format, same, at), source = holds(got, a.format, YES, of);
++                if (!region)
++                    kept ? count->beside++ : count->touched++;
++                else if (has)
++                    source ? count->source++ : count->other++;
++                else if (source)
++                    count->edge++;
++                else if (kept)
++                    count->kept++;
++                else
++                    memcmp(got, zero, b.format.unit) == 0 ? count->zero++ : count->else_++;
++            }
++    count->copies++;
++}
++
++static void report(const char *name, Count c) {
++    printf("%-62s %3lu copies; inside: %lu source, %lu other; past: %lu edge, %lu kept, %lu zero, %lu other; "
++           "beside: %lu kept, %lu other\n",
++           name, c.copies, c.source, c.other, c.edge, c.kept, c.zero, c.else_, c.beside, c.touched);
++}
++
++static Side side(Format f, MTLTextureType type, MTLStorageMode mode) {
++    MTLTextureDescriptor *d = [MTLTextureDescriptor new];
++    NSUInteger levels = f.samples > 1 ? 1 : pick(1, 3), most = type == MTLTextureType3D ? 24 : 96;
++    d.textureType = f.samples > 1 ? MTLTextureType2DMultisample : type;
++    d.pixelFormat = f.format;
++    d.sampleCount = f.samples;
++    d.width = (pick(2, most) << (levels - 1)) * f.block;
++    d.height = type == MTLTextureTypeCube ? d.width : (pick(2, most) << (levels - 1)) * f.block;
++    d.depth = type == MTLTextureType3D ? pick(2, 6) << (levels - 1) : 1;
++    d.arrayLength = type == MTLTextureType2DArray ? pick(1, 3) : 1;
++    d.mipmapLevelCount = levels;
++    d.storageMode = mode;
++    d.usage = MTLTextureUsageShaderRead | (f.block > 1 ? 0 : MTLTextureUsageRenderTarget);
++    NSUInteger slices = type == MTLTextureTypeCube ? 6 : d.arrayLength;
++    Side s = {[device newTextureWithDescriptor:d], f, pick(0, slices - 1), pick(0, levels - 1)};
++    s.extent[0] = ((d.width >> s.level) + f.block - 1) / f.block;
++    s.extent[1] = ((d.height >> s.level) + f.block - 1) / f.block;
++    s.extent[2] = type == MTLTextureType3D ? d.depth >> s.level : 1;
++    return s;
++}
++
++static const char *TYPES[] = {[MTLTextureType2D] = "2D", [MTLTextureType2DArray] = "2D array",
++                              [MTLTextureType3D] = "3D", [MTLTextureTypeCube] = "cube"};
++
++// `n` copies whose region ends past `past`: 'd' the destination's edge, 's' the source's, 'b' both,
++// 'm' the destination's, within one level of one texture; 'o': starts past the destination's.
++static void sweep(Format f, MTLTextureType type, MTLStorageMode mode, char past, int n) {
++    static const char *MODES[] = {"Shared", "Managed", "Private"};
++    int axes = type == MTLTextureType3D ? 3 : 2;
++    Count count = {0};
++    for (int i = 0; i < n; i++)
++        @autoreleasepool {
++            Side a = side(f, type, mode), b = past == 'm' ? a : side(f, type, mode);
++            NSUInteger from[3] = {0}, to[3] = {0}, size[3] = {1, 1, 1};
++            NSUInteger over = pick(1, (1 << axes) - 1); // the axes it leaves along
++            for (int k = 0; k < axes; k++) {
++                from[k] = pick(0, a.extent[k] - 1);
++                to[k] = pick(0, b.extent[k] - 1);
++                NSUInteger in_a = a.extent[k] - from[k], in_b = b.extent[k] - to[k];
++                size[k] = pick(1, MIN(in_a, in_b));
++                if (!(over >> k & 1))
++                    continue;
++                if (past == 'b') {
++                    size[k] = MAX(in_a, in_b) + pick(1, 40);
++                } else if (past == 'o') {
++                    to[k] = b.extent[k] + pick(0, 8);
++                } else {
++                    // Past the one and inside the other, where it has room for two blocks.
++                    const Side *whole = past == 's' ? &b : &a, *left = past == 's' ? &a : &b;
++                    NSUInteger *at = past == 's' ? to : from, *off = past == 's' ? from : to;
++                    if (whole->extent[k] < 2)
++                        continue;
++                    at[k] = pick(0, whole->extent[k] - 2);
++                    size[k] = pick(2, whole->extent[k] - at[k]);
++                    off[k] = left->extent[k] - pick(1, MIN(size[k] - 1, left->extent[k]));
++                }
++            }
++            copy(a, from, b, to, size, &count);
++        }
++    char name[128];
++    snprintf(name, sizeof name, "%s, %s, %s, past %s", f.name, f.samples > 1 ? "2D" : TYPES[type],
++             MODES[mode],
++             past == 'd'   ? "the destination's edge"
++             : past == 's' ? "the source's edge"
++             : past == 'b' ? "both edges"
++             : past == 'm' ? "its own edge"
++                           : "it from the start");
++    report(name, count);
++}
++
++// The last strip of a display as macOS puts it there: the two planes of IOSurfaces.
++static void strips(void) {
++    for (int plane = 0; plane < 2; plane++) {
++        NSUInteger scale = plane ? 2 : 1;
++        Side s[2];
++        for (int i = 0; i < 2; i++) {
++            NSUInteger w = 3840, h = i ? 2160 : 544;
++            NSArray *planes = @[
++                @{(id)kIOSurfacePlaneWidth : @(w), (id)kIOSurfacePlaneHeight : @(h), (id)kIOSurfacePlaneBytesPerElement : @1},
++                @{(id)kIOSurfacePlaneWidth : @(w / 2), (id)kIOSurfacePlaneHeight : @(h / 2), (id)kIOSurfacePlaneBytesPerElement : @2},
++            ];
++            IOSurfaceRef surface = IOSurfaceCreate((__bridge CFDictionaryRef) @{
++                (id)kIOSurfaceWidth : @(w), (id)kIOSurfaceHeight : @(h), (id)kIOSurfacePixelFormat : @((uint32_t)'420v'),
++                (id)kIOSurfacePlaneInfo : planes
++            });
++            MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:FORMATS[plane].format
++                                                                                         width:w / scale
++                                                                                        height:h / scale
++                                                                                     mipmapped:NO];
++            s[i] = (Side){[device newTextureWithDescriptor:d iosurface:surface plane:plane], FORMATS[plane], 0, 0,
++                          {w / scale, h / scale, 1}};
++            CFRelease(surface);
++        }
++        NSUInteger from[3] = {0}, to[3] = {0, 1632 / scale, 0}, size[3] = {3840 / scale, 544 / scale, 1};
++        Count count = {0};
++        copy(s[0], from, s[1], to, size, &count);
++        report(plane ? "the last strip of a display, chroma" : "the last strip of a display, luma", count);
++    }
++}
++
++// Three images of a 3D texture into slice 1 of a 2D array, whose own depth is one.
++static void images(void) {
++    MTLTextureDescriptor *d = [MTLTextureDescriptor new];
++    d.pixelFormat = MTLPixelFormatBGRA8Unorm;
++    d.width = d.height = 16;
++    d.storageMode = MTLStorageModePrivate;
++    d.textureType = MTLTextureType3D;
++    d.depth = 4;
++    Side a = {[device newTextureWithDescriptor:d], FORMATS[2], 0, 0, {16, 16, 4}};
++    d.textureType = MTLTextureType2DArray;
++    d.depth = 1;
++    d.arrayLength = 4;
++    id<MTLTexture> array = [device newTextureWithDescriptor:d];
++    for (NSUInteger slice = 0; slice < 4; slice++) {
++        // The slice named last, so that its count is the copy's and the others' fills stand.
++        Side b = {array, FORMATS[2], slice, 0, {16, 16, 1}};
++        level_bytes(b, NO, YES);
++    }
++    Count count = {0};
++    Side b = {array, FORMATS[2], 1, 0, {16, 16, 1}};
++    NSUInteger at[3] = {0}, size[3] = {16, 16, 3};
++    copy(a, at, b, at, size, &count);
++    report("three images of a 3D texture into a slice of a 2D array", count);
++    for (NSUInteger slice = 0; slice < 4; slice++) {
++        Side s = {array, FORMATS[2], slice, 0, {16, 16, 1}};
++        const uint8_t *got = level_bytes(s, NO, NO).contents;
++        printf("  slice %lu:", (unsigned long)slice);
++        for (NSUInteger z = 0; z < 4; z++)
++            if (holds(got, FORMATS[2], YES, (NSUInteger[3]){0, 0, z}))
++                printf(" image %lu", (unsigned long)z);
++        printf("%s\n", holds(got, FORMATS[2], NO, (NSUInteger[3]){0, 0, 0}) ? " its own" : "");
++    }
++}
++
++// The copies of the conformance case `copies-past-an-edge`, over its bytes: the FNV-1a 64 of the
++// destination's level after each.
++typedef struct {
++    const char *site;
++    MTLPixelFormat format;
++    NSUInteger bytes;
++    NSUInteger from[5], into[5], slice, level, at[3], size[3]; // width, height, depth, slices, levels
++} Shape;
++
++static const Shape CASE[] = {
++    {"the-last-strip-s-luma", MTLPixelFormatR8Unorm, 1, {48, 34, 1, 1, 1}, {48, 135, 1, 1, 1}, 0, 0, {0, 102, 0}, {48, 34, 1}},
++    {"the-last-strip-s-chroma", MTLPixelFormatRG8Unorm, 2, {24, 17, 1, 1, 1}, {24, 67, 1, 1, 1}, 0, 0, {0, 51, 0}, {24, 17, 1}},
++    {"past-the-right", MTLPixelFormatRGBA8Unorm, 4, {32, 16, 1, 1, 1}, {40, 20, 1, 1, 1}, 0, 0, {21, 3, 0}, {32, 16, 1}},
++    {"past-both", MTLPixelFormatRGBA8Unorm, 4, {32, 32, 1, 1, 1}, {24, 24, 1, 1, 1}, 0, 0, {5, 7, 0}, {32, 32, 1}},
++    {"past-the-images-of-a-3d-texture", MTLPixelFormatRGBA8Unorm, 4, {12, 12, 6, 1, 1}, {16, 16, 5, 1, 1}, 0, 0, {2, 3, 3}, {12, 12, 6}},
++    {"into-a-smaller-level-of-a-slice", MTLPixelFormatRGBA8Unorm, 4, {32, 32, 1, 1, 1}, {44, 36, 1, 3, 3}, 1, 1, {4, 6, 0}, {32, 32, 1}},
++    {"images-into-a-2d-slice", MTLPixelFormatRGBA8Unorm, 4, {12, 12, 3, 1, 1}, {16, 16, 1, 3, 1}, 1, 0, {2, 2, 0}, {12, 12, 3}},
++    {"rows-down-in-a-texture", MTLPixelFormatRGBA8Unorm, 4, {0}, {32, 40, 1, 1, 1}, 0, 0, {0, 24, 0}, {32, 24, 1}},
++};
++
++static id<MTLTexture> shape_texture(MTLPixelFormat format, const NSUInteger *extent) {
++    MTLTextureDescriptor *d = [MTLTextureDescriptor new];
++    d.textureType = extent[2] > 1 ? MTLTextureType3D : extent[3] > 1 ? MTLTextureType2DArray : MTLTextureType2D;
++    d.pixelFormat = format;
++    d.width = extent[0];
++    d.height = extent[1];
++    d.depth = extent[2];
++    d.arrayLength = extent[3];
++    d.mipmapLevelCount = extent[4];
++    d.storageMode = MTLStorageModePrivate;
++    d.usage = MTLTextureUsageShaderRead;
++    return [device newTextureWithDescriptor:d];
++}
++
++static id<MTLBuffer> shape_bytes(id<MTLTexture> t, NSUInteger slice, NSUInteger level, NSUInteger bytes, int set) {
++    MTLSize size = MTLSizeMake(MAX(t.width >> level, 1), MAX(t.height >> level, 1), MAX(t.depth >> level, 1));
++    NSUInteger row = size.width * bytes, image = row * size.height, length = image * size.depth;
++    id<MTLBuffer> buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
++    uint8_t *to = buffer.contents;
++    id<MTLCommandBuffer> cb = [queue commandBuffer];
++    id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
++    if (set >= 0) {
++        for (NSUInteger i = 0; i < length; i++)
++            to[i] = (uint8_t)(i * 31 + i / 256 * 7 + (NSUInteger)set * 101 + 11);
++        [blit copyFromBuffer:buffer sourceOffset:0 sourceBytesPerRow:row sourceBytesPerImage:image sourceSize:size
++                   toTexture:t destinationSlice:slice destinationLevel:level destinationOrigin:MTLOriginMake(0, 0, 0)];
++    } else {
++        [blit copyFromTexture:t sourceSlice:slice sourceLevel:level sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:size
++                     toBuffer:buffer destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:image];
++    }
++    [blit endEncoding];
++    run(cb, set >= 0 ? "fill" : "read back");
++    return buffer;
++}
++
++static void shapes(void) {
++    for (size_t i = 0; i < sizeof CASE / sizeof *CASE; i++) {
++        Shape s = CASE[i];
++        id<MTLTexture> into = shape_texture(s.format, s.into), from = into;
++        shape_bytes(into, s.slice, s.level, s.bytes, 0);
++        if (s.from[0]) {
++            from = shape_texture(s.format, s.from);
++            shape_bytes(from, 0, 0, s.bytes, 1);
++        }
++        id<MTLCommandBuffer> cb = [queue commandBuffer];
++        id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
++        [blit copyFromTexture:from
++                  sourceSlice:0
++                  sourceLevel:0
++                 sourceOrigin:MTLOriginMake(0, 0, 0)
++                   sourceSize:MTLSizeMake(s.size[0], s.size[1], s.size[2])
++                    toTexture:into
++             destinationSlice:s.slice
++             destinationLevel:s.level
++            destinationOrigin:MTLOriginMake(s.at[0], s.at[1], s.at[2])];
++        [blit endEncoding];
++        run(cb, s.site);
++        id<MTLBuffer> got = shape_bytes(into, s.slice, s.level, s.bytes, -1);
++        uint64_t hash = 0xcbf29ce484222325ull;
++        for (NSUInteger k = 0; k < got.length; k++)
++            hash = (hash ^ ((const uint8_t *)got.contents)[k]) * 0x100000001b3ull;
++        printf("%-32s %6lu bytes, fnv %016llx\n", s.site, (unsigned long)got.length, (unsigned long long)hash);
++    }
++}
++
++int main(int argc, const char **argv) {
++    @autoreleasepool {
++        setvbuf(stdout, NULL, _IONBF, 0);
++        device = MTLCreateSystemDefaultDevice();
++        queue = [device newCommandQueue];
++        printf("%s, %s, MTL_DEBUG_LAYER %s\n", device.name.UTF8String,
++               [NSProcessInfo processInfo].operatingSystemVersionString.UTF8String,
++               getenv("MTL_DEBUG_LAYER") ?: "unset");
++        if (argc > 1 && strcmp(argv[1], "case") == 0) {
++            shapes();
++            return 0;
++        }
++        strips();
++        images();
++        int n = argc > 1 ? atoi(argv[1]) : 40;
++        const MTLTextureType types[] = {MTLTextureType2D, MTLTextureType2DArray, MTLTextureTypeCube,
++                                        MTLTextureType3D};
++        for (const char *past = "dmsbo"; *past; past++)
++            for (size_t f = 0; f < sizeof FORMATS / sizeof *FORMATS; f++) {
++                BOOL plain = FORMATS[f].samples == 1;
++                BOOL depth = FORMATS[f].format >= MTLPixelFormatDepth16Unorm && FORMATS[f].format < 300;
++                for (size_t t = 0; t < (plain ? 4 : 1); t++) {
++                    if (types[t] == MTLTextureType3D && (depth || FORMATS[f].block > 1))
++                        continue;
++                    sweep(FORMATS[f], types[t], MTLStorageModePrivate, *past, n);
++                    if (plain && !depth)
++                        sweep(FORMATS[f], types[t], MTLStorageModeShared, *past, n);
++                }
++            }
++    }
++    return 0;
++}
+diff --git a/crates/metal2vulkan-conformance/src/cases.rs b/crates/metal2vulkan-conformance/src/cases.rs
+index 89aa87657..6604a6e3e 100644
+--- a/crates/metal2vulkan-conformance/src/cases.rs
++++ b/crates/metal2vulkan-conformance/src/cases.rs
+@@ -110,6 +110,7 @@ pub mod compute_threadgroups;
+ pub mod consumers_calls;
+ pub mod copies_between_draws;
+ pub mod copies_by_lot;
++pub mod copies_past_an_edge;
+ pub mod copy_offsets;
+ pub mod copy_out_strides;
+ pub mod counted_limits;
+@@ -627,6 +628,7 @@ pub fn all() -> Vec<Box<dyn Case>> {
+         boxed([depth_stencil_copies::DepthStencilCopies]),
+         boxed([copy_out_strides::CopyOutStrides]),
+         boxed([copy_offsets::CopiesAtOddOffsets]),
++        boxed([copies_past_an_edge::CopiesPastAnEdge]),
+         boxed(nearest_positions::all()),
+         boxed(wide_points::all()),
+         boxed(primitive_places::all()),
+diff --git a/crates/metal2vulkan-conformance/src/cases/copies_past_an_edge.rs b/crates/metal2vulkan-conformance/src/cases/copies_past_an_edge.rs
+new file mode 100644
+index 000000000..2a7de3fd8
+--- /dev/null
++++ b/crates/metal2vulkan-conformance/src/cases/copies_past_an_edge.rs
+@@ -0,0 +1,346 @@
++//! Copies between two textures whose region ends past the destination's edge.
++//!
++//! **Why.** macOS's viewer of High Performance Screen Sharing puts a display together from strips:
++//! four of 544 rows make one of 2160, so the last strip's last 16 rows lie past the display's. Each
++//! shape here is a copy of that kind: past the bottom of the two planes such a strip has, past the
++//! right, past both, past the images of a 3D texture, past a smaller level and one slice of an
++//! array, past the one image of a 2D slice, and within one texture, whose rows move down in it.
++//!
++//! Every texel of the source and of the destination holds bytes of its own. The destination's level
++//! is copied out whole after the copy, so a texel that lands elsewhere, or one around the region
++//! that changes, is a difference.
++//!
++//! Metal's validation layer stops each copy: "(destinationOrigin.y + destinationSize.height)(2176)
++//! must be <= height(2160)." Plain Metal, the oracle, lands the texels inside the destination and
++//! leaves every other as it was (probe `copies_past_an_edge.m`, an Apple M2 Max). A region that ends
++//! past the source's edge is not here: plain Metal repeats the texels of that edge, which is the
++//! device's own answer to a read outside a texture.
++//!
++//! Nothing here can fault a GPU: blit copies between textures and buffers the program makes, no
++//! dispatch, no draw and no loop, and the shape of the copies is one macOS itself makes.
++
++use crate::allowance::Allowance;
++use crate::case::{made, Abort, Case, Failure, Input, MetalSource, Side};
++use crate::transcript::{ByteLayout, Element, Observed, Sites, Value};
++use crate::work::{Plane, Resource, Step, TextureSpec, Work};
++use metal2vulkan::metal::PixelFormat;
++
++/// The case's name, as the report and the recording spell it.
++pub const NAME: &str = "copies-past-an-edge";
++
++/// The byte each read-back buffer holds before it, so a byte no copy reached is a recorded value.
++const BEFORE: u8 = 0xcd;
++
++/// A level of one slice of a texture.
++#[derive(Clone, Copy)]
++struct Place {
++    spec: TextureSpec,
++    slice: u64,
++    level: u64,
++}
++
++/// One copy: `size` texels of `bytes` bytes from the first of `from` to `at` in `into`, or, where
++/// `from` is `None`, from the first of `into` itself.
++struct Shape {
++    site: &'static str,
++    bytes: u64,
++    from: Option<Place>,
++    into: Place,
++    at: [u64; 3],
++    size: [u64; 3],
++}
++
++const R8: u32 = PixelFormat::R8Unorm.as_raw();
++const RG8: u32 = PixelFormat::RG8Unorm.as_raw();
++const RGBA8: u32 = PixelFormat::RGBA8Unorm.as_raw();
++
++const fn flat(format: u32, width: u64, height: u64) -> Place {
++    whole(TextureSpec::texture_2d(format, width, height))
++}
++
++const fn whole(spec: TextureSpec) -> Place {
++    Place {
++        spec,
++        slice: 0,
++        level: 0,
++    }
++}
++
++const SHAPES: [Shape; 8] = [
++    Shape {
++        site: "the-last-strip-s-luma",
++        bytes: 1,
++        from: Some(flat(R8, 48, 34)),
++        into: flat(R8, 48, 135),
++        at: [0, 102, 0],
++        size: [48, 34, 1],
++    },
++    Shape {
++        site: "the-last-strip-s-chroma",
++        bytes: 2,
++        from: Some(flat(RG8, 24, 17)),
++        into: flat(RG8, 24, 67),
++        at: [0, 51, 0],
++        size: [24, 17, 1],
++    },
++    Shape {
++        site: "past-the-right",
++        bytes: 4,
++        from: Some(flat(RGBA8, 32, 16)),
++        into: flat(RGBA8, 40, 20),
++        at: [21, 3, 0],
++        size: [32, 16, 1],
++    },
++    Shape {
++        site: "past-both",
++        bytes: 4,
++        from: Some(flat(RGBA8, 32, 32)),
++        into: flat(RGBA8, 24, 24),
++        at: [5, 7, 0],
++        size: [32, 32, 1],
++    },
++    Shape {
++        site: "past-the-images-of-a-3d-texture",
++        bytes: 4,
++        from: Some(whole(TextureSpec::texture_2d(RGBA8, 12, 12).volume(6))),
++        into: whole(TextureSpec::texture_2d(RGBA8, 16, 16).volume(5)),
++        at: [2, 3, 3],
++        size: [12, 12, 6],
++    },
++    Shape {
++        site: "into-a-smaller-level-of-a-slice",
++        bytes: 4,
++        from: Some(flat(RGBA8, 32, 32)),
++        into: Place {
++            spec: TextureSpec::texture_2d(RGBA8, 44, 36).levels(3).array(3),
++            slice: 1,
++            level: 1,
++        },
++        at: [4, 6, 0],
++        size: [32, 32, 1],
++    },
++    Shape {
++        site: "images-into-a-2d-slice",
++        bytes: 4,
++        from: Some(whole(TextureSpec::texture_2d(RGBA8, 12, 12).volume(3))),
++        into: Place {
++            spec: TextureSpec::texture_2d(RGBA8, 16, 16).array(3),
++            slice: 1,
++            level: 0,
++        },
++        at: [2, 2, 0],
++        size: [12, 12, 3],
++    },
++    Shape {
++        site: "rows-down-in-a-texture",
++        bytes: 4,
++        from: None,
++        into: flat(RGBA8, 32, 40),
++        at: [0, 24, 0],
++        size: [32, 24, 1],
++    },
++];
++
++impl Place {
++    fn extent(&self) -> [u64; 3] {
++        let TextureSpec {
++            width,
++            height,
++            depth,
++            ..
++        } = self.spec;
++        [width, height, depth].map(|texels| (texels >> self.level).max(1))
++    }
++
++    /// The bytes of the level, packed, for texels of `bytes`.
++    fn length(&self, bytes: u64) -> u64 {
++        self.extent().iter().product::<u64>() * bytes
++    }
++
++    /// Its level's bytes, each its position's, those of `set` 1 apart from those of 0.
++    fn pattern(&self, bytes: u64, set: u64) -> Vec<u8> {
++        (0..self.length(bytes))
++            .map(|i| (i * 31 + i / 256 * 7 + set * 101 + 11) as u8)
++            .collect()
++    }
++
++    /// Writes its level of `texture` from a buffer of its pattern.
++    fn fill(&self, work: &mut Work, texture: usize, bytes: u64, set: u64) {
++        let [width, height, _] = self.extent();
++        let buffer = work.buffer(self.pattern(bytes, set));
++        work.step(Step::CopyBufferToTexture {
++            buffer,
++            offset: 0,
++            bytes_per_row: width * bytes,
++            bytes_per_image: width * height * bytes,
++            size: self.extent(),
++            texture,
++            slice: self.slice,
++            level: self.level,
++            origin: [0; 3],
++            plane: Plane::Whole,
++        });
++    }
++}
++
++/// The case.
++pub struct CopiesPastAnEdge;
++
++impl CopiesPastAnEdge {
++    /// The program, and a read of each destination's level at its end.
++    fn program() -> Work {
++        let mut work = Work::new();
++        let mut reads = Vec::new();
++        for shape in &SHAPES {
++            let into = work.add(Resource::Texture {
++                spec: shape.into.spec,
++            });
++            shape.into.fill(&mut work, into, shape.bytes, 0);
++            let (from, of) = match &shape.from {
++                Some(place) => {
++                    let from = work.add(Resource::Texture { spec: place.spec });
++                    place.fill(&mut work, from, shape.bytes, 1);
++                    (from, place)
++                }
++                None => (into, &shape.into),
++            };
++            work.step(Step::CopyTextureToTexture {
++                from,
++                from_slice: of.slice,
++                from_level: of.level,
++                from_origin: [0; 3],
++                size: shape.size,
++                to: into,
++                to_slice: shape.into.slice,
++                to_level: shape.into.level,
++                to_origin: shape.at,
++            });
++            let [width, height, _] = shape.into.extent();
++            let length = shape.into.length(shape.bytes);
++            let back = work.buffer(vec![BEFORE; length as usize]);
++            work.step(Step::CopyTextureToBuffer {
++                texture: into,
++                slice: shape.into.slice,
++                level: shape.into.level,
++                origin: [0; 3],
++                size: shape.into.extent(),
++                buffer: back,
++                offset: 0,
++                bytes_per_row: width * shape.bytes,
++                bytes_per_image: width * height * shape.bytes,
++                plane: Plane::Whole,
++            });
++            reads.push((back, length));
++        }
++        work.step(Step::Commit);
++        for (buffer, length) in reads {
++            work.step(Step::ReadBuffer {
++                buffer,
++                offset: 0,
++                length: length as usize,
++            });
++        }
++        work
++    }
++}
++
++impl Case for CopiesPastAnEdge {
++    fn name(&self) -> &'static str {
++        NAME
++    }
++
++    fn metal_source(&self) -> MetalSource {
++        MetalSource::Run
++    }
++
++    fn allowances(&self) -> Vec<Allowance> {
++        Vec::new()
++    }
++
++    fn inputs(&self) -> Result<Vec<Input>, String> {
++        let program = super::compressed_moves::fingerprint(&Self::program());
++        Ok(vec![Input::bytes("program", &program)])
++    }
++
++    fn run(&self, side: &mut dyn Side, sites: &mut Sites) -> Result<(), Abort> {
++        let done = made(sites, "work", side.work(&Self::program()))?;
++        for (at, shape) in SHAPES.iter().enumerate() {
++            let bytes = done.read(at).map_err(|why| Abort {
++                at: shape.site.to_owned(),
++                failure: Failure::named("UnansweredRead", why),
++            })?;
++            let layout = ByteLayout::buffer(0, shape.into.length(shape.bytes), Element::U8);
++            sites.leaf(shape.site, Observed::bytes(bytes.to_vec(), layout));
++        }
++        sites.value("statuses", Value::Lines(done.statuses.clone()));
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    impl Shape {
++        /// The destination's level after a copy of the texels inside it and of no other.
++        fn landed(&self) -> Vec<u8> {
++            let (source, set) = match &self.from {
++                Some(place) => (place, 1),
++                None => (&self.into, 0),
++            };
++            let (texels, held) = (source.pattern(self.bytes, set), source.extent());
++            let (mut into, room) = (self.into.pattern(self.bytes, 0), self.into.extent());
++            let index = |[width, height, _]: [u64; 3], [x, y, z]: [u64; 3]| {
++                (((z * height + y) * width + x) * self.bytes) as usize
++            };
++            let inside = [0, 1, 2].map(|axis| self.size[axis].min(room[axis] - self.at[axis]));
++            let row = (inside[0] * self.bytes) as usize;
++            for z in 0..inside[2] {
++                for y in 0..inside[1] {
++                    let from = index(held, [0, y, z]);
++                    let to = index(room, [self.at[0], self.at[1] + y, self.at[2] + z]);
++                    into[to..to + row].copy_from_slice(&texels[from..from + row]);
++                }
++            }
++            into
++        }
++    }
++
++    /// Each copy ends past its destination's edge and inside its source's.
++    #[test]
++    fn every_copy_leaves_its_destination_alone() {
++        for shape in &SHAPES {
++            let source = shape.from.as_ref().unwrap_or(&shape.into);
++            let (held, room) = (source.extent(), shape.into.extent());
++            let past = |axis: usize| shape.at[axis] + shape.size[axis] > room[axis];
++            assert!((0..3).any(past), "{}", shape.site);
++            for axis in 0..3 {
++                assert!(shape.size[axis] <= held[axis], "{}", shape.site);
++                assert!(shape.at[axis] < room[axis], "{}", shape.site);
++            }
++        }
++    }
++
++    /// A copy of the texels inside each destination, and of no other, leaves the bytes Metal left:
++    /// the FNV-1a 64 the probe `copies_past_an_edge.m` printed for each shape, on an Apple M2 Max
++    /// (macOS 27.4, 26D5036l).
++    #[test]
++    fn the_texels_inside_are_the_ones_metal_landed() {
++        let probe: [u64; 8] = [
++            0x9e10_6943_8178_7995,
++            0x5b9b_4497_9c18_0b55,
++            0xd4b6_34f6_0eda_b0d9,
++            0x9441_b97a_7878_b3f9,
++            0x5945_908a_4b15_a925,
++            0x929f_1240_cb7d_3435,
++            0x4f0e_020b_3c58_efc5,
++            0x4bb8_2744_306e_7e25,
++        ];
++        for (shape, metal) in SHAPES.iter().zip(probe) {
++            let hash = (shape.landed().iter()).fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
++                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
++            });
++            assert_eq!(hash, metal, "{}", shape.site);
++        }
++    }
++}
+diff --git a/crates/metal2vulkan-conformance/validated-refusals.txt b/crates/metal2vulkan-conformance/validated-refusals.txt
+index 6cde7bbf1..c43b1b953 100644
+--- a/crates/metal2vulkan-conformance/validated-refusals.txt
++++ b/crates/metal2vulkan-conformance/validated-refusals.txt
+@@ -45,6 +45,7 @@ compressed-textures-over-a-shared-buffer
+ compute-empty-grids
+ compute-long-inline-bytes
+ copies-at-odd-offsets
++copies-past-an-edge
+ creations-past-their-memory
+ creations-that-answer-nil
+ draw-facts-indirect-commands
+diff --git a/crates/metal2vulkan-runtime/README.md b/crates/metal2vulkan-runtime/README.md
+index 97443f278..dc916105d 100644
+--- a/crates/metal2vulkan-runtime/README.md
++++ b/crates/metal2vulkan-runtime/README.md
+@@ -6815,12 +6815,20 @@ while the driver's exit handler waited on a lock, with every runtime thread alre
+   more than one level, record nothing and fail the command buffer with
+   `CommandBufferError::InvalidResource`, as plain Metal fails it (`MTLResource.h`: "Blit
+   operations are disallowed"; Textures above).
++- A region between two textures that starts inside the destination and ends past its edge lands the
++  texels inside it and changes no other, along each axis: past the bottom, the right, the images of
++  a 3D texture, and the one image of a 2D slice. The edge of a compressed level is its last block's.
++  Plain Metal does so where its validation layer stops the call ("(destinationOrigin.y +
++  destinationSize.height)(2176) must be <= height(2160)."), and macOS makes such a call: its viewer
++  of High Performance Screen Sharing puts a display of 2160 rows together from strips of 544 (probe
++  `copies_past_an_edge.m` in the conformance crate, an Apple M2 Max: 2,800 copies of random regions
++  between textures of twelve formats).
+ - Refused: textures of two
+   pixel formats or two sample counts, which Apple's page for the copy rules out and whose copy the Macs answer apart (`Refusal::TextureCopyMismatch`, whose doc has
+-  the measured rows), and what Metal's validation refuses, a region outside either texture or off
+-  its block grid (`Refusal::TextureRegion`), a size past the block the level's edge rounds up to
+-  among them (8 x 4 at a level of 4 x 2, which the validation layer stops and plain Metal answers
+-  differently by each call). A size of no whole blocks that stops at the source level's edge
++  the measured rows), and what Metal's validation refuses, a region past the source's edge, where
++  plain Metal repeats the texels of that edge, one that starts past the destination's, or one off
++  its block grid (`Refusal::TextureRegion`), a size past the block the source level's edge rounds up
++  to among them (8 x 4 from a level of 4 x 2). A size of no whole blocks that stops at the source level's edge
+   and inside the destination's level is off the destination's grid too: 4 x 2 texels of a
+   compressed level of 4 x 2 into the second block of a level of 8 x 4, the size Apple's page
+   asks for. It stays refused for three facts:
+diff --git a/crates/metal2vulkan-runtime/src/blit.rs b/crates/metal2vulkan-runtime/src/blit.rs
+index 0fcf88058..0d3ab1d29 100644
+--- a/crates/metal2vulkan-runtime/src/blit.rs
++++ b/crates/metal2vulkan-runtime/src/blit.rs
+@@ -363,7 +363,12 @@ impl BlitCommandEncoder {
+     /// sides' at the same one. Where they stop at different ones no one command copies the blocks,
+     /// and they go through memory of the runtime's own, by one `vkCmdCopyImageToBuffer` and one
+     /// `vkCmdCopyBufferToImage`, counted in
+-    /// [`Metrics::aside_copies`](crate::Metrics::aside_copies). A format
++    /// [`Metrics::aside_copies`](crate::Metrics::aside_copies). A region that starts inside the
++    /// destination and ends past its edge lands the texels inside it, along each axis, as plain
++    /// Metal does where its validation layer stops the call ("(destinationOrigin.y +
++    /// destinationSize.height)(2176) must be <= height(2160)."): macOS's viewer of High
++    /// Performance Screen Sharing makes such a copy, and a guest's Metal runs without the layer. A
++    /// format
+     /// of depth and stencil both copies its pixels whole, as Metal's copy takes no plane option: each region of the
+     /// command names both aspects. A 3D texture's region one image
+     /// deep copies into or out of
+@@ -409,7 +414,8 @@ impl BlitCommandEncoder {
+     ///
+     /// Err: [`Refusal::OtherDevice`] for another device's texture;
+     /// [`Refusal::TextureRegion`] for a level, slice or region outside either texture or off its
+-    /// format's block grid;
++    /// format's block grid, but a region past the destination's edge as above; past the source's,
++    /// plain Metal repeats the texels of its edge;
+     /// [`Refusal::TextureCopyMismatch`]; [`Gap::TextureCopy`]; [`Gap::TextureBytes`] of
+     /// [`TextureBytesCause::YCbCrPlanes`] for a region of a texture over two YCbCr planes that
+     /// covers a part of a chroma pair's texels; [`Refusal::AliasingCopy`]
+@@ -453,8 +459,8 @@ impl BlitCommandEncoder {
+             return Ok(());
+         };
+         let chroma = (
+-            source.chroma_place(from.origin, size)?,
+-            destination.chroma_place(to.origin, size)?,
++            source.chroma_place(from.origin, copy.from.size)?,
++            destination.chroma_place(to.origin, copy.to.size)?,
+         );
+         if copy.slabs.is_none() && sides.0.rows.is_none() {
+             let [from, to] = [(source, from), (destination, to)];
+@@ -3496,8 +3502,8 @@ fn samples_copied(core: &Core, source: &Texture, destination: &Texture) -> Resul
+ }
+ 
+ /// Checks a copy of `size` texels from `from` in `source` to `to` in `destination`, `same` where
+-/// they are one texture. `None` where it copies nothing; slabs of `None` where the two regions'
+-/// bytes meet in no order a copy command keeps.
++/// they are one texture. Both regions stop at the destination's edge. `None` where it copies
++/// nothing; slabs of `None` where the two regions' bytes meet in no order a copy command keeps.
+ ///
+ /// Err: [`Refusal::TextureCopyMismatch`]; [`Gap::TextureCopy`] for one pixel format held in two
+ /// Vulkan formats; [`Refusal::TextureRegion`]; [`Refusal::AliasingCopy`].
+@@ -3558,6 +3564,18 @@ pub(crate) fn texture_copy(
+     if size[2] == 0 && !(three_d(s) && three_d(d)) {
+         size[2] = 1;
+     }
++    // Plain Metal takes a region that ends past the destination's edge, which its validation layer
++    // stops, and lands the texels inside it (probe `copies_past_an_edge.m` in the conformance
++    // crate). The edge is the one the level's last block rounds up to.
++    if to.level < d.mipmap_level_count {
++        let into = level_size(d, to.level);
++        for (axis, grid) in [block[0], block[1], 1].into_iter().enumerate() {
++            let inside = (into[axis].next_multiple_of(grid)).saturating_sub(to.origin[axis]);
++            if inside > 0 {
++                size[axis] = size[axis].min(inside);
++            }
++        }
++    }
+     let region = |place: TexturePlace| Region {
+         origin: place.origin,
+         size,
+diff --git a/crates/metal2vulkan-runtime/src/error.rs b/crates/metal2vulkan-runtime/src/error.rs
+index d6836b927..6e2b60efa 100644
+--- a/crates/metal2vulkan-runtime/src/error.rs
++++ b/crates/metal2vulkan-runtime/src/error.rs
+@@ -971,8 +971,9 @@ pub enum Refusal {
+     /// ([`BlitCommandEncoder::copy_from_texture`](crate::BlitCommandEncoder::copy_from_texture),
+     /// [`BlitCommandEncoder::copy_from_texture_slices_and_levels`](crate::BlitCommandEncoder::copy_from_texture_slices_and_levels))
+     /// of a level or slice past the texture's, or of a region that leaves the level (but whole
+-    /// blocks ending inside the level's last block, which plain Metal copies whole) or is off the
+-    /// format's block grid.
++    /// blocks ending inside the level's last block, which plain Metal copies whole, and the end of
++    /// a copy between two textures past the destination's edge, which lands the texels inside it)
++    /// or is off the format's block grid.
+     ///
+     /// Basis: ours (no texel of the texture is there to copy).
+     TextureRegion {
+diff --git a/crates/metal2vulkan-runtime/src/tests/blit.rs b/crates/metal2vulkan-runtime/src/tests/blit.rs
+index 36ec4ed5b..958454ab5 100644
+--- a/crates/metal2vulkan-runtime/src/tests/blit.rs
++++ b/crates/metal2vulkan-runtime/src/tests/blit.rs
+@@ -16,7 +16,7 @@
+ //!   Metal's validation takes, while any other copy between two textures whose memory meets where one is
+ //!   placed in a heap is `Refusal::AliasingCopy`, as Metal's validation stops it, though not one
+ //!   between two slices of one; a level, slice or region outside a texture or off its block grid
+-//!   is `Refusal::TextureRegion`;
++//!   is `Refusal::TextureRegion`, but a region that ends past the destination's edge stops at it;
+ //!   a size of 0 on an axis a texture lacks copies one texel there, and on another copies
+ //!   nothing; a 3D texture's image copies to and from a 2D slice.
+ //! - Under a device cfg, on every device of the cfg's kind: the bytes of a level of a 2D texture
+@@ -31,7 +31,9 @@
+ //!   in the conformance crate (an Apple M3 Max, macOS 27.0.1, plain and under the validation
+ //!   layer). Overlapping regions of one level and slice leave the source's bytes from before the
+ //!   copy, toward higher and lower coordinates on each axis, through a view, and in BC1 blocks
+-//!   where the device makes them, at one barrier more a slab after the first. So do regions of two
++//!   where the device makes them, at one barrier more a slab after the first. A region that ends
++//!   past the destination's edge lands its texels inside it, as plain Metal does (probe
++//!   `copies_past_an_edge.m`). So do regions of two
+ //!   textures in place over one buffer whose bytes meet, a row on and within the rows, each way,
+ //!   every other byte of the buffer kept, and rows of two pitches that cross, through a block of
+ //!   the runtime's own, counted.
+@@ -219,12 +221,14 @@ fn a_copy_places_both_regions() {
+         ),
+         Ok(None)
+     ));
+-    // A level, a slice or a region past either texture.
++    // A level or a slice past either texture, a region past the source, and one that starts past
++    // the destination.
+     for (from, to, size) in [
+         (at(0, 3, [0; 3]), at(0, 0, [0; 3]), [1, 1, 1]),
+         (at(0, 0, [0; 3]), at(3, 0, [0; 3]), [1, 1, 1]),
++        (at(0, 0, [0; 3]), at(0, 1, [0; 3]), [1, 1, 1]),
+         (at(0, 1, [3, 0, 0]), at(0, 0, [0; 3]), [4, 1, 1]),
+-        (at(0, 0, [0; 3]), at(0, 0, [6, 0, 0]), [4, 1, 1]),
++        (at(0, 0, [0; 3]), at(0, 0, [8, 0, 0]), [4, 1, 1]),
+     ] {
+         assert!(
+             matches!(
+@@ -236,6 +240,56 @@ fn a_copy_places_both_regions() {
+     }
+ }
+ 
++/// A region that ends past the destination's edge stops there on both sides, along each axis it
++/// leaves, whatever of it the source has not; so does one within one texture, before its slabs are
++/// cut
++#[test]
++fn a_region_past_the_destination_s_edge_stops_at_it() {
++    let d = |extent| descriptor(TextureType::Type3D, PixelFormat::R8Unorm, extent);
++    let (large, mut small) = (d([16, 16, 8]), d([12, 10, 6]));
++    small.mipmap_level_count = 2;
++    let (s, t) = (
++        side(&large, vk::Format::R8_UNORM, color(1)),
++        side(&small, vk::Format::R8_UNORM, color(1)),
++    );
++    for (from, to, size, inside) in [
++        ([0, 0, 0], at(0, 0, [8, 0, 0]), [16, 4, 1], [4, 4, 1]),
++        ([0, 0, 0], at(0, 0, [0, 7, 0]), [8, 4, 1], [8, 3, 1]),
++        ([0, 0, 0], at(0, 0, [0, 0, 5]), [8, 4, 8], [8, 4, 1]),
++        ([1, 2, 3], at(0, 1, [5, 4, 2]), [9, 9, 5], [1, 1, 1]),
++        ([14, 0, 0], at(0, 0, [10, 0, 0]), [9, 4, 1], [2, 4, 1]),
++    ] {
++        let copy = copied(texture_copy(&s, at(0, 0, from), size, &t, to, false));
++        assert_eq!(copy.from, placed(0, 0, from, inside), "{to:?} {size:?}");
++        assert_eq!(copy.to, placed(to.level, 0, to.origin, inside), "{size:?}");
++    }
++    // The source has none of the third column that the destination has room for.
++    assert!(matches!(
++        refused(texture_copy(
++            &s,
++            at(0, 0, [14, 0, 0]),
++            [9, 4, 1],
++            &t,
++            at(0, 0, [9, 0, 0]),
++            false
++        )),
++        Refusal::TextureRegion { .. }
++    ));
++    // A texture's rows moved down in it by three: as many as it has room for.
++    let moved = copied(texture_copy(
++        &t,
++        at(0, 0, [0; 3]),
++        [12, 10, 1],
++        &t,
++        at(0, 0, [0, 3, 0]),
++        true,
++    ));
++    let rows = moved
++        .regions()
++        .map(|r| (r.src_offset.y, r.dst_offset.y, r.extent.height));
++    assert_eq!(rows.collect::<Vec<_>>(), [(6, 9, 1), (3, 6, 3), (0, 3, 3)]);
++}
++
+ #[test]
+ fn a_3d_image_copies_to_and_from_a_2d_slice_and_a_cube_face_is_its_slice() {
+     let volume = descriptor(TextureType::Type3D, PixelFormat::R8Unorm, [4, 4, 3]);
+@@ -270,18 +324,16 @@ fn a_3d_image_copies_to_and_from_a_2d_slice_and_a_cube_face_is_its_slice() {
+     .expect("a face");
+     assert_eq!(copy.from, placed(0, 4, [0; 3], [4, 4, 1]));
+     assert_eq!(copy.to, placed(0, 0, [0, 0, 1], [4, 4, 1]));
+-    // Two images of a 3D texture do not fit one 2D slice.
+-    assert!(matches!(
+-        refused(texture_copy(
+-            &v,
+-            at(0, 0, [0; 3]),
+-            [4, 4, 2],
+-            &p,
+-            at(0, 0, [0; 3]),
+-            false
+-        )),
+-        Refusal::TextureRegion { .. }
++    // Of two images of a 3D texture a 2D slice has room for the first.
++    let copy = copied(texture_copy(
++        &v,
++        at(0, 0, [0; 3]),
++        [4, 4, 2],
++        &p,
++        at(0, 0, [0; 3]),
++        false,
+     ));
++    assert_eq!(copy.from, placed(0, 0, [0; 3], [4, 4, 1]));
+     // One texture's two slices copy; within one slice, regions apart copy in the general layout,
+     // the same region copies nothing, and overlapping regions copy in slabs.
+     let mut array = descriptor(TextureType::Type2DArray, PixelFormat::R8Unorm, [4, 4, 1]);
+@@ -1973,6 +2025,73 @@ pub(crate) mod on_device {
+         });
+     }
+ 
++    /// A region that ends past the destination's edge, down it as the last strip of a display does,
++    /// across it, and through a 3D texture's images: its texels inside the destination land, and
++    /// every other byte there is kept
++    #[test]
++    fn every_device_lands_the_texels_inside_the_destination_alone() {
++        each_device(|name, _, device| {
++            device
++                .grant_indices(IndexClass::Texture, 4096, 6)
++                .expect("a grant");
++            let queue = device.new_command_queue(1).expect("a queue");
++            let (flat, volume) = (TextureType::Type2D, TextureType::Type3D);
++            let mut index = 4096;
++            for (kind, from, into, at, size) in [
++                (flat, [24, 34, 1], [24, 135, 1], [0, 102, 0], [24, 34, 1]),
++                (flat, [24, 34, 1], [30, 40, 1], [17, 20, 0], [24, 34, 1]),
++                (volume, [16, 16, 4], [16, 16, 4], [3, 5, 2], [12, 16, 3]),
++            ] {
++                let mut make = |extent| {
++                    index += 1;
++                    let read = TextureUsage::SHADER_READ;
++                    texture(&device, kind, PixelFormat::R8Unorm, extent, read, index - 1)
++                        .unwrap_or_else(|error| panic!("{name}: {error}"))
++                };
++                let (from, into) = (make(from), make(into));
++                let level = |texture| Level {
++                    texture,
++                    slice: 0,
++                    level: 0,
++                    unit: 1,
++                    block: 1,
++                };
++                let (source, destination) = (level(&from), level(&into));
++                let (texels, mut want) = (source.write(1), destination.write(2));
++                let (held, room) = (source.grid(), destination.grid());
++                let mut landed = 0_usize;
++                for (place, byte) in want.iter_mut().enumerate() {
++                    let to = [
++                        place % room[0],
++                        place / room[0] % room[1],
++                        place / room[0] / room[1],
++                    ];
++                    let of = [0, 1, 2].map(|axis| to[axis].checked_sub(at[axis]));
++                    if let [Some(x), Some(y), Some(z)] = of {
++                        if x < size[0] && y < size[1] && z < size[2] {
++                            *byte = texels[(z * held[1] + y) * held[0] + x];
++                            landed += 1;
++                        }
++                    }
++                }
++                assert!((1..size.iter().product()).contains(&landed), "{landed}");
++                let command_buffer = queue.command_buffer().expect("a command buffer");
++                let mut encoder = command_buffer.blit_command_encoder().expect("an encoder");
++                (encoder.copy_from_texture(
++                    &from,
++                    TexturePlace::default(),
++                    size.map(|texels| texels as u32),
++                    &into,
++                    destination.place(at),
++                ))
++                .unwrap_or_else(|error| panic!("{name}: {at:?}: {error}"));
++                encoder.end_encoding();
++                ran(name, &command_buffer);
++                assert_eq!(destination.read(), want, "{name}: {at:?}");
++            }
++        });
++    }
++
+     /// A copy within one subresource of one image, from a texture's view or from the texture
+     /// itself into the texture: disjoint regions copy, one submission and the barriers of any
+     /// copy, everything around the region kept; the same region copies nothing and records no
+diff --git a/crates/metal2vulkan-runtime/src/tests/small_levels.rs b/crates/metal2vulkan-runtime/src/tests/small_levels.rs
+index a68d8a188..ad05474a8 100644
+--- a/crates/metal2vulkan-runtime/src/tests/small_levels.rs
++++ b/crates/metal2vulkan-runtime/src/tests/small_levels.rs
+@@ -5,8 +5,9 @@
+ //! - Its place stops at the level's edge, between textures and between a buffer and a texture,
+ //!   either way, and the copy command's extent with it: the blocks are the size's. Between two
+ //!   levels whose places stop at different edges each side keeps its own. A size past
+-//!   that block (8 x 4 at a level of 4 x 2), an origin at the edge, and a size of no whole blocks
+-//!   past the edge are `Refusal::TextureRegion`.
++//!   that block (8 x 4 at a level of 4 x 2) copies the block between textures, as plain Metal does;
++//!   with a buffer it is `Refusal::TextureRegion`, and so are an origin at the edge and a size of
++//!   no whole blocks past the edge.
+ //! - Under a device cfg, on every device of the cfg's kind that makes BC1 or BC3 textures: at
+ //!   levels 9, 10 and 11 of a 2048 x 1024 texture of 12 levels, a 4 x 4 copy from a Managed
+ //!   texture into a Private one (a guest's), from a buffer, into a buffer, by `replace_region` and
+@@ -114,29 +115,27 @@ fn whole_blocks_past_a_level_s_edge_in_its_last_block_place_to_the_edge() {
+         .expect("a copy")
+         .expect("a block");
+     assert_eq!(copy.from, placed(8, [4, 0, 0], [4, 4, 1]));
+-    // Past the block the edge rounds up to, from an origin at the edge, and a size of no whole
+-    // blocks past it.
+-    for (level, origin, size) in [
+-        (9, [0; 3], [8, 4, 1]),
+-        (9, [0, 0, 0], [4, 8, 1]),
+-        (9, [4, 0, 0], [4, 4, 1]),
+-        (9, [0; 3], [4, 3, 1]),
+-        (10, [0; 3], [3, 1, 1]),
++    // Past the block the edge rounds up to, which copies the block between textures, from an
++    // origin at the edge, and a size of no whole blocks past it.
++    for (level, origin, size, lands) in [
++        (9, [0; 3], [8, 4, 1], true),
++        (9, [0, 0, 0], [4, 8, 1], true),
++        (9, [4, 0, 0], [4, 4, 1], false),
++        (9, [0; 3], [4, 3, 1], false),
++        (10, [0; 3], [3, 1, 1], false),
+     ] {
+-        assert!(
+-            matches!(
+-                refused(texture_copy(
+-                    &s,
+-                    at(level, origin),
+-                    size,
+-                    &s,
+-                    at(level, origin),
+-                    false
+-                )),
+-                Refusal::TextureRegion { .. }
++        let copy = texture_copy(&s, at(level, origin), size, &s, at(level, origin), false);
++        match lands {
++            true => {
++                let copy = copy.expect("a copy").expect("a block");
++                assert_eq!(copy.from, placed(level, origin, [4, 2, 1]), "{size:?}");
++                assert_eq!(copy.to, copy.from, "{size:?}");
++            }
++            false => assert!(
++                matches!(refused(copy), Refusal::TextureRegion { .. }),
++                "level {level} {origin:?} {size:?}"
+             ),
+-            "level {level} {origin:?} {size:?}"
+-        );
++        }
+         assert!(
+             matches!(
+                 refused(buffer_copy(&s, at(level, origin), size, lies(32), true)),
+diff --git a/docs/CONFORMANCE-COVERAGE.md b/docs/CONFORMANCE-COVERAGE.md
+index 312a0cd13..aa003db0c 100644
+--- a/docs/CONFORMANCE-COVERAGE.md
++++ b/docs/CONFORMANCE-COVERAGE.md
+@@ -40,7 +40,7 @@ Its limits, measured rather than asserted:
+ | of those exercised, recorded and refused by our side in every such case | 2 |
+ | of those exercised, no case reaching it loosens anything | 326 |
+ | of those exercised, a case reaching it loosens some site | 446 |
+-| case modules | 504 |
++| case modules | 505 |
+ | committed recordings | 3930 |
+ | of those, our side answers nothing of the case on any venue | 143 |
+ | distinct SDK items the Metal leg reaches, of any status | 1057 |
+@@ -453,7 +453,7 @@ An implemented container no case's Metal leg touches. These are the families of
+ 
+ | | |
+ |---|---|
+-| case modules | 504 |
++| case modules | 505 |
+ | committed recordings | 3930 |
+ | recorded runs behind a case, median | 3 |
+ | recorded runs, least and most | 1 and 30 |
+@@ -559,6 +559,7 @@ Each case module: the cases it holds, the `Side` methods it calls, and how many
+ | `consumers_calls` | 36 | 36 | 36 | nothing | 262 |
+ | `copies_between_draws` | 1 | 1 | 0 | every field | 211 |
+ | `copies_by_lot` | 2 | 2 | 0 | every field | 148 |
++| `copies_past_an_edge` | 0 | 0 | 0 | every field | 0 |
+ | `copy_offsets` | 1 | 1 | 0 | every field | 109 |
+ | `copy_out_strides` | 1 | 1 | 0 | every field | 109 |
+ | `counted_limits` | 13 | 13 | 1 | every field | 266 |
+-- 
+2.56.1
+

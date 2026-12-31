@@ -7,34 +7,94 @@ Subject: [PATCH] :new: Code the stream High Performance Screen Sharing plans
 An arm64 macOS guest's High Performance Screen Sharing sends its display with
 an encoder of its own above VideoToolbox's, which plans the stream: each
 frame's properties give its order count, reference picture set, references and
-QP, and the display is four strips, each a picture of the one HEVC stream.
-Without the properties it sets for that, it does not start: the client says
-that the Mac does not support it.
+QP, and the display is four strips, each a picture of the one HEVC stream. Our
+encoder refused the properties that it sets for that, and coded the frames to a
+plan of its own. The sender dropped every one, and the client's window stayed
+black.
 
 The encoder now takes them. A backend's encoder predicts from its last picture
 alone, so each strip has one of its own, and their pictures are placed in the
 one stream: the slice headers are written again, with the guest's order counts
 and reference picture sets, and the slice data stays as it was coded. That
-needs an encoder that codes HEVC without temporal motion vectors, as VA-API's
-is asked to. A picture that an encoder codes as intra by itself is placed as
-one that predicts nothing.
+needs an encoder that codes HEVC at a constant QP and without temporal motion
+vectors, as VA-API's is asked to, so the properties are listed for that arm
+alone. A picture that an encoder codes as intra by itself is placed as one that
+predicts nothing.
+
+The strips are coded at once, each on a thread, and come out in the order they
+came.
 
 Tried with macOS 27.3.1 guests and clients on a CIX P1, whose VPU codes a
 display of 3840x2160 in strips.
 ---
+ crates/reims-vgpu-video/src/codec/encode.rs   |   9 +
+ .../reims-vgpu-video/src/codec/encode/hevc.rs |   4 +-
  crates/reims-vgpu-video/src/codec/hevc.rs     |   1 +
- .../reims-vgpu-video/src/codec/hevc/place.rs  | 345 ++++++++
- .../reims-vgpu-video/src/paravirt/encoder.rs  |  93 ++-
- .../src/paravirt/encoder/properties.rs        |  47 +-
- .../src/paravirt/encoder/strips.rs            | 786 ++++++++++++++++++
- .../reims-vgpu-video/src/paravirt/session.rs  |   6 +
- .../reims-vgpu/src/graphics/decode/video.rs   |   6 +
- .../reims-vgpu/src/graphics/vaapi/encode.rs   |  16 +-
+ .../reims-vgpu-video/src/codec/hevc/place.rs  | 506 ++++++++++++++++++
+ .../reims-vgpu-video/src/paravirt/encoder.rs  | 126 ++++-
+ .../src/paravirt/encoder/properties.rs        |  75 ++-
+ .../src/paravirt/encoder/strips.rs            | 377 +++++++++++++
+ .../src/paravirt/encoder/tests.rs             | 364 +++++++++++--
+ crates/reims-vgpu-video/src/paravirt/host.rs  |   1 +
+ .../reims-vgpu-video/src/vaapi/va/encoder.rs  |  60 +++
+ .../reims-vgpu/src/graphics/decode/video.rs   |   5 +
+ .../src/graphics/nvidia/encode/guest.rs       |   2 +-
+ .../src/graphics/nvidia/encode/guest/tests.rs |   2 +
+ crates/reims-vgpu/src/graphics/tests.rs       |   1 +
+ .../src/graphics/tests/paravirtual_saves.rs   |   1 +
+ .../reims-vgpu/src/graphics/vaapi/encode.rs   |  14 +-
+ .../src/graphics/vaapi/encode/tests.rs        |  15 +-
+ .../reims-vgpu/src/graphics/videotoolbox.rs   |   2 +-
  crates/reims-vgpu/src/graphics/vt.rs          |   4 +
- 9 files changed, 1288 insertions(+), 16 deletions(-)
+ crates/reims-vgpu/src/graphics/vt_encode.rs   |  15 +-
+ docs/known-issues.md                          |   8 +
+ docs/video/devices.md                         |  18 +
+ 22 files changed, 1535 insertions(+), 75 deletions(-)
  create mode 100644 crates/reims-vgpu-video/src/codec/hevc/place.rs
  create mode 100644 crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
 
+diff --git a/crates/reims-vgpu-video/src/codec/encode.rs b/crates/reims-vgpu-video/src/codec/encode.rs
+index 1ddd289a5..3be253e03 100644
+--- a/crates/reims-vgpu-video/src/codec/encode.rs
++++ b/crates/reims-vgpu-video/src/codec/encode.rs
+@@ -241,6 +241,15 @@ pub enum RateControl {
+ }
+ 
+ impl RateControl {
++    /// Every picture at `qp`, whatever its type.
++    pub const fn at_qp(qp: u8) -> Self {
++        Self::ConstantQp {
++            intra: qp,
++            predicted: qp,
++            bidirectional: qp,
++        }
++    }
++
+     /// The highest rate the stream may reach, for the level and the HRD
+     /// buffer; `None` for a constant quantiser.
+     pub const fn peak_bits_per_second(self) -> Option<u32> {
+diff --git a/crates/reims-vgpu-video/src/codec/encode/hevc.rs b/crates/reims-vgpu-video/src/codec/encode/hevc.rs
+index 246cbeaf7..49f057c67 100644
+--- a/crates/reims-vgpu-video/src/codec/encode/hevc.rs
++++ b/crates/reims-vgpu-video/src/codec/encode/hevc.rs
+@@ -673,7 +673,7 @@ pub(crate) fn level_fits(level_idc: u8, needs: &LevelNeeds) -> bool {
+ }
+ 
+ #[cfg(test)]
+-mod tests {
++pub(crate) mod tests {
+     use super::*;
+ 
+     /// The tools radeonsi reports on an RX 7900 XTX, with the optional
+@@ -694,7 +694,7 @@ mod tests {
+         constrained_intra_pred: false,
+     };
+ 
+-    fn sps() -> Sps {
++    pub(crate) fn sps() -> Sps {
+         Sps {
+             profile: Profile::HevcMain10,
+             level_idc: 123,
 diff --git a/crates/reims-vgpu-video/src/codec/hevc.rs b/crates/reims-vgpu-video/src/codec/hevc.rs
 index 819ea1fe3..d556d741a 100644
 --- a/crates/reims-vgpu-video/src/codec/hevc.rs
@@ -49,10 +109,10 @@ index 819ea1fe3..d556d741a 100644
  pub mod scaling;
 diff --git a/crates/reims-vgpu-video/src/codec/hevc/place.rs b/crates/reims-vgpu-video/src/codec/hevc/place.rs
 new file mode 100644
-index 000000000..273e7d444
+index 000000000..7e02214d7
 --- /dev/null
 +++ b/crates/reims-vgpu-video/src/codec/hevc/place.rs
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,506 @@
 +//! Pictures that several encoders coded, placed in one HEVC stream.
 +//!
 +//! An encoder that predicts each picture from its last alone, as a
@@ -71,11 +131,10 @@ index 000000000..273e7d444
 +use super::hvcc::DecoderConfiguration;
 +use super::nal::{NalUnit, is_idr, is_irap, nal_type, payload_reader};
 +use super::pps::Pps;
-+use super::rps::ShortTermRps;
 +use super::slice::{SliceHeader, SliceType};
 +use super::sps::Sps;
 +use crate::codec::encode::bits::BitWriter;
-+use crate::codec::encode::nal::escape;
++use crate::codec::encode::nal::{escape, length_prefixed_units, push_length_prefixed};
 +use crate::codec::encode::{EncoderSettings, hevc as encode};
 +use crate::codec::h264::bits::ceil_log2;
 +use crate::codec::num::ToUsize;
@@ -117,6 +176,7 @@ index 000000000..273e7d444
 +            || sps.long_term_ref_pics_present_flag
 +            || sps.sps_temporal_mvp_enabled_flag
 +            || sps.sps_range_extension_flag
++            || pps.dependent_slice_segments_enabled_flag
 +            || pps.output_flag_present_flag
 +            || pps.num_extra_slice_header_bits > 0
 +        {
@@ -125,15 +185,24 @@ index 000000000..273e7d444
 +        let min_cb = sps.log2_min_luma_coding_block_size_minus3.saturating_add(3);
 +        let min_tb = (sps.log2_min_luma_transform_block_size_minus2).saturating_add(2);
 +        let (_, _, width, height) = sps.crop_rect();
-+        let stream = encode::Sps {
++        // A DPB of 16 pictures, the most there is, which takes a level of its own (A.4.2).
++        let needs = encode::LevelNeeds {
 +            profile: settings.profile,
-+            level_idc: sps.profile_tier_level.general_level_idc,
 +            width: sps.pic_width_in_luma_samples,
 +            height: sps.pic_height_in_luma_samples,
-+            crop_right: sps.pic_width_in_luma_samples.saturating_sub(width),
-+            crop_bottom: sps.pic_height_in_luma_samples.saturating_sub(height),
-+            // A DPB of 16 pictures, the most there is (A.4.2).
-+            max_dec_pic_buffering_minus1: 15,
++            frames_per_second: settings.frame_rate.as_f64(),
++            bits_per_second: None,
++            dpb_pictures: 16,
++        };
++        let level = sps.profile_tier_level.general_level_idc;
++        let stream = encode::Sps {
++            profile: settings.profile,
++            level_idc: encode::choose_level(Some(level), &needs),
++            width: needs.width,
++            height: needs.height,
++            crop_right: needs.width.saturating_sub(width),
++            crop_bottom: needs.height.saturating_sub(height),
++            max_dec_pic_buffering_minus1: needs.dpb_pictures.saturating_sub(1),
 +            max_num_reorder_pics: 0,
 +            tools: encode::Tools {
 +                log2_min_cb_size: min_cb,
@@ -174,56 +243,66 @@ index 000000000..273e7d444
 +        Arc::clone(&self.record)
 +    }
 +
-+    /// `unit`, of a picture whose one slice the encoder coded, at `place`: the
-+    /// slice with its header written again, and any other unit as it is.
-+    pub(crate) fn place(&self, unit: &[u8], place: &Place) -> Result<Vec<u8>, Error> {
-+        let nal = NalUnit::new(unit)?;
-+        if !nal.is_vcl() {
-+            return Ok(unit.to_vec());
++    /// `sample`, the length-prefixed units of a picture of the encoder's, at
++    /// `place`: each slice with its header written again, and any other unit
++    /// as it is.
++    pub(crate) fn place(&self, sample: &[u8], place: &Place) -> Result<Vec<u8>, Error> {
++        let mut placed = Vec::with_capacity(sample.len().saturating_add(64));
++        for unit in length_prefixed_units(sample).ok_or(Error::BadLengthPrefix)? {
++            let nal = NalUnit::new(unit)?;
++            if nal.is_vcl() {
++                push_length_prefixed(&mut placed, &self.slice(nal, place)?);
++            } else {
++                push_length_prefixed(&mut placed, unit);
++            }
 +        }
++        Ok(placed)
++    }
++
++    /// `nal`, a slice of a picture, at `place`.
++    fn slice(&self, nal: NalUnit<'_>, place: &Place) -> Result<Vec<u8>, Error> {
 +        let (sps, pps) = (|_| Some(self.sps.clone()), |_| Some(self.pps.clone()));
 +        let header = SliceHeader::parse(nal, pps, sps, None)?;
-+        // An encoder may code an intra picture where it was to predict one, as the CIX P1's does
-+        // 65535 pictures after its last.
-+        let reference = (place.reference).filter(|_| header.slice_type != SliceType::I);
-+        // List 0 of a P slice is then the set's one picture in use.
-+        let fits = match (header.slice_type, reference) {
-+            (SliceType::I, None) => true,
-+            (SliceType::P, Some(_)) => {
-+                header.num_pic_total_curr == 1 && header.num_ref_idx_l0_active_minus1 == 0
++        // List 0 of a P slice is the set's one picture in use. An I slice has none, in a picture
++        // that was planned to predict from another too.
++        let fits = match header.slice_type {
++            SliceType::I => true,
++            SliceType::P => {
++                place.reference.is_some()
++                    && header.num_pic_total_curr == 1
++                    && header.num_ref_idx_l0_active_minus1 == 0
 +            }
-+            _ => false,
++            SliceType::B => false,
 +        };
-+        if !fits || !header.first_slice_segment_in_pic_flag {
++        if !fits {
 +            return Err(Error::Unsupported("a slice of another shape to place"));
 +        }
 +        let idr = place.order == 0;
 +        let (mut from, mut to) = (payload_reader(&nal)?, BitWriter::new());
-+        to.flag(from.bit()?); // first_slice_segment_in_pic_flag
-+        if is_irap(nal.unit_type()) {
-+            from.skip(1)?;
-+        }
++        let first = from.bit()?;
++        to.flag(first); // first_slice_segment_in_pic_flag
++        from.skip(is_irap(nal.unit_type()).into())?;
 +        if idr {
 +            to.flag(false); // no_output_of_prior_pics_flag
 +        }
 +        to.ue(from.ue()?); // slice_pic_parameter_set_id
++        if !first {
++            let bits = ceil_log2(self.sps.pic_size_in_ctbs().to_usize());
++            to.u(bits, from.bits(bits)?); // slice_segment_address
++        }
 +        to.ue(from.ue()?); // slice_type
 +        if !is_idr(nal.unit_type()) {
++            // Its order count, and its own set or the number of one of the SPS's.
 +            from.skip(u32::from(self.sps.log2_max_pic_order_cnt_lsb_minus4) + 4)?;
-+            let sets = &self.sps.short_term_ref_pic_sets;
-+            if !from.bit()? {
-+                let ordering = self.sps.highest_ordering();
-+                let most = u32::from(ordering.max_dec_pic_buffering_minus1);
-+                ShortTermRps::parse(&mut from, sets, true, most)?;
-+            } else if sets.len() > 1 {
-+                from.skip(ceil_log2(sets.len()))?;
-+            }
++            let named = from.bit()?;
++            let number = ceil_log2(self.sps.short_term_ref_pic_sets.len());
++            from.skip(if named { number } else { header.st_rps_bits })?;
 +        }
 +        if !idr {
 +            let bits = u32::from(encode::LOG2_MAX_PIC_ORDER_CNT_LSB_MINUS4) + 4;
 +            to.u(bits, place.order); // slice_pic_order_cnt_lsb, the count's low bits
 +            to.flag(false); // short_term_ref_pic_set_sps_flag
-+            write_set(&mut to, &place.kept, reference)?;
++            write_set(&mut to, &place.kept, place.reference)?;
 +        }
 +        let bytes = header.header_bytes.to_usize();
 +        let end = (bytes.checked_mul(8)).ok_or(Error::Overflow("the slice header's length"))?;
@@ -243,7 +322,7 @@ index 000000000..273e7d444
 +        // The header ends in a byte that is not 0, here as in the encoder's
 +        // unit, so the slice data is escaped as it was.
 +        let data = (bytes.checked_add(header.emulation_prevention_bytes.to_usize()))
-+            .and_then(|at| unit.get(at..))
++            .and_then(|at| nal.bytes().get(at..))
 +            .ok_or(Error::Truncated)?;
 +        placed.extend_from_slice(data);
 +        Ok(placed)
@@ -268,14 +347,22 @@ index 000000000..273e7d444
 +#[cfg(test)]
 +pub(crate) mod tests {
 +    use super::*;
++    use crate::codec::encode::hevc::tests::{TOOLS, sps as ours};
 +    use crate::codec::encode::{ColourDescription, Profile};
-+    use crate::codec::hevc::tests::BitWriter as Writer;
++    #[cfg(target_os = "linux")]
++    use crate::codec::encode::{InputFrame, Plane};
++    use crate::codec::hevc::rps::ShortTermRps;
 +
-+    /// What the CIX P1's encoder writes of a 3840x544 stream (its kernel driver 1.0.2) without
-+    /// temporal motion vectors: its VPS, SPS and PPS.
-+    const VPS: &str = "40010c01ffff0160000003009000000300000300782c0c0002000003003c00020002000280";
-+    const SPS: &str = "420101016000000300900000030000030078a001e020088594b924524b92";
-+    const PPS: &str = "4401c0f2f03324";
++    /// What NVENC writes of a 3840x544 stream with a DPB of one picture (an RTX 4090 D, driver
++    /// 615.78.08, through ffmpeg): its VPS, SPS and PPS, and the start of the slice of its IDR
++    /// picture and of the P picture after it. Its SPS has the reference picture set that its P
++    /// slices name, where our encoders' slices each have their own.
++    const VPS: &str = "40010c01ffff01600000030090000003000003007bac09";
++    const SPS: &str = "42010101600000030090000003000003007ba001e020088596b4a421192e30101000000300\
++                       1000000303c6005de510003d0900003d0901";
++    const PPS: &str = "4401c0f7c0cc90";
++    const IDR: &str = "2601af13808d058078c387ffeea5280c51c39d6af1fe4b0d";
++    const P: &str = "0201d00f24c038a29cb0002a5a8b630cffa4c832a3a102c7";
 +
 +    fn hex(text: &str) -> Vec<u8> {
 +        let digits: Vec<u32> = text.chars().filter_map(|c| c.to_digit(16)).collect();
@@ -284,48 +371,56 @@ index 000000000..273e7d444
 +            .collect()
 +    }
 +
-+    /// That encoder's `hvcC` record.
++    /// The `hvcC` record of the sets our encoder gives a driver for a 1920x1080 stream.
 +    pub(crate) fn record() -> Vec<u8> {
-+        encode::hvcc(&hex(VPS), &hex(SPS), &hex(PPS)).expect("a record")
++        let pps = encode::Pps {
++            init_qp: 26,
++            tools: TOOLS,
++        };
++        let [sps, pps] = [ours().sps_nal(), pps.to_nal()].map(|unit| unit.expect("a unit"));
++        encode::hvcc(&ours().vps_nal(), &sps, &pps).expect("a record")
 +    }
 +
-+    fn sets() -> Sets {
-+        let mut settings = EncoderSettings::new(Profile::HevcMain, 3840, 544);
++    /// The slice our encoder gives a driver `order` pictures after its IDR picture, predicted
++    /// from the picture before, with `data` after its header.
++    pub(crate) fn slice(order: u32, data: &[u8]) -> Vec<u8> {
++        let idr = order == 0;
++        let header = encode::SliceHeader {
++            nal_unit_type: if idr { 19 } else { 1 },
++            slice_type: if idr {
++                encode::SliceType::I
++            } else {
++                encode::SliceType::P
++            },
++            pic_order_cnt_lsb: order % 256,
++            references: if idr { vec![] } else { vec![-1] },
++            slice_qp_delta: 4,
++            max_num_merge_cand: 5,
++        };
++        let bytes = header.to_bytes(&ours()).expect("a header");
++        let mut unit = escape(&bytes[..2], &bytes[2..]);
++        unit.extend_from_slice(data);
++        unit
++    }
++
++    /// The stream's sets for the `record` of an encoder of `profile`.
++    fn sets(record: &[u8], profile: Profile) -> Sets {
++        let mut settings = EncoderSettings::new(profile, 3840, 540);
 +        settings.colour = Some(ColourDescription {
 +            primaries: 12,
 +            transfer: 13,
 +            matrix: 1,
 +        });
-+        Sets::new(&record(), &settings).expect("the encoder's sets")
++        Sets::new(record, &settings).expect("the encoder's sets")
 +    }
 +
-+    /// A slice as that encoder writes it: `order` pictures after its IDR picture, predicted from
-+    /// the picture before, with `data` after its header.
-+    pub(crate) fn slice(order: u32, data: &[u8]) -> Vec<u8> {
-+        let mut w = Writer::new();
-+        w.bit(true); // first_slice_segment_in_pic_flag
-+        if order == 0 {
-+            w.bit(false); // no_output_of_prior_pics_flag
-+        }
-+        w.ue(0).ue(if order == 0 { 2 } else { 1 });
-+        if order > 0 {
-+            w.u(8, order).bit(true); // the SPS's one set
-+        }
-+        w.bit(true).bit(true); // SAO
-+        if order > 0 {
-+            w.bit(false).bit(false).ue(0); // one reference, cabac_init_flag, merge candidates
-+        }
-+        w.se(4).bit(true);
-+        let mut unit = escape(&[if order == 0 { 19 << 1 } else { 1 << 1 }, 1], &w.finish());
-+        unit.extend_from_slice(data);
-+        unit
++    fn nvencs_record() -> Vec<u8> {
++        encode::hvcc(&hex(VPS), &hex(SPS), &hex(PPS)).expect("a record")
 +    }
 +
-+    /// The header the stream's decoder reads of `unit`.
-+    pub(crate) fn read(sets: &Sets, unit: &[u8]) -> SliceHeader {
-+        let units = DecoderConfiguration::parse(&sets.record)
-+            .expect("a record")
-+            .nal_units;
++    /// The header a decoder of the stream of `record` reads of `unit`.
++    pub(crate) fn read(record: &[u8], unit: &[u8]) -> SliceHeader {
++        let units = (DecoderConfiguration::parse(record).expect("a record")).nal_units;
 +        let sps = Arc::new(Sps::parse(units[1]).expect("an SPS"));
 +        let pps = Arc::new(Pps::parse(units[2]).expect("a PPS"));
 +        let nal = NalUnit::new(unit).expect("a unit");
@@ -333,59 +428,183 @@ index 000000000..273e7d444
 +            .expect("a slice header")
 +    }
 +
-+    /// The stream's SPS keeps all that the encoder's says of the slice data, and says a full DPB,
-+    /// no reference picture sets and the settings' colours.
-+    #[test]
-+    fn the_streams_sps_is_the_encoders_but_for_the_pictures_it_holds() {
-+        let sets = sets();
-+        let units = DecoderConfiguration::parse(&sets.record)
-+            .expect("a record")
-+            .nal_units;
-+        let mut sps = Sps::parse(units[1]).expect("an SPS");
-+        assert_eq!(units[2], hex(PPS));
-+        assert_eq!(sps.dpb_size(), 16);
-+        let vui = sps.vui.take().expect("a VUI");
-+        assert_eq!(vui.colour_description, Some((12, 13, 1)));
-+        assert_eq!(sps.short_term_ref_pic_sets, []);
-+        sps.short_term_ref_pic_sets = sets.sps.short_term_ref_pic_sets.clone();
-+        sps.sub_layer_ordering = sets.sps.sub_layer_ordering.clone();
-+        assert_eq!(sps, *sets.sps);
++    /// Checks an arm's encoders and decoder: 24 pictures of a stream of `settings`, each at a QP of
++    /// its own, coded in turn by three encoders and placed in one stream, each predicted from the
++    /// one three before it, decode as each encoder's do in a stream of their own, byte for byte.
++    /// `coded` is what one of the encoders makes of a frame at a QP, its sample's data and its
++    /// record where that is new, and `decoded` the pictures of a record's samples.
++    #[cfg(target_os = "linux")]
++    pub(crate) fn placed_pictures_decode_as_in_their_own(
++        settings: &EncoderSettings,
++        mut coded: impl FnMut(usize, &InputFrame<'_>, u8) -> (Vec<u8>, Option<Arc<[u8]>>),
++        decoded: impl Fn(&[u8], &[Vec<u8>]) -> Vec<Vec<u8>>,
++    ) {
++        const ENCODERS: usize = 3;
++        let row = settings.width as usize * settings.input_format().bytes_per_sample();
++        let mut own = [(); ENCODERS].map(|()| (Vec::new(), Vec::new()));
++        let (mut placed, mut sets) = (Vec::new(), None);
++        for order in 0..24usize {
++            let turn = order % ENCODERS;
++            let plane = |rows: u32, step: usize| -> Vec<u8> {
++                let byte = |i: usize| (i % row + 2 * order) * (turn + step) + i / row * 3;
++                let bytes = row * rows as usize;
++                (0..bytes).map(|i| (byte(i) / 5) as u8).collect()
++            };
++            let planes = [plane(settings.height, 1), plane(settings.height / 2, 2)];
++            let frame = InputFrame {
++                planes: planes.each_ref().map(|data| Plane {
++                    data,
++                    bytes_per_row: row,
++                }),
++                pts: 3000 * order as i64,
++                duration: 3000,
++                force_key_frame: false,
++                id: order as u64,
++            };
++            let (data, record) = coded(turn, &frame, 20 + (order * 7 % 20) as u8);
++            let (its_record, samples) = &mut own[turn];
++            if let Some(record) = record {
++                *its_record = record.to_vec();
++            }
++            let sets = sets.get_or_insert_with(|| {
++                Sets::new(its_record, settings).expect("the first encoder's sets")
++            });
++            let place = Place {
++                order: order as u32,
++                kept: (1..=order.min(15) as u32).collect(),
++                reference: (order >= ENCODERS).then_some(ENCODERS as u32),
++            };
++            placed.push(sets.place(&data, &place).expect("a placed picture"));
++            samples.push(data);
++        }
++        let one = decoded(&sets.expect("pictures were placed").record, &placed);
++        assert_eq!(one.len(), placed.len(), "pictures decoded");
++        for (turn, (record, samples)) in own.iter().enumerate() {
++            let own = decoded(record, samples);
++            let same = own.iter().eq(one.iter().skip(turn).step_by(ENCODERS));
++            assert!(same, "encoder {turn}'s pictures differ");
++        }
 +    }
 +
-+    /// Intra pictures and a P picture of an encoder's, each at another place than its own: the
-+    /// header says the place, and the slice data stays, a first byte of 1 included. The last was
-+    /// to predict, and says that it does not.
++    /// The stream's SPS keeps all that the encoder's says of the slice data, and says a full DPB,
++    /// the level that takes, no reference picture sets and the settings' colours.
++    #[test]
++    fn the_streams_sps_is_the_encoders_but_for_the_pictures_it_holds() {
++        for (profile, record) in [
++            (Profile::HevcMain10, record()),
++            (Profile::HevcMain, nvencs_record()),
++        ] {
++            let sets = sets(&record, profile);
++            let [own, units] = [&record[..], &sets.record].map(|record| {
++                let record = DecoderConfiguration::parse(record).expect("a record");
++                record.nal_units
++            });
++            assert_eq!(units[2], own[2], "the PPS");
++            let mut sps = Sps::parse(units[1]).expect("an SPS");
++            assert_eq!(sps.dpb_size(), 16);
++            let vui = sps.vui.take().expect("a VUI");
++            assert_eq!(vui.colour_description, Some((12, 13, 1)));
++            assert_eq!(sps.short_term_ref_pic_sets, []);
++            assert_eq!(sps.profile_tier_level.general_level_idc, 150);
++            let its = &sets.sps;
++            sps.vui.clone_from(&its.vui);
++            (sps.short_term_ref_pic_sets).clone_from(&its.short_term_ref_pic_sets);
++            sps.sub_layer_ordering.clone_from(&its.sub_layer_ordering);
++            sps.profile_tier_level = its.profile_tier_level.clone();
++            assert_eq!(sps, **its);
++        }
++    }
++
++    /// Intra pictures and P pictures of an encoder's, each at another place than its own: the
++    /// header says the place, and the slice data stays, a first byte of 1 included. A picture
++    /// planned to predict that the encoder coded as intra says the same.
 +    #[test]
 +    fn a_picture_says_its_place_and_keeps_its_data() {
-+        let sets = sets();
 +        let data = [1, 0, 0, 3, 1, 0xab, 0x80];
-+        for (order, own, reference) in [
-+            (0, 0, None),
-+            (3, 0, None),
-+            (300, 7, Some(4)),
-+            (300, 0, Some(4)),
++        let [intra, predicted] = [0, 7].map(|own| slice(own, &data));
++        let [nvencs_intra, nvencs_predicted] = [IDR, P].map(hex);
++        for (profile, record, intra, predicted) in [
++            (Profile::HevcMain10, record(), intra, predicted),
++            (
++                Profile::HevcMain,
++                nvencs_record(),
++                nvencs_intra,
++                nvencs_predicted,
++            ),
 +        ] {
-+            let kept = [1, 2, 3, 4, 13];
-+            let kept: Vec<u32> = kept.into_iter().filter(|&d| d <= order).collect();
-+            let place = Place {
-+                order,
-+                kept: kept.clone(),
-+                reference,
-+            };
-+            let unit = sets
-+                .place(&slice(own, &data), &place)
-+                .expect("a placed slice");
-+            assert!(unit.ends_with(&data));
-+            let header = read(&sets, &unit);
-+            assert_eq!(header.nal_unit_type == nal_type::IDR_W_RADL, order == 0);
-+            assert_eq!(header.slice_pic_order_cnt_lsb, order % 256);
-+            assert_eq!(header.slice_qp_delta, 4);
-+            assert!(header.slice_loop_filter_across_slices_enabled_flag);
-+            let set: Vec<_> = (kept.iter())
-+                .map(|&d| (-(d as i32), own > 0 && Some(d) == reference))
-+                .collect();
-+            assert_eq!(header.short_term_rps.negative(), set);
++            let sets = sets(&record, profile);
++            for (order, unit, reference) in [
++                (0, &intra, None),
++                (3, &intra, None),
++                (300, &predicted, Some(4)),
++                (300, &intra, Some(4)),
++            ] {
++                let kept = [1, 2, 3, 4, 13];
++                let kept: Vec<u32> = kept.into_iter().filter(|&d| d <= order).collect();
++                let place = Place {
++                    order,
++                    kept: kept.clone(),
++                    reference,
++                };
++                let nal = NalUnit::new(unit).expect("a unit");
++                let placed = sets.slice(nal, &place).expect("a placed slice");
++                let own = read(&record, unit);
++                let new = read(&sets.record, &placed);
++                let after = |unit: &[u8], header: &SliceHeader| {
++                    let bytes = header.header_bytes + header.emulation_prevention_bytes;
++                    unit[bytes.to_usize()..].to_vec()
++                };
++                assert_eq!(after(&placed, &new), after(unit, &own), "the slice data");
++                assert_eq!(new.nal_unit_type == nal_type::IDR_W_RADL, order == 0);
++                assert_eq!(new.slice_pic_order_cnt_lsb, order % 256);
++                assert_eq!(new.slice_type, own.slice_type);
++                assert_eq!(new.slice_qp_delta, own.slice_qp_delta);
++                let set: Vec<_> = (kept.iter())
++                    .map(|&d| (-(d as i32), Some(d) == reference))
++                    .collect();
++                assert_eq!(new.short_term_rps.negative(), set);
++            }
 +        }
++    }
++
++    /// A picture's later slice says where it starts, and a slice may name one of several sets of its
++    /// SPS by its number, whose bits go with its order count: what follows them stays.
++    #[test]
++    fn a_later_slice_that_names_one_of_several_sets_says_its_place() {
++        let mut sets = sets(&record(), Profile::HevcMain10);
++        let set = |distance: i32| ShortTermRps {
++            negative: vec![(-distance, true)],
++            positive: Vec::new(),
++        };
++        Arc::make_mut(&mut sets.sps).short_term_ref_pic_sets = [2, 1, 3].map(set).to_vec();
++        let mut header = BitWriter::new();
++        header.flag(false); // first_slice_segment_in_pic_flag
++        header.ue(0); // slice_pic_parameter_set_id
++        header.u(9, 270); // slice_segment_address, of 510 CTBs
++        header.ue(1); // slice_type: P
++        header.u(8, 7); // slice_pic_order_cnt_lsb
++        header.flag(true); // short_term_ref_pic_set_sps_flag
++        header.u(2, 1); // short_term_ref_pic_set_idx
++        header.u(3, 0b110); // the SAO flags, num_ref_idx_active_override_flag
++        header.ue(2); // five_minus_max_num_merge_cand
++        header.se(-9); // slice_qp_delta
++        header.flag(true); // slice_loop_filter_across_slices_enabled_flag
++        header.trailing_bits();
++        let mut unit = escape(&[nal_type::TRAIL_R << 1, 1], &header.into_bytes());
++        unit.push(0x80);
++        let place = Place {
++            order: 9,
++            kept: vec![1, 4],
++            reference: Some(4),
++        };
++        let placed = sets.slice(NalUnit::new(&unit).expect("a unit"), &place);
++        let new = read(&sets.record, &placed.expect("a placed slice"));
++        assert_eq!(new.slice_segment_address, 270);
++        assert_eq!(new.short_term_rps.negative(), [(-1, false), (-4, true)]);
++        assert_eq!(
++            (new.five_minus_max_num_merge_cand, new.slice_qp_delta),
++            (2, -9)
++        );
 +    }
 +
 +    #[test]
@@ -395,25 +614,30 @@ index 000000000..273e7d444
 +            kept: vec![1],
 +            reference: None,
 +        };
-+        assert!(sets().place(&slice(1, &[0xff]), &place).is_err());
++        let sets = sets(&record(), Profile::HevcMain10);
++        let unit = slice(1, &[0xff]);
++        assert!((sets.slice(NalUnit::new(&unit).expect("a unit"), &place)).is_err());
 +    }
 +}
 diff --git a/crates/reims-vgpu-video/src/paravirt/encoder.rs b/crates/reims-vgpu-video/src/paravirt/encoder.rs
-index 3b1c5b6a7..f8efe617d 100644
+index c96d992e1..36fe91b8b 100644
 --- a/crates/reims-vgpu-video/src/paravirt/encoder.rs
 +++ b/crates/reims-vgpu-video/src/paravirt/encoder.rs
-@@ -36,6 +36,10 @@
+@@ -35,6 +35,13 @@
  //!   encode goes at once, and so does a waiting frame's surface where a frame of its number
  //!   comes. The reply carries the encode's status and info flags 0. With no encoder it answers
  //!   `kVTInvalidSessionErr`.
 +//! - **A stream the guest plans itself**, as the sender of High Performance Screen Sharing does,
 +//!   is coded as each frame's properties say, on an encoder for each of its strips ([`strips`]),
-+//!   from its first frame on. Its samples end in the guest's `InsertTrailingBytes`, which any
-+//!   stream's do.
++//!   from its first frame on. The properties it needs for that are listed where the arm's
++//!   encoder codes such a stream alone ([`Encoder::takes_plans`]). Its `efrm` is answered before
++//!   the frame is coded, and one that then fails is emitted so: the guest readies its next frame
++//!   meanwhile, and sends 45 a second for 26 where it waits (**measured**, a 3840x2160 display
++//!   coded whole on a CIX P1).
  //! - **An encoder may give a frame back after its `efrm` was answered**: from a later message's
  //!   call, or by itself, where it rings the session ([`Ready`]), whose thread then takes what came
  //!   out ([`BackendEncoder::come_out`]) between two messages. So the guest has each frame as it
-@@ -76,6 +80,7 @@
+@@ -75,6 +82,7 @@
  //! gives the frame back in it.
  
  mod properties;
@@ -421,7 +645,7 @@ index 3b1c5b6a7..f8efe617d 100644
  #[cfg(target_os = "macos")]
  pub(crate) use properties::{auto_level_profile, colour_names, entropy_name, profile_level_name};
  
-@@ -107,6 +112,7 @@ use crate::paravirt::{ENCODER_PROPERTY_REFUSED, WireError, names};
+@@ -106,6 +114,7 @@ use crate::paravirt::{ENCODER_PROPERTY_REFUSED, WireError, names};
  use self::properties::{
      ASPECT_EXTENSION, HORIZONTAL_SPACING, PARAVIRTUALIZED, Properties, VERTICAL_SPACING,
  };
@@ -429,25 +653,40 @@ index 3b1c5b6a7..f8efe617d 100644
  
  /// How long an `Epba` waits for the guest's answer.
  pub const ATTRIBUTES_REPLY_WAIT: Duration = Duration::from_millis(1100);
-@@ -213,6 +219,11 @@ pub trait BackendEncoder: Send {
+@@ -154,6 +163,9 @@ pub struct Encoder {
+     pub max_width: u32,
+     /// The tallest source frame it takes.
+     pub max_height: u32,
++    /// Whether it codes an HEVC stream the guest plans itself ([`strips`]): at a constant QP,
++    /// which may change at each picture, and with each predicted from the last alone.
++    pub takes_plans: bool,
+ }
+ 
+ /// What an encoder is opened and reconfigured with.
+@@ -213,6 +225,9 @@ pub trait BackendEncoder: Send {
      }
      /// Encodes every frame it holds and returns their samples.
      fn flush(&mut self) -> Result<Vec<Coded<OsStatus>>, OsStatus>;
-+    /// Codes the frames from the next one on at `qp`, where the encoder codes at a constant QP;
-+    /// one that does not keeps its rate control.
-+    fn set_qp(&mut self, _qp: u8) -> Result<(), OsStatus> {
-+        Ok(())
-+    }
++    /// Codes the frames from the next one on at `qp`: asked of an encoder that takes the guest's
++    /// plans alone ([`Encoder::takes_plans`]).
++    fn set_qp(&mut self, qp: u8) -> Result<(), OsStatus>;
      /// Takes `config` from the next frame on, or the status a property set that asked for it is
      /// refused with.
      fn reconfigure(&mut self, config: &EncoderConfig) -> Result<(), OsStatus>;
-@@ -290,10 +301,44 @@ struct Pending {
-     surface: Arc<dyn LentSurface>,
-     pts: MediaTime,
-     duration: MediaTime,
-+    /// What its sample says of the DPB of a stream the guest plans ([`Strips::dpb`]).
-+    dpb: Option<(String, SerializedValue)>,
-     submitted: bool,
+@@ -267,7 +282,11 @@ pub(crate) fn start(
+                 shared,
+                 runtime: thread_runtime,
+                 backend,
+-                properties: Properties::new(encoder.codec, encoder.profiles.clone()),
++                properties: Properties::new(
++                    encoder.codec,
++                    encoder.profiles.clone(),
++                    encoder.takes_plans,
++                ),
+                 encoder,
+                 guest_version,
+                 running: None,
+@@ -294,6 +313,25 @@ struct Pending {
      emitted: bool,
  }
  
@@ -460,25 +699,12 @@ index 3b1c5b6a7..f8efe617d 100644
 +}
 +
 +impl Running {
-+    fn come_out(&mut self) -> Vec<Coded<OsStatus>> {
++    /// The encoder that `esta` opened. A stream the guest plans has no use for a change of the
++    /// settings, and gives its frames otherwise ([`Worker::emit_strips`]).
++    fn encoder(&mut self) -> Option<&mut Box<dyn BackendEncoder>> {
 +        match self {
-+            Self::Encoder(encoder) => encoder.come_out(),
-+            Self::Strips(strips) => strips.come_out(),
-+        }
-+    }
-+
-+    fn flush(&mut self) -> Result<Vec<Coded<OsStatus>>, OsStatus> {
-+        match self {
-+            Self::Encoder(encoder) => encoder.flush(),
-+            Self::Strips(strips) => Ok(strips.flush()),
-+        }
-+    }
-+
-+    /// At the guest's QP, a stream it plans has no use for a change.
-+    fn reconfigure(&mut self, config: &EncoderConfig) -> Result<(), OsStatus> {
-+        match self {
-+            Self::Encoder(encoder) => encoder.reconfigure(config),
-+            Self::Strips(_) => Ok(()),
++            Self::Encoder(encoder) => Some(encoder),
++            Self::Strips(_) => None,
 +        }
 +    }
 +}
@@ -486,7 +712,7 @@ index 3b1c5b6a7..f8efe617d 100644
  /// The format description the samples carry, and the configuration record it was made of.
  struct StreamFormat {
      record: Arc<[u8]>,
-@@ -310,7 +355,7 @@ struct Worker {
+@@ -310,7 +348,7 @@ struct Worker {
      encoder: Encoder,
      guest_version: u32,
      properties: Properties,
@@ -495,7 +721,43 @@ index 3b1c5b6a7..f8efe617d 100644
      /// `esta`'s size: the source frames'.
      dimensions: Option<(u32, u32)>,
      /// The format the guest's source buffers were last asked in (`Epba`), while the open encoder
-@@ -612,7 +657,7 @@ impl Worker {
+@@ -442,10 +480,23 @@ impl Worker {
+         if self.shared.closed() {
+             return;
+         }
+-        let came = (self.running.as_mut()).map_or_else(Vec::new, |encoder| encoder.come_out());
++        let came = (self.running.as_mut().and_then(Running::encoder))
++            .map_or_else(Vec::new, |encoder| encoder.come_out());
+         for coded in came {
+             self.emit(coded);
+         }
++        self.emit_strips(Strips::came_out);
++    }
++
++    /// Emits the strips' frames under way in turn, while `now` says so of them, waiting for each.
++    fn emit_strips(&mut self, now: impl Fn(&Strips) -> bool) {
++        while let Some(Running::Strips(strips)) = &mut self.running
++            && now(strips)
++            && let Some((coded, took)) = strips.next_out()
++        {
++            self.counts.encodes.note(took);
++            self.emit(coded);
++        }
+     }
+ 
+     fn handle(&mut self, bytes: &[u8], surfaces: &mut Vec<Arc<dyn LentSurface>>) -> Handled {
+@@ -539,8 +590,8 @@ impl Worker {
+         if status != status::NO_ERROR {
+             return status;
+         }
+-        let (Some(encoder), Some((width, height))) = (self.running.as_mut(), self.dimensions)
+-        else {
++        let running = self.running.as_mut().and_then(Running::encoder);
++        let (Some(encoder), Some((width, height))) = (running, self.dimensions) else {
+             return status::NO_ERROR;
+         };
+         let (source_width, source_height) = (width, height);
+@@ -612,7 +663,7 @@ impl Worker {
          match self.backend.open(config) {
              Ok(mut encoder) => {
                  encoder.rings(self.shared.ready());
@@ -504,38 +766,53 @@ index 3b1c5b6a7..f8efe617d 100644
                  self.dimensions = Some((width, height));
                  self.format = None;
                  let format = config.settings.input_format();
-@@ -739,10 +784,20 @@ impl Worker {
+@@ -736,14 +787,34 @@ impl Worker {
          };
          // From its first frame on, the stream keeps its format (the module doc).
          self.asked = None;
-+        let planned = self.plan(frame_properties.as_ref());
-+        let mut dpb = None;
-         let encoded = match self.running.as_mut() {
+-        let encoded = match self.running.as_mut() {
 -            Some(encoder) => {
-+            Some(running) => {
++        let planned = self.plan(frame_properties.as_ref());
++        // Answered before it is coded, a frame the guest plans has it ready the next one meanwhile.
++        let answered = planned.is_some();
++        if answered {
++            self.shared.reply_frame(message.header(), status::NO_ERROR);
++        }
++        if let Some(planned) = &planned {
++            self.emit_strips(|strips| strips.waits(planned));
++        }
++        let encoded = match (self.running.as_mut(), planned) {
++            (Some(Running::Encoder(encoder)), _) => {
                  let began = self.runtime.now();
--                let encoded = encoder.encode(&*surface, &source);
-+                let encoded = match (running, planned) {
-+                    (Running::Encoder(encoder), _) => encoder.encode(&*surface, &source),
-+                    (Running::Strips(strips), Some(planned)) => {
-+                        let coded = strips.encode(&surface, &source, pts, planned);
-+                        dpb = Some(strips.dpb());
-+                        Ok(coded)
-+                    }
-+                    (Running::Strips(_), None) => Err(status::PARAMETER),
-+                };
+                 let encoded = encoder.encode(&*surface, &source);
                  self.counts.encodes.note(self.runtime.elapsed_since(began));
                  encoded
              }
-@@ -755,6 +810,7 @@ impl Worker {
-                 surface,
-                 pts,
-                 duration,
-+                dpb,
-                 submitted: false,
-                 emitted: false,
-             },
-@@ -782,6 +838,21 @@ impl Worker {
+-            None => Err(status::INVALID_SESSION),
++            (Some(Running::Strips(strips)), Some(planned)) => {
++                let taken = strips.encode(Arc::clone(&surface), &source, pts, planned);
++                let refused = taken.err().map(|error| {
++                    Err(FailedSample {
++                        id: source.id,
++                        error: Some(error),
++                    })
++                });
++                Ok(refused.into_iter().collect())
++            }
++            (Some(Running::Strips(_)), None) => Err(status::PARAMETER),
++            (None, _) => Err(status::INVALID_SESSION),
+         };
+         let replaced = self.pending.insert(
+             frame,
+@@ -774,11 +845,32 @@ impl Worker {
+                 status
+             }
+         };
+-        self.shared.reply_frame(message.header(), status);
++        if !answered {
++            self.shared.reply_frame(message.header(), status);
++        }
+         self.frame_submitted(frame, status != status::NO_ERROR);
          Ok(())
      }
  
@@ -547,8 +824,12 @@ index 3b1c5b6a7..f8efe617d 100644
 +            let (width, height) = self.dimensions?;
 +            let (width, height) = encoded_size(width, height);
 +            let config = self.properties.config(width, height)?;
-+            let (backend, runtime) = (Arc::clone(&self.backend), Arc::clone(&self.runtime));
-+            let strips = Strips::new(backend, config, runtime, self.shared.ready());
++            let strips = Strips::new(
++                Arc::clone(&self.backend),
++                config,
++                Arc::clone(&self.runtime),
++                self.shared.ready(),
++            );
 +            self.running = Some(Running::Strips(Box::new(strips)));
 +        }
 +        Some(planned)
@@ -557,18 +838,18 @@ index 3b1c5b6a7..f8efe617d 100644
      /// The encode of `frame` returned: the frame goes where it was emitted too, or at once
      /// where the encode `failed`.
      fn frame_submitted(&mut self, frame: i64, failed: bool) {
-@@ -936,15 +1007,15 @@ impl Worker {
-             .ok_or(status::VIDEO_ENCODER_MALFUNCTION)?;
-         let description = (!format.written).then(|| format.description.clone());
-         format.written = true;
--        let (pts, duration) = match self.pending.get(&sample.id.cast_signed()) {
--            Some(pending) => (pending.pts, pending.duration),
--            None => (MediaTime::INVALID, MediaTime::INVALID),
-+        let (pts, duration, dpb) = match self.pending.get_mut(&sample.id.cast_signed()) {
-+            Some(pending) => (pending.pts, pending.duration, pending.dpb.take()),
-+            None => (MediaTime::INVALID, MediaTime::INVALID, None),
-         };
-         let decode = (self.times.iter())
+@@ -819,7 +911,9 @@ impl Worker {
+     /// Emits every frame the encoder holds, then each one it took and gave nothing back for
+     /// (the module doc); the flush's status.
+     fn complete_held_frames(&mut self) -> OsStatus {
+-        let flushed = self.running.as_mut().map(|encoder| encoder.flush());
++        self.emit_strips(|_| true);
++        let running = self.running.as_mut().and_then(Running::encoder);
++        let flushed = running.map(|encoder| encoder.flush());
+         let status = match flushed {
+             None => status::NO_ERROR,
+             Some(Ok(coded)) => {
+@@ -941,7 +1035,7 @@ impl Worker {
              .find(|(ticks, _)| *ticks == sample.dts)
              .map_or_else(|| from_ticks(sample.dts, pts.timescale), |(_, time)| *time);
          let flag = |value| SerializedValue::PropertyList(Value::Boolean(value));
@@ -577,16 +858,18 @@ index 3b1c5b6a7..f8efe617d 100644
          if !sample.is_sync {
              attachments.push(("NotSync".to_owned(), flag(true)));
          }
-@@ -952,6 +1023,8 @@ impl Worker {
+@@ -949,6 +1043,10 @@ impl Worker {
          if !sample.is_depended_on {
              attachments.push(("IsDependedOnByOthers".to_owned(), flag(false)));
          }
-+        attachments.extend(dpb);
++        if let Some(Running::Strips(strips)) = &self.running {
++            attachments.push(strips.dpb());
++        }
 +        let data = [&sample.data, self.properties.trailing_bytes()].concat();
          Ok(SampleBuffer {
              sample_count: 1,
              timings: vec![SampleTiming {
-@@ -959,8 +1032,8 @@ impl Worker {
+@@ -956,8 +1054,8 @@ impl Worker {
                  presentation: pts,
                  decode,
              }],
@@ -598,22 +881,24 @@ index 3b1c5b6a7..f8efe617d 100644
              format_description: description,
              propagated_attachments: None,
 diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/properties.rs b/crates/reims-vgpu-video/src/paravirt/encoder/properties.rs
-index 1727f1202..d454593ec 100644
+index 1727f1202..44ab7bd0b 100644
 --- a/crates/reims-vgpu-video/src/paravirt/encoder/properties.rs
 +++ b/crates/reims-vgpu-video/src/paravirt/encoder/properties.rs
-@@ -27,6 +27,11 @@
+@@ -27,6 +27,13 @@
  //!   and NVENC's streams have; a Mac's hardware encoder takes it and writes none.
  //! - `RealTime`, `MaximizePowerEfficiency` and `PrioritizeEncodingSpeedOverQuality` are kept
  //!   and answered, and change nothing.
-+//! - For HEVC, what a sender of the guest's that plans its stream itself sets ([`super::strips`]),
-+//!   and does without where `esup` does not name it: `EnableUserRefForFacetime`, that it does;
-+//!   `UserRPSForFaceTime`, the reference picture sets its frames name by their place there;
-+//!   `DPBRequirements`, for a DPB of 16 pictures, which its streams have; and
-+//!   `InsertTrailingBytes`, data that ends each sample.
++//! - Where the encoder takes plans ([`super::Encoder::takes_plans`]), what a sender of the
++//!   guest's that plans its stream itself sets ([`super::strips`]): `EnableUserRefForFacetime`,
++//!   that it does; `UserRPSForFaceTime`, the reference picture sets its frames name by their
++//!   place there; and `InsertTrailingBytes`, data that ends each sample. High Performance Screen
++//!   Sharing needs each of them: with no `InsertTrailingBytes` it sends none of the samples, and
++//!   its frames name a set by its place whether or not `esup` lists the sets (**measured**, macOS
++//!   27.3.1). It does without `DPBRequirements`, which is not listed.
  //! - `UsingHardwareAcceleratedVideoEncoder` reads true and is read-only; `Paravirtualized` reads
  //!   true and is the guest's own, which `eset` and `emul` never set.
  //!
-@@ -41,6 +46,7 @@ use crate::paravirt::host::Codec;
+@@ -41,6 +48,7 @@ use crate::paravirt::host::Codec;
  use crate::paravirt::plist::Value;
  use crate::paravirt::status::{self, OsStatus};
  
@@ -621,31 +906,29 @@ index 1727f1202..d454593ec 100644
  use super::{EncoderConfig, TICKS_PER_SECOND};
  
  /// `kVTCompressionPropertyKey_Paravirtualized`: the guest's own.
-@@ -64,6 +70,10 @@ const TRANSFER_FUNCTION: &str = "TransferFunction";
+@@ -64,6 +72,9 @@ const TRANSFER_FUNCTION: &str = "TransferFunction";
  const YCBCR_MATRIX: &str = "YCbCrMatrix";
  const MAXIMIZE_POWER_EFFICIENCY: &str = "MaximizePowerEfficiency";
  const PRIORITIZE_SPEED: &str = "PrioritizeEncodingSpeedOverQuality";
-+const DPB_REQUIREMENTS: &str = "DPBRequirements";
 +const PLANS_REFERENCES: &str = "EnableUserRefForFacetime";
 +const REFERENCE_SETS: &str = "UserRPSForFaceTime";
 +const TRAILING_BYTES: &str = "InsertTrailingBytes";
  
  /// A pixel aspect ratio's two entries, in the property and in a format description.
  pub(super) const HORIZONTAL_SPACING: &str = "HorizontalSpacing";
-@@ -84,6 +94,8 @@ enum Kind {
+@@ -84,6 +95,8 @@ enum Kind {
      NumberArray,
      /// A dictionary of two spacings: `PixelAspectRatio`, which `esup` gives no type.
      Spacings,
-+    /// Data, an array or a dictionary, which `esup` gives no type, read where it is used.
++    /// Data or an array of dictionaries, which `esup` gives no type, read where it is used.
 +    Other,
  }
  
  /// Every property, in the order `esup` lists them, and whether it is read-only.
-@@ -93,8 +105,11 @@ const PROPERTIES: &[(&str, Kind, bool)] = &[
+@@ -93,8 +106,10 @@ const PROPERTIES: &[(&str, Kind, bool)] = &[
      (AVERAGE_BIT_RATE, Kind::Number, false),
      (COLOR_PRIMARIES, Kind::Enumeration, false),
      (DATA_RATE_LIMITS, Kind::NumberArray, false),
-+    (DPB_REQUIREMENTS, Kind::Other, false),
 +    (PLANS_REFERENCES, Kind::Boolean, false),
      (EXPECTED_FRAME_RATE, Kind::Number, false),
      (ENTROPY_MODE, Kind::Enumeration, false),
@@ -661,23 +944,42 @@ index 1727f1202..d454593ec 100644
      (USING_HARDWARE, Kind::Boolean, true),
      (YCBCR_MATRIX, Kind::Enumeration, false),
  ];
-@@ -263,9 +279,12 @@ impl Properties {
+@@ -249,23 +265,29 @@ pub(crate) fn entropy_name(entropy: Entropy) -> &'static str {
+ pub(super) struct Properties {
+     codec: Codec,
+     profiles: Vec<Profile>,
++    takes_plans: bool,
+     values: Vec<(&'static str, Value)>,
+ }
+ 
+ impl Properties {
+-    /// The properties of an encoder of `codec` that writes `profiles`, none set.
+-    pub(super) fn new(codec: Codec, profiles: Vec<Profile>) -> Self {
++    /// The properties of an encoder of `codec` that writes `profiles` and, as `takes_plans` says,
++    /// takes the guest's plans, none set.
++    pub(super) fn new(codec: Codec, profiles: Vec<Profile>, takes_plans: bool) -> Self {
+         Self {
+             codec,
+             profiles,
++            takes_plans,
+             values: Vec::new(),
+         }
      }
  
      fn find(&self, key: &str) -> Option<(&'static str, Kind, bool)> {
 -        (PROPERTIES.iter().copied()).find(|&(known, _, _)| {
 -            known == key && (known != ENTROPY_MODE || self.codec == Codec::H264)
 -        })
-+        let codec = match key {
-+            ENTROPY_MODE => Codec::H264,
-+            DPB_REQUIREMENTS | PLANS_REFERENCES | REFERENCE_SETS | TRAILING_BYTES => Codec::Hevc,
-+            _ => self.codec,
++        let listed = match key {
++            ENTROPY_MODE => self.codec == Codec::H264,
++            PLANS_REFERENCES | REFERENCE_SETS | TRAILING_BYTES => self.takes_plans,
++            _ => true,
 +        };
-+        (PROPERTIES.iter().copied()).find(|&(known, _, _)| known == key && codec == self.codec)
++        (PROPERTIES.iter().copied()).find(|&(known, _, _)| listed && known == key)
      }
  
      fn value(&self, key: &str) -> Option<&Value> {
-@@ -313,7 +332,7 @@ impl Properties {
+@@ -313,7 +335,7 @@ impl Properties {
                  Kind::Boolean => Some("Boolean"),
                  Kind::Number => Some("Number"),
                  Kind::Enumeration => Some("Enumeration"),
@@ -686,7 +988,7 @@ index 1727f1202..d454593ec 100644
              };
              if let Some(kind) = kind {
                  description.push(("PropertyType".to_owned(), Value::string(kind)));
-@@ -357,7 +376,7 @@ impl Properties {
+@@ -357,7 +379,7 @@ impl Properties {
                  Some(profile) => Value::String(format!("{}_AutoLevel", profile_name(profile))),
                  None => return (status::PROPERTY_NOT_SUPPORTED, None),
              },
@@ -695,14 +997,11 @@ index 1727f1202..d454593ec 100644
          };
          (status::NO_ERROR, Some(value))
      }
-@@ -380,6 +399,10 @@ impl Properties {
+@@ -380,6 +402,7 @@ impl Properties {
              Kind::NumberArray => matches!(&value, Value::Array(values)
                  if values.iter().all(|v| number(v).is_some())),
              Kind::Spacings => spacings(&value).is_some(),
-+            Kind::Other => matches!(
-+                &value,
-+                Value::Data(_) | Value::Array(_) | Value::Dictionary(_)
-+            ),
++            Kind::Other => matches!(&value, Value::Data(_) | Value::Array(_)),
              Kind::Enumeration => (value.as_str())
                  .is_some_and(|name| self.enumeration(key).iter().any(|known| known == name)),
          };
@@ -727,45 +1026,83 @@ index 1727f1202..d454593ec 100644
      fn boolean(&self, key: &str) -> Option<bool> {
          self.value(key).and_then(Value::as_boolean)
      }
+@@ -699,6 +736,7 @@ mod tests {
+                 Profile::H264Main,
+                 Profile::H264High,
+             ],
++            false,
+         )
+     }
+ 
+@@ -743,10 +781,31 @@ mod tests {
+         assert_eq!(levels.len(), 3 * 10);
+         assert!(levels.contains(&Value::string("H264_Baseline_3_0")));
+         assert!(levels.contains(&Value::string("H264_High_AutoLevel")));
+-        let hevc = Properties::new(Codec::Hevc, vec![Profile::HevcMain]).supported();
++        let hevc = Properties::new(Codec::Hevc, vec![Profile::HevcMain], false).supported();
+         assert_eq!(hevc.get(ENTROPY_MODE), None, "H.264's alone");
+     }
+ 
++    /// What a sender that plans its stream itself sets is listed and taken where the encoder
++    /// takes plans alone: another would code the stream to a plan of its own.
++    #[test]
++    fn what_a_planned_stream_takes_is_listed_where_the_encoder_takes_plans_alone() {
++        for (takes_plans, status) in [
++            (true, status::NO_ERROR),
++            (false, status::PROPERTY_NOT_SUPPORTED),
++        ] {
++            let mut hevc = Properties::new(Codec::Hevc, vec![Profile::HevcMain], takes_plans);
++            let supported = hevc.supported();
++            for (key, value) in [
++                (PLANS_REFERENCES, Value::Boolean(true)),
++                (REFERENCE_SETS, Value::Array(Vec::new())),
++                (TRAILING_BYTES, Value::Data(vec![0x80])),
++            ] {
++                assert_eq!(supported.get(key).is_some(), takes_plans, "{key}");
++                assert_eq!(hevc.set(key, Some(value)), status, "{key}");
++            }
++        }
++    }
++
+     /// What the guest sets becomes the encoder's settings.
+     #[test]
+     fn the_values_set_become_the_settings() {
 diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
 new file mode 100644
-index 000000000..5f465bee2
+index 000000000..2b5cad4e6
 --- /dev/null
 +++ b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,377 @@
 +//! The stream of a guest's sender that plans it itself: macOS's `VCPRealtimeEncoder`, which High
 +//! Performance Screen Sharing sends with. It is a VideoToolbox encoder above a hardware one, for
 +//! which it sets `EnableUserRefForFacetime`; the properties of each frame then say what an
-+//! encoder else decides: its order count, its reference picture set, the pictures it may predict
-+//! from and its QP ([`Planned`]).
++//! encoder else decides ([`Planned`]).
 +//!
 +//! - **Strips.** It sends a display as strips, each a picture of the one stream, and leaves out
-+//!   those that did not change. The host's encoders predict from their last picture alone, so
-+//!   each strip is coded by an encoder of its own, and the pictures are placed in the one stream
++//!   those that did not change. A client says how many: Apple's asks for four, and one may ask
++//!   for the display whole. The host's encoders predict from their last picture alone, so each
++//!   strip is coded by an encoder of its own, and the pictures are placed in the one stream
 +//!   ([`crate::codec::hevc::place`]).
-+//! - **At once.** Each encoder runs on a thread of its own: a frame is answered once its strip's
-+//!   encoder has it, and its sample comes out later ([`Strips::come_out`]), in the order the
-+//!   frames came. As many frames are under way as there are encoders; past them, one waits for
-+//!   the first to come out.
-+//! - **A frame that fails** comes out failed in its turn, and is in no DPB. Its encoder codes
-+//!   nothing more until it starts its strip again, as it does in its next turn.
-+//! - **Which encoder** codes a frame follows from its references ([`Strips::turn`]): the one whose
-+//!   last picture the guest lets it predict from. Where there is none, as after an IDR picture or
-+//!   once the receiver lost the strip's last picture, the encoder that waited longest codes it as
-+//!   an intra picture, whatever the guest planned, which its references stay out of.
++//! - **Which encoder** codes a frame follows from its references: the one whose last picture the
++//!   guest lets it predict from. The stream's first pictures, one of each strip, have none, and
++//!   each opens an encoder. Where a later one has none, as after an IDR picture or once the
++//!   receiver lost the strip's last picture, the encoder that waited longest codes it as an intra
++//!   picture.
++//! - **At once.** Each frame is coded on a thread of its own, and they come out in the order they
++//!   came. One waits for the first of them where every encoder has a frame, or where it may be
++//!   predicted from one of them ([`Strips::waits`]).
 +//! - **The DPB** goes back with each sample ([`Strips::dpb`]): the guest picks the later frames'
 +//!   references from the numbers its pictures have there, and fails a frame whose sample does not
-+//!   say.
++//!   say. A frame that fails is in none, and its encoder starts its strip again.
 +
 +use std::collections::VecDeque;
 +use std::sync::Arc;
-+use std::sync::mpsc::{Receiver, Sender, channel};
 +use std::time::Duration;
 +
-+use crate::codec::encode::nal::{length_prefixed_units, push_length_prefixed};
 +use crate::codec::encode::{Coded, EncodedSample, FailedSample, FrameType, RateControl};
++use crate::codec::hevc::Error;
 +use crate::codec::hevc::place::{Place, Sets};
-+use crate::core::runtime::{self, Answer, Answerer, Runtime};
++use crate::core::runtime::{self, Answer, MonoTime, Runtime};
 +use crate::paravirt::message::MediaTime;
 +use crate::paravirt::plist::Value;
 +use crate::paravirt::sample_buffer::SerializedValue;
@@ -778,14 +1115,10 @@ index 000000000..5f465bee2
 +/// past which no strip's last picture is there to predict from.
 +const MOST_STRIPS: usize = 16;
 +
-+/// How long a frame under way is waited for: past what the backends give a picture themselves.
-+const CODED_WAIT: Duration = Duration::from_secs(10);
-+
-+/// The thread a strip's encoder runs on.
++/// The thread a frame is coded on.
 +const THREAD_NAME: &str = "reims-vgpu-video.vt-strip";
 +
 +/// A frame as the guest plans it.
-+#[derive(Clone, Debug, PartialEq, Eq)]
 +pub(super) struct Planned {
 +    /// The pictures since the last IDR picture, 0 for one (`POCLsb`, which is the whole count).
 +    order: u32,
@@ -801,20 +1134,19 @@ index 000000000..5f465bee2
 +    /// The plan `properties`, a frame's, give it, which name reference picture sets by their
 +    /// place in `sets` (`UserRPSForFaceTime`); `None` where they give none that can be kept to.
 +    pub(super) fn read(properties: &Value, sets: Option<&Value>) -> Option<Self> {
-+        let number = |key: &str| properties.get(key).and_then(integer);
-+        let order = u32::try_from(number("POCLsb")?).ok()?;
++        let order = u32::try_from(integer(properties.get("POCLsb")?)?).ok()?;
 +        let kept = match order {
 +            0 => Vec::new(),
 +            _ => kept(properties.get("RPSInfo")?, sets)?,
 +        };
 +        let references = properties.get("ReferenceL0").map_or(&[][..], entries);
-+        let number_of =
-+            |reference: &Value| reference.get("ReferenceFrameNumDriver").and_then(integer);
 +        Some(Self {
 +            order,
 +            kept,
-+            references: references.iter().filter_map(number_of).collect(),
-+            qp: u8::try_from(number("SliceQP")?.clamp(0, 51)).ok()?,
++            references: (references.iter())
++                .filter_map(|reference| integer(reference.get("ReferenceFrameNumDriver")?))
++                .collect(),
++            qp: u8::try_from(integer(properties.get("SliceQP")?)?.clamp(0, 51)).ok()?,
 +        })
 +    }
 +}
@@ -857,82 +1189,26 @@ index 000000000..5f465bee2
 +        .collect()
 +}
 +
++/// An encoder with no frame, and the number of its last picture, which it predicts the next from.
++struct Strip {
++    encoder: Box<dyn BackendEncoder>,
++    last: i64,
++}
++
++/// A frame that is coded, whose thread gives the encoder back with the sample and how long it took.
++struct UnderWay {
++    number: i64,
++    pts: MediaTime,
++    place: Place,
++    coded: Answer<(Box<dyn BackendEncoder>, Sampled, Duration)>,
++}
++
 +/// What an encoder makes of a frame.
 +type Sampled = Result<EncodedSample, OsStatus>;
 +
-+/// A frame for an encoder to code.
-+struct Order {
-+    source: Arc<dyn LentSurface>,
-+    frame: SourceFrame,
-+    qp: u8,
-+    coded: Answerer<Sampled>,
-+}
-+
-+/// An encoder, on its thread.
-+struct Strip {
-+    orders: Sender<Order>,
-+    /// Goes unanswered as the thread ends.
-+    ended: Answer<()>,
-+    /// The order count of its last picture, while the stream's DPB may hold it.
-+    last: Option<u32>,
-+}
-+
-+impl Strip {
-+    /// `encoder` on a thread of `runtime`'s, which rings `ready` at each frame it is done with.
-+    fn start(
-+        mut encoder: Box<dyn BackendEncoder>,
-+        runtime: &dyn Runtime,
-+        ready: Ready,
-+    ) -> Result<Self, OsStatus> {
-+        let (orders, taken): (_, Receiver<Order>) = channel();
-+        let (done, ended) = runtime::answer();
-+        let run = move || {
-+            // Past a failed frame, the encoder's last picture is not the one the stream says.
-+            let mut lost = false;
-+            while let Ok(order) = taken.recv() {
-+                let sampled = if lost && !order.frame.force_key_frame {
-+                    Err(status::VIDEO_ENCODER_MALFUNCTION)
-+                } else {
-+                    code(&mut *encoder, &order)
-+                };
-+                lost = sampled.is_err();
-+                drop(order.source);
-+                order.coded.give(sampled);
-+                ready.ring();
-+            }
-+            drop(encoder);
-+            drop(done);
-+        };
-+        (runtime.spawn(THREAD_NAME, Box::new(run)))
-+            .map_err(|_| status::VIDEO_ENCODER_MALFUNCTION)?;
-+        Ok(Self {
-+            orders,
-+            ended,
-+            last: None,
-+        })
-+    }
-+}
-+
-+/// The sample `encoder` makes of `order`'s frame.
-+fn code(encoder: &mut dyn BackendEncoder, order: &Order) -> Sampled {
-+    encoder.set_qp(order.qp)?;
-+    let mut coded = encoder.encode(&*order.source, &order.frame)?;
-+    if coded.is_empty() {
-+        coded = encoder.flush()?;
-+    }
-+    (coded.pop().ok_or(status::VIDEO_ENCODER_MALFUNCTION)?)
-+        .map_err(|failed| failed.error.unwrap_or(status::VIDEO_ENCODER_MALFUNCTION))
-+}
-+
-+/// A frame an encoder has, and its place in the stream.
-+struct UnderWay {
-+    id: u64,
-+    place: Place,
-+    coded: Answer<Sampled>,
-+}
-+
 +/// A picture the stream's DPB holds.
 +struct Picture {
++    /// Its frame's number.
 +    number: i64,
 +    order: u32,
 +    pts: MediaTime,
@@ -948,10 +1224,9 @@ index 000000000..5f465bee2
 +    strips: VecDeque<Strip>,
 +    /// The frames not come out yet, the first first.
 +    under_way: VecDeque<UnderWay>,
-+    /// The encoders' `hvcC` record, and the stream's parameter sets it makes.
-+    sets: Option<(Arc<[u8]>, Sets)>,
++    /// The stream's parameter sets, which its first encoder's make.
++    sets: Option<Sets>,
 +    dpb: Vec<Picture>,
-+    next_number: i64,
 +}
 +
 +impl Strips {
@@ -964,13 +1239,11 @@ index 000000000..5f465bee2
 +        runtime: Arc<dyn Runtime>,
 +        ready: Ready,
 +    ) -> Self {
-+        config.settings.rate_control = RateControl::ConstantQp {
-+            intra: 26,
-+            predicted: 26,
-+            bidirectional: 26,
-+        };
-+        config.settings.key_frame_interval = None;
-+        config.settings.key_frame_interval_duration = None;
++        let settings = &mut config.settings;
++        settings.rate_control = RateControl::at_qp(26);
++        settings.key_frame_interval = None;
++        settings.key_frame_interval_duration = None;
++        settings.allow_frame_reordering = false;
 +        Self {
 +            backend,
 +            config,
@@ -980,57 +1253,75 @@ index 000000000..5f465bee2
 +            under_way: VecDeque::new(),
 +            sets: None,
 +            dpb: Vec::new(),
-+            next_number: 0,
 +        }
 +    }
 +
-+    /// Has `frame`, which the guest shows at `pts`, coded from `source` as `planned`. It comes
-+    /// out later, failed where no encoder takes it; what this gives is what came out before it.
++    /// Whether a frame `planned` so is for a new encoder: a stream starts with an intra picture of
++    /// each strip.
++    fn opens(&self, planned: &Planned) -> bool {
++        let encoders = self.strips.len().saturating_add(self.under_way.len());
++        planned.references.is_empty()
++            && usize::try_from(planned.order) == Ok(encoders)
++            && encoders < MOST_STRIPS
++    }
++
++    /// Whether a frame `planned` so waits for the first under way to come out: where each encoder
++    /// has one, or it may be predicted from one of them.
++    pub(super) fn waits(&self, planned: &Planned) -> bool {
++        (self.strips.is_empty() && !self.opens(planned))
++            || (self.under_way.iter()).any(|frame| planned.references.contains(&frame.number))
++    }
++
++    /// Has `frame`, which the guest shows at `pts`, coded from `source` as `planned`, once it waits
++    /// for no other ([`Self::waits`]). It comes out later ([`Self::next_out`]).
 +    pub(super) fn encode(
 +        &mut self,
-+        source: &Arc<dyn LentSurface>,
++        source: Arc<dyn LentSurface>,
 +        frame: &SourceFrame,
 +        pts: MediaTime,
 +        planned: Planned,
-+    ) -> Vec<Coded<OsStatus>> {
-+        let mut came = Vec::new();
-+        while self.under_way.len() >= self.strips.len().max(1) {
-+            came.extend(self.next_out());
-+        }
-+        if planned.order == 0 {
-+            self.dpb.clear();
-+            self.strips.iter_mut().for_each(|strip| strip.last = None);
-+        }
-+        let (answerer, coded) = runtime::answer();
-+        let mut reference = None;
-+        match self.turn(&planned) {
-+            Ok((mut strip, back)) => {
-+                // Not taken, the order's answer goes with it, and the frame fails.
-+                let _ = strip.orders.send(Order {
-+                    source: Arc::clone(source),
-+                    frame: SourceFrame {
-+                        force_key_frame: back.is_none(),
-+                        ..*frame
-+                    },
-+                    qp: planned.qp,
-+                    coded: answerer,
-+                });
-+                strip.last = Some(planned.order);
-+                self.strips.push_back(strip);
-+                reference = back;
-+            }
-+            Err(status) => answerer.give(Err(status)),
-+        }
-+        let Planned { order, kept, .. } = planned;
-+        (self.dpb).retain(|picture| kept.contains(&order.saturating_sub(picture.order)));
-+        self.dpb.push(Picture {
-+            number: self.next_number,
++    ) -> Result<(), OsStatus> {
++        let opens = self.opens(&planned);
++        let Planned {
 +            order,
-+            pts,
-+        });
-+        self.next_number = self.next_number.saturating_add(1);
++            kept,
++            references,
++            qp,
++        } = planned;
++        // How far before the frame the last picture of `strip` is, where it may predict from it.
++        let reference = |strip: &Strip| {
++            let last = references.iter().find(|&&number| number == strip.last)?;
++            let picture = self.dpb.iter().find(|picture| picture.number == *last)?;
++            order.checked_sub(picture.order)
++        };
++        let found = (self.strips.iter().enumerate())
++            .find_map(|(index, strip)| Some((index, reference(strip)?)));
++        let (index, reference) = found.unzip();
++        let mut encoder = if opens {
++            self.backend.open(&self.config)?
++        } else {
++            let strip = self.strips.remove(index.unwrap_or(0));
++            strip.ok_or(status::VIDEO_ENCODER_MALFUNCTION)?.encoder
++        };
++        let number = frame.id.cast_signed();
++        let frame = SourceFrame {
++            force_key_frame: reference.is_none(),
++            ..*frame
++        };
++        let (done, coded) = runtime::answer();
++        let (runtime, ready) = (Arc::clone(&self.runtime), self.ready.clone());
++        let code = move || {
++            let began = runtime.now();
++            let sample = sample(&mut *encoder, &*source, &frame, qp);
++            drop(source);
++            done.give((encoder, sample, runtime.elapsed_since(began)));
++            ready.ring();
++        };
++        (self.runtime.spawn(THREAD_NAME, Box::new(code)))
++            .map_err(|_| status::VIDEO_ENCODER_MALFUNCTION)?;
 +        self.under_way.push_back(UnderWay {
-+            id: frame.id,
++            number,
++            pts,
 +            place: Place {
 +                order,
 +                kept,
@@ -1038,88 +1329,61 @@ index 000000000..5f465bee2
 +            },
 +            coded,
 +        });
-+        came
++        Ok(())
 +    }
 +
-+    /// The encoder that codes `planned`, taken out of the others' turn, and how far before it the
-+    /// picture it predicts from is; none where it is to be an intra picture (module doc).
-+    fn turn(&mut self, planned: &Planned) -> Result<(Strip, Option<u32>), OsStatus> {
-+        // A stream starts with an intra picture of each strip, each for a new encoder.
-+        let encoders = self.strips.len();
-+        if planned.references.is_empty()
-+            && usize::try_from(planned.order) == Ok(encoders)
-+            && encoders < MOST_STRIPS
-+        {
-+            let encoder = self.backend.open(&self.config)?;
-+            return Ok((
-+                Strip::start(encoder, &*self.runtime, self.ready.clone())?,
-+                None,
-+            ));
-+        }
-+        let allowed = |last: u32| {
-+            (self.dpb.iter()).any(|picture| {
-+                picture.order == last && planned.references.contains(&picture.number)
-+            })
-+        };
-+        // An encoder with no picture since the IDR picture starts its strip again in its turn,
-+        // rather than have the strip predicted from another.
-+        let starts = self.strips.front().is_none_or(|strip| strip.last.is_none());
-+        let found = (self.strips.iter().enumerate())
-+            .filter_map(|(index, strip)| Some((index, strip.last?)))
-+            .find(|&(_, last)| !starts && allowed(last));
-+        let (index, reference) = found.map_or((0, None), |(index, last)| {
-+            (index, planned.order.checked_sub(last))
++    /// Whether the first frame under way came out.
++    pub(super) fn came_out(&self) -> bool {
++        (self.under_way.front()).is_some_and(|frame| frame.coded.is_given())
++    }
++
++    /// The first frame under way, once its encoder is done with it, and how long that took. The
++    /// arm's encoders bound their own waits, so this one has none.
++    pub(super) fn next_out(&mut self) -> Option<(Coded<OsStatus>, Duration)> {
++        let UnderWay {
++            number,
++            pts,
++            place,
++            coded,
++        } = self.under_way.pop_front()?;
++        let coded = coded.wait_until(&*self.runtime, MonoTime::END);
++        let (encoder, sample, took) = coded.ok()?;
++        self.strips.push_back(Strip {
++            encoder,
++            last: number,
 +        });
-+        let strip = self.strips.remove(index);
-+        Ok((strip.ok_or(status::VIDEO_ENCODER_MALFUNCTION)?, reference))
-+    }
-+
-+    /// The first frame under way, once its encoder is done with it.
-+    fn next_out(&mut self) -> Option<Coded<OsStatus>> {
-+        let UnderWay { id, place, coded } = self.under_way.pop_front()?;
-+        let deadline = self.runtime.deadline_in(CODED_WAIT);
-+        let sampled = (coded.wait_until(&*self.runtime, deadline))
-+            .unwrap_or(Err(status::VIDEO_ENCODER_MALFUNCTION));
-+        let placed = sampled.and_then(|sample| self.placed(sample, &place));
-+        Some(placed.map_err(|error| {
-+            self.dpb.retain(|picture| picture.order != place.order);
-+            for strip in &mut self.strips {
-+                strip.last = strip.last.filter(|&last| last != place.order);
-+            }
-+            FailedSample {
-+                id,
-+                error: Some(error),
-+            }
-+        }))
++        let placed = sample.and_then(|sample| {
++            self.placed(sample, &place).map_err(|error| {
++                log::warn!("hardware video: a picture not placed in its stream: {error:?}");
++                status::VIDEO_ENCODER_MALFUNCTION
++            })
++        });
++        if placed.is_ok() {
++            let order = place.order;
++            let kept =
++                |picture: &Picture| place.kept.contains(&order.saturating_sub(picture.order));
++            self.dpb.retain(kept);
++            self.dpb.push(Picture { number, order, pts });
++        }
++        let coded = placed.map_err(|error| FailedSample {
++            id: number.cast_unsigned(),
++            error: Some(error),
++        });
++        Some((coded, took))
 +    }
 +
 +    /// `sample`, an encoder's, at `place` in the stream.
-+    fn placed(&mut self, sample: EncodedSample, place: &Place) -> Sampled {
-+        let failed = |why: &dyn std::fmt::Debug| {
-+            log::warn!("hardware video: a picture not placed in its stream: {why:?}");
-+            status::VIDEO_ENCODER_MALFUNCTION
-+        };
-+        let idr = place.order == 0;
-+        if let Some(record) = &sample.configuration
-+            && self.sets.as_ref().is_none_or(|(known, _)| known != record)
-+        {
-+            if self.sets.is_some() && !idr {
-+                return Err(failed(&"its encoder's parameter sets are not the others'"));
++    fn placed(&mut self, sample: EncodedSample, place: &Place) -> Result<EncodedSample, Error> {
++        if let Some(record) = &sample.configuration {
++            let own = Sets::new(record, &self.config.settings)?;
++            if *self.sets.get_or_insert_with(|| own.clone()) != own {
++                return Err(Error::Unsupported("encoders of other parameter sets"));
 +            }
-+            let sets = Sets::new(record, &self.config.settings).map_err(|e| failed(&e))?;
-+            self.sets = Some((Arc::clone(record), sets));
 +        }
-+        let Some((_, sets)) = &self.sets else {
-+            return Err(failed(&"its encoder gave no parameter sets"));
-+        };
-+        let units = length_prefixed_units(&sample.data).ok_or_else(|| failed(&"no NAL units"))?;
-+        let mut data = Vec::with_capacity(sample.data.len().saturating_add(64));
-+        for unit in units {
-+            let unit = sets.place(unit, place).map_err(|e| failed(&e))?;
-+            push_length_prefixed(&mut data, &unit);
-+        }
++        let sets = (self.sets.as_ref()).ok_or(Error::Unsupported("no parameter sets"))?;
++        let idr = place.order == 0;
 +        Ok(EncodedSample {
-+            data,
++            data: sets.place(&sample.data, place)?,
 +            frame_type: if idr { FrameType::Idr } else { FrameType::P },
 +            is_sync: idr,
 +            depends_on_others: place.reference.is_some(),
@@ -1127,20 +1391,6 @@ index 000000000..5f465bee2
 +            configuration: idr.then(|| sets.record()),
 +            ..sample
 +        })
-+    }
-+
-+    /// What came out since the last call, waiting for nothing.
-+    pub(super) fn come_out(&mut self) -> Vec<Coded<OsStatus>> {
-+        let mut came = Vec::new();
-+        while (self.under_way.front()).is_some_and(|frame| frame.coded.is_given()) {
-+            came.extend(self.next_out());
-+        }
-+        came
-+    }
-+
-+    /// Every frame under way, once its encoder is done with it.
-+    pub(super) fn flush(&mut self) -> Vec<Coded<OsStatus>> {
-+        std::iter::from_fn(|| self.next_out()).collect()
 +    }
 +
 +    /// The attachment that says what the DPB holds after the last frame, that frame last
@@ -1161,434 +1411,790 @@ index 000000000..5f465bee2
 +                ("RVRABuffer", none("IOSurfaceID")),
 +            ])
 +        };
-+        let last = self.dpb.last().map_or(0, |picture| picture.order);
-+        let references = self.dpb.len().saturating_sub(1);
-+        let pictures = self.dpb.iter().map(picture).collect();
++        let last = self.dpb.last().map_or(0, |picture| picture.order.into());
++        let references = i64::try_from(self.dpb.len()).map_or(0, |held| held.saturating_sub(1));
 +        let dpb = dictionary([
-+            ("FrameNumberFromIDR", number(last.into())),
-+            ("HowManyShortTermFromIDR", number(last.into())),
++            ("FrameNumberFromIDR", number(last)),
++            ("HowManyShortTermFromIDR", number(last)),
++            ("NumberOfReferenceFrames", number(references)),
 +            (
-+                "NumberOfReferenceFrames",
-+                number(i64::try_from(references).unwrap_or(0)),
++                "DPBReferenceFrames",
++                SerializedValue::Array(self.dpb.iter().map(picture).collect()),
 +            ),
-+            ("DPBReferenceFrames", SerializedValue::Array(pictures)),
 +        ]);
 +        ("DecodedPictureBuffer".to_owned(), dpb)
 +    }
++}
++
++impl Drop for Strips {
++    /// Waits for the frames under way, whose surfaces their encoders read until then.
++    fn drop(&mut self) {
++        while self.next_out().is_some() {}
++    }
++}
++
++/// The sample `encoder` makes of `frame`, from `source` and at `qp`.
++fn sample(
++    encoder: &mut dyn BackendEncoder,
++    source: &dyn LentSurface,
++    frame: &SourceFrame,
++    qp: u8,
++) -> Sampled {
++    encoder.set_qp(qp)?;
++    let coded = encoder.encode(source, frame)?.pop();
++    (coded.ok_or(status::VIDEO_ENCODER_MALFUNCTION)?)
++        .map_err(|failed| failed.error.unwrap_or(status::VIDEO_ENCODER_MALFUNCTION))
 +}
 +
 +fn dictionary<const N: usize>(entries: [(&str, SerializedValue); N]) -> SerializedValue {
 +    let entries = entries.map(|(key, value)| (key.to_owned(), value));
 +    SerializedValue::Dictionary(entries.into())
 +}
-+
-+impl Drop for Strips {
-+    /// Ends the encoders' threads: once this returns, none reads a frame's surface.
-+    fn drop(&mut self) {
-+        let deadline = self.runtime.deadline_in(CODED_WAIT);
-+        let ended: Vec<_> = (self.strips.drain(..).map(|strip| strip.ended)).collect();
-+        for strip in ended {
-+            let _ = strip.wait_until(&*self.runtime, deadline);
-+        }
-+    }
-+}
-+
-+#[cfg(test)]
-+mod tests {
-+    use std::collections::{HashMap, HashSet};
-+    use std::sync::mpsc;
-+
-+    use super::*;
-+    use crate::codec::encode::{EncoderSettings, Profile};
-+    use crate::codec::hevc::place::tests::{read, record, slice};
-+    use crate::codec::hevc::slice::SliceType;
-+    use crate::core::runtime::StdRuntime;
-+    use crate::core::sync::Mutex;
-+
-+    /// How long a test waits for what is to happen: a guard against a hang alone.
-+    const NO_HANG: Duration = Duration::from_secs(60);
-+    /// A display all of whose strips changed.
-+    const WHOLE: &[usize] = &[0, 1, 2, 3];
-+
-+    #[derive(Debug)]
-+    struct Surface;
-+
-+    impl LentSurface for Surface {
-+        fn id(&self) -> u64 {
-+            0
-+        }
-+
-+        fn as_any(&self) -> &dyn std::any::Any {
-+            self
-+        }
-+
-+        fn saved(&self) -> Vec<u8> {
-+            Vec::new()
-+        }
-+    }
-+
-+    /// What the test has the encoders do, by the frame's number.
-+    #[derive(Default)]
-+    struct Script {
-+        fails: HashSet<u64>,
-+        /// The frames held until the test answers.
-+        held: Mutex<HashMap<u64, Answer<()>>>,
-+        begun: Option<Mutex<mpsc::Sender<u64>>>,
-+        /// How many encoders open, where not all do.
-+        opens: Option<usize>,
-+        opened: Mutex<usize>,
-+    }
-+
-+    struct Backend(Arc<Script>);
-+
-+    impl EncoderBackend for Backend {
-+        fn open(&self, _config: &EncoderConfig) -> Result<Box<dyn BackendEncoder>, OsStatus> {
-+            let mut opened = self.0.opened.lock();
-+            if self.0.opens == Some(*opened) {
-+                return Err(status::ENCODER_SIZE_UNSUPPORTED);
-+            }
-+            *opened += 1;
-+            Ok(Box::new(Chain {
-+                script: Arc::clone(&self.0),
-+                encoder: u8::try_from(*opened).expect("a few encoders"),
-+                next: 0,
-+            }))
-+        }
-+    }
-+
-+    /// An encoder as the CIX P1's: each of its pictures predicts from its last, and its slice
-+    /// data, two bytes here, is its own.
-+    struct Chain {
-+        script: Arc<Script>,
-+        encoder: u8,
-+        next: u32,
-+    }
-+
-+    impl BackendEncoder for Chain {
-+        fn encode(
-+            &mut self,
-+            _source: &dyn LentSurface,
-+            frame: &SourceFrame,
-+        ) -> Result<Vec<Coded<OsStatus>>, OsStatus> {
-+            if let Some(begun) = &self.script.begun {
-+                begun.lock().send(frame.id).expect("the test listens");
-+            }
-+            let held = self.script.held.lock().remove(&frame.id);
-+            if let Some(held) = held {
-+                let runtime = StdRuntime::shared();
-+                let _ = held.wait_until(&*runtime, runtime.deadline_in(NO_HANG));
-+            }
-+            if self.script.fails.contains(&frame.id) {
-+                return Err(status::VIDEO_ENCODER_MALFUNCTION);
-+            }
-+            if frame.force_key_frame {
-+                self.next = 0;
-+            }
-+            let is_sync = self.next == 0;
-+            let mut data = Vec::new();
-+            push_length_prefixed(&mut data, &slice(self.next, &[0x80, self.encoder]));
-+            self.next += 1;
-+            Ok(vec![Ok(EncodedSample {
-+                id: frame.id,
-+                data,
-+                pts: frame.pts,
-+                dts: frame.pts,
-+                duration: frame.duration,
-+                frame_type: if is_sync {
-+                    FrameType::Idr
-+                } else {
-+                    FrameType::P
-+                },
-+                is_sync,
-+                depends_on_others: !is_sync,
-+                is_depended_on: true,
-+                configuration: is_sync.then(|| record().into()),
-+            })])
-+        }
-+
-+        fn flush(&mut self) -> Result<Vec<Coded<OsStatus>>, OsStatus> {
-+            Ok(Vec::new())
-+        }
-+
-+        fn reconfigure(&mut self, _config: &EncoderConfig) -> Result<(), OsStatus> {
-+            Ok(())
-+        }
-+    }
-+
-+    /// A stream of the encoders its script scripts, as macOS sends and plans it.
-+    struct Sent {
-+        strips: Strips,
-+        /// The pictures of each strip of the display, the last last.
-+        own: [Vec<u32>; 4],
-+        next: u32,
-+    }
-+
-+    impl Sent {
-+        fn new(script: &Arc<Script>) -> Self {
-+            let config = EncoderConfig {
-+                settings: EncoderSettings::new(Profile::HevcMain, 3840, 544),
-+                quality: None,
-+            };
-+            let backend = Arc::new(Backend(Arc::clone(script)));
-+            Self {
-+                strips: Strips::new(backend, config, StdRuntime::shared(), Ready::unheard()),
-+                own: Default::default(),
-+                next: 0,
-+            }
-+        }
-+
-+        /// Sends the strips `changed` of a display, and gives what came out. The strips' first
-+        /// pictures are intra pictures. Each of their second ones may predict from the display's
-+        /// first strip or from its own first, and later ones from its own last two.
-+        fn display(&mut self, changed: &[usize]) -> Vec<Out> {
-+            let first = self.next;
-+            let mut out = Vec::new();
-+            for &strip in changed {
-+                let order = self.next;
-+                self.next += 1;
-+                let mut references: Vec<u32> =
-+                    self.own[strip].iter().rev().take(2).copied().collect();
-+                if references.len() == 1 {
-+                    references.insert(0, first);
-+                }
-+                self.own[strip].push(order);
-+                let planned = Planned {
-+                    order,
-+                    kept: (1..=order.min(15)).collect(),
-+                    references: references.into_iter().map(i64::from).collect(),
-+                    qp: 30,
-+                };
-+                let frame = SourceFrame {
-+                    id: order.into(),
-+                    pts: order.into(),
-+                    duration: 1,
-+                    force_key_frame: false,
-+                };
-+                let source: Arc<dyn LentSurface> = Arc::new(Surface);
-+                let came = (self.strips).encode(&source, &frame, MediaTime::INVALID, planned);
-+                out.extend(came.into_iter().map(|coded| Out::of(&self.strips, coded)));
-+            }
-+            out
-+        }
-+
-+        fn flush(&mut self) -> Vec<Out> {
-+            let came = self.strips.flush();
-+            (came.into_iter().map(|coded| Out::of(&self.strips, coded))).collect()
-+        }
-+    }
-+
-+    /// What came out of a frame: its number, and the encoder that coded it with how far before it
-+    /// the picture it predicts from is, or its failure.
-+    #[derive(Debug, PartialEq, Eq)]
-+    struct Out(u64, Result<(u8, Option<i32>), OsStatus>);
-+
-+    impl Out {
-+        fn of(strips: &Strips, coded: Coded<OsStatus>) -> Self {
-+            let sample = match coded {
-+                Ok(sample) => sample,
-+                Err(failed) => return Self(failed.id, Err(failed.error.expect("why it failed"))),
-+            };
-+            let (_, sets) = strips.sets.as_ref().expect("the stream's sets");
-+            let unit = length_prefixed_units(&sample.data).expect("NAL units")[0];
-+            let header = read(sets, unit);
-+            assert_eq!(u64::from(header.slice_pic_order_cnt_lsb), sample.id);
-+            let used = (header.short_term_rps.negative().iter()).find(|(_, used)| *used);
-+            let reference = used.map(|(distance, _)| *distance);
-+            assert_eq!(header.slice_type == SliceType::P, reference.is_some());
-+            Self(
-+                sample.id,
-+                Ok((*unit.last().expect("slice data"), reference)),
-+            )
-+        }
-+    }
-+
-+    /// The strips of a display after the first are coded beside each other, each by its own
-+    /// encoder from its own last picture, and come out in the order they came, whichever is done
-+    /// first.
-+    #[test]
-+    fn a_displays_strips_are_coded_at_once_and_come_out_in_order() {
-+        let (begun, hears) = mpsc::channel();
-+        let (answerers, held): (Vec<_>, HashMap<_, _>) = (4..8)
-+            .map(|frame| {
-+                let (answerer, held) = runtime::answer();
-+                (answerer, (frame, held))
-+            })
-+            .unzip();
-+        let script = Arc::new(Script {
-+            held: Mutex::new(held),
-+            begun: Some(Mutex::new(begun)),
-+            ..Script::default()
-+        });
-+        let mut sent = Sent::new(&script);
-+        let mut out = sent.display(WHOLE);
-+        out.extend(sent.flush());
-+        assert_eq!(
-+            out,
-+            [1, 2, 3, 4].map(|n| Out(u64::from(n) - 1, Ok((n, None))))
-+        );
-+
-+        assert_eq!(sent.display(WHOLE), []);
-+        let mut coding: Vec<u64> = (0..8)
-+            .map(|_| hears.recv_timeout(NO_HANG).expect("an encode begins"))
-+            .collect();
-+        coding.sort_unstable();
-+        assert_eq!(coding, [0, 1, 2, 3, 4, 5, 6, 7]);
-+        assert_eq!(sent.strips.come_out().len(), 0);
-+        answerers
-+            .into_iter()
-+            .rev()
-+            .for_each(|answerer| answerer.give(()));
-+        let second = [1, 2, 3, 4].map(|n| Out(u64::from(n) + 3, Ok((n, Some(-4)))));
-+        assert_eq!(sent.flush(), second);
-+    }
-+
-+    /// Where the guest leaves out the strips that did not change, each of the others still
-+    /// predicts from its own last picture, however far back that is, and no more encoders open
-+    /// than the display has strips.
-+    #[test]
-+    fn strips_left_out_do_not_make_the_others_start_again() {
-+        let script = Arc::new(Script::default());
-+        let mut sent = Sent::new(&script);
-+        let changed = [WHOLE, WHOLE, &[1, 2], &[2], &[2], &[0, 3], WHOLE];
-+        let mut out: Vec<Out> = changed.iter().flat_map(|c| sent.display(c)).collect();
-+        out.extend(sent.flush());
-+        assert_eq!(
-+            out.split_off(8),
-+            [
-+                (2, 3),
-+                (3, 3),
-+                (3, 1),
-+                (3, 1),
-+                (1, 8),
-+                (4, 6),
-+                (1, 2),
-+                (2, 7),
-+                (3, 5),
-+                (4, 4)
-+            ]
-+            .into_iter()
-+            .zip(8..)
-+            .map(|((encoder, back), id)| Out(id, Ok((encoder, Some(-back)))))
-+            .collect::<Vec<_>>()
-+        );
-+        assert_eq!(*script.opened.lock(), 4);
-+    }
-+
-+    /// A strip that fails comes out failed in its turn. The next display's same strip starts
-+    /// again, though the guest lets it predict from the failed one, and the others go on.
-+    #[test]
-+    fn after_a_failed_strip_that_strip_alone_starts_again() {
-+        let script = Arc::new(Script {
-+            fails: HashSet::from([5]),
-+            ..Script::default()
-+        });
-+        let mut sent = Sent::new(&script);
-+        let mut out: Vec<Out> = (0..4).flat_map(|_| sent.display(WHOLE)).collect();
-+        out.extend(sent.flush());
-+        let from_before = |encoder| Ok((encoder, Some(-4)));
-+        assert_eq!(
-+            out.split_off(4),
-+            [
-+                Out(4, from_before(1)),
-+                Out(5, Err(status::VIDEO_ENCODER_MALFUNCTION)),
-+                Out(6, from_before(3)),
-+                Out(7, from_before(4)),
-+                Out(8, from_before(1)),
-+                Out(9, Ok((2, None))),
-+                Out(10, from_before(3)),
-+                Out(11, from_before(4)),
-+                Out(12, from_before(1)),
-+                Out(13, from_before(2)),
-+                Out(14, from_before(3)),
-+                Out(15, from_before(4)),
-+            ]
-+        );
-+    }
-+
-+    /// A strip no encoder opens for fails, and the strip that was being coded still comes out.
-+    #[test]
-+    fn a_strip_with_no_encoder_fails_and_takes_no_other_along() {
-+        let script = Arc::new(Script {
-+            opens: Some(1),
-+            ..Script::default()
-+        });
-+        let mut sent = Sent::new(&script);
-+        let mut out = sent.display(&[0, 1]);
-+        out.extend(sent.flush());
-+        let failed = Err(status::ENCODER_SIZE_UNSUPPORTED);
-+        assert_eq!(out, [Out(0, Ok((1, None))), Out(1, failed)]);
-+    }
-+}
-diff --git a/crates/reims-vgpu-video/src/paravirt/session.rs b/crates/reims-vgpu-video/src/paravirt/session.rs
-index c4efe3bdc..95f5313ff 100644
---- a/crates/reims-vgpu-video/src/paravirt/session.rs
-+++ b/crates/reims-vgpu-video/src/paravirt/session.rs
-@@ -836,6 +836,12 @@ pub(crate) fn read_surfaces(
- pub struct Ready(Weak<Sender<Job>>);
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs b/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
+index 5cb7374c4..5743c2359 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
+@@ -9,11 +9,14 @@ use std::sync::mpsc;
  
- impl Ready {
-+    /// One that tells nobody.
-+    #[cfg(test)]
-+    pub(crate) fn unheard() -> Self {
-+        Self(Weak::new())
+ use super::*;
+ use crate::codec::encode::FrameType;
++use crate::codec::encode::nal::{length_prefixed_units, push_length_prefixed};
++use crate::codec::hevc::place::tests as hevc;
+ use crate::core::fourcc::FourCc;
+ use crate::core::runtime::virtual_time::VirtualRuntime;
+ use crate::core::sync::Mutex;
+ use crate::paravirt::image_description::tests::hand_written;
+ use crate::paravirt::message::{MessageHeader, read_header};
++use crate::paravirt::sample_buffer::entry;
+ use crate::paravirt::{Answer, Host, MESSAGE_UNREAD, plist};
+ 
+ /// How long a test waits for what the host is to do: a guard against a hang alone, which a machine
+@@ -92,6 +95,9 @@ impl LentSurface for Watching {
+ enum Mode {
+     /// A sample of `n` bytes for each frame, at once.
+     AtOnce(usize),
++    /// An HEVC picture for each frame, at once, predicted from the last, whose slice data ends in
++    /// the encoder's number.
++    Hevc,
+     /// Nothing until a flush, which gives a sample for every frame but the last.
+     Hold,
+ }
+@@ -137,6 +143,8 @@ impl Coming {
+ #[derive(Default)]
+ struct Calls {
+     opened: Vec<EncoderConfig>,
++    /// The QPs its encoders were given, one a frame of a planned stream.
++    qps: Vec<u8>,
+     frames: Vec<(SourceFrame, u64)>,
+     reconfigured: Vec<EncoderConfig>,
+ }
+@@ -158,35 +166,17 @@ struct FakeBackend {
+ }
+ 
+ /// Where a fake encoder holds each encode before it reads its source ([`FakeEncoder::hold`]): it
+-/// says on `entered` that it holds one, then waits for a release on `release`.
+-#[derive(Clone)]
+-struct Gate {
+-    entered: Arc<Mutex<mpsc::Sender<()>>>,
+-    release: Arc<Mutex<mpsc::Receiver<()>>>,
+-}
++/// gives the test what holds it, until that is dropped.
++type Gate = Arc<Mutex<mpsc::Sender<Held>>>;
+ 
+-/// The test's side of a [`Gate`]: an encode's hold heard, and its release.
+-struct Held {
+-    entered: mpsc::Receiver<()>,
+-    release: mpsc::Sender<()>,
+-}
+-
+-/// A gate, and the test's side of it.
+-fn gate() -> (Gate, Held) {
+-    let (entered, heard) = mpsc::channel();
+-    let (released, release) = mpsc::channel();
+-    let gate = Gate {
+-        entered: Arc::new(Mutex::new(entered)),
+-        release: Arc::new(Mutex::new(release)),
+-    };
+-    let held = Held {
+-        entered: heard,
+-        release: released,
+-    };
+-    (gate, held)
+-}
++/// The test's hold of an encode.
++type Held = mpsc::Sender<()>;
+ 
+ struct FakeEncoder {
++    /// Which of the backend's encoders it is, from 1.
++    number: u8,
++    /// The pictures since its last key frame.
++    chain: u32,
+     calls: Recorded,
+     mode: Mode,
+     reconfigure: Result<(), OsStatus>,
+@@ -209,6 +199,8 @@ impl EncoderBackend for FakeBackend {
+     fn open(&self, config: &EncoderConfig) -> Result<Box<dyn BackendEncoder>, OsStatus> {
+         self.calls.lock().opened.push(config.clone());
+         Ok(Box::new(FakeEncoder {
++            number: self.calls.lock().opened.len() as u8,
++            chain: 0,
+             calls: Arc::clone(&self.calls),
+             mode: self.mode,
+             reconfigure: self.reconfigure,
+@@ -226,15 +218,27 @@ impl FakeEncoder {
+     /// Holds an encode at the gate, where there is one, before it reads its source.
+     fn hold(&self) {
+         if let Some(gate) = &self.gate {
+-            let _ = gate.entered.lock().send(());
+-            let _ = gate.release.lock().recv();
++            let (held, released) = mpsc::channel();
++            let _ = gate.lock().send(held);
++            let _ = released.recv();
+         }
+     }
+ 
+     fn sample(&mut self, frame: &SourceFrame, bytes: usize) -> Coded<OsStatus> {
+         let mut data = SLICE.to_vec();
+         data.resize(bytes.max(SLICE.len()), 0x5a);
+-        let configuration = (!self.configured).then(|| Arc::from(&RECORD[..]));
++        let mut record = RECORD.to_vec();
++        if self.mode == Mode::Hevc {
++            self.chain = if frame.force_key_frame {
++                0
++            } else {
++                self.chain + 1
++            };
++            data.clear();
++            push_length_prefixed(&mut data, &hevc::slice(self.chain, &[0x80, self.number]));
++            record = hevc::record();
++        }
++        let configuration = (!self.configured).then(|| record.into());
+         self.configured = true;
+         Ok(EncodedSample {
+             id: frame.id,
+@@ -291,6 +295,7 @@ impl BackendEncoder for FakeEncoder {
+         }
+         match self.mode {
+             Mode::AtOnce(bytes) => Ok(vec![self.sample(frame, bytes)]),
++            Mode::Hevc => Ok(vec![self.sample(frame, 0)]),
+             Mode::Hold => {
+                 self.held.push(*frame);
+                 Ok(Vec::new())
+@@ -318,6 +323,11 @@ impl BackendEncoder for FakeEncoder {
+             .collect()
+     }
+ 
++    fn set_qp(&mut self, qp: u8) -> Result<(), OsStatus> {
++        self.calls.lock().qps.push(qp);
++        Ok(())
 +    }
 +
-     /// Has the session's thread take what is ready.
-     pub fn ring(&self) {
-         if let Some(queue) = self.0.upgrade() {
+     fn flush(&mut self) -> Result<Vec<Coded<OsStatus>>, OsStatus> {
+         let mut held = std::mem::take(&mut self.held);
+         held.pop();
+@@ -336,6 +346,7 @@ fn encoders() -> Vec<Encoder> {
+         profiles: vec![Profile::H264Main, Profile::H264High],
+         max_width: 4096,
+         max_height: 2304,
++        takes_plans: false,
+     }]
+ }
+ 
+@@ -375,9 +386,10 @@ impl Guest {
+ 
+     /// A session of the H.264 encoder [`encoders`] lists, whose encoders answer `mode` and hold
+     /// each encode at a gate before it reads its source: the test's side of the gate with it.
+-    fn gated(mode: Mode) -> (Self, Held) {
+-        let (gate, held) = gate();
+-        let guest = Self::built(mode, Ok(()), encoders(), *b"avc1", LISTED, Some(gate));
++    fn gated(mode: Mode) -> (Self, mpsc::Receiver<Held>) {
++        let (gate, held) = mpsc::channel();
++        let gate = Some(Arc::new(Mutex::new(gate)));
++        let guest = Self::built(mode, Ok(()), encoders(), *b"avc1", LISTED, gate);
+         (guest, held)
+     }
+ 
+@@ -572,7 +584,7 @@ impl Guest {
+         let message = Message::parse(&request).unwrap();
+         assert_eq!(
+             message.s32(names::CODEC).unwrap(),
+-            Some(i32::from_be_bytes(*b"avc1"))
++            Some(i32::from_be_bytes(self.codec))
+         );
+         let size = (
+             message.s32(names::WIDTH).unwrap(),
+@@ -581,7 +593,7 @@ impl Guest {
+         let (Some(width), Some(height)) = size else {
+             panic!("an Efds with a size");
+         };
+-        let description = hand_written(b"avc1", width as u16, height as u16, &RECORD);
++        let description = hand_written(&self.codec, width as u16, height as u16, &RECORD);
+         self.answer(&efds, 0, |m| {
+             m.image_description(names::CREATED_FORMAT_DESCRIPTION, &description);
+         });
+@@ -790,6 +802,7 @@ fn a_profile_set_of_another_format_before_the_first_frame_asks_for_source_buffer
+         profiles: vec![Profile::HevcMain, Profile::HevcMain10],
+         max_width: 4096,
+         max_height: 2304,
++        takes_plans: false,
+     }];
+     let guest = Guest::of(
+         Mode::Hold,
+@@ -924,6 +937,279 @@ fn a_frame_is_encoded_from_its_surface_and_emitted_with_the_streams_description(
+     );
+ }
+ 
++/// What came out of a frame the guest planned: which of the backend's encoders coded it; its
++/// reference picture set, each picture's distance with whether it predicts from it; and the
++/// numbers of the pictures the DPB holds after it.
++type Placed = (u8, Vec<(i32, bool)>, Vec<i64>);
++
++/// What ends each sample of a [`Sender`]'s: a unit of filler data.
++const TRAILING: [u8; 7] = [0, 0, 0, 3, 0x4c, 1, 0x80];
++
++/// A guest that plans its stream, as High Performance Screen Sharing's sender does.
++struct Sender {
++    guest: Guest,
++    /// The stream's `hvcC` record, once a sample had it.
++    record: Vec<u8>,
++}
++
++impl Sender {
++    /// A sender whose stream has the reference picture sets `sets`.
++    fn new(sets: Vec<Value>) -> Self {
++        Self::built(sets, None)
++    }
++
++    /// [`Sender::new`], its encoders holding each encode at `gate`, where given.
++    fn built(sets: Vec<Value>, gate: Option<Gate>) -> Self {
++        let hevc = vec![Encoder {
++            codec: Codec::Hevc,
++            profiles: vec![Profile::HevcMain10],
++            max_width: 4096,
++            max_height: 2304,
++            takes_plans: true,
++        }];
++        let listed = "com.apple.videotoolbox.videoencoder.ave.hevc";
++        let guest = Guest::built(Mode::Hevc, Ok(()), hevc, *b"hvc1", listed, gate);
++        for (key, value) in [
++            ("EnableUserRefForFacetime", Value::Boolean(true)),
++            ("UserRPSForFaceTime", Value::Array(sets)),
++            ("InsertTrailingBytes", Value::Data(TRAILING.to_vec())),
++        ] {
++            guest.request(b"eset", 3, Vec::new(), |m| {
++                m.property_list(names::PROPERTY_KEY, Some(&Value::string(key)));
++                m.property_list(names::PROPERTY_VALUE, Some(&value));
++            });
++            assert_eq!(status_of(&guest.next_of(b"eset").1), Some(0), "{key}");
++        }
++        guest.started(3840, 540);
++        Self {
++            guest,
++            record: Vec::new(),
++        }
++    }
++
++    /// Sends the frame of order count `order`, whose number is 10 more, with the reference
++    /// picture set `set` and a QP 30 more, to be predicted from one of the numbers `references`.
++    fn send(&self, order: i64, set: Value, references: &[i64]) {
++        let reference = |&number: &i64| {
++            Value::dictionary([("ReferenceFrameNumDriver", Value::Integer(number))])
++        };
++        let plan = Value::dictionary([
++            ("POCLsb", Value::Integer(order)),
++            ("SliceQP", Value::Integer(order + 30)),
++            ("RPSInfo", set),
++            (
++                "ReferenceL0",
++                Value::Array(references.iter().map(reference).collect()),
++            ),
++        ]);
++        self.guest.frame(order + 10, 7, Some(&plan));
++    }
++
++    /// [`Self::send`], and what came out of the frame after its answer ([`Self::out`]).
++    fn coded(&mut self, order: i64, set: Value, references: &[i64]) -> Result<Placed, OsStatus> {
++        self.send(order, set, references);
++        assert_eq!(status_of(&self.guest.next_of(b"efrm").1), Some(0));
++        self.out(order)
++    }
++
++    /// What comes out next, of the frame of order count `order`, or the status it failed with.
++    fn out(&mut self, order: i64) -> Result<Placed, OsStatus> {
++        if self.record.is_empty() {
++            let extensions = self.guest.describe();
++            let atoms = extensions.get("SampleDescriptionExtensionAtoms");
++            let Some(Value::Data(record)) = atoms.and_then(|atoms| atoms.get("hvcC")) else {
++                panic!("no hvcC in {extensions:?}");
++            };
++            self.record.clone_from(record);
++        }
++        let (emitted, sample) = self.guest.emitted();
++        assert_eq!(self.guest.next_release(), [7]);
++        let Some(sample) = sample else {
++            return Err(status_of(&emitted).expect("why it failed"));
++        };
++        let data = sample.data.expect("its data");
++        let units = length_prefixed_units(&data).expect("NAL units");
++        assert_eq!(units[1], &TRAILING[4..]);
++        let header = hevc::read(&self.record, units[0]);
++        assert_eq!(i64::from(header.slice_pic_order_cnt_lsb), order);
++        let within = |of: &SerializedValue, key: &str| match of {
++            SerializedValue::Dictionary(entries) => entry(entries, key).cloned(),
++            _ => None,
++        };
++        let attachments = sample.sample_attachments.expect("attachments");
++        let dpb = within(&attachments[0], "DecodedPictureBuffer").expect("the DPB");
++        let Some(SerializedValue::Array(pictures)) = within(&dpb, "DPBReferenceFrames") else {
++            panic!("no pictures in {dpb:?}");
++        };
++        let number = |picture| match within(picture, "FrameNumber") {
++            Some(SerializedValue::PropertyList(Value::Integer(number))) => number,
++            number => panic!("a picture of number {number:?}"),
++        };
++        Ok((
++            *units[0].last().expect("slice data"),
++            header.short_term_rps.negative().to_vec(),
++            pictures.iter().map(number).collect(),
++        ))
++    }
++}
++
++/// A reference picture set as macOS writes it: each picture's distance from the one before it,
++/// less one, and that it has `after` pictures after the frame.
++fn reference_set(minus1: &[i64], after: i64) -> Value {
++    let distances = minus1.iter().copied().map(Value::Integer);
++    Value::dictionary([
++        ("NumNegativePics", Value::Integer(minus1.len() as i64)),
++        ("NumPositivePics", Value::Integer(after)),
++        ("DeltaPOCS0Minus1", Value::Array(distances.collect())),
++    ])
++}
++
++/// A frame's `RPSInfo` of a set of its own.
++fn own_set(minus1: &[i64], after: i64) -> Value {
++    Value::dictionary([("RPSData", reference_set(minus1, after))])
++}
++
++/// Each of a display's two strips is coded by an encoder of its own from its own last picture,
++/// however far back that is, also where the guest lets it predict from the other strip's too, as
++/// it does of a strip's second picture. The pictures kept are the ones the guest says, in a set
++/// of the frame's own or one of the stream's by its place there.
++#[test]
++fn a_stream_the_guest_plans_is_coded_by_an_encoder_for_each_strip() {
++    let mut sender = Sender::new(vec![reference_set(&[0], 0)]);
++    let named = Value::dictionary([
++        ("ShortTermRefPicSetSPSFlag", Value::Boolean(true)),
++        ("ShortTermRefPicSetIdx", Value::Integer(0)),
++    ]);
++    let own = |minus1: &[i64]| own_set(minus1, 0);
++    // The strips are coded by the encoders 2 and 3, after `esta`'s.
++    for (order, (set, references, encoder, kept, dpb)) in (0..).zip([
++        (own(&[]), &[][..], 2, &[][..], &[10][..]),
++        (named, &[], 3, &[(-1, false)], &[10, 11]),
++        (
++            own(&[0, 0]),
++            &[11, 10],
++            2,
++            &[(-1, false), (-2, true)],
++            &[10, 11, 12],
++        ),
++        (
++            own(&[0, 0, 0]),
++            &[12, 11],
++            3,
++            &[(-1, false), (-2, true), (-3, false)],
++            &[10, 11, 12, 13],
++        ),
++        // The second strip changes alone, twice, and then the first.
++        (
++            own(&[0, 0, 0]),
++            &[13, 11],
++            3,
++            &[(-1, true), (-2, false), (-3, false)],
++            &[11, 12, 13, 14],
++        ),
++        (
++            own(&[0, 1]),
++            &[14],
++            3,
++            &[(-1, true), (-3, false)],
++            &[12, 14, 15],
++        ),
++        (
++            own(&[0, 0, 1]),
++            &[12],
++            2,
++            &[(-1, false), (-2, false), (-4, true)],
++            &[12, 14, 15, 16],
++        ),
++    ]) {
++        let placed = (encoder, kept.to_vec(), dpb.to_vec());
++        assert_eq!(sender.coded(order, set, references), Ok(placed), "{order}");
++    }
++    let calls = sender.guest.calls.lock();
++    assert_eq!(calls.opened.len(), 3);
++    assert_eq!(calls.qps, [30, 31, 32, 33, 34, 35, 36]);
++}
++
++/// A strip that fails comes out so and is in no DPB. The other goes on from its own last picture,
++/// and the failed one's encoder starts it again. A frame whose set has pictures after it, which
++/// the host's encoders cannot keep, is refused.
++#[test]
++fn a_strip_that_fails_starts_again_and_the_other_goes_on() {
++    let mut sender = Sender::new(Vec::new());
++    let failure = status::VIDEO_ENCODER_MALFUNCTION;
++    (sender.guest.script.lock()).extend([Step::Sample, Step::Sample, Step::Failed(failure)]);
++    for (order, (references, placed)) in (0..).zip([
++        (&[][..], Ok((2, vec![], vec![10]))),
++        (&[], Ok((3, vec![(-1, false)], vec![10, 11]))),
++        (&[11, 10], Err(failure)),
++        (
++            &[11],
++            Ok((
++                3,
++                vec![(-1, false), (-2, true), (-3, false)],
++                vec![10, 11, 13],
++            )),
++        ),
++        (
++            &[10],
++            Ok((
++                2,
++                vec![(-1, false), (-2, false), (-3, false), (-4, false)],
++                vec![10, 11, 13, 14],
++            )),
++        ),
++    ]) {
++        let set = own_set(&vec![0; order as usize], 0);
++        assert_eq!(sender.coded(order, set, references), placed, "{order}");
++    }
++    sender.send(5, own_set(&[0], 1), &[14]);
++    let refused = status_of(&sender.guest.next_of(b"efrm").1);
++    assert_eq!(refused, Some(status::PARAMETER));
++}
++
++/// Two strips are coded at once and come out in the order they came, whichever is done first. A
++/// frame waits where each encoder has one, and for one that it may be predicted from. An invalidate
++/// waits for the frame that is coded before its surface goes.
++#[test]
++fn strips_are_coded_at_once_and_come_out_in_turn() {
++    let (gate, held) = mpsc::channel();
++    let mut sender = Sender::built(Vec::new(), Some(Arc::new(Mutex::new(gate))));
++    let at_its_encoder = || held.recv_timeout(NO_HANG).expect("a frame at its encoder");
++    let send = |sender: &Sender, order: i64, references: &[i64]| {
++        sender.send(order, own_set(&vec![0; order as usize], 0), references);
++        assert_eq!(status_of(&sender.guest.next_of(b"efrm").1), Some(0));
++    };
++    send(&sender, 0, &[]);
++    let first = at_its_encoder();
++    send(&sender, 1, &[]);
++    let second = at_its_encoder();
++    drop(second);
++    assert!(sender.guest.quiet(), "the second before the first");
++    // Of a picture that is gone, as after a loss.
++    send(&sender, 2, &[9]);
++    drop(first);
++    assert_eq!(sender.out(0), Ok((2, vec![], vec![10])));
++    let third = at_its_encoder();
++    assert_eq!(sender.out(1), Ok((3, vec![(-1, false)], vec![10, 11])));
++
++    send(&sender, 3, &[12]);
++    assert!(sender.guest.quiet());
++    assert!(held.try_recv().is_err(), "the fourth beside the third");
++    drop(third);
++    let kept = vec![(-1, false), (-2, false)];
++    assert_eq!(sender.out(2), Ok((2, kept, vec![10, 11, 12])));
++    let fourth = at_its_encoder();
++
++    sender.guest.request(b"einv", 9, Vec::new(), |_| {});
++    assert!(
++        sender.guest.quiet(),
++        "the fourth's surface before its encoder"
++    );
++    drop(fourth);
++    assert_eq!(sender.guest.next_release(), [7]);
++    assert_eq!(status_of(&sender.guest.next_of(b"einv").1), Some(0));
++}
++
+ /// The pixel aspect ratio the guest set is the encoder's and the samples' description's; the
+ /// description says square pixels where it set none.
+ #[test]
+@@ -1234,9 +1520,7 @@ fn a_reset_waits_for_the_read_in_hand_and_no_session_reads_past_it() {
+     let (guest, held) = Guest::gated(Mode::AtOnce(0));
+     guest.started(64, 48);
+     guest.frame(0, 30, None);
+-    held.entered
+-        .recv_timeout(NO_HANG)
+-        .expect("the first frame's encode holds");
++    let first = (held.recv_timeout(NO_HANG)).expect("the first frame's encode holds");
+     guest.frame(1, 31, None);
+ 
+     guest.host.end_sessions();
+@@ -1247,10 +1531,8 @@ fn a_reset_waits_for_the_read_in_hand_and_no_session_reads_past_it() {
+         "an encode in hand may still read"
+     );
+     assert!(guest.read().is_empty());
+-    // Two releases: a second encode, were it to come, would not hold the session's thread.
+-    for _ in 0..2 {
+-        held.release.send(()).unwrap();
+-    }
++    // The gate goes too: a second encode, were it to come, would not hold the session's thread.
++    drop((held, first));
+     assert!(guest.host.sessions_end_within(NO_HANG));
+     assert_eq!(
+         guest.read(),
+diff --git a/crates/reims-vgpu-video/src/paravirt/host.rs b/crates/reims-vgpu-video/src/paravirt/host.rs
+index 7d1197ad6..78032a18c 100644
+--- a/crates/reims-vgpu-video/src/paravirt/host.rs
++++ b/crates/reims-vgpu-video/src/paravirt/host.rs
+@@ -1024,6 +1024,7 @@ mod tests {
+             profiles: vec![crate::codec::encode::Profile::H264High],
+             max_width: 1920,
+             max_height: 1080,
++            takes_plans: false,
+         };
+         let host = Host::with_backend(decoders(), arm(), StdRuntime::shared()).with_encoders(
+             vec![encoder],
+diff --git a/crates/reims-vgpu-video/src/vaapi/va/encoder.rs b/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
+index 6edab370b..149f877cf 100644
+--- a/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
++++ b/crates/reims-vgpu-video/src/vaapi/va/encoder.rs
+@@ -1345,6 +1345,66 @@ mod tests {
+         }
+     }
+ 
++    /// On the driver, for each HEVC profile it encodes from uploads, pictures of encoders that live
++    /// at once decode in one stream as in their own
++    /// ([`crate::codec::hevc::place::tests::placed_pictures_decode_as_in_their_own`]). Passes with
++    /// a note where the driver lists no encode entrypoint for such a profile.
++    #[test]
++    #[ignore = "needs a VA-API GPU: run on the VA-API host"]
++    fn pictures_placed_in_one_stream_decode_as_in_their_own() {
++        use super::super::{HevcDecoder, PlaneRows};
++        use crate::codec::hevc::place::tests::placed_pictures_decode_as_in_their_own;
++
++        let node = crate::vaapi::tested_node::render_node();
++        let display = Display::open(&node, Arc::new(GatedRuntime)).expect("a VA display");
++        let mut profiles = uploaded_profiles(&display);
++        profiles.retain(|p| p.codec() == Codec::Hevc);
++        if profiles.is_empty() {
++            eprintln!("{node}: not run: the driver encodes no HEVC from uploads");
++        }
++        for profile in profiles {
++            let mut settings = EncoderSettings::new(profile, 640, 360);
++            settings.rate_control = RateControl::at_qp(26);
++            let mut encoders = [(); 3]
++                .map(|()| VideoEncoder::new(&display, settings.clone()).expect("an encoder"));
++            let coded = |turn: usize, frame: &InputFrame<'_>, qp| {
++                let encoder = &mut encoders[turn];
++                (encoder.set_rate_control(RateControl::at_qp(qp))).expect("a QP");
++                let coded = encoder.encode(frame).expect("a frame taken").pop();
++                let sample = coded.expect("a picture").expect("a sample");
++                (sample.data, sample.configuration)
++            };
++            let decoded = |record: &[u8], samples: &[Vec<u8>]| {
++                let mut decoder = HevcDecoder::new(&display, record).expect("a decoder");
++                let mut frames = Vec::new();
++                for (id, sample) in (0..).zip(samples) {
++                    frames.extend(decoder.decode(sample, id).expect("a decode"));
++                }
++                frames.extend(decoder.flush().expect("a flush"));
++                let row = 640 * profile.input_format().bytes_per_sample();
++                (frames.iter())
++                    .map(|frame| {
++                        let mut bytes = vec![0; row * 540];
++                        let (luma, chroma) = bytes.split_at_mut(row * 360);
++                        let [luma, chroma] =
++                            [(luma, 360), (chroma, 180)].map(|(bytes, rows)| PlaneRows {
++                                bytes,
++                                bytes_per_row: row,
++                                rows,
++                                row_bytes: row,
++                            });
++                        (frame.read_back())
++                            .and_then(|read| read.copy_into(luma, chroma))
++                            .expect("a picture's samples");
++                        bytes
++                    })
++                    .collect()
++            };
++            placed_pictures_decode_as_in_their_own(&settings, coded, decoded);
++            eprintln!("{node}: {profile:?}: the pictures decode alike");
++        }
++    }
++
+     /// A surface of the driver's own in Intel's Y tiles or Tile4 is what an import is laid out as,
+     /// by its modifier: iHD's NV12 of 336x208 and Y210 of 1920x1080. One in another layout is
+     /// not: linear, in AMD's swizzle, in Tile4 compressed (Meteor Lake's), or its planes in two.
 diff --git a/crates/reims-vgpu/src/graphics/decode/video.rs b/crates/reims-vgpu/src/graphics/decode/video.rs
-index 0eb46a43a..c8c34d415 100644
+index 5c1d4d8df..dd6200e17 100644
 --- a/crates/reims-vgpu/src/graphics/decode/video.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/video.rs
-@@ -384,6 +384,12 @@ pub trait GuestEncoder<P: Platform>: Send {
+@@ -384,6 +384,11 @@ pub trait GuestEncoder<P: Platform>: Send {
      }
      /// Encodes the frames it holds back, and returns each with its own result.
      fn flush(&mut self) -> Result<Vec<Coded<VideoError>>, VideoError>;
-+    /// Codes the frames from the next one on at `qp`, where it codes at a constant QP: the guest
-+    /// gives each frame's of a stream it plans itself. An encoder that does not take it keeps its
-+    /// rate control.
++    /// Codes the frames from the next one on at `qp`: asked of an encoder that takes the guest's
++    /// plans alone (`Encoder::takes_plans`).
 +    fn set_qp(&mut self, _qp: u8) -> Result<(), VideoError> {
-+        Ok(())
++        Err(VideoError::Unsupported("a QP for each picture".to_owned()))
 +    }
      /// Takes `config` from the next frame on: after the first frame, of a change that makes a new
      /// sequence only what a running one takes (`running_takes`), as Apple's hardware encoders do. A
      /// change of the rate control's mode makes a new sequence.
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs b/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
+index 1abad8474..f5e719f7a 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
+@@ -56,7 +56,7 @@ const DEFAULT_QUALITY: u32 = 50;
+ /// each codec of which it encodes a profile, with those profiles and the largest picture any of
+ /// them takes.
+ pub(in super::super) fn guest_encoders(supports: &[EncodeProfileSupport]) -> Vec<Encoder> {
+-    encoders_of((supports.iter()).map(|s| (s.profile, s.max_width, s.max_height)))
++    encoders_of((supports.iter()).map(|s| (s.profile, s.max_width, s.max_height, false)))
+ }
+ 
+ /// The NVIDIA crate's settings of `config` (module doc).
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs b/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
+index 47a337447..1b4cec5e6 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
+@@ -51,12 +51,14 @@ fn the_guest_encoders_are_nvencs_codecs() {
+                 profiles: vec![Profile::H264ConstrainedBaseline, Profile::H264High],
+                 max_width: 4096,
+                 max_height: 4096,
++                takes_plans: false,
+             },
+             Encoder {
+                 codec: Codec::Hevc,
+                 profiles: vec![Profile::HevcMain, Profile::HevcMain10],
+                 max_width: 8192,
+                 max_height: 8192,
++                takes_plans: false,
+             },
+         ]
+     );
+diff --git a/crates/reims-vgpu/src/graphics/tests.rs b/crates/reims-vgpu/src/graphics/tests.rs
+index 60914777d..9a0d52e00 100644
+--- a/crates/reims-vgpu/src/graphics/tests.rs
++++ b/crates/reims-vgpu/src/graphics/tests.rs
+@@ -17926,6 +17926,7 @@ fn an_x86_64_guest_is_listed_the_host_s_av1_decoder_alone() {
+         profiles: Vec::new(),
+         max_width: 4096,
+         max_height: 4096,
++        takes_plans: false,
+     }];
+     assert_eq!(
+         vt_lists(GuestArch::Arm64, decoders.to_vec(), encoders.clone()),
+diff --git a/crates/reims-vgpu/src/graphics/tests/paravirtual_saves.rs b/crates/reims-vgpu/src/graphics/tests/paravirtual_saves.rs
+index 815e60004..009b7aa65 100644
+--- a/crates/reims-vgpu/src/graphics/tests/paravirtual_saves.rs
++++ b/crates/reims-vgpu/src/graphics/tests/paravirtual_saves.rs
+@@ -47,6 +47,7 @@ fn device_with_videos() -> (GraphicsDevice<FakePlatform>, Arc<Host>) {
+         profiles: Vec::new(),
+         max_width: 4096,
+         max_height: 4096,
++        takes_plans: false,
+     };
+     let host = Host::with_backend(vec![decoder], Arc::new(Idle), StdRuntime::shared());
+     let host = host.with_encoders(vec![encoder], Arc::new(Idle), StdRuntime::shared());
 diff --git a/crates/reims-vgpu/src/graphics/vaapi/encode.rs b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
-index b1a1af6f7..2cd6afebe 100644
+index 2ffe041d4..3eb00d28a 100644
 --- a/crates/reims-vgpu/src/graphics/vaapi/encode.rs
 +++ b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
-@@ -87,7 +87,7 @@ use reims_vgpu_video::vaapi::{
- };
- use reims_vgpu_vulkan::core::platform::Platform;
+@@ -693,7 +693,13 @@ pub(super) fn annex_b(
+ /// codec of which it encodes a profile, with those profiles and the largest picture any of them
+ /// takes.
+ pub(super) fn guest_encoders(supports: &[EncoderSupport]) -> Vec<Encoder> {
+-    encoders_of((supports.iter()).map(|s| (s.profile, s.max_width, s.max_height)))
++    let support = |s: &EncoderSupport| (s.profile, s.max_width, s.max_height, takes_constant_qp(s));
++    encoders_of(supports.iter().map(support))
++}
++
++/// Whether the driver codes the profile of `support` at a constant QP (`VA_RC_CQP`).
++fn takes_constant_qp(support: &EncoderSupport) -> bool {
++    support.capabilities.rate_control.unwrap_or(0) & VA_RC_CQP != 0
+ }
  
--use super::super::decode::{GuestEncoder, GuestSource, running_takes};
-+use super::super::decode::{GuestEncoder, GuestSource, running_takes, same_rate_mode};
- use super::super::video_host::{
-     BackendError, EncodeChecks, EncodeFrame, EncodeSource, Encoded, FrameSource, HostEncoder,
-     Limits, MadeEncoder, OutputPlane, QUALITY_ADJUSTED_CODE, SourcePlane, encode_entry,
-@@ -889,6 +889,20 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
+ /// A VideoToolbox paravirtual encoder on the VA crate's `VideoEncoder` (module doc), its source
+@@ -727,7 +733,7 @@ impl<P: Platform> VaGuestEncoder<P> {
+             .map(|s| GuestProfile {
+                 profile: s.profile,
+                 quality_range: s.capabilities.quality_range,
+-                constant_qp: s.capabilities.rate_control.unwrap_or(0) & VA_RC_CQP != 0,
++                constant_qp: takes_constant_qp(s),
+             })
+             .collect();
+         let settings = guest_settings(config, &ranges);
+@@ -883,6 +889,10 @@ impl<P: Platform> GuestEncoder<P> for VaGuestEncoder<P> {
          Ok(guest_coded(self.encoder.flush()))
      }
  
 +    fn set_qp(&mut self, qp: u8) -> Result<(), VideoError> {
-+        let rate = RateControl::ConstantQp {
-+            intra: qp,
-+            predicted: qp,
-+            bidirectional: qp,
-+        };
-+        let running = self.settings.rate_control;
-+        if rate != running && same_rate_mode(rate, running) {
-+            (self.encoder.set_rate_control(rate)).map_err(super::video_error)?;
-+            self.settings.rate_control = rate;
-+        }
-+        Ok(())
++        (self.encoder.set_rate_control(RateControl::at_qp(qp))).map_err(super::video_error)
 +    }
 +
      /// The bitrate, the frame rate and the key-frame interval go to the encoder from the next
      /// frame; anything else, a change of the rate control's mode among it, makes a new encoder
      /// before the first frame, and after it is taken and left out: the running sequence keeps
+diff --git a/crates/reims-vgpu/src/graphics/vaapi/encode/tests.rs b/crates/reims-vgpu/src/graphics/vaapi/encode/tests.rs
+index c3671abf5..2c675a8f0 100644
+--- a/crates/reims-vgpu/src/graphics/vaapi/encode/tests.rs
++++ b/crates/reims-vgpu/src/graphics/vaapi/encode/tests.rs
+@@ -1732,7 +1732,8 @@ fn hevc_main_422_10_is_listed_where_the_gpu_repacks_its_frames() {
+ /// The guest's encoder list has one encoder for each codec the driver encodes a profile of, with
+ /// its profiles in the driver's order and the largest picture any of them takes; `Quality` maps
+ /// onto the profile's levels as `quality` does, and a constant QP the driver does not take is
+-/// the codec's default rate.
++/// the codec's default rate. HEVC's takes the guest's plans where the driver codes each of its
++/// profiles at a constant QP.
+ #[test]
+ fn the_guest_encoders_are_the_drivers_codecs() {
+     let supports = [
+@@ -1748,15 +1749,27 @@ fn the_guest_encoders_are_the_drivers_codecs() {
+                 profiles: vec![Profile::H264Main, Profile::H264High],
+                 max_width: 4096,
+                 max_height: 4096,
++                takes_plans: false,
+             },
+             Encoder {
+                 codec: Codec::Hevc,
+                 profiles: vec![Profile::HevcMain],
+                 max_width: 8192,
+                 max_height: 4352,
++                takes_plans: false,
+             },
+         ]
+     );
++    for (constant_qp, takes_plans) in [([true; 3], true), ([true, true, false], false)] {
++        let profiles = [Profile::H264High, Profile::HevcMain, Profile::HevcMain10];
++        let mut supports = profiles.map(|profile| support(profile, 4096, 4096));
++        for (support, constant_qp) in supports.iter_mut().zip(constant_qp) {
++            support.capabilities.rate_control = constant_qp.then_some(VA_RC_CQP);
++        }
++        let encoders = guest_encoders(&supports);
++        assert!(!encoders[0].takes_plans, "H.264");
++        assert_eq!(encoders[1].takes_plans, takes_plans, "HEVC");
++    }
+     let ranges = vec![GuestProfile {
+         profile: Profile::H264High,
+         quality_range: Some(7),
+diff --git a/crates/reims-vgpu/src/graphics/videotoolbox.rs b/crates/reims-vgpu/src/graphics/videotoolbox.rs
+index aaea02bb7..0df40784a 100644
+--- a/crates/reims-vgpu/src/graphics/videotoolbox.rs
++++ b/crates/reims-vgpu/src/graphics/videotoolbox.rs
+@@ -317,7 +317,7 @@ impl<P: Platform> GraphicsVideo<P> for VtVideo<P> {
+     /// One encoder a codec of which the host's hardware encodes a profile
+     /// ([`vt::encoder_offers`]), with those profiles and the largest picture any of them takes.
+     fn guest_encoders(&self) -> Vec<paravirt::Encoder> {
+-        encoders_of((self.encoders.iter()).map(|o| (o.profile, o.max_width, o.max_height)))
++        encoders_of((self.encoders.iter()).map(|o| (o.profile, o.max_width, o.max_height, false)))
+     }
+ 
+     fn guest_encoder(
 diff --git a/crates/reims-vgpu/src/graphics/vt.rs b/crates/reims-vgpu/src/graphics/vt.rs
-index acfeeeba8..93f781e94 100644
+index 6ecf3c883..abf044fec 100644
 --- a/crates/reims-vgpu/src/graphics/vt.rs
 +++ b/crates/reims-vgpu/src/graphics/vt.rs
 @@ -622,6 +622,10 @@ impl<P: Platform> BackendEncoder for VtEncoder<P> {
@@ -1602,6 +2208,453 @@ index acfeeeba8..93f781e94 100644
      fn reconfigure(&mut self, config: &EncoderConfig) -> Result<(), OsStatus> {
          self.encoder
              .reconfigure(config)
+diff --git a/crates/reims-vgpu/src/graphics/vt_encode.rs b/crates/reims-vgpu/src/graphics/vt_encode.rs
+index 7846c4394..94b633ac4 100644
+--- a/crates/reims-vgpu/src/graphics/vt_encode.rs
++++ b/crates/reims-vgpu/src/graphics/vt_encode.rs
+@@ -24,12 +24,15 @@ use super::decode::GuestSource;
+ #[cfg(any(target_os = "linux", windows))]
+ use super::video_host::OutputPlane;
+ 
+-/// The encoders of `supports`, each a profile and the largest picture its encoder takes: one
+-/// for each codec of which a profile is there, with those profiles and the largest picture any
+-/// of them takes.
+-pub(super) fn encoders_of(supports: impl IntoIterator<Item = (Profile, u32, u32)>) -> Vec<Encoder> {
++/// The encoders of `supports`, each a profile, the largest picture its encoder takes and whether
++/// each picture of it can have a QP of its own (`GuestEncoder::set_qp`): one for each codec of
++/// which a profile is there, with those profiles and the largest picture any of them takes. HEVC's
++/// takes the guest's plans where all of its profiles' pictures can.
++pub(super) fn encoders_of(
++    supports: impl IntoIterator<Item = (Profile, u32, u32, bool)>,
++) -> Vec<Encoder> {
+     let mut encoders: Vec<Encoder> = Vec::new();
+-    for (profile, max_width, max_height) in supports {
++    for (profile, max_width, max_height, own_qp) in supports {
+         let codec = match profile.codec() {
+             EncodeCodec::H264 => Codec::H264,
+             EncodeCodec::Hevc => Codec::Hevc,
+@@ -39,12 +42,14 @@ pub(super) fn encoders_of(supports: impl IntoIterator<Item = (Profile, u32, u32)
+                 encoder.profiles.push(profile);
+                 encoder.max_width = encoder.max_width.max(max_width);
+                 encoder.max_height = encoder.max_height.max(max_height);
++                encoder.takes_plans &= own_qp;
+             }
+             None => encoders.push(Encoder {
+                 codec,
+                 profiles: vec![profile],
+                 max_width,
+                 max_height,
++                takes_plans: own_qp && codec == Codec::Hevc,
+             }),
+         }
+     }
+diff --git a/docs/known-issues.md b/docs/known-issues.md
+index 50a2ac1cb..1b72d2554 100644
+--- a/docs/known-issues.md
++++ b/docs/known-issues.md
+@@ -587,6 +587,14 @@ allows it only on Macs with Apple silicon or a T2 chip. The app opens because th
+ of an iMac with a T2 chip, but the VM has no such chip. A user told us of this; we haven't tried to
+ pair an iPhone with the app ourselves.
+ 
++## High Performance Screen Sharing works only on some hosts
++
++When you connect to an Apple silicon guest from another Mac, Apple's Screen Sharing app offers a
++High Performance type. It needs a Linux host whose GPU encodes HEVC through VA-API, as AMD's and
++Intel's do. So far we've tried it on one host alone, an Arm board with a CIX P1. It doesn't work on
++a host with an NVIDIA GPU, on Windows or on a Mac, where it may connect and show a black window.
++Choose Standard there.
++
+ ## An Intel Mac VM's disk can still pause for a moment while macOS writes a lot of new data
+ 
+ While macOS writes several gigabytes, as it does when it installs or downloads something large, the
+diff --git a/docs/video/devices.md b/docs/video/devices.md
+index 33416ac76..3d0bae7d8 100644
+--- a/docs/video/devices.md
++++ b/docs/video/devices.md
+@@ -378,6 +378,24 @@ grain itself, and the guest gets that driver's:
+ 
+ (Measured 2026-11-27: jobs 77429, 77421 and 77438.)
+ 
++### High Performance Screen Sharing on arm64 guests
++
++macOS's High Performance Screen Sharing sends the display as HEVC through an encoder of its own
++above VideoToolbox's, `VCPRealtimeEncoder`, which plans the stream itself. It cuts the display into
++as many strips as the client asks for, four for Apple's, each a picture of the one stream, and the
++properties of each frame give its order count, its reference picture set, the pictures it may
++predict from and its QP. The encoder session codes such a stream on an encoder of the arm's for each
++strip (`paravirt/encoder/strips.rs`), and places their pictures in the one stream, whose slice
++headers it writes again (`codec::hevc::place`).
++
++The properties that the sender sets for that are listed only where the arm's HEVC encoder takes a
++plan (`Encoder::takes_plans`): it codes at a constant QP that may change with each picture, and
++predicts each picture from the last alone, with no temporal motion vectors. VA-API's does on a Linux
++host, where the driver codes each HEVC profile it lists at a constant QP (`guest_encoders` in
++`graphics/vaapi/encode.rs`). NVENC and a Mac host's VideoToolbox are not driven so. Without the
++properties the sender sends none of its frames, and the client's window stays black (**measured**
++between two arm64 macOS 27.3.1 guests, 2026-12-31; [known-issues.md](../known-issues.md)).
++
+ ## The caps
+ 
+ At the device's init, the host writes an `RgfxVideoCaps` at `RGFX_VIDEO_CAPS_OFFSET`, after
+-- 
+2.56.1
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 18:48:26 +0800
+Subject: [PATCH] :new: Code the stream High Performance Screen Sharing plans
+ on NVENC too
+
+NVENC codes at a constant QP that changes with each picture, and without
+temporal motion vectors, so it can code such a stream once each picture
+predicts from the last alone. Its fastest preset, the one a guest's encoder
+runs at, does so by itself; the others are asked to.
+
+At 4K a GPU with two NVENCs codes a picture in two slices, one on each, and each
+slice is placed in the stream.
+
+Tried with macOS 27.3.1 on a PC with a GeForce RTX 4090 D, which codes a
+display of 3840x2160 in strips at its 60 Hz. With the strips coded in turn it
+fell behind.
+---
+ .../examples/nvidia-encode.rs                 |  1 +
+ crates/reims-vgpu-video/src/codec/encode.rs   |  5 ++
+ .../reims-vgpu-video/src/codec/hevc/place.rs  |  4 +-
+ .../src/nvidia/annex_b/tests.rs               | 76 +++++++++++++++++++
+ .../src/nvidia/nvenc/encoder.rs               |  8 ++
+ .../src/paravirt/encoder/strips.rs            |  1 +
+ .../reims-vgpu/src/graphics/nvidia/encode.rs  |  1 +
+ .../src/graphics/nvidia/encode/guest.rs       | 13 +++-
+ .../src/graphics/nvidia/encode/guest/tests.rs |  3 +-
+ .../reims-vgpu/src/graphics/nvidia/tests.rs   |  1 +
+ docs/known-issues.md                          |  6 +-
+ docs/video/devices.md                         |  8 +-
+ 12 files changed, 115 insertions(+), 12 deletions(-)
+
+diff --git a/crates/reims-vgpu-video/examples/nvidia-encode.rs b/crates/reims-vgpu-video/examples/nvidia-encode.rs
+index 66af724dd..adcb6bef7 100644
+--- a/crates/reims-vgpu-video/examples/nvidia-encode.rs
++++ b/crates/reims-vgpu-video/examples/nvidia-encode.rs
+@@ -117,6 +117,7 @@ mod linux {
+                 buffer_milliseconds: 1000,
+                 gop_length: None,
+                 coding_order: false,
++                one_reference: false,
+                 level: None,
+                 cabac: None,
+                 full_range: false,
+diff --git a/crates/reims-vgpu-video/src/codec/encode.rs b/crates/reims-vgpu-video/src/codec/encode.rs
+index 3be253e03..2837571e7 100644
+--- a/crates/reims-vgpu-video/src/codec/encode.rs
++++ b/crates/reims-vgpu-video/src/codec/encode.rs
+@@ -424,6 +424,10 @@ pub struct EncoderSettings {
+     /// reordered then, whatever the settings above, and the SPS says one
+     /// frame may come out of display order.
+     pub coding_order: bool,
++    /// Whether each P picture predicts from the last picture alone, as one that is to be placed in
++    /// another stream must (`codec::hevc::place`). NVENC's slower presets take several; VA-API's
++    /// encoder here has no other to predict it from.
++    pub one_reference: bool,
+     /// The level as the bitstream numbers it (`level_idc`, or HEVC's
+     /// `general_level_idc`); none, or one that does not hold the stream, to
+     /// choose the lowest that does.
+@@ -460,6 +464,7 @@ impl EncoderSettings {
+             allow_frame_reordering: true,
+             max_frame_delay: None,
+             coding_order: false,
++            one_reference: false,
+             level: None,
+             entropy: None,
+             quality_level: None,
+diff --git a/crates/reims-vgpu-video/src/codec/hevc/place.rs b/crates/reims-vgpu-video/src/codec/hevc/place.rs
+index 7e02214d7..7ab9108af 100644
+--- a/crates/reims-vgpu-video/src/codec/hevc/place.rs
++++ b/crates/reims-vgpu-video/src/codec/hevc/place.rs
+@@ -234,7 +234,7 @@ pub(crate) mod tests {
+     use super::*;
+     use crate::codec::encode::hevc::tests::{TOOLS, sps as ours};
+     use crate::codec::encode::{ColourDescription, Profile};
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", windows))]
+     use crate::codec::encode::{InputFrame, Plane};
+     use crate::codec::hevc::rps::ShortTermRps;
+ 
+@@ -318,7 +318,7 @@ pub(crate) mod tests {
+     /// one three before it, decode as each encoder's do in a stream of their own, byte for byte.
+     /// `coded` is what one of the encoders makes of a frame at a QP, its sample's data and its
+     /// record where that is new, and `decoded` the pictures of a record's samples.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", windows))]
+     pub(crate) fn placed_pictures_decode_as_in_their_own(
+         settings: &EncoderSettings,
+         mut coded: impl FnMut(usize, &InputFrame<'_>, u8) -> (Vec<u8>, Option<Arc<[u8]>>),
+diff --git a/crates/reims-vgpu-video/src/nvidia/annex_b/tests.rs b/crates/reims-vgpu-video/src/nvidia/annex_b/tests.rs
+index 61bb717c6..9cb2affea 100644
+--- a/crates/reims-vgpu-video/src/nvidia/annex_b/tests.rs
++++ b/crates/reims-vgpu-video/src/nvidia/annex_b/tests.rs
+@@ -912,3 +912,79 @@ fn a_burst_of_leased_decoders_takes_spares_with_identical_pixels() {
+         destroy_kept();
+     }
+ }
++
++/// At presets from the fastest to the best, pictures of NVENC sessions that live at once, each
++/// predicting from its last alone, decode in one stream as in their own
++/// ([`crate::codec::hevc::place::tests::placed_pictures_decode_as_in_their_own`]).
++#[test]
++#[ignore = "needs an NVIDIA GPU: run on the NVIDIA host"]
++fn pictures_placed_in_one_stream_decode_as_in_their_own() {
++    use crate::codec::encode::nal::{START_CODE, length_prefixed_units};
++    use crate::codec::encode::record::Record;
++    use crate::codec::encode::{Codec, EncoderSettings, InputFrame, RateControl};
++    use crate::codec::hevc::hvcc::DecoderConfiguration;
++    use crate::codec::hevc::place::tests::placed_pictures_decode_as_in_their_own;
++
++    let gpu = Arc::new(Gpu::open(&GpuSelector::First).expect("an NVIDIA GPU"));
++    let runtime: Arc<dyn Runtime> = Arc::new(GatedRuntime);
++    for (profile, preset, (width, height)) in [
++        (Profile::HevcMain, 1, (640, 360)),
++        (Profile::HevcMain, 4, (640, 360)),
++        (Profile::HevcMain, 7, (640, 360)),
++        (Profile::HevcMain10, 4, (640, 360)),
++        // Where the GPU has two NVENCs, each codes a slice of such a picture.
++        (Profile::HevcMain, 1, (3840, 2160)),
++    ] {
++        let params = EncodeParams {
++            width,
++            height,
++            rate_control: RateControl::at_qp(26),
++            gop_length: None,
++            one_reference: true,
++            preset,
++            ..params(profile)
++        };
++        let mut encoders = [(); 3].map(|()| {
++            let encoder = NvencEncoder::new(Arc::clone(&gpu), &params).expect("an NVENC session");
++            let record = Record::of_annex_b(Codec::Hevc, encoder.sequence_parameters());
++            (encoder, record.expect("a record"), 0)
++        });
++        let coded = |turn: usize, frame: &InputFrame<'_>, qp| {
++            let (encoder, record, index) = &mut encoders[turn];
++            let rate = RateControl::at_qp(qp);
++            (encoder.reconfigure(rate, params.frame_rate)).expect("a QP");
++            let [luma, chroma] = [&frame.planes[0], &frame.planes[1]];
++            let packet = encoder.encode(&RawFrame {
++                luma: (luma.data, luma.bytes_per_row),
++                chroma: (chroma.data, chroma.bytes_per_row),
++                index: *index,
++                force_idr: *index == 0,
++            });
++            let packet = packet.expect("a frame NVENC takes").expect("a packet");
++            let data = record.sample_data(&packet.data, *index == 0);
++            *index += 1;
++            (data.expect("a sample"), record.take_due())
++        };
++        let decoded = |record: &[u8], samples: &[Vec<u8>]| {
++            let annex_b = |units: &[&[u8]]| -> Vec<u8> {
++                (units.iter())
++                    .flat_map(|unit| [&START_CODE, *unit].concat())
++                    .collect()
++            };
++            let mut decoder = AnnexBDecoder::new(&gpu, AnnexBCodec::Hevc, &runtime);
++            let sets = DecoderConfiguration::parse(record).expect("a record");
++            (decoder.parameter_sets(&annex_b(&sets.nal_units))).expect("the parameter sets");
++            let picture = |sample: &Vec<u8>| {
++                let unit = annex_b(&length_prefixed_units(sample).expect("NAL units"));
++                let picture = decoder.decode(&unit).expect("a decode").expect("a picture");
++                let read = picture.read_back((width, height)).expect("a read back");
++                let planes = read.planes();
++                (planes.iter().flat_map(|plane| plane.bytes.iter().copied())).collect()
++            };
++            samples.iter().map(picture).collect()
++        };
++        let mut settings = EncoderSettings::new(profile, width, height);
++        settings.frame_rate = params.frame_rate;
++        placed_pictures_decode_as_in_their_own(&settings, coded, decoded);
++    }
++}
+diff --git a/crates/reims-vgpu-video/src/nvidia/nvenc/encoder.rs b/crates/reims-vgpu-video/src/nvidia/nvenc/encoder.rs
+index 90f590362..fd649b387 100644
+--- a/crates/reims-vgpu-video/src/nvidia/nvenc/encoder.rs
++++ b/crates/reims-vgpu-video/src/nvidia/nvenc/encoder.rs
+@@ -135,6 +135,9 @@ pub struct EncodeParams {
+     /// one is a B picture where the profile and NVENC have them, else a P
+     /// picture nothing predicts from.
+     pub coding_order: bool,
++    /// Whether an HEVC P picture predicts from the last picture alone, where a preset above the
++    /// fastest may have it predict from several.
++    pub one_reference: bool,
+     /// The level as the bitstream numbers it; none, or one that does not hold
+     /// the stream, for NVENC's choice.
+     pub level: Option<u32>,
+@@ -909,6 +912,7 @@ pub fn codes_in_place(
+         buffer_milliseconds: 1000,
+         gop_length: None,
+         coding_order: false,
++        one_reference: false,
+         level: None,
+         cabac: None,
+         full_range: false,
+@@ -1108,6 +1112,9 @@ fn configure(config: &mut ffi::NV_ENC_CONFIG, params: &EncodeParams, bidirection
+         hevc.flags = ffi::bits::hevc::repeatSPSPPS.put(hevc.flags, 1);
+         hevc.flags = ffi::bits::hevc::chromaFormatIDC.put(hevc.flags, 1);
+         hevc.useBFramesAsRef = ffi::NV_ENC_BFRAME_REF_MODE_DISABLED;
++        if params.one_reference {
++            hevc.numRefL0 = 1; // NV_ENC_NUM_REF_FRAMES_1
++        }
+         hevc.outputBitDepth = depth;
+         hevc.inputBitDepth = depth;
+         vui(&mut hevc.hevcVUIParameters);
+@@ -1169,6 +1176,7 @@ pub(crate) mod tests {
+             buffer_milliseconds: 1000,
+             gop_length: Some(30),
+             coding_order: false,
++            one_reference: false,
+             level: None,
+             cabac: None,
+             full_range: true,
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
+index 2b5cad4e6..f04174a7b 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
+@@ -169,6 +169,7 @@ impl Strips {
+         settings.key_frame_interval = None;
+         settings.key_frame_interval_duration = None;
+         settings.allow_frame_reordering = false;
++        settings.one_reference = true;
+         Self {
+             backend,
+             config,
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/encode.rs b/crates/reims-vgpu/src/graphics/nvidia/encode.rs
+index 710d1140c..b9555b234 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/encode.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/encode.rs
+@@ -275,6 +275,7 @@ pub(super) fn params_of(
+         },
+         gop_length: (settings.key_frame_interval > 0).then_some(settings.key_frame_interval),
+         coding_order: settings.flags & RGFX_VIDEO_ENCODE_REORDERED != 0,
++        one_reference: false,
+         level: (settings.level > 0).then_some(settings.level),
+         cabac: match settings.entropy {
+             RGFX_VIDEO_ENTROPY_CAVLC => Some(false),
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs b/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
+index f5e719f7a..805d95f4e 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/encode/guest.rs
+@@ -25,12 +25,13 @@
+ //!   one of anything else NVENC is made with, or of the rate control's mode, makes a new encoder
+ //!   before the first frame, and after it is answered as taken and left out, the running
+ //!   sequence keeping its settings to its end, as the VA-API arm's. Past the first frame a
+-//!   constant QP, a `Quality`'s, stays as it is.
++//!   constant QP, a `Quality`'s, stays as it is, but for a stream the guest plans itself, whose
++//!   every picture has its own.
+ 
+ use reims_vgpu_video::codec::encode::gop::KeyFrames;
+ use reims_vgpu_video::codec::encode::record::Record;
+ use reims_vgpu_video::codec::encode::{
+-    Codec as EncodeCodec, Coded, EncodedSample, Entropy, FailedSample, FrameType,
++    Codec as EncodeCodec, Coded, EncodedSample, Entropy, FailedSample, FrameType, RateControl,
+ };
+ use reims_vgpu_video::core::backend::BackendError as VideoError;
+ use reims_vgpu_video::nvidia::{
+@@ -56,7 +57,7 @@ const DEFAULT_QUALITY: u32 = 50;
+ /// each codec of which it encodes a profile, with those profiles and the largest picture any of
+ /// them takes.
+ pub(in super::super) fn guest_encoders(supports: &[EncodeProfileSupport]) -> Vec<Encoder> {
+-    encoders_of((supports.iter()).map(|s| (s.profile, s.max_width, s.max_height, false)))
++    encoders_of((supports.iter()).map(|s| (s.profile, s.max_width, s.max_height, true)))
+ }
+ 
+ /// The NVIDIA crate's settings of `config` (module doc).
+@@ -73,6 +74,7 @@ fn params_of(config: &EncoderConfig) -> EncodeParams {
+         buffer_milliseconds: s.buffer_milliseconds,
+         gop_length: None,
+         coding_order: false,
++        one_reference: s.one_reference,
+         level: s.level.map(u32::from),
+         cabac: (s.profile.codec() == EncodeCodec::H264).then(|| s.h264_entropy() == Entropy::Cabac),
+         full_range: s.full_range,
+@@ -271,6 +273,11 @@ impl<P: Platform> GuestEncoder<P> for NvGuestEncoder<P> {
+         Ok(Vec::new())
+     }
+ 
++    fn set_qp(&mut self, qp: u8) -> Result<(), VideoError> {
++        let frame_rate = self.config.settings.frame_rate;
++        (self.encoder.reconfigure(RateControl::at_qp(qp), frame_rate)).map_err(video_error)
++    }
++
+     /// The bitrate and the frame rate go to the encoder from the next frame, and the key-frame
+     /// interval to the placing of key frames; anything else NVENC is made with, a change of the
+     /// rate control's mode among it, makes a new encoder before the first frame, and after it is
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs b/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
+index 1b4cec5e6..ea87226c0 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/encode/guest/tests.rs
+@@ -58,7 +58,7 @@ fn the_guest_encoders_are_nvencs_codecs() {
+                 profiles: vec![Profile::HevcMain, Profile::HevcMain10],
+                 max_width: 8192,
+                 max_height: 8192,
+-                takes_plans: false,
++                takes_plans: true,
+             },
+         ]
+     );
+@@ -107,6 +107,7 @@ fn the_nvenc_settings_of_a_guests() {
+             buffer_milliseconds: 500,
+             gop_length: None,
+             coding_order: false,
++            one_reference: false,
+             level: Some(42),
+             cabac: Some(true),
+             full_range: true,
+diff --git a/crates/reims-vgpu/src/graphics/nvidia/tests.rs b/crates/reims-vgpu/src/graphics/nvidia/tests.rs
+index a76afcfce..4e51ab7a3 100644
+--- a/crates/reims-vgpu/src/graphics/nvidia/tests.rs
++++ b/crates/reims-vgpu/src/graphics/nvidia/tests.rs
+@@ -72,6 +72,7 @@ fn params(profile: Profile, width: u32, height: u32) -> EncodeParams {
+         buffer_milliseconds: 1000,
+         gop_length: Some(30),
+         coding_order: false,
++        one_reference: false,
+         level: None,
+         cabac: None,
+         full_range: false,
+diff --git a/docs/known-issues.md b/docs/known-issues.md
+index 1b72d2554..71895ce6c 100644
+--- a/docs/known-issues.md
++++ b/docs/known-issues.md
+@@ -591,9 +591,9 @@ pair an iPhone with the app ourselves.
+ 
+ When you connect to an Apple silicon guest from another Mac, Apple's Screen Sharing app offers a
+ High Performance type. It needs a Linux host whose GPU encodes HEVC through VA-API, as AMD's and
+-Intel's do. So far we've tried it on one host alone, an Arm board with a CIX P1. It doesn't work on
+-a host with an NVIDIA GPU, on Windows or on a Mac, where it may connect and show a black window.
+-Choose Standard there.
++Intel's do, or a Linux or Windows host with an NVIDIA GPU. So far we've tried it on two Linux hosts
++alone, a PC with a GeForce RTX 4090 D and an Arm board with a CIX P1. It doesn't work on a Mac, nor
++on Windows with another GPU, where it may connect and show a black window. Choose Standard there.
+ 
+ ## An Intel Mac VM's disk can still pause for a moment while macOS writes a lot of new data
+ 
+diff --git a/docs/video/devices.md b/docs/video/devices.md
+index 3d0bae7d8..b6d1a92cb 100644
+--- a/docs/video/devices.md
++++ b/docs/video/devices.md
+@@ -392,9 +392,11 @@ The properties that the sender sets for that are listed only where the arm's HEV
+ plan (`Encoder::takes_plans`): it codes at a constant QP that may change with each picture, and
+ predicts each picture from the last alone, with no temporal motion vectors. VA-API's does on a Linux
+ host, where the driver codes each HEVC profile it lists at a constant QP (`guest_encoders` in
+-`graphics/vaapi/encode.rs`). NVENC and a Mac host's VideoToolbox are not driven so. Without the
+-properties the sender sends none of its frames, and the client's window stays black (**measured**
+-between two arm64 macOS 27.3.1 guests, 2026-12-31; [known-issues.md](../known-issues.md)).
++`graphics/vaapi/encode.rs`). NVENC does once it is asked to predict from one picture alone
++(`EncoderSettings::one_reference`), where a preset above the fastest may take several. A Mac host's
++VideoToolbox is not driven so. Without the properties the sender sends none of its frames, and the
++client's window stays black (**measured** between two arm64 macOS 27.3.1 guests, 2026-12-31;
++[known-issues.md](../known-issues.md)).
+ 
+ ## The caps
+ 
 -- 
 2.56.1
 

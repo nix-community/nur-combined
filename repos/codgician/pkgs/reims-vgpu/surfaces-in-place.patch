@@ -10,9 +10,9 @@ moved the shape to an image of the platform's own, or lay over the cache's
 buffer where a command buffer used the surface then. From there on each write
 was copied between the images, the buffer and the pages.
 
-High Performance Screen Sharing meets this at every start: WindowServer writes
-the captured display through textures of one usage, and the sender reads it
-through textures of another.
+A program meets this where it draws a surface and samples it, or shares it with
+one that does: WindowServer draws the display that it captures, and the sender
+of High Performance Screen Sharing samples it.
 
 The image is now made of its kind's usage as well, where the platform tells
 before the import of the pages that it makes such an image over them. Where it
@@ -20,16 +20,39 @@ does not, as on KosmicKrisp, the image is made as before.
 
 Guard: an_image_in_place_takes_every_use_of_its_shape_s_textures_where_the_platform_makes_one.
 ---
- .../src/graphics/decode/surface_cache.rs      | 35 +++++++++++++++++--
- .../graphics/decode/surface_cache/shapes.rs   | 20 ++++++-----
- .../src/graphics/decode/surface_shapes.rs     | 30 ++++++++++++++--
- 3 files changed, 73 insertions(+), 12 deletions(-)
+ .../src/graphics/decode/surface_cache.rs      | 51 +++++++++++++++----
+ .../graphics/decode/surface_cache/shapes.rs   | 20 +++++---
+ .../src/graphics/decode/surface_shapes.rs     | 34 +++++++++++--
+ 3 files changed, 83 insertions(+), 22 deletions(-)
 
 diff --git a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-index e690510a0..cd411e0be 100644
+index eb97a65b2..1600c521d 100644
 --- a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-@@ -10701,7 +10701,7 @@ impl<P: Platform> Caches<P> {
+@@ -10715,14 +10715,14 @@ impl<P: Platform> Caches<P> {
+     }
+ 
+     /// The shape `key` of the block at `block`'s cache made in place over its pages where it may
+-    /// ([`shapes`]' "In place"), its image of `desc` but of the usage the texture declares
+-    /// (`ask`): the pages' import made first where the cache holds none, with the lock let go
+-    /// of, as the image is ([`Self::make_in_place`]). `Ok` with the shape where it was made, or
+-    /// the cache held it meanwhile, `Ok(None)` where the block lost its cache meanwhile, or holds
+-    /// another one, of pages named since, which the image does not lie over; `Err`
+-    /// with the why where it is not made in place, counted by why, for the caller to make it as
+-    /// before, with no import where the platform refused its descriptor so before
+-    /// ([`SurfaceCaches::known_refusal`]); `None` where no make in place is asked here.
++    /// ([`shapes`]' "In place"), its image of `desc`, of the usage [`Self::in_place_make_usage`]
++    /// gives: the pages' import made first where the cache holds none, with the lock let go of, as
++    /// the image is ([`Self::make_in_place`]). `Ok` with the shape where it was made, or the cache
++    /// held it meanwhile, `Ok(None)` where the block lost its cache meanwhile, or holds another
++    /// one, of pages named since, which the image does not lie over; `Err` with the why where it
++    /// is not made in place, counted by why, for the caller to make it as before, with no import
++    /// where the platform refused its descriptor so before ([`SurfaceCaches::known_refusal`]);
++    /// `None` where no make in place is asked here.
+     fn in_place_shape(
+         &self,
+         device: &P::Device,
+@@ -10733,7 +10733,7 @@ impl<P: Platform> Caches<P> {
      ) -> Option<Result<Option<Held<P::Texture>>, &'static str>> {
          let maker = self.in_place_maker.get()?;
          let narrowed = TextureDesc {
@@ -38,7 +61,7 @@ index e690510a0..cd411e0be 100644
              ..*desc
          };
          let (source, pages) = {
-@@ -10765,12 +10765,43 @@ impl<P: Platform> Caches<P> {
+@@ -10797,12 +10797,43 @@ impl<P: Platform> Caches<P> {
              return Some(Err(why));
          }
          st.keep_import(block, import);
@@ -129,9 +152,27 @@ index 4a9596342..9fd6cfdb5 100644
                  shape.formats.push(format);
              }
 diff --git a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-index bec4c1ee1..5298832ed 100644
+index bec4c1ee1..378e43c29 100644
 --- a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
+@@ -32,7 +32,7 @@
+ //!
+ //! Every surface takes a device cache: no texture lies in place over a
+ //! surface's pages, but a shape's image that the platform makes in place over them where it may
+-//! (`shapes`, "In place"), of the usage the texture that makes the shape declares; a later
++//! (`shapes`, "In place"), of its kind's usage where the platform takes that there; a later
+ //! texture of the shape that the image does not take, its usage or its format, moves the shape
+ //! to an image of its kind's usage ([`widens`]). A `SURFACE_PAGES` that asks whether its block needs one is answered that it
+ //! does, and one that names its block uncached, or cached where the platform made no cache, is
+@@ -236,7 +236,7 @@ impl<P: Platform> GraphicsDecoder<P> {
+         let image = shape_image_desc(pixel_format, &key);
+         // A texture that writes a video cache's plane whole views the plane (`shapes`, "Plane
+         // shapes"); any other that takes storage, its storage shape. A new shape is made in place
+-        // over the pages where it may, of the usage the texture declares (`shapes`, "In place").
++        // over the pages where it may (`shapes`, "In place").
+         let usage = u64::from(d.usage);
+         let plane = match key.storage {
+             true => caches.writable_plane(device, block, &key, usage),
 @@ -8081,7 +8081,8 @@ mod tests {
              bytes_per_row: Some(128),
              ..InPlaceRefused::of("pitch")
@@ -183,245 +224,9 @@ index bec4c1ee1..5298832ed 100644
      /// A shape in place of a surface a display holds is not moved for a texture its image does
      /// not take, which lies over the buffer instead, counted (`shapes`, "A surface the display
      /// holds")
+-- 
+2.56.1
 
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: codgician <15964984+codgician@users.noreply.github.com>
-Date: Tue, 29 Dec 2026 18:15:02 +0800
-Subject: [PATCH] :racehorse: Copy no write from one image in place into
- another
-
-A write through one shape of a surface's plane is copied into the plane's
-other shapes, by way of the cache's buffer. Two shapes in place need no such
-copy: both images are the surface's pages, so it wrote each byte over itself.
-
-On a Mali-G720 this and the commit before take 3.3 ms of copies off each
-picture that High Performance Screen Sharing sends of a 3840x2160 display.
-
-Guard: a_write_in_place_is_not_copied_into_another_shape_in_place.
----
- .../src/graphics/decode/surface_cache.rs      | 13 +++-------
- .../graphics/decode/surface_cache/shapes.rs   | 13 ++++++++++
- .../src/graphics/decode/surface_shapes.rs     | 24 +++++++++++++++++++
- 3 files changed, 40 insertions(+), 10 deletions(-)
-
-diff --git a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-index cd411e0be..5c97fbe42 100644
---- a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-+++ b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-@@ -5706,14 +5706,8 @@ impl<P: Platform> SurfaceCaches<P> {
-         }
-         let since = self.dirty_since(block);
-         written.iter().any(|&id| {
--            let Some(key) = cache.shapes.iter().find(|s| s.id() == id).map(|s| s.key) else {
--                return false;
--            };
--            (cache.shapes.iter()).any(|s| {
--                s.id() != id
--                    && s.key.same_plane(&key)
--                    && (s.plane || s.referenced() || s.dirty || since.contains(&s.id()))
--            })
-+            (cache.shapes.taking_write_of(id))
-+                .any(|s| s.plane || s.referenced() || s.dirty || since.contains(&s.id()))
-         })
-     }
- 
-@@ -5780,8 +5774,7 @@ impl<P: Platform> SurfaceCaches<P> {
-                     shapes::UNORDERED_WRITES
-                 );
-             }
--            let others: Vec<(u64, bool)> = (cache.shapes.iter())
--                .filter(|s| s.id() != source && s.key.same_plane(&key))
-+            let others: Vec<(u64, bool)> = (cache.shapes.taking_write_of(source))
-                 .map(|s| {
-                     let id = s.id();
-                     (
-diff --git a/crates/reims-vgpu/src/graphics/decode/surface_cache/shapes.rs b/crates/reims-vgpu/src/graphics/decode/surface_cache/shapes.rs
-index 9fd6cfdb5..7578d6744 100644
---- a/crates/reims-vgpu/src/graphics/decode/surface_cache/shapes.rs
-+++ b/crates/reims-vgpu/src/graphics/decode/surface_cache/shapes.rs
-@@ -1628,6 +1628,19 @@ impl<T> ShapeTable<T> {
-         }
-     }
- 
-+    /// The shapes a write through the shape `source` is copied into (rule 1): the others of its
-+    /// plane, but one whose image and the source's are both the surface's pages, which holds it
-+    /// already (the module doc, "In place").
-+    pub(crate) fn taking_write_of(&self, source: u64) -> impl Iterator<Item = &Shape<T>> {
-+        let in_pages = |s: &Shape<T>| s.in_place.is_some() && !s.owed;
-+        let from = self.shapes.iter().find(|s| s.id() == source);
-+        self.shapes.iter().filter(move |s| {
-+            from.is_some_and(|from| {
-+                s.id() != source && s.key.same_plane(&from.key) && !(in_pages(s) && in_pages(from))
-+            })
-+        })
-+    }
-+
-     /// The pixel formats of the textures made over the shape `id` ([`Shape::formats`]), each a
-     /// view a move in place makes of its image in place (the module doc, "In place"); none where
-     /// the table holds no shape of `id`.
-diff --git a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-index 5298832ed..ffb6e1835 100644
---- a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-+++ b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-@@ -8381,6 +8381,30 @@ mod tests {
-         );
-     }
- 
-+    /// A write through a shape in place is copied into no other shape in place of its plane, as
-+    /// both images are the pages, and into one that is not, as before (`shapes`, "In place")
-+    #[test]
-+    fn a_write_in_place_is_not_copied_into_another_shape_in_place() {
-+        for both in [true, false] {
-+            let mut r = shaped_staged();
-+            in_place_of(&r, None, move |_, desc| {
-+                (desc.width == 16 && !both).then(|| InPlaceRefused::of("pitch"))
-+            });
-+            let written = writable_at(&mut r, 25, 0);
-+            let other = texture_as_image(&mut r, 26, 80, (16, 8), 0x1);
-+            use_surfaces(&mut r, 1, 0x100, &[(BLOCK, 0, false)]);
-+            complete_staged(&r);
-+            let mark = r.p.call_log().mark();
-+            shader_writes(&mut r, 0x101, 25);
-+            complete_staged(&r);
-+            let (_, into) = overlaps(&r.p.call_log().since(mark), &[written, other]);
-+            let taken: Vec<u64> = into.iter().map(|(image, _)| *image).collect();
-+            assert_eq!(taken, if both { vec![] } else { vec![other] });
-+            let copies = r.dec.caches().counts().shapes.overlap_copies;
-+            assert_eq!(copies, u64::from(!both));
-+        }
-+    }
-+
-     /// A fill of the cache from its pages, at a use of a newer CPU generation, passes a shape in
-     /// place over them by: its image holds them already (`shapes`, "In place")
-     #[test]
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: codgician <15964984+codgician@users.noreply.github.com>
-Date: Tue, 29 Dec 2026 18:15:02 +0800
-Subject: [PATCH] :racehorse: Name the pages of a 4:4:4 surface from the start
-
-The host takes a fresh surface without its pages, as most are the GPU's alone.
-Images made then are the platform's own, and move into the pages late or never.
-A surface of 4:4:4 planes is made for an encoder: the GPU writes it, and the
-encoder reads it from the pages. So each picture was copied out.
-
-Such a deferral is now refused where images lie in place over the pages, and
-the kext names them at once. Surfaces of 4:2:0 planes stay as they are: video
-decoders make most of those.
-
-Guard: a_deferral_of_4_4_4_planes_is_refused_where_shapes_lie_in_place.
----
- .../src/graphics/decode/surface_cache.rs      | 21 +++++++--
- .../src/graphics/decode/surface_shapes.rs     | 43 +++++++++++++++++++
- 2 files changed, 61 insertions(+), 3 deletions(-)
-
-diff --git a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-index 5c97fbe42..e4316ab9d 100644
---- a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-+++ b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-@@ -179,7 +179,9 @@
- //!   were never named copies nothing. Such caches hold at most the device's budget of them
- //!   (`DEFERRED_BUDGET_LO`), from their make to their release, named or not; a block past it, or
- //!   one whose cache the platform does not make, is refused with no cache, and the kext names its
--//!   pages instead.
-+//!   pages instead. So is one of 4:4:4 planes, where shapes lie in place over the pages
-+//!   ([`shapes`]' "In place"): the GPU writes such planes for an encoder, which reads the pages, so
-+//!   each picture would be copied out of a cache apart from them.
- //!
- //! - **Within a budget.** The device bounds every cache, deferred or not, by one budget together
- //!   ([`SurfaceCaches::set_cache_budget`]), a share of the GPU's memory's budget as the platform
-@@ -9473,6 +9475,14 @@ pub(crate) type WrittenOver = Arc<dyn Fn(&[(u64, u64)]) -> bool + Send + Sync>;
- /// lock.
- pub(crate) type ShownOver = Arc<dyn Fn(u64) -> bool + Send + Sync>;
- 
-+/// Whether `planes` are a surface's of 4:4:4: a chroma pair for each luma texel.
-+fn is_4_4_4(planes: &[PagesPlane]) -> bool {
-+    let [luma, chroma] = planes else {
-+        return false;
-+    };
-+    chroma.rows == luma.rows && Some(chroma.row_bytes) == luma.row_bytes.checked_mul(2)
-+}
-+
- /// What a texture that makes a new shape tells the shape's make in place over the pages
- /// ([`shapes`]' "In place"): the usage it declares, which the image takes, and its surface's CPU
- /// generation as its block's header holds it, `None` where the header is not at hand.
-@@ -12946,7 +12956,8 @@ impl<P: Platform> Caches<P> {
-     /// lock let go of ([`CacheMaker`]), where the deferred caches' budget has room for it then
-     /// ([`SurfaceCaches::deferred_room`]), and taken under the lock where the budget still has
-     /// room for it: one made while other deferrals took that room is refused as a deferral
--    /// without room is, and its buffer let go of once the lock is let go of.
-+    /// without room is, and its buffer let go of once the lock is let go of. One of 4:4:4 planes
-+    /// is refused where shapes lie in place over the pages (the module doc, "Deferred blocks").
-     #[allow(clippy::too_many_arguments)] // the deferral's, and its carried pages
-     pub(crate) fn make_deferred(
-         &self,
-@@ -12959,7 +12970,11 @@ impl<P: Platform> Caches<P> {
-         host_pages: Vec<Range<u64>>,
-     ) -> RaiseResult<bool> {
-         let (room, maker) = {
--            let state = self.lock();
-+            let mut state = self.lock();
-+            if self.in_place_maker.get().is_some() && layout.as_deref().is_some_and(is_4_4_4) {
-+                state.counts.deferred_refused += 1;
-+                return Ok(false);
-+            }
-             (state.deferred_room(block), state.maker())
-         };
-         let mut made = (length <= room).then(|| maker.make::<P>(device, length, layout.as_deref()));
-diff --git a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-index ffb6e1835..ebb5e7970 100644
---- a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-+++ b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-@@ -8405,6 +8405,49 @@ mod tests {
-         }
-     }
- 
-+    /// A deferral of a surface of 4:4:4 planes is refused where shapes lie in place over the
-+    /// pages, so that the kext names them; one of 4:2:0 planes is taken, and so are both where
-+    /// none does (the module doc of `surface_cache`, "Deferred blocks")
-+    #[test]
-+    fn a_deferral_of_4_4_4_planes_is_refused_where_shapes_lie_in_place() {
-+        use reims_vgpu_graphics::wire::{
-+            RGFX_SURFACE_PAGES_CACHED, RGFX_SURFACE_PAGES_DEFERRED, RgfxSurfacePagesLayout,
-+            RgfxSurfacePlaneLayout,
-+        };
-+        let flags = RGFX_SURFACE_PAGES_CACHED | RGFX_SURFACE_PAGES_DEFERRED;
-+        for (placed, full, status) in [
-+            (true, true, RGFX_STATUS_REFUSED),
-+            (true, false, RGFX_STATUS_OK),
-+            (false, true, RGFX_STATUS_OK),
-+        ] {
-+            let mut r = rig(8);
-+            let length = 2 * r.page;
-+            r.dec.set_deferred_budget(length);
-+            if placed {
-+                in_place(&r, |_| None);
-+            }
-+            let plane = |offset, row_bytes, rows| RgfxSurfacePlaneLayout {
-+                offset,
-+                bytes_per_row: 128,
-+                row_bytes,
-+                rows,
-+            };
-+            let chroma = if full {
-+                plane(1024, 128, 8)
-+            } else {
-+                plane(1024, 64, 4)
-+            };
-+            let mut layout = RgfxSurfacePagesLayout {
-+                plane_count: 2,
-+                ..RgfxSurfacePagesLayout::default()
-+            };
-+            layout.planes[..2].copy_from_slice(&[plane(0, 64, 8), chroma]);
-+            let answer = r.pages_laid_out(BLOCK, 0, &[], length, flags, Some(layout));
-+            assert_eq!(answer, status, "{placed} {full}");
-+            assert_eq!(r.dec.caches().has(BLOCK), status == RGFX_STATUS_OK);
-+        }
-+    }
-+
-     /// A fill of the cache from its pages, at a use of a newer CPU generation, passes a shape in
-     /// place over them by: its image holds them already (`shapes`, "In place")
-     #[test]
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: codgician <15964984+codgician@users.noreply.github.com>
@@ -445,10 +250,10 @@ Guard: a_download_of_a_shape_in_place_waits_for_its_writers_alone.
  2 files changed, 48 insertions(+), 1 deletion(-)
 
 diff --git a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-index e4316ab9d..e933da4d6 100644
+index 1600c521d..7c23a4149 100644
 --- a/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/surface_cache.rs
-@@ -1224,6 +1224,16 @@ impl<P: Platform> SurfaceCache<P> {
+@@ -1225,6 +1225,16 @@ impl<P: Platform> SurfaceCache<P> {
              && (self.written_spans()).is_some_and(|written| clip(&written, &texels).is_empty())
      }
  
@@ -465,7 +270,7 @@ index e4316ab9d..e933da4d6 100644
      /// Whether the pages hold all the cache holds, whatever marks it written: a copy out would
      /// move none of its bytes ([`Self::moves_none_out`]), or its buffer holds no memory, so no
      /// work wrote it (the module doc, "Deferred memory": a command that names a buffer whose
-@@ -8445,10 +8455,22 @@ impl<P: Platform> SurfaceCaches<P> {
+@@ -8451,10 +8461,22 @@ impl<P: Platform> SurfaceCaches<P> {
              answers.done();
              return Ok(());
          }
@@ -490,7 +295,7 @@ index e4316ab9d..e933da4d6 100644
          let Some(cb) = transfer.queue.command_buffer() else {
              self.not_copied_out(block, answers, "no command buffer");
 diff --git a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
-index ebb5e7970..039ace303 100644
+index 378e43c29..78358b9fd 100644
 --- a/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/surface_shapes.rs
 @@ -8381,6 +8381,31 @@ mod tests {
@@ -522,6 +327,9 @@ index ebb5e7970..039ace303 100644
 +        assert_eq!((counts.downloads, counts.clean), (2, 1));
 +    }
 +
-     /// A write through a shape in place is copied into no other shape in place of its plane, as
-     /// both images are the pages, and into one that is not, as before (`shapes`, "In place")
+     /// A fill of the cache from its pages, at a use of a newer CPU generation, passes a shape in
+     /// place over them by: its image holds them already (`shapes`, "In place")
      #[test]
+-- 
+2.56.1
+
