@@ -6,17 +6,17 @@
 }:
 buildGo127Module (finalAttrs: {
   pname = "dlx";
-  version = "1.3.2";
+  version = "1.3.3";
 
   src = fetchFromGitHub {
     owner = "OwO-Network";
     repo = "DLX";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1OwWDEdQZsA7qdwkCcO9546YXMh0a5rdOQ4hcH1YAIA=";
+    hash = "sha256-dDYt7VRvD+AwVq7N9Sfrw1TvpeGhkovcsUfrW0klrAs=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-w3KuV7+JUJYn8Bmku5aY1eyB8S+0y6ypDncVfiajDSY=";
+  vendorHash = "sha256-/NSQ6bBU6Yge8PCU0Jkjm3PdXTfwOyJ1spMQf9ZKG/k=";
 
   meta = {
     changelog = "https://github.com/OwO-Network/DLX/releases/tag/v${finalAttrs.version}";

@@ -41,14 +41,14 @@ let
 in
 buildPythonPackage (finalAttrs: {
   pname = "funasr";
-  version = "1.5.0-unstable-2026-12-30";
+  version = "1.5.0-unstable-2026-12-31";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "modelscope";
     repo = "FunASR";
-    rev = "8a94f8005a313e08988ed7ebbcc760fc81b25caa";
-    hash = "sha256-wUb2SkDMqje5EUMr55MeUvmUw9y/25EF29k4N7moSuY=";
+    rev = "5a8f56d6b6f4998a9f864207d45865bca923ead7";
+    hash = "sha256-tOCmnU2YUI1dyYAiklIl9DC0T23ynmxb0j6ZaDlxnRE=";
   };
   build-system = [ setuptools ];
 

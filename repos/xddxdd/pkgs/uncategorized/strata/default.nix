@@ -11,7 +11,7 @@
 }:
 
 let
-  version = "0.2.46";
+  version = "0.2.47";
   cudaCapabilities = cudaPackages.backendStdenv.cudaCapabilities;
   cudaArchitectures = lib.concatMapStringsSep ";" (lib.replaceStrings
     [ "." ]
@@ -61,7 +61,7 @@ let
       owner = "Niko1221";
       repo = "Strata";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-rlf+sVqvUsJdxXKgMapM0fdUL9P0WsQlkJ0fOHIoWVY=";
+      hash = "sha256-g9Fy//E3fYfYg+AY5jNVuidp3RMxwwKBeghtFmauL9w=";
     };
 
     __structuredAttrs = true;

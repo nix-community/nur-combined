@@ -7,17 +7,17 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "tbxark-mcp-proxy";
-  version = "1.8.0";
+  version = "1.10.0";
 
   src = fetchFromGitHub {
     owner = "tbxark";
     repo = "mcp-proxy";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-uY4AMgiGIs1cFDK6LhyGiCApJzgbhw3gJuQe4GTWFWE=";
+    hash = "sha256-t+4Wuymxz67CyG91Ej9qriJefDoK888mwOsqGrjRr8Y=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-zenIHKflKmBnzavE0c4y33X6HC+swOUDFo/VKJn5RXw=";
+  vendorHash = "sha256-wBuJ6hi95D/qZTYucoyH9EC19tybmXmcITIBSisEhMQ=";
 
   env.CGO_ENABLED = 0;
 
