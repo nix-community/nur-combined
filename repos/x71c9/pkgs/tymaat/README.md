@@ -1,12 +1,24 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/x71c9/tymaat/HEAD/.github/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/x71c9/tymaat/HEAD/.github/logo-light.svg">
+    <img alt="Tymaat logo" width="360"
+      src="https://raw.githubusercontent.com/x71c9/tymaat/HEAD/.github/logo-light.svg">
+  </picture>
+</div>
+
 # tymaat
 
-`tym` develops software with an AI agent from a specification written by
-hand. The specification lives in `.ty` files split into sections, in short
-plain text. The agent writes the code and the tests of the sections that
-changed since the last accepted build, on a separate branch; the developer
-reads the report and accepts, discards or keeps the build. Every test is
-linked to its section; the decisions the specification leaves to the agent
-are recorded as ADRs, and the smaller choices are shown while it works.
+`tym` develops software with an AI agent from a human-written
+specification. The specification lives in `.ty` files split into sections,
+in short plain text. The agent writes the code and the tests of the
+sections that changed since the last accepted build, on a separate branch;
+the developer reads the report and accepts, discards or keeps the build.
+Every test is linked to its section; the decisions the specification leaves
+to the agent are recorded as ADRs, and the smaller choices are shown while
+it works.
 
 Status: 0.1.0, experimental. The commands and the files of a project may
 still change between versions.
@@ -169,6 +181,10 @@ text, data included.
   and `---` alone ends it. `--- examples` holds examples written by the
   developer: the agent turns them into tests, and `tym test` checks that the
   tests depend on them.
+- A line that starts with `;` is a comment for human readers. It belongs to
+  no section: the agent does not read it as specification, it is not part
+  of any fingerprint, and changing it rebuilds nothing. A `;` elsewhere in a
+  line is text.
 
 ## Files of a project
 
