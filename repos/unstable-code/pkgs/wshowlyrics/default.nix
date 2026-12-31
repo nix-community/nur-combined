@@ -48,11 +48,11 @@ let
 in
 generic {
   pname = "wshowlyrics";
-  version = "0.12.0";
+  version = "0.12.1";
   src = fetchFromGitHub {
     owner = "wshowlyrics";
     repo = "wshowlyrics";
-    rev = "v0.12.0";
-    hash = "sha256-CKq9s+OoXbXO/9Y4h2HCB7H/MAWtPAUXRbJ1VtsbJ9E=";
+    rev = "v0.12.1";
+    hash = "sha256-95yEyi0+pBi0c8NPO4IgwktvtYelj679OJDrowYc3hM=";
   };
 }
