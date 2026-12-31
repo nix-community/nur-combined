@@ -121,6 +121,25 @@
               programs.statix.enable = true;
               programs.keep-sorted.enable = true;
               programs.shellcheck.enable = true;
+              settings.formatter.markdown-toc = {
+                command = pkgs.writeShellApplication {
+                  name = "markdown-toc";
+                  runtimeInputs = [ pkgs.python3 ];
+                  text =
+                    let
+                      dist = pkgs.fetchFromGitHub {
+                        owner = "lelegard";
+                        repo = "markdown-toc";
+                        rev = "000960b44d9cde9f315aff2eedd909e94bec4c42";
+                        hash = "sha256-Hap8O8sAohu+X2HoKp7Imhcf5aLsE3OCPHdc0r8Ovqk=";
+                      };
+                    in
+                    ''
+                      python ${dist}/markdown-toc "$@"
+                    '';
+                };
+                includes = [ "*.md" ];
+              };
             };
 
             packages = filterAttrs (_: isDerivation) packages;

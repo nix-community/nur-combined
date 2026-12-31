@@ -2,6 +2,23 @@
 
 Bart's packages for the Nix package manager that can't/won't get upstreamed.
 
+**Contents:**
+
+* [Usage](#usage)
+  * [Using fetchers](#using-fetchers)
+  * [Using flakes](#using-flakes)
+    * [Using packages directly](#using-packages-directly)
+      * [flake-parts](#flake-parts)
+      * [Generic flakes](#generic-flakes)
+    * [Using overlays](#using-overlays)
+  * [Configuration](#configuration)
+* [Binary cache](#binary-cache)
+  * [Usage](#usage)
+  * [More information](#more-information)
+  * [Disclaimer](#disclaimer)
+* [Package search](#package-search)
+* [License](#license)
+
 ## Usage
 
 ### Using fetchers
