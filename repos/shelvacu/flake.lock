@@ -1021,6 +1021,27 @@
         "url": "https://nixos.org/channels/nixpkgs-26.05-darwin/nixexprs.tar.zst"
       }
     },
+    "linux-passkey": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ],
+        "opensk": "opensk"
+      },
+      "locked": {
+        "lastModified": 1798056470,
+        "narHash": "sha256-IvCh9K5XPOxBq3ndSjOgr1P6DD+e3XVE+LdGLyPSO7M=",
+        "owner": "koxu1996",
+        "repo": "linux-passkey",
+        "rev": "3d4fc8876aa88ed00966869f0d005b857ad9778f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "koxu1996",
+        "repo": "linux-passkey",
+        "type": "github"
+      }
+    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -1512,6 +1533,23 @@
         "type": "github"
       }
     },
+    "opensk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792676926,
+        "narHash": "sha256-YFA/8GWQ6pxU1B/zqM3OKgaKqbr71wp+9SxVDNyB9AY=",
+        "owner": "google",
+        "repo": "OpenSK",
+        "rev": "af63209d857b93f342a297e7560e78c2b6915497",
+        "type": "github"
+      },
+      "original": {
+        "owner": "google",
+        "repo": "OpenSK",
+        "rev": "af63209d857b93f342a297e7560e78c2b6915497",
+        "type": "github"
+      }
+    },
     "padtype-unstable": {
       "inputs": {
         "flake-utils": "flake-utils_5",
@@ -1630,6 +1668,7 @@
         "impermanence": "impermanence",
         "javi-wallpapers": "javi-wallpapers",
         "jovian-unstable": "jovian-unstable",
+        "linux-passkey": "linux-passkey",
         "mio-nurpkgs": "mio-nurpkgs",
         "most-winningest": "most-winningest",
         "nix-minecraft": "nix-minecraft",

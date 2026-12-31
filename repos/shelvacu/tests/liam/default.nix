@@ -196,6 +196,27 @@ in
     security.acme.defaults.server = lib.mkForce "https://example.com"; # self-signed only
     networking.nameservers = lib.mkForce [ nodes.ns.networking.primaryIPAddress ];
     security.pki.certificateFiles = [ rootCA.certificatePath ];
+    # minica always makes EC keys, and postfix refuses two EC certs in smtpd_tls_chain_files
+    systemd.services."acme-liam-rsa".script =
+      let
+        rsaCfg = config.security.acme.certs."liam-rsa";
+        rsaCert = certs.caSigned "liam-rsa" rootCA {
+          ca = false;
+          signing_key = true;
+          encryption_key = true;
+          tls_www_server = true;
+          cn = rsaCfg.domain;
+          dns_name = lib.unique ([ rsaCfg.domain ] ++ rsaCfg.extraDomainNames);
+        };
+      in
+      lib.mkForce ''
+        set -e
+        cat ${rsaCert.privateKeyPath} > out/key.pem
+        cat ${rsaCert.certificatePath} > out/cert.pem
+        cat ${rootCA.certificatePath} > out/chain.pem
+        cat out/cert.pem out/chain.pem > out/fullchain.pem
+        cat out/key.pem out/fullchain.pem > out/full.pem
+      '';
 
     vacu.backup.keyPath = pkgs.writeText "test-borg-key" testBorgKey;
     vacu.hosts.rsn.ssh.keys = lib.mkForce [ ]; # remove known key so i can do a trust-on-first-use in the test

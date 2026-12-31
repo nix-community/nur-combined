@@ -22,6 +22,7 @@ let
       readOnlyPkgs = false;
     };
     fw.inp = [
+      "linux-passkey"
       "nixos-hardware"
       "sops-nix"
       "tf2-nix"

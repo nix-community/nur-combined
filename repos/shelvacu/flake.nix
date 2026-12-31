@@ -64,6 +64,10 @@
       url = "github:Jovian-Experiments/Jovian-NixOS";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
+    linux-passkey = {
+      url = "github:koxu1996/linux-passkey";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     mio-nurpkgs.url = "github:mio-19/nurpkgs";
     most-winningest = {
       url = "github:captain-jean-luc/most-winningest";

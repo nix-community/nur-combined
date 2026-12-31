@@ -16,7 +16,7 @@ let
     else if builtins.isInt value then
       "${key} = ${builtins.toString value}"
     else if builtins.isList value then
-      map (innerValue: keyValToConfigLines key innerValue)
+      map (innerValue: keyValToConfigLines key innerValue) value
     else if builtins.isBool value then
       (if value then "${key}" else "# no ${key}")
     else
