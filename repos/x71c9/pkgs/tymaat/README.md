@@ -101,6 +101,7 @@ machine, lists what it will write, and applies it after one confirmation:
 | Helix | a block in `~/.config/helix/languages.toml` |
 | Emacs | `tymaat-mode.el` and a line in the init file: colors, and the language server with eglot |
 | JetBrains IDEs | the instruction to install the plugin `tymaat` from the Marketplace |
+| BBEdit | `tymaat.plist` in `~/Library/Application Support/BBEdit/Language Modules/`: colors, sections in the function menu and the language server (BBEdit 14 or later) |
 
 A file that cannot be changed, such as a `.bashrc` written by Nix, is left as
 it is, and the lines to add to its configuration are printed. Before a file
@@ -240,7 +241,7 @@ logged in `.git/tym/`: logs and tickets may contain secrets.
 `tym lsp` gives colors, go to definition of `[[...]]`, hover, references,
 completion, diagnostics and formatting to any editor with the Language
 Server Protocol. `tym setup` installs it in the editors found; the files
-for Neovim, Vim, VS Code, the JetBrains IDEs, Helix and Emacs are in
+for Neovim, Vim, VS Code, the JetBrains IDEs, Helix, Emacs and BBEdit are in
 [editors/](editors/README.md).
 
 ## Roadmap
