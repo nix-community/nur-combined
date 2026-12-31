@@ -60,7 +60,7 @@ Each module's directory has a README with its options and more details.
 - [autossh-tunnels](./modules/autossh-tunnels/) (`services.autosshTunnels`): Keeps SSH port
   forwards alive with `autossh`, in sandboxed systemd services.
 - [bindMounts](./modules/bind-mounts/) (`systemd.bindMounts`): Declares bind mounts as systemd
-  mount units from a simple `{ "/where" = "/what"; }` attribute set.
+  mount units from a simple `{ "/where" = "/what"; }` attribute set, optionally idmapped.
 - [google-authenticator-singlesecret](./modules/google-authenticator-singlesecret/)
   (`security.google-authenticator-singlesecret`): Two-factor authentication for `su`/`sudo` with a
   single root-protected TOTP secret.

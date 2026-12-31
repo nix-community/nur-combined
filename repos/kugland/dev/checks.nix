@@ -12,6 +12,7 @@
         import ../modules/abnt2ext/tests { inherit pkgs; }
         // import ../modules/adblock/tests { inherit pkgs; }
         // import ../modules/autossh-tunnels/tests { inherit pkgs; }
+        // import ../modules/bind-mounts/tests { inherit pkgs; }
         // import ../modules/google-authenticator-singlesecret/tests { inherit pkgs; }
         // import ../modules/lanzaboote-memtest86/tests { inherit pkgs inputs; }
         // import ../modules/psfnova/tests { inherit pkgs; }
