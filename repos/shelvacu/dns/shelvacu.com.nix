@@ -76,7 +76,6 @@ in
     jobs.A = propA;
     lazy-share.A = propA;
     mail.A = doA;
-    "mailjet._2a63b1df".TXT = s "2a63b1df1ccb26117f3c73439791a27e";
     matrix-rtc.A = propA;
     matrix-test.NS = [
       "pns51.cloudns.net."
