@@ -2,13 +2,13 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "tymaat";
-  version = "0.3.1"; # without "v"
+  version = "0.3.2"; # without "v"
 
   src = fetchFromGitHub {
     owner = "x71c9";
     repo = "tymaat";
     rev = "v${version}";
-    hash = "sha256-ir/BhCcDQSO3N8XEoSBvH03gIGv09Chu/4s6WUMXr1g=";
+    hash = "sha256-2QKGNe9GkgIFc2KPbvUsm5y6WJZXh+OeW5x5SdK/myI=";
   };
 
   cargoLock.lockFile = ./Cargo.lock;
