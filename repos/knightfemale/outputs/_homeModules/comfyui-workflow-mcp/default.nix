@@ -28,7 +28,7 @@ in
         with the same key structure as the config.
 
         The built-in defaults and every available key are documented in
-        https://github.com/Silicon-AI-Garden-Ecosystem/comfyui-workflow-mcp/blob/master/sim/config.toml
+        https://github.com/stellatlas/comfyui-workflow-mcp/blob/master/sim/config.toml
       '';
     };
   };

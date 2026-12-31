@@ -53,6 +53,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = config.security.sudo.enable || config.security.sudo-rs.enable;
+        message = "`programs.rustdesk` requires `security.sudo` or `security.sudo-rs` to be enabled";
+      }
+    ];
+
     environment.systemPackages = [ cfg.package ];
 
     hardware.uinput.enable = lib.mkIf cfg.uinput.enable true;
