@@ -60,6 +60,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     CI = 1; # makes the logs more readable during builds
     npm_config_node_linker = "hoisted";
     pnpm_config_node_linker = "hoisted";
+    pnpm_config_block_exotic_subdeps = "false";
   };
 
   desktopItems = lib.optionals stdenvNoCC.hostPlatform.isLinux [
