@@ -25,9 +25,8 @@
     fetcherVersion = 5;
     prePnpmInstall = stripPeerOverrides;
     hash = "sha256-Fn+jx8wTrQVKkYq3wCBSEjst7ghtrkIjkUVJz/pUaiE=";
-    env = {
-      pnpm_config_block_exotic_subdeps = "false";
-    };
+    env.pnpm_config_block_exotic_subdeps = "false";
+
   };
 in
   equicord.overrideAttrs (old: {

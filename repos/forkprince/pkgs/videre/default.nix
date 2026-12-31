@@ -79,7 +79,7 @@ in
     installPhase = ''
       runHook preInstall
 
-      mkdir -p $out/lib/videre $out/bin
+      mkdir -p $out/lib/videre $out/bin $out/share
       cp -r ./* $out/lib/videre/
       chmod +x $out/lib/videre/videre
 
@@ -88,8 +88,7 @@ in
         --prefix XDG_DATA_DIRS : "$out/share:${gtk3}/share:${glib}/share" \
         --set GDK_PIXBUF_MODULE_FILE "${gdk-pixbuf}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
 
-      install -Dm644 $out/lib/videre/data/flutter_assets/assets/icon.svg \
-        $out/share/icons/hicolor/scalable/apps/videre.svg
+      cp -r $out/lib/videre/share/icons $out/share/
 
       runHook postInstall
     '';
