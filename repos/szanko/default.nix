@@ -18,6 +18,13 @@ pkgs ? import <nixpkgs> { }
 , cljNix ? null
 }:
 
+let
+  mkxpZDeps = {
+    theoraplay = pkgs.callPackage ./pkgs/theoraplay { };
+    mkxp-z-ruby = pkgs.callPackage ./pkgs/mkxp-z-ruby { };
+    sdl2-sound = pkgs.callPackage ./pkgs/sdl2-sound { };
+  };
+in
 {
   # The `lib`, `modules`, and `overlays` names are special
   lib = import ./lib { inherit pkgs; }; # functions
@@ -76,7 +83,9 @@ pkgs ? import <nixpkgs> { }
 
   knime = pkgs.callPackage ./pkgs/knime { };
 
-  mkxp-z = pkgs.callPackage ./pkgs/mkxp-z { };
+  # mkxp-z and the dependencies it would otherwise vendor
+  inherit (mkxpZDeps) theoraplay mkxp-z-ruby sdl2-sound;
+  mkxp-z = pkgs.callPackage ./pkgs/mkxp-z mkxpZDeps;
 
   phantom = pkgs.callPackage ./pkgs/phantom { };
 }

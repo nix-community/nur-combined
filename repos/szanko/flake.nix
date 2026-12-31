@@ -1,7 +1,6 @@
 {
   description = "SZanko's NUR repository";
   inputs = {
-
     nixpkgs-2311.url = "https://channels.nixos.org/nixos-23.11/nixexprs.tar.xz"; 
     nixpkgs-2411.url = "https://channels.nixos.org/nixos-24.11/nixexprs.tar.xz"; 
     nixpkgs-2505.url = "https://channels.nixos.org/nixos-25.05/nixexprs.tar.xz"; 
@@ -81,7 +80,6 @@
               nix-init
               nix-update
               shellcheck
-              nix-update
 
               just
               jq
