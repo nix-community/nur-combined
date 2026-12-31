@@ -7,17 +7,17 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "epubveri";
-  version = "0.61.0";
+  version = "0.63.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "veripublica";
     repo = "epubveri";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CzpKLyXoYZXLnSHWNwY+PgsguZiWhD77fkYDp+CX6Wk=";
+    hash = "sha256-XX53WZQ9e+3R9WBiaZfEWA8SbWDZ4p1JbT1lrpyasRc=";
   };
 
-  cargoHash = "sha256-4XxdDLvzJLDQ41xzTD8WHV1xq7GCZneWbOFlhvuZeMw=";
+  cargoHash = "sha256-1JWsp7a1ust03pUF6OC6mscxdkTsoR4KhWEzDVu3sxw=";
 
   passthru.updateScript = nix-update-script { };
 

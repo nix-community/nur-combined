@@ -1728,6 +1728,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
 
   epubveri = callPackage ./pkgs/by-name/ep/epubveri/package.nix { };
 
+  z-library-desktop = callPackage ./pkgs/by-name/z-/z-library-desktop/package.nix { };
+
 }
 
 # based on https://github.com/dtzWill/nur-packages
