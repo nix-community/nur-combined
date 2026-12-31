@@ -15,10 +15,10 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "charlatan";
-  version = "3.3.2";
+  version = "3.3.3";
   src = fetchzip {
     url = "https://blaukraut.info/downloads/charlatan3_${finalAttrs.version}_linux.zip";
-    sha256 = "sha256-ufbI+infhRPGqju6EPGsjKjzjvSfakFkVPUSKBDwc3I=";
+    sha256 = "sha256-6iJVNwrxnSKq5tH4Cm6qjmDaPvAj02nXXA3foGz7jF0=";
     stripRoot = false;
   };
 
