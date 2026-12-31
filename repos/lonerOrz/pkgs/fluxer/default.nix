@@ -16,16 +16,13 @@ let
 
   versionFile = "pkgs/fluxer/version.json";
 
-  # Upstream download endpoints for each supported architecture.
-  urls = {
-    x86_64-linux = "https://api.fluxer.app/dl/desktop/stable/linux/x64/latest/appimage";
-    aarch64-linux = "https://api.fluxer.app/dl/desktop/stable/linux/arm64/latest/appimage";
-  };
+  # Endpoint used to retrieve the shared desktop version.
+  versionUrl = "https://api.fluxer.app/dl/desktop/stable/linux/x64/latest/appimage";
 
   # Use the x86_64 endpoint to retrieve the shared desktop version.
   templateCommands = {
     VERSION = ''
-      curl -fsSIL "${builtins.getAttr "x86_64-linux" urls}" |
+      curl -fsSIL "${versionUrl}" |
         awk '
           tolower($1) == "x-fluxer-version:" {
             gsub(/\r/, "", $2)
@@ -42,17 +39,28 @@ let
     '';
   };
 
-  # Reuse the same download endpoints for hash calculation.
-  hashUrls = urls;
+  # Pin download URLs to the version from templateCommands so build sources
+  # and update-time hashes always resolve to the same release.
+  releaseBase = "https://github.com/fluxerapp/fluxer/releases/download";
+  assetArch = {
+    x86_64-linux = "x86_64";
+    aarch64-linux = "arm64";
+  };
+
+  urlFor =
+    version: system:
+    "${releaseBase}/fluxer-desktop-stable@${version}/Fluxer-${version}-linux-${builtins.getAttr system assetArch}.AppImage";
+
+  hashUrls = lib.mapAttrs (system: _: urlFor "@VERSION@" system) assetArch;
 
   # Fetch sources for each supported architecture.
   sourceMap = lib.mapAttrs (
-    system: url:
+    system: _:
     fetchurl {
-      inherit url;
+      url = urlFor version system;
       hash = current.${system + "-hash"};
     }
-  ) urls;
+  ) assetArch;
 
   system = stdenv.hostPlatform.system;
 in
@@ -112,7 +120,7 @@ appimageTools.wrapType2 (finalAttrs: {
     description = "Fluxer Desktop Application";
     homepage = "https://fluxer.app";
     license = lib.licenses.agpl3Only;
-    platforms = builtins.attrNames urls;
+    platforms = builtins.attrNames assetArch;
     mainProgram = finalAttrs.pname;
     maintainers = with lib.maintainers; [ lonerOrz ];
   };
