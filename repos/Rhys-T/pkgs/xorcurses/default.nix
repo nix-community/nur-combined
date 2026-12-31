@@ -2,7 +2,10 @@
     inherit stdenv lib ncurses maintainers;
     version = "0.2.2";
     src = fetchurl {
-        url = "https://web.archive.org/web/20200807032528id_/http://jwm-art.net/art/archive/XorCurses-${version}.tar.bz2";
+        urls = [
+            "https://media.githubusercontent.com/media/Rhys-T/nur-packages/51c8bbdd7776487cef4f1af4a4ebab22ef10e294/XorCurses-${version}.tar.bz2"
+            "https://web.archive.org/web/20200807032528id_/http://jwm-art.net/art/archive/XorCurses-${version}.tar.bz2"
+        ];
         hash = "sha256-Us4oxOtNEP1RZo0I4X6eKlTVIPHYZLsrZZ28+OAYeWk=";
     };
     patches = [(fetchpatch {
