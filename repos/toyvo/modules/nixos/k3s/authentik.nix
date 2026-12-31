@@ -350,7 +350,7 @@ in
       # hostNetwork on the router (host DNS, no cluster DNS), so it cannot
       # use the ClusterIP Service name — it needs a LAN-reachable address
       # (monitoring-ingest precedent). The forwardAuth address in
-      # k3s-edge.nix points here.
+      # edge.nix points here.
       "authentik-server-nodeport.yaml".content = {
         apiVersion = "v1";
         kind = "Service";

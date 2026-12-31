@@ -57,7 +57,7 @@
       homepage = {
         port = 8082;
         subdomain = "@";
-        # Served from k3s via Traefik.. Caddy fails over
+        # Served from k3s via Traefik, which fails over
         # across both servers; port kept as fallback documentation.
         upstreams = [
           "10.1.0.3:30080"
@@ -113,7 +113,7 @@
         category = "Nas";
         icon = "sh-cockpit";
       };
-      nix-serve = {
+      harmonia = {
         port = 5000;
         subdomain = "cache";
         domain = "toyvo.dev";
@@ -311,7 +311,7 @@
         displayName = "Bazarr";
         description = "Subtitle Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Bazarr handles its own auth (login + API keys), like forgejo.
+        # Bazarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-bazarr";
@@ -347,7 +347,7 @@
         displayName = "Lidarr";
         description = "Music Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Lidarr handles its own auth (login + API keys), like forgejo.
+        # Lidarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-lidarr";
@@ -368,14 +368,14 @@
         displayName = "Prowlarr";
         description = "Indexer Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Prowlarr handles its own auth (login + API keys), like forgejo.
+        # Prowlarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-prowlarr";
         widget = {
           type = "prowlarr";
           # Public hostname (like jellyfin): the container address dies
-          # with the retired container service; this follows the Caddy flip.
+          # with the retired container service; this follows the Traefik flip.
           url = "https://prowlarr.diekvoss.net";
           key = "{{HOMEPAGE_VAR_PROWLARR_API_KEY}}";
         };
@@ -390,7 +390,7 @@
         displayName = "Radarr";
         description = "Movie Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Radarr handles its own auth (login + API keys), like forgejo.
+        # Radarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-radarr";
@@ -411,7 +411,7 @@
         displayName = "Readarr";
         description = "EBook/Audiobook Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Readarr handles its own auth (login + API keys), like forgejo.
+        # Readarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-readarr";
@@ -432,7 +432,7 @@
         displayName = "Sonarr";
         description = "TV Show Manager";
         # API consumers (*arrs) can't complete the forward-auth login flow;
-        # Sonarr handles its own auth (login + API keys), like forgejo.
+        # Sonarr handles its own auth (login + API keys).
         forwardAuthGate = false;
         category = "Starr";
         icon = "sh-sonarr";

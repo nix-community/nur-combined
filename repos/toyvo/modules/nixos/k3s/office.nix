@@ -235,7 +235,7 @@ in
       # ServersTransport to the backend. The plain-Ingress
       # `service.serverstransport` annotation was silently ignored by
       # Traefik, which kept the default transport and failed IP-SAN
-      # verification against the pod IP. Shape mirrors k3s-edge.nix.
+      # verification against the pod IP. Shape mirrors edge.nix.
       "euro-office-ingressroute.yaml".content = {
         apiVersion = "traefik.io/v1alpha1";
         kind = "IngressRoute";

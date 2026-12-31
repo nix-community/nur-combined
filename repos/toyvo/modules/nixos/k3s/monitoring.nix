@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.nixcfg.k3sMonitoring;
-  middlewaresLib = import ./k3s-traefik-middlewares.nix { inherit lib; };
+  middlewaresLib = import ./traefik-middlewares.nix { inherit lib; };
 
   # Pinned at nixpkgs parity (hub-verified 200 on 2026-11-16, Task 1).
   # NOTE: nixpkgs `loki` is an unrelated 0.1.7 package — the service uses
@@ -213,9 +213,10 @@ in
           name = "monitoring-grafana-dashboards";
         };
         data = {
-          "dns-security.json" = builtins.readFile ../../k8s/monitoring/dashboards/dns-security.json;
-          "internet.json" = builtins.readFile ../../k8s/monitoring/dashboards/internet.json;
-          "network-inventory.json" = builtins.readFile ../../k8s/monitoring/dashboards/network-inventory.json;
+          "dns-security.json" = builtins.readFile ../../../k8s/monitoring/dashboards/dns-security.json;
+          "internet.json" = builtins.readFile ../../../k8s/monitoring/dashboards/internet.json;
+          "network-inventory.json" =
+            builtins.readFile ../../../k8s/monitoring/dashboards/network-inventory.json;
         };
       };
       "monitoring-grafana.yaml".content = {

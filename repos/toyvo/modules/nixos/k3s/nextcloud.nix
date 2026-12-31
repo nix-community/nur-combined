@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.nixcfg.k3sNextcloud;
-  middlewaresLib = import ./k3s-traefik-middlewares.nix { inherit lib; };
+  middlewaresLib = import ./traefik-middlewares.nix { inherit lib; };
 
   # Pinned to the NixOS container's versions (pkgs.nextcloud35 35.0.2,
   # bundled PG 18.6) — no version migration involved. Tags verified
@@ -441,7 +441,7 @@ in
         kind = "Ingress";
         metadata = {
           name = "nextcloud";
-          # Same chains as the edge IngressRoutes (see k3s-traefik-middlewares.nix).
+          # Same chains as the edge IngressRoutes (see traefik-middlewares.nix).
           # forwardAuthGate stays ON here (default) — matches current behavior.
           annotations = {
             "traefik.ingress.kubernetes.io/router.middlewares" =

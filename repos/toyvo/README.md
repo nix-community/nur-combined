@@ -6,7 +6,7 @@
 
 [![Cachix Cache](https://img.shields.io/badge/cachix-toyvo-blue.svg)](https://toyvo.cachix.org)
 
-CI runs on self-hosted Forgejo Actions (git.toyvo.dev);
+CI runs on self-hosted Tangled (`.tangled/workflows/`, Spindle pipelines);
 
 A single Nix flake serving two purposes:
 
@@ -21,11 +21,12 @@ A single Nix flake serving two purposes:
 
 | Path              | Contents                                                         |
 | ----------------- | ---------------------------------------------------------------- |
-| `configurations/` | Machine configurations (`nixos/`, `darwin/`, `home/`)            |
+| `systems/`        | NixOS machine configurations                                    |
+| `configurations/` | nix-darwin + home-manager-only configurations (`darwin/`, `home/`) |
 | `modules/`        | Shared modules (`os/`, `nixos/`, `darwin/`, `home/`, `flake/`)   |
 | `pkgs/`           | Custom packages (NUR)                                            |
 | `lib/`            | Custom library functions                                         |
-| `homelab.nix`     | Homelab host/service registry (drives Caddy vhosts + homepage)   |
+| `homelab.nix`     | Homelab host/service registry (drives Traefik edge routes + homepage) |
 | `AGENTS.md`       | Guidance for AI coding agents (structure, conventions, commands) |
 | `todos.md`        | Outstanding work and follow-ups                                  |
 
@@ -35,12 +36,10 @@ A single Nix flake serving two purposes:
 nix flake show                                   # list all outputs
 nix build .#nixosConfigurations.nas.config.system.build.toplevel
 deploy .#nas                                     # deploy-rs to a remote node
-nix run .#setup-sops                             # provision sops/age keys
 ```
 
 ## Mirrors
 
-- https://git.toyvo.dev/toyvo/nixcfg
 - https://github.com/toyvo/nixcfg
 - https://tangled.org/toyvo.dev/nixcfg
 

@@ -8,7 +8,7 @@
 }:
 let
   cfg = config.services.odysseus;
-  runtimeLibs = import ../../pkgs/odysseus/runtime-libs.nix pkgs;
+  runtimeLibs = import ../../../pkgs/odysseus/runtime-libs.nix pkgs;
   # Tools the app shells out to / probes with shutil.which at runtime
   # (Cookbook background jobs, the Browser MCP via npx, remote server probes).
   mkServiceTools = with pkgs; [
@@ -25,7 +25,7 @@ let
     ;
 in
 {
-  imports = [ ../os/odysseus.nix ];
+  imports = [ ../../os/odysseus.nix ];
 
   options.services.odysseus.openFirewall = lib.mkEnableOption "opening the firewall for the Odysseus app port";
 

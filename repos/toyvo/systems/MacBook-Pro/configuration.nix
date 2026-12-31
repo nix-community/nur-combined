@@ -16,11 +16,11 @@
     ../../modules/os/users/toyvo.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
     ../../modules/nixos/nix-ld.nix
     ../../modules/nixos/podman.nix
-    ../../modules/nixos/services/desktopManager/cosmic.nix
+    ../../modules/nixos/desktop/cosmic.nix
     inputs.apple-silicon-support.nixosModules.apple-silicon-support
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko

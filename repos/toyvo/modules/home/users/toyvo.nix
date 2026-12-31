@@ -11,7 +11,7 @@ let
   # ssh signing (git + jj) expects `.pub`-sibling layout: jj derives the
   # private key by stripping `.pub`. Secretspec's `_PUB` naming breaks
   # that, so expose a stable dot-convention farm regardless of which
-  # backend (sops or secretspec) supplies the key material. The farm
+  # backend (secretspec) supplies the key material. The farm
   # holds normalized copies (see activation below): OpenSSH rejects
   # keys with a leading blank line, CRLF, trailing spaces, or a missing
   # final newline — all possible in vault-sourced PEM values.
@@ -107,13 +107,14 @@ in
         # discogs-client (beets dep) fails the new python metadata
         # check upstream; pin beets from a scope with the check off
         # for it (HM pkgs overlays don't reliably reach this drv).
-        package = (pkgs.python3Packages.overrideScope (
-          pyfinal: pyprev: {
-            discogs-client = pyprev.discogs-client.overrideAttrs (_: {
-              dontCheckPythonMetadata = true;
-            });
-          }
-        )).beets;
+        package =
+          (pkgs.python3Packages.overrideScope (
+            pyfinal: pyprev: {
+              discogs-client = pyprev.discogs-client.overrideAttrs (_: {
+                dontCheckPythonMetadata = true;
+              });
+            }
+          )).beets;
         settings = {
           plugins = [
             "fetchart"

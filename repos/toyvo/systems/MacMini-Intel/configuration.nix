@@ -18,10 +18,10 @@
     ../../modules/os/users/toyvo.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
-    ../../modules/nixos/k3s.nix
-    ../../modules/nixos/netbird.nix
+    ../../modules/nixos/k3s/default.nix
+    ../../modules/nixos/network/netbird.nix
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko
     inputs.home-manager.nixosModules.default
@@ -110,9 +110,8 @@
   };
   services.openssh.enable = true;
   # Provision k3s-token from Proton Pass at runtime (Protectli/nas
-  # pattern). sops secret retained as instant rollback during the pilot.
-  # NOTE: the Proton Pass PAT is NOT in sops — imperative per-machine file
-  # at /var/lib/secretspec/proton-pass-pat (0600 root), like the age key.
+  # pattern). The Proton Pass PAT lives in an imperative per-machine
+  # file at /var/lib/secretspec/proton-pass-pat (0600 root), like the age key.
   services.secretspec = {
     enable = true;
     manifest = pkgs.writeText "macmini-intel-secretspec.toml" (builtins.readFile ./secretspec.toml);

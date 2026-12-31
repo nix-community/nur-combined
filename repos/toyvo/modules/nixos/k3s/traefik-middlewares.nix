@@ -1,7 +1,7 @@
 # Plain function library (NOT a NixOS module — do not register in default.nix).
 #
 # Single source of truth for which Traefik middlewares protect a route.
-# Consumed by k3s-edge.nix (IngressRoutes) and the in-cluster Ingress
+# Consumed by edge.nix (IngressRoutes) and the in-cluster Ingress
 # generators (k3s-homepage, k3s-homeassistant, k3s-starr) so the host-port
 # edge and the in-cluster plane cannot drift apart.
 { lib }:
@@ -9,7 +9,7 @@ let
   edgeNamespace = "edge";
 
   # Homelab-style service flags in, middleware short names out. Defaults
-  # mirror k3s-edge.nix route construction: diekvoss.net is private,
+  # mirror edge.nix route construction: diekvoss.net is private,
   # forward-auth gates default on. Extra attrs on the input are ignored,
   # so callers may pass raw homelab service attrsets or edge route records.
   routerMiddlewareNames =

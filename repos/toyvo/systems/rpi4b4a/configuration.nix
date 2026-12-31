@@ -16,7 +16,7 @@
     ../../modules/os/users/toyvo.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
     ../../modules/nixos/monitoring
     inputs.catppuccin.nixosModules.catppuccin

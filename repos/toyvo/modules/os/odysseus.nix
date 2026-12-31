@@ -1,5 +1,5 @@
 # Shared options for the NixOS and nix-darwin Odysseus service modules
-# (modules/nixos/odysseus.nix and modules/darwin/odysseus.nix, which import
+# (modules/nixos/services/odysseus.nix and modules/darwin/odysseus.nix, which import
 # this file). Options only — platform-specific config lives in those modules.
 {
   lib,

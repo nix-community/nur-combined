@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.nixcfg.k3sJellyfin;
-  middlewaresLib = import ./k3s-traefik-middlewares.nix { inherit lib; };
+  middlewaresLib = import ./traefik-middlewares.nix { inherit lib; };
 
   # Pinned to the NixOS container's version (pkgs.jellyfin 12.4) — no
   # version migration involved. Tag verified 2026-11-14 against the Docker
@@ -172,7 +172,7 @@ in
         kind = "Ingress";
         metadata = {
           name = "jellyfin";
-          # Same chains as the edge IngressRoutes (see k3s-traefik-middlewares.nix).
+          # Same chains as the edge IngressRoutes (see traefik-middlewares.nix).
           # forwardAuthGate = false rides along from homelab (LDAP native).
           annotations = {
             "traefik.ingress.kubernetes.io/router.middlewares" =

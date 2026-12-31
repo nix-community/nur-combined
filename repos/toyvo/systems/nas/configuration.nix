@@ -12,18 +12,6 @@
 }:
 let
   inherit (config.networking) hostName;
-  # Bigger microVM image: upstream spec is 4GiB/2vCPU/24GiB persist,
-  # which OOMs/disk-fills on nixcfg host builds (Framework alone
-  # allocates >24GiB). Same image contents; only spec.json numbers
-  # change (persist.img is created per-run at the spec size).
-  spindleImageBig = pkgs.runCommand "spindle-nixos-image-big" { } ''
-    mkdir -p $out
-    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/kernel $out/kernel
-    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/initrd $out/initrd
-    ln -s ${inputs.tangled.packages.${system}.spindle-nixos-image}/store-disk $out/store-disk
-    ${pkgs.jq}/bin/jq '.memoryMiB = 16384 | .vcpus = 4 | .volumes[0].sizeMiB = 102400' \
-      ${inputs.tangled.packages.${system}.spindle-nixos-image}/spec.json > $out/spec.json
-  '';
 in
 {
   imports = [
@@ -37,31 +25,32 @@ in
     ../../modules/os/users/agent.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
     ../../modules/nixos/nix-ld.nix
     ../../modules/nixos/podman.nix
-    ../../modules/nixos/k3s.nix
-    ../../modules/nixos/netbird.nix
-    ../../modules/nixos/k3s-edge.nix
-    ../../modules/nixos/k3s-homepage.nix
-    ../../modules/nixos/k3s-homeassistant.nix
-    ../../modules/nixos/k3s-immich.nix
-    ../../modules/nixos/k3s-jellyfin.nix
-    ../../modules/nixos/k3s-nextcloud.nix
-    ../../modules/nixos/k3s-office.nix
-    ../../modules/nixos/k3s-authentik.nix
-    ../../modules/nixos/k3s-monitoring.nix
-    ../../modules/nixos/k3s-storage.nix
-    ../../modules/nixos/k3s-starr.nix
+    ../../modules/nixos/k3s/default.nix
+    ../../modules/nixos/network/netbird.nix
+    ../../modules/nixos/k3s/edge.nix
+    ../../modules/nixos/k3s/homepage.nix
+    ../../modules/nixos/k3s/homeassistant.nix
+    ../../modules/nixos/k3s/immich.nix
+    ../../modules/nixos/k3s/jellyfin.nix
+    ../../modules/nixos/k3s/nextcloud.nix
+    ../../modules/nixos/k3s/office.nix
+    ../../modules/nixos/k3s/authentik.nix
+    ../../modules/nixos/k3s/monitoring.nix
+    ../../modules/nixos/k3s/storage.nix
+    ../../modules/nixos/k3s/starr.nix
     ../../modules/nixos/monitoring
     ../../modules/nixos/services/ollama.nix
     ../../modules/nixos/services/protonmail-bridge.nix
-    ../../modules/nixos/services/repo-maintainer.nix
     ../../modules/nixos/services/signal-cli.nix
-    ../../modules/nixos/syncthing.nix
+    ../../modules/nixos/services/syncthing.nix
     ../../modules/nixos/tmpfiles.nix
     ./samba.nix
+    ./tangled.nix
+    ./hermes.nix
     ./k8s-sync.nix
     inputs.hermes-agent.nixosModules.default
     inputs.catppuccin.nixosModules.catppuccin
@@ -248,22 +237,6 @@ in
     groups.nix-remote-builder = { };
   };
   nix.settings.trusted-users = [ "nix-remote-builder" ];
-  # The tangled spindle module unconditionally enables virtualisation.docker,
-  # which conflicts with podman dockerCompat above. We run spindle's microVM
-  # engine (no docker needed); podman's compat socket remains for anything else.
-  virtualisation.docker.enable = lib.mkForce false;
-  # The spindle verifies knot service-auth tokens by resolving the
-  # knot's did:web through idresolver, whose SSRF dialer refuses private
-  # addresses unless IDRESOLVER_DEV=1 (SPINDLE_SERVER_DEV doesn't cover
-  # it). knot.toyvo.dev resolves to router LAN/ULA addresses from here,
-  # so without this every knot notifyEvent got a 503.
-  systemd.services.spindle.environment.IDRESOLVER_DEV = "1";
-  # nsncd was seen (strace, 2026-12-24) never answering a knot
-  # getaddrinfo for spindle.toyvo.dev while an /etc/hosts pin existed.
-  # The pin is gone, so this is probably unnecessary; see todos.md.
-  services.nscd.config = ''
-    enable-cache hosts no
-  '';
   services = {
     cockpit = {
       enable = true;
@@ -278,82 +251,6 @@ in
     };
     # Forgejo + forgejo-runner removed 2026-12-24 (Tangled is primary;
     # state remains untouched at /mnt/POOL/forgejo for archive/rollback).
-    # Tangled knot (git storage for did:plc:fc23twplb6c5tpvq72eokesv):
-    # owns SSH port 22 now — nas sshd moved to 2222 (services.openssh.ports).
-    tangled.knot-rs = {
-      enable = true;
-      stateDir = "/mnt/POOL/tangled/knot";
-      environmentFile = config.services.secretspec.templates."knot.env".path;
-      settings = {
-        server = {
-          hostname = "knot.toyvo.dev";
-          admins = [ "did:plc:fc23twplb6c5tpvq72eokesv" ];
-          # Module default is 127.0.0.1:5555; the Traefik edge dials nas:5555.
-          listen_addr = "0.0.0.0:5555";
-          # Port 22 so Tangled's portless clone URLs work; sshd moved to 2222.
-          ssh_listen_addr = "[::]:22";
-        };
-        # The knot's outbound HTTP client (DID resolution, spindle
-        # notices) uses netguard::GuardedResolver, which drops every
-        # resolved address in 10/8, 100.64/10, fc00::/7 etc. and fails the
-        # request as a reqwest "connect: error sending request". From the
-        # nas, spindle.toyvo.dev only resolves to the router's LAN/ULA
-        # addresses (and the public path to oracle is closed to us), so
-        # with the guard on knot->spindle could never connect. Same
-        # tradeoff as the spindle's `dev = true`; admission is closed.
-        http.block_private_addresses = false;
-        atproto.plc_directory = "https://plc.directory";
-        contact.email = "toyvo@toyvo.dev";
-        # Explicit even though it's the module default: one-way door per repo.
-        git.object_format = "sha256";
-        xrpc = {
-          trusted_proxy_header = "x-forwarded-for";
-          trusted_proxies = [ "10.1.0.1" ]; # router Traefik edge
-        };
-      };
-    };
-    # Tangled spindle (CI): standalone, microVM engine, local-disk artifacts.
-    tangled.spindle = {
-      enable = true;
-      server = {
-        hostname = "spindle.toyvo.dev";
-        owner = "did:plc:fc23twplb6c5tpvq72eokesv";
-        # Dev mode allows private-network addresses: from the nas,
-        # knot.toyvo.dev resolves to router ULA/LAN IPs, which the SSRF
-        # guard otherwise refuses ("fc00::/7 is blocked" on every repo
-        # manifest fetch -> RepoNotFound in the UI). Admission is closed
-        # (owner-only), bounding the tradeoff to our own knots/workflows.
-        dev = true;
-        # Keep the state that matters (db/secrets, checkouts, hydrant) on the POOL;
-        # artifact disk.dir stays at the module default /var/log/spindle.
-        dbPath = "/mnt/POOL/tangled/spindle/spindle.db";
-        repoDir = "/mnt/POOL/tangled/spindle/repos";
-        hydrant.dir = "/mnt/POOL/tangled/spindle/hydrant";
-      };
-      keyPath = config.services.secretspec.secrets.TANGLED_SPINDLE_KEY_PEM.path;
-      contact.email = "toyvo@toyvo.dev";
-      artifactStores.s3.bucket = ""; # local disk only; module default is Tangled's bucket
-      # Default 5m timeout kills real builds (nixcfg hosts/packages take
-      # hours). Operator-wide; override per-repo with spindle quotas if needed.
-      pipelines.workflowTimeout = "4h";
-      pipelines.nixCache.readUrls = [
-        "https://cache.nixos.org"
-        "https://cache.toyvo.dev"
-      ];
-      # Guest builds upload back into the host store (the live cache
-      # import path), restoring the Forgejo host-runner's store sharing
-      # for substitution by later runs + harmonia. Upstream's stated
-      # precondition is a trusted-only spindle: admission is closed
-      # above (owner + allowlist). sharePrivateBuilds stays false, so
-      # private repos' builds are not uploaded to the shared cache.
-      pipelines.nixCache.uploadUrl = "local";
-      # Guests only trust cache.nixos.org by default, so everything
-      # served by our harmonia (and spindle's own imported paths) was
-      # ignored as unsigned and rebuilt from source in every VM.
-      pipelines.nixCache.trustedPublicKeys = [
-        "cache.toyvo.dev:6bv4Qc2/SVaWnWzDOUcoB4pT3i3l4wcM+WrhRBFb7E4="
-      ];
-    };
     harmonia.cache = {
       enable = true;
       signKeyPaths = [ config.services.secretspec.secrets.CACHE_PRIV_KEY_PEM.path ];
@@ -362,7 +259,7 @@ in
         # Replaces nix-serve, which is uninstallable on this nixpkgs: its
         # workers need the Nix::Config perl bindings, and no package in-tree
         # provides them anymore, so every worker dies on startup.
-        bind = "[::]:${toString homelab.${hostName}.services.nix-serve.port}";
+        bind = "[::]:${toString homelab.${hostName}.services.harmonia.port}";
         # Match the Priority nix-serve advertised, so clients keep preferring
         # the local cache over cache.nixos.org.
         priority = 30;
@@ -435,7 +332,7 @@ in
     };
   };
 
-  # Set authentik user password from sops secret at activation time
+  # Set authentik DB user password from the secretspec secret at activation time
   systemd.services.postgresql.postStart = lib.mkAfter ''
     ${config.services.postgresql.package}/bin/psql -tAc "ALTER ROLE authentik PASSWORD '$(cat ${config.services.secretspec.secrets.AUTHENTIK_DB_PASSWORD.path})';"
   '';
@@ -514,79 +411,7 @@ in
     enable = true;
     environmentFile = config.services.secretspec.templates."signal-cli.env".path;
   };
-  # Disabled 2026-12-24: it polls the Forgejo API, which no longer exists.
-  # Rebuild against Tangled (or retire) as follow-up; state left untouched.
-  services.repo-maintainer = {
-    enable = false;
-    stateDir = "/mnt/POOL/repo-maintainer";
-    forgejoLogDir = "/mnt/POOL/forgejo/data/actions_log";
-    environmentFile = config.services.secretspec.templates."repo-maintainer.env".path;
-  };
-  services.hermes-agent = {
-    enable = true;
-    user = "agent";
-    group = "agent";
-    createUser = false;
-    # Built-in dashboard backend (replaces the old custom services.hermes-dashboard
-    # module, which passed the now-dead `--insecure` flag). Runs
-    # `hermes dashboard --host 0.0.0.0 --port 9119` as hermes-backend.service.
-    # A non-loopback bind engages the dashboard auth gate, satisfied below by
-    # native OIDC against Authentik (self-hosted provider).
-    backend = {
-      mode = "dashboard";
-      host = "0.0.0.0";
-      port = homelab.${hostName}.services.hermes_dashboard.port;
-    };
-    settings = {
-      model = {
-        # see https://models.dev/?search=opencode&sort=output-costper&order=asc if considering different models, same api key, but url is different https://opencode.ai/zen/v1 vs https://opencode.ai/zen/go/v1
-        default = "muse-ember-1.1";
-        provider = "opencode-go";
-        base_url = "https://opencode.ai/zen/go/v1";
-        api_mode = "chat_completions";
-      };
-      toolsets = [ "hermes-cli" ];
-      display.personality = "kawaii";
-      dashboard = {
-        # Public URL behind the router Traefik edge. Its hostname is
-        # trusted by the Host/Origin guards and it builds the OIDC
-        # redirect_uri (https://hermes.diekvoss.net/auth/callback).
-        public_url = "https://hermes.diekvoss.net";
-        # Trust X-Forwarded-Proto/-Host from the router reverse proxy.
-        trusted_proxies = [ homelab.router.ip ];
-        oauth.self_hosted = {
-          issuer = "https://auth.diekvoss.net/application/o/hermes/";
-          # Client ID from the Authentik OAuth2/OIDC provider (slug
-          # hermes). Fill in after creating it in the Authentik UI.
-          client_id = "2YLxUNkZnHxrwSK2LzpeQ4YUUv1UkIOcODQmAcRQ";
-          scopes = "openid profile email";
-        };
-      };
-    };
-    stateDir = "/mnt/POOL/agent";
-    # agent.env must also export HERMES_DASHBOARD_OIDC_CLIENT_SECRET (the
-    # confidential-client secret from the Authentik provider); env wins over
-    # config.yaml and keeps the secret out of the world-readable store.
-    environmentFiles = [ config.services.secretspec.templates."agent.env".path ];
-    environment = {
-      API_SERVER_HOST = "0.0.0.0";
-      WIKI_PATH = "/mnt/POOL/agent/wiki";
-    };
-    addToSystemPackages = true;
-  };
-  # Allow hermes-agent to use sudo for nixos-rebuild (upstream sets NoNewPrivileges=true)
-  systemd.services.hermes-agent.serviceConfig.NoNewPrivileges = lib.mkForce false;
-
-  # Expand PATH for hermes services so spawned terminals/shells have access to
-  # system packages (nix, nixos-rebuild, git, etc.) and hermes's home-manager profile.
-  # The upstream units hardcode PATH to only coreutils/findutils/gnugrep/gnused/systemd.
-  # Appending a later Environment=PATH=... directive overrides the earlier one in systemd.
-  systemd.services.hermes-agent.serviceConfig.Environment = [
-    "PATH=/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/agent/bin:/mnt/POOL/agent/.nix-profile/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-  ];
-
-  # nas pilot: provision system secrets from Proton Pass at runtime.
-  # sops block below retained as instant rollback during the pilot.
+  # Provision system secrets from Proton Pass at runtime.
   # Dedicated per-host manifest (only nas keys): the root manifest would
   # put all ~90 declarations into the plan as required secrets. writeText
   # keeps the manifest in the toplevel closure — a plain path literal
@@ -637,16 +462,6 @@ in
           SIGNAL_HTTP_URL=http://127.0.0.1:8181
         '';
       };
-      # No `units` here on purpose: repo-maintainer is a ~90s cyclic
-      # oneshot (Restart=always). Listing it would make every cycle
-      # Require-pull a full secretspec refresh. It re-reads its env
-      # file on every cycle anyway, so it picks up changes unaided.
-      "repo-maintainer.env" = {
-        content = ''
-          FORGEJO_TOKEN=${config.services.secretspec.secrets.FORGEJO_TOYVO_TOKEN.placeholder}
-          OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
-        '';
-      };
       "knot.env" = {
         owner = "knot";
         units = [ "knot-rs.service" ];
@@ -684,10 +499,6 @@ in
   systemd.tmpfiles.rules = [
     "d /var/lib/secretspec/pass-session 0700 root root -"
     "d /var/lib/secretspec/home 0700 root root -"
-    # Tangled spindle state on the POOL (service runs as root) + microVM image
-    # symlink per upstream docs (module imageDir default is /var/lib/spindle/images).
-    "d /mnt/POOL/tangled/spindle 0750 root root -"
-    "L+ /var/lib/spindle/images/nixos - - - - ${spindleImageBig}"
   ];
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];

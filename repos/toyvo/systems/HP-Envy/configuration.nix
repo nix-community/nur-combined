@@ -17,11 +17,11 @@
     ../../modules/os/users/chloe.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
     ../../modules/nixos/nix-ld.nix
-    ../../modules/nixos/gaming.nix
-    ../../modules/nixos/services/desktopManager/cosmic.nix
+    ../../modules/nixos/desktop/gaming.nix
+    ../../modules/nixos/desktop/cosmic.nix
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko
     inputs.home-manager.nixosModules.default

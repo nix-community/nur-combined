@@ -99,7 +99,6 @@ let
     irori = callPackage ./pkgs/irori;
     pre-commit = callPackage ./pkgs/pre-commit;
     pre-push = callPackage ./pkgs/pre-push;
-    repo-maintainer = callPackage ./pkgs/repo-maintainer;
     technitium-exporter = callPackage ./pkgs/technitium-exporter;
     toyvo-helix = callPackage ./pkgs/toyvo-helix;
     toyvo-neovim = callPackage ./pkgs/toyvo-neovim;

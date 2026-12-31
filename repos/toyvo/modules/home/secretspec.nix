@@ -17,8 +17,7 @@
 }:
 let
   cfg = config.nixcfg.secretspecHM;
-  active =
-    cfg.enable && (cfg.onlyForUsername == null || config.home.username == cfg.onlyForUsername);
+  active = cfg.enable && (cfg.onlyForUsername == null || config.home.username == cfg.onlyForUsername);
 in
 {
   imports = [ inputs.secretspec.homeModules.default ];
@@ -64,9 +63,7 @@ in
   config = lib.mkIf active {
     services.secretspec = {
       enable = true;
-      manifest = pkgs.writeText (baseNameOf (toString cfg.manifest)) (
-        builtins.readFile cfg.manifest
-      );
+      manifest = pkgs.writeText (baseNameOf (toString cfg.manifest)) (builtins.readFile cfg.manifest);
       profile = "default";
       buildFeatures = [ "cli" ];
       extraPackages = [ pkgs.proton-pass-cli ];
@@ -90,19 +87,19 @@ in
           export PROTON_PASS_PERSONAL_ACCESS_TOKEN
           run $pass_cli logout --force >/dev/null 2>&1 || true
       ${lib.optionalString (cfg.loginAttempts > 1) ''
-          logged_in=""
-          for attempt in $(seq 1 ${toString cfg.loginAttempts}); do
-            if run $pass_cli login; then
-              logged_in=1
-              break
-            fi
-            echo "secretspec HM: pass-cli login attempt $attempt failed; retrying in 5s" >&2
-            sleep 5
-          done
-          [ -n "$logged_in" ] || echo "secretspec HM: WARNING pass-cli login failed after retries; refresh may fail" >&2
+        logged_in=""
+        for attempt in $(seq 1 ${toString cfg.loginAttempts}); do
+          if run $pass_cli login; then
+            logged_in=1
+            break
+          fi
+          echo "secretspec HM: pass-cli login attempt $attempt failed; retrying in 5s" >&2
+          sleep 5
+        done
+        [ -n "$logged_in" ] || echo "secretspec HM: WARNING pass-cli login failed after retries; refresh may fail" >&2
       ''}
       ${lib.optionalString (cfg.loginAttempts == 1) ''
-          run $pass_cli login || echo "secretspec HM: WARNING pass-cli login failed; refresh may fail" >&2
+        run $pass_cli login || echo "secretspec HM: WARNING pass-cli login failed; refresh may fail" >&2
       ''}
         else
           echo "secretspec HM: WARNING $pat_file missing; refresh will fail" >&2

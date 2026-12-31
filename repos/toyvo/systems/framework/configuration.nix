@@ -18,14 +18,14 @@
     ../../modules/os/users/toyvo.nix
     ../../modules/nixos/ids.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
-    ../../modules/nixos/k3s.nix
-    ../../modules/nixos/netbird.nix
+    ../../modules/nixos/k3s/default.nix
+    ../../modules/nixos/network/netbird.nix
     ../../modules/nixos/nix-ld.nix
-    ../../modules/nixos/gaming.nix
-    ../../modules/nixos/services/desktopManager/cosmic.nix
-    ../../modules/nixos/llama-server.nix
+    ../../modules/nixos/desktop/gaming.nix
+    ../../modules/nixos/desktop/cosmic.nix
+    ../../modules/nixos/services/llama-server.nix
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko
     inputs.home-manager.nixosModules.default
@@ -263,9 +263,8 @@
 
   services.openssh.enable = true;
   # Provision k3s-token from Proton Pass at runtime (Protectli/nas
-  # pattern). sops secret retained as instant rollback during the pilot.
-  # NOTE: the Proton Pass PAT is NOT in sops — imperative per-machine file
-  # at /var/lib/secretspec/proton-pass-pat (0600 root), like the age key.
+  # pattern). The Proton Pass PAT lives in an imperative per-machine
+  # file at /var/lib/secretspec/proton-pass-pat (0600 root), like the age key.
   services.secretspec = {
     enable = true;
     # Dedicated per-host manifest via writeText (closure-safe; see nas).

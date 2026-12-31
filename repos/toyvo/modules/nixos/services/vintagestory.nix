@@ -14,7 +14,7 @@ in
     enable = lib.mkEnableOption "Vintage Story dedicated server";
     package = lib.mkOption {
       type = lib.types.package;
-      default = (pkgs.callPackage ../../pkgs/VintagestoryServers { }).VintagestoryServer;
+      default = (pkgs.callPackage ../../../pkgs/VintagestoryServers { }).VintagestoryServer;
       description = "The Vintage Story server package to use.";
     };
     dataDir = lib.mkOption {

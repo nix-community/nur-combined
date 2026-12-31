@@ -94,7 +94,19 @@ in
 
 ### Package Structure
 
-Each package directory has a `package.nix` entry point:
+Entry point is always `default.nix` (package directories have no
+`package.nix`). Two shapes, chosen by whether the package needs
+version pinning:
+
+- **Simple** — `default.nix` is the whole derivation inline.
+- **Version-tracked** — `derivation.nix` holds the derivation,
+  `versions.json` pins the upstream source (kept in sync with
+  `flake.lock`/`.tack` by the update tooling), and `default.nix` is
+  the `callPackage` shim wiring them together. Use this shape when
+  an update script or tack pin needs a machine-readable version;
+  don't add `versions.json` to packages nothing updates automatically.
+
+Inline `default.nix` example:
 
 ```nix
 { lib
@@ -146,7 +158,7 @@ stdenv.mkDerivation rec {
 ### Secrets Management
 
 - Uses SecretSpec (cachix/secretspec PR #569 Nix integration) with Proton Pass as the value store; sops-nix was fully removed 2026-12-23
-- Per-host value-free manifests (`systems/<host>/secretspec.toml`, `toyvo-secretspec.toml` for HM) via `pkgs.writeText`; root `secretspec.toml` is the canonical key registry
+- Per-host value-free manifests (`systems/<host>/secretspec.toml` for system; the shared `modules/home/toyvo-secretspec.toml` for HM, wired up by `modules/home/secretspec.nix`) via `pkgs.writeText`; root `secretspec.toml` is the canonical key registry
 - Each machine has an imperative PAT file (root `/var/lib/secretspec/proton-pass-pat`, toyvo `~/.local/state/protonpass/proton-pass-pat`, both 0600) — never in git/Nix store; PAT sessions expire after 2h and are lazily renewed by login hooks
 - **Never commit unencrypted secrets**; seed vault items programmatically (`secretspec set --from-file`), never by paste (PEM whitespace mangling)
 - nas additionally syncs vault → k8s Secrets hourly (`secretspec-k8s-sync` unit)
@@ -190,6 +202,14 @@ Registration is filesystem-derived: `configurations/default.nix` scans `systems/
 (e.g., `nixosConfigurations.nas` from `systems/nas/`). There is no registry to
 edit — adding the directory (with its entry file) is enough.
 
+The same hostname appearing in both trees is intentional, not duplication:
+`MacBook-Pro` has a NixOS config (`systems/`, dual-boot) and a nix-darwin
+config (`configurations/darwin/`); `steamdeck` and `pixel10a` pair a NixOS
+config in `systems/` with a standalone `homeConfiguration` in
+`configurations/home/`. Work Macs live in `configurations/darwin/` named by
+hardware serial (`FQ-M-<serial>/`) since they have no stable hostname in
+this repo.
+
 ### Homelab Service Registry (`homelab.nix`)
 
 `homelab.nix` is the single source of truth for homelab hosts and the services
@@ -200,7 +220,7 @@ metadata (`displayName`, `description`, `category`, `icon`, `widget`).
 
 Consumers:
 
-- `modules/nixos/k3s-edge.nix` (manifests deployed from the nas) — generates an IngressRoute `<subdomain>.<domain>` → `http://<host ip>:<port>` for every service on a
+- `modules/nixos/k3s/edge.nix` (manifests deployed from the nas) — generates an IngressRoute `<subdomain>.<domain>` → `http://<host ip>:<port>` for every service on a
   `10.1.0.0/16` or `10.200.0.0/16` host, served by the single Traefik DaemonSet pinned to the router. TLS uses the `*.diekvoss.net` /
   `*.toyvo.dev` wildcard ACME certs (Cloudflare DNS challenge, synced into the cluster). See
   "Domains and Public Exposure" below for how route visibility is chosen.
@@ -292,9 +312,9 @@ Configured substituters:
 
 - `https://cache.nixos.org`
 - `https://nix-community.cachix.org`
-- `https://cache.toyvo.dev` — served by nix-serve on the nas out of its local
+- `https://cache.toyvo.dev` — served by Harmonia on the nas out of its local
   store. Automatically excluded from substituters on the machine serving it
-  (`nixcfg.nix.excludeOwnCache`, defaults to `services.nix-serve.enable`), and
+  (`nixcfg.nix.excludeOwnCache`, defaults to `services.harmonia.cache.enable`), and
   the nas resolves the domain to the router's LAN IP so trusted-user/CI builds
   that pick it up from the flake's `nixConfig` don't hairpin the WAN.
 

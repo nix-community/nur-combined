@@ -7,7 +7,7 @@
 let
   cfg = config.nixcfg.k3sEdge;
   edgeNamespace = "edge";
-  middlewaresLib = import ./k3s-traefik-middlewares.nix { inherit lib; };
+  middlewaresLib = import ./traefik-middlewares.nix { inherit lib; };
 
   sanitize = s: lib.toLower (builtins.replaceStrings [ "." "_" "@" ] [ "-" "-" "" ] s);
 
@@ -68,7 +68,7 @@ let
       let
         svcName = "edge-${r.key}";
         # Same-namespace short refs; selection logic lives in
-        # k3s-traefik-middlewares.nix (shared with the Ingress generators).
+        # traefik-middlewares.nix (shared with the Ingress generators).
         middlewares = map (name: { inherit name; }) (
           middlewaresLib.routerMiddlewareNames {
             inherit (r)

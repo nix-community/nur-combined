@@ -13,7 +13,7 @@
 {
   imports = [
     ../../modules/os/security.nix
-    ../../modules/nixos/netbird.nix
+    ../../modules/nixos/network/netbird.nix
     inputs.home-manager.nixosModules.default
     inputs.nix-index-database.nixosModules.nix-index
     inputs.nixos-avf.nixosModules.avf

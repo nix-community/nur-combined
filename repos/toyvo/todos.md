@@ -45,21 +45,19 @@ Remote building wired in code 2026-12-24 (not yet deployed):
 
 ## HM secretspec boot race sweep (2026-12-24)
 
-- [ ] Apply the Protectli fix (`systems/Protectli/home.nix` +
-  `configuration.nix` preservation) to the other hosts with the duplicated
-  `secretspec-protonpass-login` HM hook (`systems/*/secretspec-hm.nix`,
-  `systems/nas/home.nix`, `systems/router/home.nix`, framework, Macs):
-  fs key provider + explicit session dir, PAT-login retry loop for the
-  boot-time DNS race, and preservation of `.local/state/secretspec`,
-  `.local/state/secretspec-keys`, `.local/share/proton-pass-cli` on
-  tmpfs-root hosts. On Protectli the race broke git/jj signing
-  (`git_toyvo_sign_rsa4096.pub: No such file or directory`) after the
-  2026-12-24 reboot. **steamdeck done 2026-12-24** (fs provider + retry
-  ported to `systems/steamdeck/secretspec-hm.nix`; PAT login failed under
-  the kernel-keyring provider in the HM service context, verified fixed
-  via manual activation: 14 secrets resolved, `secretspec-keys` populated,
-  ssh to nas works). Desktop/Mac hosts with a real login keyring may
-  not need the fs provider — judge per host.
+- [x] Mechanism: the duplicated `secretspec-protonpass-login` HM hook is now
+  the shared `modules/home/secretspec.nix` module (2026-12-31 refactor;
+  `nixcfg.secretspecHM` with `useFsKeyProvider` + `loginAttempts` options
+  reproducing the Protectli/steamdeck fix). All hosts converted; per-host
+  toyvo manifests replaced by the shared `modules/home/toyvo-secretspec.toml`.
+- [ ] Rollout judgement per remaining host: enable `useFsKeyProvider` +
+  login retries (and tmpfs preservation of `.local/state/secretspec`,
+  `.local/state/secretspec-keys`, `.local/share/proton-pass-cli`) on hosts
+  where boot-time activation races DNS / has no usable keyring — Protectli
+  and steamdeck already set (proven: Protectli signing broke 2026-12-24 with
+  `git_toyvo_sign_rsa4096.pub: No such file or directory`; steamdeck verified
+  via manual activation, 14 secrets resolved). Desktop/Mac hosts with a real
+  login keyring may not need the fs provider.
 
 ## framework: Qwen4-35B-A3B for pi at ~500k ctx (2026-12-14)
 
@@ -158,24 +156,16 @@ Config landed (native tangled modules, SHA-256 repos, POOL state, relay 2223). M
 - [x] Knot SSH port-22 reshuffle — DONE 2026-12-24: Forgejo + forgejo-runner dropped from nas (state retained at `/mnt/POOL/forgejo`), knot owns nas:22, nas sshd → 2222 (client Port in `modules/home/users/toyvo.nix`), router `knot-ssh-relay` now 22→nas:22 (2223 relay + `git.toyvo.dev` DNS/dyndns removed), repo-maintainer disabled (polls Forgejo API). Pending at time of writing: deploy nas + router to activate.
 - [ ] Deploy knot extraHosts fix to oracle-cloud + Protectli: removed the protocol-blind `/etc/hosts` pin (`100.89.162.33 knot.toyvo.dev`) that broke HTTPS fetches (`tangled.org` 307 → `knot.toyvo.dev:443` hit the NetBird IP with no 443 listener; `jj rbm` failed) and moved the pin into SSH-only `HostName`+`HostKeyAlias` in each host's `home.nix` (shared default is now `lib.mkDefault` in `modules/home/users/toyvo.nix`). Oracle toplevel builds verified; needs `sudo nixos-rebuild switch --flake path:.#oracle-cloud-nixos` on oracle (then `jj rbm` + a dry-run push) and the Protectli equivalent.
 - [ ] knot<->spindle root cause (2026-12-24): both sides refuse private addresses on their outbound HTTP, and from the nas each name only resolves to router LAN/ULA addresses. The knot (`netguard::GuardedResolver`) is fixed with `settings.http.block_private_addresses = false`; the spindle's service-auth DID resolver (`idresolver`, which ignores `SPINDLE_SERVER_DEV`) with `IDRESOLVER_DEV=1`. That day's DNS workarounds were reverted: the knot resolv.conf bind-mount, the oracle Caddy detour, and spindle is back on router dyndns. Remaining: (1) once `spindle.toyvo.dev` is CF-proxied to the home WAN again, delete any leftover `/var/lib/acme/spindle.toyvo.dev` on oracle; (2) try dropping `services.nscd.config = "enable-cache hosts no"` on nas (the hosts pin it worked around is gone) and confirm `journalctl -u knot-rs` stays free of `the spindle can't be reached`.
-- [ ] Forgejo leftovers cleanup: decide archive vs delete `/mnt/POOL/forgejo` + `/mnt/POOL/repo-maintainer`; remove `FORGEJO_*` items from secretspec registry/manifests + vault; retire `services.repo-maintainer` module or rebuild against Tangled.
+- [ ] Forgejo leftovers cleanup: decide archive vs delete `/mnt/POOL/forgejo` + `/mnt/POOL/repo-maintainer`; remove `FORGEJO_*` items from the vault itself (repo-side registry/manifest entries deleted 2026-12-31; `services.repo-maintainer` module + package retired in the same refactor — a clean rebuild against Tangled is a fresh attempt for later).
 - [ ] Nix from SHA-256 checkouts: `nix build .#…` fails on the tangled (sha256) clone — nix's libgit2 fetcher rejects object-format sha256 (`path:.#…` works). Track upstream nix/libgit2 support; until then use `path:` flake refs for local builds/deploys. CI: `.tangled/workflows/update.yml` hides `.git` around its nix steps (bare `nix fmt` takes no installable arg to hang `path:` on; `tack update` is unaffected, and it writes `.tack/pins.lock.json`, not a flake.lock).
 - [ ] Follow-up: migrate Forgejo/GitHub repos into SHA-256 knot repos + port CI (`.forgejo/workflows` → `.tangled/workflows`) repo by repo.
 - [ ] Follow-up: periodic backup of `/mnt/POOL/tangled` (same pending pattern as Forgejo `services.forgejo.dump`).
 
-## Forgejo (git.toyvo.dev) Enhancements
+## CI / tooling follow-ups
 
-## Forgejo Actions Enhancements (CI runner on the nas) (git.toyvo.dev)
-
-- [ ] Deploy secrets.yaml int→str fix to nas (2026-12-10: `signal_agent_account`, `signal_toyvo_account`, `discord_client_id` were stored as YAML ints, so `sops-install-secrets` aborted activation with "not a string" — `/run/secrets` never populated, `forgejo-runner-nas` loops `243/CREDENTIALS`, k3s waits on `/run/secrets/k3s-token`. Types fixed to str in working copy; still needs `deploy .#nas` or `nixos-rebuild switch` + reboot, then verify `forgejo-runner-nas` active and runner shows idle in Forgejo UI).
-
-- [ ] Re-add an `aarch64-linux` CI job in `.forgejo/workflows/build.yml` once an aarch64 Forgejo runner exists (only runner today is nas/`x86_64-linux`; the removed job also built the x86_64 system list by copy-paste — it must build the aarch64 systems instead).
-
-- [ ] Authentik OIDC login for Forgejo
-
-- [ ] Periodic backups via `services.forgejo.dump.enable`
-
-- [ ] Homepage widget (`type: gitea`) with an API key stored in sops as `HOMEPAGE_VAR_FORGEJO_API_KEY`
+(Forgejo-era items — secrets.yaml int→str fix, aarch64 `.forgejo` job,
+Forgejo OIDC/backups/homepage widget — dropped 2026-12-31: Forgejo was
+removed 2026-12-24 and CI now runs on Tangled/Spindle.)
 
 - [x] Consider sharding the ~3h `checks.<system>.all` monolith build (matrix over package groups, higher `-j`, or nix-fast-build) so scheduled CI is less exposed to any single interruption — done 2026-10-25 (design: `docs/superpowers/specs/2026-10-25-sharded-ci-design.md`, plan: `docs/superpowers/plans/2026-10-25-sharded-ci.md`): `checks.all` replaced by `all-shard-1..4`, CI `build` job now runs per-host toplevels + per-shard builds (no more `flake show`/`flake check` monolith), runner capped at MemoryHigh 26G/Max 28G.
 
@@ -185,7 +175,7 @@ Config landed (native tangled modules, SHA-256 repos, POOL state, relay 2223). M
 
 - [x] Revert opencode `node_modules` hash override in `modules/home/programs/editors/opencode.nix` once nixpkgs ships a fixed hash or version bump past 2.3.0 — done 2026-11-30: nixpkgs 2.4.1 ships correct `sha256-4PJINKZ1f5syNHT3xGezCX78GECIiCgKZG8BXm0Ethw=`, override removed during nas `nixos-rebuild build` fix (pinned 2026-11-05 to CI-reported `sha256-prx9...`; re-pinned 2026-11-19 to `sha256-zaRj...` for 2.3.0).
 
-- [x] Durable repo maintainer MVP (design: `docs/superpowers/specs/2026-10-20-durable-maintainer-design.md`, plan: `docs/superpowers/plans/2026-10-20-durable-maintainer-mvp.md`): `services.repo-maintainer` module + `repo-maintainer` package polling `toyvo/nixcfg` tasks, dispatching on infra-cancel, opening separate `fix/ci-*` PRs for eval breaks, approval-gated merge. Dry-run validated read-only against live Forgejo.
+- [x] Durable repo maintainer MVP — RETIRED 2026-12-31 in the cleanup refactor (module, package, nas service, and `FORGEJO_*` registry entries deleted; it polled the dead Forgejo API). A clean rebuild against Tangled is deferred to a fresh attempt. Original MVP (design: `docs/superpowers/specs/2026-10-20-durable-maintainer-design.md`, plan: `docs/superpowers/plans/2026-10-20-durable-maintainer-mvp.md`): `services.repo-maintainer` module + `repo-maintainer` package polling `toyvo/nixcfg` tasks, dispatching on infra-cancel, opening separate `fix/ci-*` PRs for eval breaks, approval-gated merge. Dry-run validated read-only against live Forgejo.
 
   - Manual before nas deploy: create Forgejo PAT (repo scope), add value as `repo-maintainer-forgejo-token` via `sops secrets.yaml` (activation fails without it); verify `forgejoLogDir` (`/mnt/POOL/forgejo/data/actions_log` default guess) holds `toyvo/nixcfg/<xx>/<id>.log[.zst]`.
   - Follow-up: wire `Harness.open` SQLite (`@earendil-works/pi-durable`) replacing `attempts.json`; model-driven fix writer (`planFixBranch`/`buildFixPrBody`/`prepareFixWorkdir` ready); pre-existing nas `forgejo-runner` option migration (`tokenFile`/`name`/`settings` removed upstream) is unrelated and still red in `nix flake check`.
@@ -273,3 +263,30 @@ Single-source rule going forward: NUR-reachable eval must never force a
 tack pin — sources via fixed-output derivations, flake libs via
 `or throw`. Strict `rust-bin` for irori stands (flake builds pin 1.95;
 NUR omits); local `nix-build -f .` still gets full tack.
+
+## Organization refactor (deferred — next cleanup phase, agreed 2026-12-31)
+
+Phases 1–3 of the 2026-12-31 cleanup (secretspec-HM dedupe, dead-code
+removal, stale-text sweep) are done. Remaining organization work:
+
+- [x] `modules/nixos/` grouping (2026-12-31): k3s apps under `k3s/`
+  (`k3s-starr` split per-app under `k3s/starr/`), services unified under
+  `services/`, `desktop/` (cosmic/gaming/kanata), `network/`
+  (networking/netbird); flat top level is core OS only. Registry keys
+  keep their names (container keys gained kebab primary names +
+  snake_case aliases).
+- [x] Host layout documented in AGENTS.md (2026-12-31): dual presence is
+  intentional (dual-boot / standalone homeConfigurations / serial-named
+  work Macs).
+- [x] `pkgs/` entry-point convention documented in AGENTS.md (2026-12-31):
+  `default.nix` always; `derivation.nix`+`versions.json` only for
+  version-tracked packages.
+- [x] God-files split by concern (2026-12-31): `k3s-starr` per-app modules;
+  router DNS/units → `systems/router/dns.nix`, disks → `disko.nix`;
+  nas Tangled → `tangled.nix`, Hermes → `hermes.nix`. Remaining:
+- [ ] `systems/Protectli/configuration.nix` is still ~760 lines (its
+  `services` block — kea/netbird/monitoring — could extract like router's
+  `dns.nix`); lower priority, no known pain.
+- [ ] Rebuild a repo-maintainer against Tangled (clean attempt; the
+  Forgejo-polling incarnation was retired 2026-12-31).
+- [ ] The `docs/superpowers/` plans/specs archive (historical design docs) — decide keep vs archive.

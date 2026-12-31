@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.nixcfg.k3sImmich;
-  middlewaresLib = import ./k3s-traefik-middlewares.nix { inherit lib; };
+  middlewaresLib = import ./traefik-middlewares.nix { inherit lib; };
 
   # Pinned to the NixOS container's version (pkgs.immich 3.3.6) — no
   # version migration involved. Tags verified 2026-11-14 against
@@ -454,7 +454,7 @@ in
         kind = "Ingress";
         metadata = {
           name = "immich";
-          # Same chains as the edge IngressRoutes (see k3s-traefik-middlewares.nix).
+          # Same chains as the edge IngressRoutes (see traefik-middlewares.nix).
           # forwardAuthGate = false rides along from homelab (native OIDC).
           annotations = {
             "traefik.ingress.kubernetes.io/router.middlewares" =

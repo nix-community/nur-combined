@@ -23,12 +23,13 @@ in
     ../../modules/os/home-manager.nix
     ../../modules/os/users/toyvo.nix
     ../../modules/nixos/ids.nix
-    ../../modules/nixos/k3s.nix
-    ../../modules/nixos/netbird.nix
+    ../../modules/nixos/k3s/default.nix
+    ../../modules/nixos/network/netbird.nix
     ../../modules/nixos/boot.nix
-    ../../modules/nixos/networking.nix
+    ../../modules/nixos/network/networking.nix
     ../../modules/nixos/system.nix
     ../../modules/nixos/monitoring
+    ./disko.nix
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko
     inputs.home-manager.nixosModules.default
@@ -206,11 +207,10 @@ in
     system.enable = true;
     boot.enable = true;
   };
-  # NOTE: the Proton Pass PAT is NOT in sops. Like the age key at
-  # at /var/lib/secretspec/proton-pass-pat (0600 root), provisioned by hand
-  # on the host. See the ExecStartPre hook below.
-  # Protectli pilot: provision k3s-token from Proton Pass at runtime.
-  # sops secret retained as instant rollback (repoint tokenFile above).
+  # The Proton Pass PAT lives at /var/lib/secretspec/proton-pass-pat
+  # (0600 root), like the age key, provisioned by hand on the host.
+  # See the ExecStartPre hook below.
+  # Provision k3s-token from Proton Pass at runtime.
   services.secretspec = {
     enable = true;
     # Dedicated per-host manifest (only K3S_TOKEN): the root manifest would
@@ -644,65 +644,6 @@ in
           };
         };
       };
-  };
-  disko.devices = {
-    disk.sda = {
-      type = "disk";
-      device = "/dev/sda";
-      content = {
-        type = "gpt";
-        partitions = {
-          ESP = {
-            name = "ESP";
-            size = "500M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
-              extraArgs = [
-                "-n"
-                "BOOT"
-              ];
-            };
-          };
-          root = {
-            size = "100%";
-            content = {
-              type = "btrfs";
-              extraArgs = [
-                "-f"
-                "-L"
-                "NIXOS"
-              ];
-              subvolumes = {
-                "@nix" = {
-                  mountOptions = [
-                    "compress=zstd"
-                    "noatime"
-                  ];
-                  mountpoint = "/nix";
-                };
-                "@persistent" = {
-                  mountOptions = [
-                    "compress=zstd"
-                    "noatime"
-                  ];
-                  mountpoint = "/persistent";
-                };
-              };
-            };
-          };
-        };
-      };
-    };
-    nodev."/" = {
-      fsType = "tmpfs";
-      mountOptions = [
-        "size=2G"
-        "mode=755"
-      ];
-    };
   };
   # Static machine-id: tmpfs root + flaky inInitrd preservation minted a
   # fresh id almost every boot, and herdr-core derives its identity from it
