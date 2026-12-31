@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 12:21:42 +0800
+Subject: [PATCH] v4l2: leave key frames to the client
+
+VA-API clients give each picture its type, and name an intra_period beside it,
+which some only fill in for the rate control. The VPU started a GOP by it: a
+client that asked for no key frame got one at every intra_period anyway, where
+its own count of pictures and references says there is a P picture.
+
+Give the VPU the longest GOP that it takes, 65535 pictures, which it starts
+again at each key frame that the client asks for. With B frames it takes no
+such requests, so there the client's intra_period stays.
+---
+ devices/v4l2/v4l2_stateful.h       | 3 +++
+ devices/v4l2/v4l2_stateful_enc.cpp | 6 ++++--
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/devices/v4l2/v4l2_stateful.h b/devices/v4l2/v4l2_stateful.h
+index 52b9b8e..25a9921 100644
+--- a/devices/v4l2/v4l2_stateful.h
++++ b/devices/v4l2/v4l2_stateful.h
+@@ -34,6 +34,9 @@
+ // The kernel driver makes no fewer for a decoder. Each is as large as the luma of a
+ // frame, and more of them decode no faster.
+ #define V4L2_STATEFUL_DECODER_NUM_BITSTREAM_BUFFERS     8
++// The VPU counts a GOP's P frames in 16 bits, and takes 65535 of them for its default of 30
++// pictures.
++#define V4L2_STATEFUL_ENCODER_MAX_GOP_SIZE              65535
+ // How long the VPU may be silent while it has data to take in, and once it has taken in
+ // all of it: a picture that has not come by then will not. The next ones refer to it,
+ // so they are not waited for as long until one comes.
+diff --git a/devices/v4l2/v4l2_stateful_enc.cpp b/devices/v4l2/v4l2_stateful_enc.cpp
+index e1d58bb..a126bcb 100644
+--- a/devices/v4l2/v4l2_stateful_enc.cpp
++++ b/devices/v4l2/v4l2_stateful_enc.cpp
+@@ -94,11 +94,13 @@ void V4l2StatefulEncoder::SetSeqParamBuffer(void *data, uint32_t size)
+             if (level > 0 && SetV4l2Level(level) != 0)
+                 CIX_VAAPI_WARNING("SetLevel(%u) failed\n", level);
+ 
+-            uint32_t gop_size = extractor->GetGopSize();
++            // The client gives each picture its type, so the VPU is to start no GOP by itself.
++            // With B frames it takes no key frames from the client, and goes by the GOP alone.
++            uint32_t b_frames = extractor->GetBFrames();
++            uint32_t gop_size = b_frames == 0 ? V4L2_STATEFUL_ENCODER_MAX_GOP_SIZE : extractor->GetGopSize();
+             if (gop_size != (uint32_t)-1 && SetV4l2GopSize(gop_size) != 0)
+                 CIX_VAAPI_WARNING("SetGopSize(%u) failed\n", gop_size);
+ 
+-            uint32_t b_frames = extractor->GetBFrames();
+             if (b_frames != 0 && SetV4l2BFrames(b_frames) != 0)
+                 CIX_VAAPI_WARNING("SetBFrames(%u) failed\n", b_frames);
+ 
+-- 
+2.56.1
+

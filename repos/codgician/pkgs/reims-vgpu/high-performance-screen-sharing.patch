@@ -16,13 +16,14 @@ alone, so each strip has one of its own, and their pictures are placed in the
 one stream: the slice headers are written again, with the guest's order counts
 and reference picture sets, and the slice data stays as it was coded. That
 needs an encoder that codes HEVC without temporal motion vectors, as VA-API's
-is asked to.
+is asked to. A picture that an encoder codes as intra by itself is placed as
+one that predicts nothing.
 
 Tried with macOS 27.3.1 guests and clients on a CIX P1, whose VPU codes a
 display of 3840x2160 in strips.
 ---
  crates/reims-vgpu-video/src/codec/hevc.rs     |   1 +
- .../reims-vgpu-video/src/codec/hevc/place.rs  | 336 ++++++++
+ .../reims-vgpu-video/src/codec/hevc/place.rs  | 345 ++++++++
  .../reims-vgpu-video/src/paravirt/encoder.rs  |  93 ++-
  .../src/paravirt/encoder/properties.rs        |  47 +-
  .../src/paravirt/encoder/strips.rs            | 786 ++++++++++++++++++
@@ -30,7 +31,7 @@ display of 3840x2160 in strips.
  .../reims-vgpu/src/graphics/decode/video.rs   |   6 +
  .../reims-vgpu/src/graphics/vaapi/encode.rs   |  16 +-
  crates/reims-vgpu/src/graphics/vt.rs          |   4 +
- 9 files changed, 1279 insertions(+), 16 deletions(-)
+ 9 files changed, 1288 insertions(+), 16 deletions(-)
  create mode 100644 crates/reims-vgpu-video/src/codec/hevc/place.rs
  create mode 100644 crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
 
@@ -48,10 +49,10 @@ index 819ea1fe3..d556d741a 100644
  pub mod scaling;
 diff --git a/crates/reims-vgpu-video/src/codec/hevc/place.rs b/crates/reims-vgpu-video/src/codec/hevc/place.rs
 new file mode 100644
-index 000000000..2e32dc09d
+index 000000000..273e7d444
 --- /dev/null
 +++ b/crates/reims-vgpu-video/src/codec/hevc/place.rs
-@@ -0,0 +1,336 @@
+@@ -0,0 +1,345 @@
 +//! Pictures that several encoders coded, placed in one HEVC stream.
 +//!
 +//! An encoder that predicts each picture from its last alone, as a
@@ -182,8 +183,11 @@ index 000000000..2e32dc09d
 +        }
 +        let (sps, pps) = (|_| Some(self.sps.clone()), |_| Some(self.pps.clone()));
 +        let header = SliceHeader::parse(nal, pps, sps, None)?;
++        // An encoder may code an intra picture where it was to predict one, as the CIX P1's does
++        // 65535 pictures after its last.
++        let reference = (place.reference).filter(|_| header.slice_type != SliceType::I);
 +        // List 0 of a P slice is then the set's one picture in use.
-+        let fits = match (header.slice_type, place.reference) {
++        let fits = match (header.slice_type, reference) {
 +            (SliceType::I, None) => true,
 +            (SliceType::P, Some(_)) => {
 +                header.num_pic_total_curr == 1 && header.num_ref_idx_l0_active_minus1 == 0
@@ -219,7 +223,7 @@ index 000000000..2e32dc09d
 +            let bits = u32::from(encode::LOG2_MAX_PIC_ORDER_CNT_LSB_MINUS4) + 4;
 +            to.u(bits, place.order); // slice_pic_order_cnt_lsb, the count's low bits
 +            to.flag(false); // short_term_ref_pic_set_sps_flag
-+            write_set(&mut to, place)?;
++            write_set(&mut to, &place.kept, reference)?;
 +        }
 +        let bytes = header.header_bytes.to_usize();
 +        let end = (bytes.checked_mul(8)).ok_or(Error::Overflow("the slice header's length"))?;
@@ -246,16 +250,16 @@ index 000000000..2e32dc09d
 +    }
 +}
 +
-+/// `st_ref_pic_set()` (7.3.7) of the pictures `place` keeps, where the SPS has
-+/// no set.
-+fn write_set(to: &mut BitWriter, place: &Place) -> Result<(), Error> {
-+    to.ue(u32::try_from(place.kept.len()).unwrap_or(u32::MAX)); // num_negative_pics
++/// `st_ref_pic_set()` (7.3.7) of the pictures `kept`, one of them the picture's
++/// `reference`, where the SPS has no set.
++fn write_set(to: &mut BitWriter, kept: &[u32], reference: Option<u32>) -> Result<(), Error> {
++    to.ue(u32::try_from(kept.len()).unwrap_or(u32::MAX)); // num_negative_pics
 +    to.ue(0); // num_positive_pics
 +    let mut nearer = 0;
-+    for &distance in &place.kept {
++    for &distance in kept {
 +        let minus1 = (distance.checked_sub(nearer)).and_then(|step| step.checked_sub(1));
 +        to.ue(minus1.ok_or(Error::OutOfRange("delta_poc_s0_minus1"))?);
-+        to.flag(place.reference == Some(distance)); // used_by_curr_pic_s0_flag
++        to.flag(reference == Some(distance)); // used_by_curr_pic_s0_flag
 +        nearer = distance;
 +    }
 +    Ok(())
@@ -348,13 +352,19 @@ index 000000000..2e32dc09d
 +        assert_eq!(sps, *sets.sps);
 +    }
 +
-+    /// An intra picture and a P picture of an encoder's, each at another place than its own:
-+    /// the header says the place, and the slice data stays, a first byte of 1 included.
++    /// Intra pictures and a P picture of an encoder's, each at another place than its own: the
++    /// header says the place, and the slice data stays, a first byte of 1 included. The last was
++    /// to predict, and says that it does not.
 +    #[test]
 +    fn a_picture_says_its_place_and_keeps_its_data() {
 +        let sets = sets();
 +        let data = [1, 0, 0, 3, 1, 0xab, 0x80];
-+        for (order, own, reference) in [(0, 0, None), (3, 0, None), (300, 7, Some(4))] {
++        for (order, own, reference) in [
++            (0, 0, None),
++            (3, 0, None),
++            (300, 7, Some(4)),
++            (300, 0, Some(4)),
++        ] {
 +            let kept = [1, 2, 3, 4, 13];
 +            let kept: Vec<u32> = kept.into_iter().filter(|&d| d <= order).collect();
 +            let place = Place {
@@ -372,7 +382,7 @@ index 000000000..2e32dc09d
 +            assert_eq!(header.slice_qp_delta, 4);
 +            assert!(header.slice_loop_filter_across_slices_enabled_flag);
 +            let set: Vec<_> = (kept.iter())
-+                .map(|&d| (-(d as i32), Some(d) == reference))
++                .map(|&d| (-(d as i32), own > 0 && Some(d) == reference))
 +                .collect();
 +            assert_eq!(header.short_term_rps.negative(), set);
 +        }
@@ -1527,7 +1537,7 @@ index c4efe3bdc..95f5313ff 100644
      pub fn ring(&self) {
          if let Some(queue) = self.0.upgrade() {
 diff --git a/crates/reims-vgpu/src/graphics/decode/video.rs b/crates/reims-vgpu/src/graphics/decode/video.rs
-index 1689f85ad..fbf82b210 100644
+index 0eb46a43a..c8c34d415 100644
 --- a/crates/reims-vgpu/src/graphics/decode/video.rs
 +++ b/crates/reims-vgpu/src/graphics/decode/video.rs
 @@ -384,6 +384,12 @@ pub trait GuestEncoder<P: Platform>: Send {
@@ -1544,7 +1554,7 @@ index 1689f85ad..fbf82b210 100644
      /// sequence only what a running one takes (`running_takes`), as Apple's hardware encoders do. A
      /// change of the rate control's mode makes a new sequence.
 diff --git a/crates/reims-vgpu/src/graphics/vaapi/encode.rs b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
-index 826e37762..3f70bc397 100644
+index b1a1af6f7..2cd6afebe 100644
 --- a/crates/reims-vgpu/src/graphics/vaapi/encode.rs
 +++ b/crates/reims-vgpu/src/graphics/vaapi/encode.rs
 @@ -87,7 +87,7 @@ use reims_vgpu_video::vaapi::{
@@ -1578,7 +1588,7 @@ index 826e37762..3f70bc397 100644
      /// frame; anything else, a change of the rate control's mode among it, makes a new encoder
      /// before the first frame, and after it is taken and left out: the running sequence keeps
 diff --git a/crates/reims-vgpu/src/graphics/vt.rs b/crates/reims-vgpu/src/graphics/vt.rs
-index 4707630a8..993e1b83a 100644
+index acfeeeba8..93f781e94 100644
 --- a/crates/reims-vgpu/src/graphics/vt.rs
 +++ b/crates/reims-vgpu/src/graphics/vt.rs
 @@ -622,6 +622,10 @@ impl<P: Platform> BackendEncoder for VtEncoder<P> {
