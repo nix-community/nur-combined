@@ -6,13 +6,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "gloriousctl";
-  version = "0-unstable-2022-06-21";
+  version = "0-unstable-2026-03-25";
 
   src = fetchFromGitHub {
     owner = "enkore";
     repo = "gloriousctl";
-    rev = "c968050e951f6c4d12c07f3b6551c072f7c72a0a";
-    hash = "sha256-69yRab0Mx6elwkvxpmAWeaQEDTl5jBObUnoPlh0Jba0=";
+    rev = "ad5772fccbfffd85e69c94d17a2228191480e19f";
+    hash = "sha256-lqFw6GZ5THp8kAZVxtYqoqYeoncXcr1pxEmlBCsGu6w=";
   };
 
   buildInputs = [

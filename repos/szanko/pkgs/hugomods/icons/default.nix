@@ -5,13 +5,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "hugomods-icons";
-  version = "0-unstable-2026-01-02";
+  version = "endors/simple-icons/v1.1.1-unstable-2026-12-29";
 
   src = fetchFromGitHub {
     owner = "hugomods";
     repo = "icons";
-    rev = "87b327f3d499daad97f838faa6ce75da4415ade7";
-    hash = "sha256-5RB17DkS/hhfYC8E/hykbl2JJflbHju1qY+A0zkEmn4=";
+    rev = "07045fc2f50ddb3e15d76de60559c9254ff9074a";
+    hash = "sha256-d7gUXxjdG7wGK1/MtWScZpLcSLJvXGM0snrIXskTVpY=";
   };
 
   vendorHash = null;

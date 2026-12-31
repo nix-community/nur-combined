@@ -43,7 +43,18 @@
             cljNix = clj-nix;
       });
       packages = forAllSystems (system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system});
-      checks = forAllSystems (system: self.packages.${system});
+
+      nixosModules = import ./modules;
+
+      checks = forAllSystems (system:
+        self.packages.${system}
+        // nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasSuffix "-linux" system) {
+          phantom-module = import ./tests/phantom.nix {
+            pkgs = nixpkgs.legacyPackages.${system};
+            phantomModule = self.nixosModules.phantom;
+            phantomPackage = self.packages.${system}.phantom;
+          };
+        });
       devShells = forAllSystems (system:
         let
           pkgs = import nixpkgs-unstable {
@@ -67,6 +78,8 @@
               deadnix
               direnv
               nix-init
+              nix-update
+              shellcheck
 
               just
               jq

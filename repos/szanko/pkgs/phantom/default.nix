@@ -1,23 +1,22 @@
 { lib
 , buildGoModule
 , fetchFromGitea
-, templ
 , esbuild
 }:
 
 buildGoModule (finalAttrs: {
   pname = "phantom";
-  version = "0-unstable-2026-04-17";
+  version = "0-unstable-2026-11-03";
 
   src = fetchFromGitea {
     domain = "codeberg.org";
     owner = "phantom-org";
     repo = "phantom";
-    rev = "37c3ffe408319ca2a36ba7de93ec2df87fe939ac";
-    hash = "sha256-h18Bp0wZBGKTCP7HZnlYyOsN6XRCubHcueqpQmgQ8uo=";
+    rev = "b15e803dc7f7075c21dce59248d3993911dbe2ab";
+    hash = "sha256-PcQqiJXt3S6StQzT/d/v8gaV83n/VZNeyoqbiaqYonY=";
   };
 
-  vendorHash = "sha256-0Khknendus50ysBiwfiJyfvVI9t123PHq9+qe9y8exI=";
+  vendorHash = "sha256-rXuRrYX2B8CQBI1zcYyjT268iSWKRRnurlsbF7VSSYs=";
 
   #ldflags = [ "-s" ];
   ldflags = [
@@ -28,14 +27,12 @@ buildGoModule (finalAttrs: {
   subPackages = [ "cmd/phantom" ];
 
 
-  nativeBuildInputs = [ 
-    templ 
-    esbuild 
-  ];
+  # The generated *_templ.go files are committed upstream and match the templ
+  # runtime pinned in go.mod; regenerating them with nixpkgs' templ breaks the
+  # build whenever the two versions differ, so `templ generate` is not run.
+  nativeBuildInputs = [ esbuild ];
 
   preBuild = ''
-    templ generate
-
     mkdir -p ./web/static
     esbuild ./web/style/style.css --minify --outfile=./web/static/style.css
     esbuild ./web/style/main.css  --minify --outfile=./web/static/main.css

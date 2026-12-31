@@ -4,33 +4,33 @@
 }:
 
 let
+  version = "0.11.1";
+
+  # Kept up to date by scripts/update.sh
+  hashes = {
+    "x86_64-linux" = "sha256-gzn6gfp1Z/4PdRV66124rQL13pHBys5ac+RRXJhwQHs=";
+    "x86_64-darwin" = "sha256-OjYgCGIz+TxRl5Q+QyNO8RBHZoci7WCuaPdbadTsYGs=";
+    "x86_64-windows" = "sha256-A8iPBQDFD9svxr1EqvblJOjmLMI0wuJr4rI0sNlq8Co=";
+  };
+
+  assets = {
+    "x86_64-linux" = { suffix = "Linux_x64.tar.gz"; exe = "deflix-stremio"; };
+    "x86_64-darwin" = { suffix = "macOS_x64.tar.gz"; exe = "deflix-stremio"; };
+    "x86_64-windows" = { suffix = "Windows_x64.zip"; exe = "deflix-stremio.exe"; };
+  };
+
   sys = stdenvNoCC.hostPlatform.system;
 
-  assetFor = system:
-    if system == "x86_64-linux" then {
-      url  = "https://github.com/doingodswork/deflix-stremio/releases/download/v0.11.1/deflix-stremio_v0.11.1_Linux_x64.tar.gz";
-      hash = "sha256-gzn6gfp1Z/4PdRV66124rQL13pHBys5ac+RRXJhwQHs=";
-      exe  = "deflix-stremio";
-    } else if system == "x86_64-darwin" then {
-      url  = "https://github.com/doingodswork/deflix-stremio/releases/download/v0.11.1/deflix-stremio_v0.11.1_macOS_x64.tar.gz";
-      hash = "sha256-OjYgCGIz+TxRl5Q+QyNO8RBHZoci7WCuaPdbadTsYGs=";
-      exe  = "deflix-stremio";
-    } else if system == "x86_64-windows" then {
-      url  = "https://github.com/doingodswork/deflix-stremio/releases/download/v0.11.1/deflix-stremio_v0.11.1_Windows_x64.zip";
-      hash = "sha256-A8iPBQDFD9svxr1EqvblJOjmLMI0wuJr4rI0sNlq8Co=";
-      exe  = "deflix-stremio.exe";
-    } else
-      throw "deflix-stremio: no prebuilt asset for system '${system}' (supported: x86_64-linux, x86_64-darwin, x86_64-windows)";
-
-  a = assetFor sys;
+  a = assets.${sys} or (throw
+    "deflix-stremio: no prebuilt asset for system '${sys}' (supported: ${lib.concatStringsSep ", " (lib.attrNames assets)})");
 in
   stdenvNoCC.mkDerivation {
     pname = "deflix-stremio";
-    version = "0.11.1";
+    inherit version;
 
     src = fetchzip {
-      url       = a.url;
-      hash      = a.hash;
+      url       = "https://github.com/doingodswork/deflix-stremio/releases/download/v${version}/deflix-stremio_v${version}_${a.suffix}";
+      hash      = hashes.${sys};
       stripRoot = false; 
     };
 

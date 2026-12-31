@@ -14,13 +14,13 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "stardrop";
-  version = "1.9.0";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "Floogen";
     repo = "Stardrop";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-47HSccA8z+bftQzBseRN3NfnsVynnE1rgvZpV6wPlGM=";
+    hash = "sha256-4DyEAwknZc2ptuzytfRsWbnWdrNXkohvp6Pl/J2o8Pg=";
   };
 
   projectFile = "Stardrop/Stardrop.sln";

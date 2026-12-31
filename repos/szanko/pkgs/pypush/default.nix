@@ -5,14 +5,14 @@
 
 python3.pkgs.buildPythonApplication rec {
   pname = "pypush";
-  version = "2.0.1";
+  version = "2.0.2";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "JJTech0130";
     repo = "pypush";
     rev = "v${version}";
-    hash = "sha256-gXnUzIM7/AZYZNrxgxnFfuowHxIq1ZROm0aGbUCoO7g=";
+    hash = "sha256-RqLEMFK8dkr61Tfyo11o7f+RlDOYoyw2bSHNp58IJpA=";
   };
 
   build-system = [

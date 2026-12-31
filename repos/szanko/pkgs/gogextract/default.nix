@@ -7,7 +7,7 @@
 
 python3.pkgs.buildPythonApplication {
   pname = "gogextract";
-  version = "unstable-2016-10-09";
+  version = "0-unstable-2016-10-09";
 
   src = fetchFromGitHub {
     owner = "Yepoleb";

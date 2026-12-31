@@ -8,7 +8,7 @@
 
 clangStdenv.mkDerivation {
   pname = "salmagundi";
-  version = "unstable-2025-03-22";
+  version = "0-unstable-2025-03-22";
 
   src = fetchFromGitHub {
     owner = "e-dant";

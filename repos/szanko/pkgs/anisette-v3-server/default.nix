@@ -13,13 +13,13 @@
 
 buildDubPackage {
   pname = "anisette-v3-server";
-  version = "unstable-2026-01-15";
+  version = "0-unstable-2026-11-26";
 
   src = fetchFromGitHub {
-    owner = "SZanko";
+    owner = "Dadoum";
     repo = "anisette-v3-server";
-    rev = "3f96c999330c94141221e31631553ab37d87b725";
-    hash = "sha256-+Z5rfLFKTCY2Nb0G9edl/iZsiWIRkS9Ooo6uqJdmQ8A=";
+    rev = "e270640b965b4dfb98270995aca6ce9fced47410";
+    hash = "sha256-SSGEVztR8m3+JV1MfPolFSYoZ2r1WrepJ+OXpQIMTvA=";
   };
 
   dubLock = ./dub-lock.json;
@@ -58,7 +58,7 @@ buildDubPackage {
 
   meta = {
     description = "Sidestore's anisette-v3 compatible server";
-    homepage = "https://github.com/SZanko/anisette-v3-server.git";
+    homepage = "https://github.com/Dadoum/anisette-v3-server.git";
     license = lib.licenses.unfree; # FIXME: nix-init did not find a license
     mainProgram = "anisette-v3-server";
     maintainers =

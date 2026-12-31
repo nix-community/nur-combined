@@ -71,7 +71,7 @@
 
 let
   pname = "knime";
-  version = "5.12.0";
+  version = "5.12.1";
   os = "linux";
   arch = "x86_64";
 
@@ -154,7 +154,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://download.knime.org/analytics-platform/${os}/knime_${version}.${os}.gtk.${arch}.tar.gz";
-    hash = "sha256-GhPyExAFnPvyctTyTH+obEc+vuNQz+zXeYwQ2X25T6s=";
+    hash = "sha256-oCVanPE9WuMPF9kAOnaINXZG6RfJw96/1uLJHaYxrgY=";
   };
 
   nativeBuildInputs = [

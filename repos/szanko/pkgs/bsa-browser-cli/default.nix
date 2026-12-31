@@ -7,7 +7,7 @@
 
 buildDotnetModule (finalAttrs:  {
   pname = "bsa-browser-cli";
-  version = "2025.10.05";
+  version = "0-unstable-2025-10-09";
 
   src = fetchFromGitHub {
     owner = "N3oRay";

@@ -8,7 +8,7 @@
 
 stdenv.mkDerivation {
   pname = "autotoml";
-  version = "unstable-2020-12-30";
+  version = "0-unstable-2020-12-30";
 
   src = fetchFromGitHub {
     owner = "Ryan-rsm-McKenzie";

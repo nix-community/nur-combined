@@ -12,16 +12,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "flat-manager";
-  version = "0.4.6";
+  version = "0.5.4";
 
   src = fetchFromGitHub {
     owner = "flatpak";
     repo = "flat-manager";
     rev = version;
-    hash = "sha256-xPEVYR4y95NtTJB42LZE5R5lDE6HcBhmxYvC0nHWIDo=";
+    hash = "sha256-HF5ejPYZx2jcR32XKQUR56aVzxjaUaMY7kVMnmzq6Ts=";
   };
 
-  cargoHash = "sha256-zvMlYbxpbM/8OEC7s/XSuzOG+BpgyHd6D+gvUFPxMGk=";
+  cargoHash = "sha256-TwA6ZzOro7U36yTEYMM/1zPORQG7WayKeBs7/BJeg5o=";
 
   nativeBuildInputs = [
     pkg-config

@@ -1,0 +1,87 @@
+name: "Update packages"
+on:
+  schedule:
+    # every Monday at 04:17
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Space-separated attributes to update (empty: all packages and flake inputs)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-packages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Install nix
+      uses: cachix/install-nix-action@v32
+      with:
+        extra_nix_config: |
+          experimental-features = nix-command flakes
+          access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+    - name: Configure git
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+    - name: Run update script
+      id: update
+      env:
+        # nix-update uses this for the GitHub API (higher rate limit)
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        set +e
+        if [ -n "$PACKAGES" ]; then
+          # shellcheck disable=SC2086
+          scripts/update.sh --commit $PACKAGES 2>&1 | tee update.log
+        else
+          scripts/update.sh --commit --inputs 2>&1 | tee update.log
+        fi
+        status=${PIPESTATUS[0]}
+        failed="$(sed -n 's/\x1b\[[0-9;]*m//g; s/^error: failed: //p' update.log | tail -n1)"
+        {
+          echo "status=$status"
+          echo "failed=$failed"
+          echo "summary<<EOF"
+          # shellcheck disable=SC2016 # backticks are Markdown, not a command
+          sed -n 's/\x1b\[[0-9;]*m//g; s/^==> \([^ ]*\): \(.* -> .*\)$/- `\1`: \2/p' update.log
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+        rm -f update.log
+
+    - name: Create pull request
+      uses: peter-evans/create-pull-request@v8
+      with:
+        # PRs opened with GITHUB_TOKEN do not trigger other workflows. Add a
+        # personal access token as UPDATE_PR_TOKEN so the build workflow runs.
+        token: ${{ secrets.UPDATE_PR_TOKEN || secrets.GITHUB_TOKEN }}
+        branch: auto-update/packages
+        delete-branch: true
+        title: "Update packages"
+        labels: dependencies
+        body: |
+          Automated run of `scripts/update.sh`, one commit per package.
+
+          ${{ steps.update.outputs.summary || 'No version changes (only hashes or flake inputs).' }}
+
+          ${{ steps.update.outputs.failed && format('**Failed to update:** {0} — see the [workflow run]({1}/{2}/actions/runs/{3}).', steps.update.outputs.failed, github.server_url, github.repository, github.run_id) || '' }}
+
+    - name: Report failed packages
+      if: steps.update.outputs.status != '0'
+      run: |
+        echo "::error::update failed for: ${{ steps.update.outputs.failed }}"
+        exit 1

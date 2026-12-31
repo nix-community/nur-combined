@@ -7,7 +7,7 @@
 
 python3.pkgs.buildPythonApplication {
   pname = "rgsstool";
-  version = "unstable-2020-08-13";
+  version = "0-unstable-2020-08-13";
 
   src = fetchFromGitLab {
     owner = "rgss";

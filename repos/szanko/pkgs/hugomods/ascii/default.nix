@@ -5,13 +5,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "hugomods-ascii";
-  version = "unstable-2026-02-03";
+  version = "0.1.0-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "hugomods";
     repo = "ascii";
-    rev = "76cd04d6ac3cc5b70b7fc7027bc903776ec32e99";
-    hash = "sha256-pzeK+H7yymTVlRl38N14j1KyskVkeF75F8+w7ssOxfA=";
+    rev = "0472ea9bdbd9a72391e2f1b945b6574fa3b10e41";
+    hash = "sha256-GoNlL4tSY4yWS8iLsf+EANvuhdOpUXf7D90oxDTzkh0=";
   };
 
   installPhase = ''

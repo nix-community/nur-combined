@@ -5,7 +5,7 @@
 
 python3.pkgs.buildPythonApplication {
   pname = "samloader";
-  version = "unstable-2024-02-10";
+  version = "0-unstable-2024-02-10";
   pyproject = true;
 
   src = fetchFromGitHub {

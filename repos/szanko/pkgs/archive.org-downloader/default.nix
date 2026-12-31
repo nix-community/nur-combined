@@ -5,13 +5,13 @@
 
 python3.pkgs.buildPythonApplication rec {
   pname = "archive.org-downloader";
-  version = "unstable-2025-04-04";
+  version = "0-unstable-2026-12-12";
 
   src = fetchFromGitHub {
     owner = "MiniGlome";
     repo = "Archive.org-Downloader";
-    rev = "d9cd9e51539b63dbf2fa7c8b20f4b17f37200dd8";
-    hash = "sha256-9Snj2mfgPVvnXoqRTrb8DtnTiAkqGlvEaVHx5Hcm6iQ=";
+    rev = "158213c3e34d6833cc9e39d3d8a89de64ee358c8";
+    hash = "sha256-lc2pElS7B7rtP57p2RmsY9Q64Vr3wDbK5cLfq5JLe2I=";
   };
 
 

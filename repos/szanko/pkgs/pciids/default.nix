@@ -6,13 +6,13 @@
 
 stdenv.mkDerivation {
   pname = "pciids";
-  version = "unstable-2025-07-11";
+  version = "0-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "pciutils";
     repo = "pciids";
-    rev = "461b41990a0e4d4165e21a2f4ce91ba6ca7fea9d";
-    hash = "sha256-WtbZrguZMOLx53ESU1eKJq6ZXdOq+J4Yn4VteyyB9KU=";
+    rev = "2005988e3594662d73650891bc671209b7798558";
+    hash = "sha256-nWS74EABouhOy0kSZEhoQcCOwBGObnDoBGgxptomDOc=";
   };
 
   installPhase = ''
