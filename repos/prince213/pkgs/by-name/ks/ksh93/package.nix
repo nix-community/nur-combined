@@ -10,7 +10,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ksh93";
-  version = "1.0.10-unstable-2026-12-29";
+  version = "1.0.10-unstable-2026-12-30";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -18,8 +18,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "ksh93";
     repo = "ksh";
-    rev = "030e3f5e459bfde5a3481afa543961705e0b3343";
-    hash = "sha256-J5wIVxLF9Poj72HkUID8lq62wcCp9texRw/2hhxxwN0=";
+    rev = "a64479bfc9e6ac0b25fc3c0ed9412e9160527e74";
+    hash = "sha256-4tlMO9nzbmg2remdY0x1M5j0KKgUWx7PvISqQEKfQV0=";
   };
 
   enableParallelBuilding = true;
