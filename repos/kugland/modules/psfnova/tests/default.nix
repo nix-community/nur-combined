@@ -83,7 +83,9 @@ in
       {
         nativeBuildInputs = [ pkgs.kbd ];
         font = (eval custom).console.font;
-        preset = "${pkgs.callPackage ../../../pkgs/psfnova { }}/share/consolefonts/psfnova-cp850-16x32.psfu";
+        preset = "${
+          pkgs.callPackage ../../../pkgs/psfnova { }
+        }/share/consolefonts/psfnova-cp850-16x32.psfu";
       }
       (
         if failures == [ ] then
