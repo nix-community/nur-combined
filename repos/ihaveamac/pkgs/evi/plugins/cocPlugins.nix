@@ -1,6 +1,6 @@
 {
   lib,
-  buildVimPlugin,
+  buildEviPlugin,
   pkgs,
   coc-nginx,
 }:
@@ -54,13 +54,13 @@ lib.genAttrs cocPackages (
   let
     cocPkg = pkgs.${pkg};
   in
-  buildVimPlugin {
+  buildEviPlugin {
     inherit (cocPkg) pname version meta;
     src = "${cocPkg}/lib/node_modules/${cocPkg.pname}";
   }
 )
 // {
-  coc-nginx = buildVimPlugin {
+  coc-nginx = buildEviPlugin {
     inherit (coc-nginx) pname version meta;
     src = "${coc-nginx}/lib/node_modules/@yaegassy/coc-nginx";
   };

@@ -2,13 +2,13 @@
   lib,
   stdenv,
   rtpPath,
-  toVimPlugin,
+  toEviPlugin,
 }:
 
 {
   addRtp = drv: lib.warn "`addRtp` is deprecated, does nothing." drv;
 
-  buildVimPlugin =
+  buildEviPlugin =
     {
       name ? "${attrs.pname}-${attrs.version}",
       src,
@@ -26,7 +26,7 @@
       drv = stdenv.mkDerivation (
         attrs
         // {
-          name = lib.warnIf (attrs ? vimprefix) "The 'vimprefix' is now hardcoded in toVimPlugin" name;
+          name = lib.warnIf (attrs ? vimprefix) "The 'vimprefix' is now hardcoded in toEviPlugin" name;
 
           __structuredAttrs = true;
           inherit
@@ -55,6 +55,6 @@
         }
       );
     in
-    toVimPlugin drv;
+    toEviPlugin drv;
 
 }

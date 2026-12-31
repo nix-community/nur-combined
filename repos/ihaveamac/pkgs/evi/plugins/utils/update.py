@@ -91,7 +91,7 @@ class VimEditor(nixpkgs_plugin_update.Editor):
                     """
                 {
                   lib,
-                  buildVimPlugin,
+                  buildEviPlugin,
                   fetchFromGitHub,
                   fetchgit,
                 }:

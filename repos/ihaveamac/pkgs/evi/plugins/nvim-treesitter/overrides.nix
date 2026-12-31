@@ -22,7 +22,7 @@ let
       language,
       requires ? [ ],
     }:
-    vimUtils.toVimPlugin (
+    vimUtils.toEviPlugin (
       # Just mkdir + ln -s; cheaper to build than to substitute (and not
       # on cache.nixos.org anyway since release.nix doesn't recurse into
       # passthru.queries). With ~300 languages under withAllGrammars,

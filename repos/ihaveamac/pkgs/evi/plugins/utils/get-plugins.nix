@@ -1,9 +1,9 @@
 with import <localpkgs> { };
 let
-  inherit (vimUtils.override { inherit vim; }) buildVimPlugin;
+  inherit (vimUtils.override { inherit vim; }) buildEviPlugin;
 
   generated = callPackage <localpkgs/pkgs/applications/editors/vim/plugins/generated.nix> {
-    inherit buildVimPlugin;
+    inherit buildEviPlugin;
   } { } { };
 
   hasChecksum =

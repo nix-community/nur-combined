@@ -11,7 +11,7 @@ vimPluginGenTags() {
     # build help tags
     if [ -d "$target/doc" ]; then
         echo "Building help tags"
-        if ! @vimBinary@ -N -u NONE -i NONE -n -E -s -V1 -c "helptags $target/doc" +quit!; then
+        if ! @eviBinary@ -N -u NONE -i NONE -n -E -s -V1 -c "helptags $target/doc" +quit!; then
         echo "Failed to build help tags!"
         exit 1
         fi

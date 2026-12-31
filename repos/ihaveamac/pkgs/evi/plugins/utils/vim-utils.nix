@@ -449,15 +449,15 @@ rec {
       };
       meta.license = lib.licenses.mit;
     } ../hooks/evi-gen-doc-hook.sh
-  ) { };
+  ) { inherit evi; };
 
   eviCommandCheckHook = callPackage (
-    { neoevi-unwrapped }:
+    { neovim-unwrapped }:
     makeSetupHook {
       name = "evi-command-check-hook";
-      propagatedBuildInputs = [ neoevi-unwrapped ];
+      propagatedBuildInputs = [ neovim-unwrapped ];
       substitutions = {
-        eviBinary = "${neoevi-unwrapped}/bin/nevi";
+        eviBinary = "${neovim-unwrapped}/bin/nevi";
         inherit rtpPath;
       };
       meta.license = lib.licenses.mit;
@@ -483,13 +483,11 @@ rec {
         lib
         stdenv
         rtpPath
-        toVimPlugin
+        toEviPlugin
         ;
     })
-    buildVimPlugin
+    buildEviPlugin
     ;
-
-  buildVimPluginFrom2Nix = lib.warn "buildVimPluginFrom2Nix is deprecated: use buildVimPlugin instead" buildVimPlugin;
 
   # used to figure out which python dependencies etc. neovim needs
   requiredPlugins =
@@ -513,7 +511,7 @@ rec {
     }:
     start ++ opt;
 
-  toVimPlugin =
+  toEviPlugin =
     drv:
     let
       drv-name = drv.name or "${drv.pname}-${drv.version}";
