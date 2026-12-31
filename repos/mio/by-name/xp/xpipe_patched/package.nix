@@ -13,7 +13,7 @@
 }:
 
 let
-  version = "25.4";
+  version = "25.5";
   system = stdenvNoCC.hostPlatform.system;
   arch =
     {
@@ -23,8 +23,8 @@ let
     .${system} or (throw "Unsupported system: ${system}");
   hash =
     {
-      aarch64-darwin = "sha256-oA2Y2fsnN28mWTghSuenfPqrFb77uM/OI53AFN3B6GI=";
-      x86_64-darwin = "sha256-lszaeBg9/jJ2/TP5bIDhIV7Ipt+606nd+drbzTTR15c=";
+      aarch64-darwin = "sha256-bMHgypAsOsEkbJka16tbrhYna2h4GZqPSUHyKido8lQ=";
+      x86_64-darwin = "sha256-+vDtpZEYQz73ULAHKSMc2Es/KbZcIxpC6E+r8gGgjjM=";
     }
     .${system} or (throw "Unsupported system: ${system}");
 in

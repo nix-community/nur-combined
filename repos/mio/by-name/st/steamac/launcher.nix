@@ -64,7 +64,16 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'python3 "$ROOT/scripts/guest-artifacts.py" check-release' \
         '# guest images are pinned by the Nix package (package.nix)' \
       --replace-fail 'python3 "$ROOT/scripts/guest-artifacts.py" check-bundle "$TMP/Contents/Resources"' \
-        '# guest images are pinned by the Nix package (package.nix)'
+        '# guest images are pinned by the Nix package (package.nix)' \
+      --replace-fail 'python3 "$ROOT/scripts/guest-artifacts.py" copy-receipts "$TMP/Contents/Resources"' \
+        '# source receipts are not recorded in the Nix build'
+
+    # The launcher receipts use `git ls-files`, which fails in the fetched
+    # source tarball because it has no .git directory. Skip them here; the
+    # package pins the guest images by hash instead.
+    substituteInPlace host/launcher/build.sh \
+      --replace-fail 'artifacts() { python3 "$ROOT/scripts/guest-artifacts.py" "$@"; }' \
+        'artifacts() { case "$1" in begin) printf "%s\n" nogit ;; esac; }'
 
     # This package does not build the optional Intel Neptune render worker or the
     # D3DMetal adapter, so make bundle.sh tolerate their absence.
@@ -146,6 +155,7 @@ stdenv.mkDerivation (finalAttrs: {
     # stdenv points DEVELOPER_DIR at the Nix apple-sdk, which has no Swift
     # toolchain; xcrun must look at the real Xcode.
     unset DEVELOPER_DIR SDKROOT
+    export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
     toolchain_bin=$(dirname "$(xcrun --find swift)")
     export PATH="$toolchain_bin:$PATH"
     export SWIFT_EXEC="$(xcrun --find swiftc)"

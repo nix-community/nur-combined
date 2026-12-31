@@ -12,14 +12,14 @@
 }:
 
 let
-  version = "0-unstable-2026-12-28";
-  rev = "ddfb8342e81b502d8ff0dd1b3c5041f8585323c6";
+  version = "0-unstable-2026-12-31";
+  rev = "9206b255e5079a0532285cbc7fa452b9af97e4cc";
 
   src = fetchFromGitHub {
     owner = "Lakr233";
     repo = "vphone-cli";
     inherit rev;
-    hash = "sha256-YzFhCa/X6cuy1fegpQ+eNxi9jy+TfE5HzACJDfSUPhM=";
+    hash = "sha256-GPKlOOA3vGGdjHYYf8jjwvAnSUPavNH73unw6o5Kcs0=";
   };
 
   # Upstream's workspace and the projects it invokes from build phases resolve
@@ -31,7 +31,6 @@ let
 
     nativeBuildInputs = [
       git
-      cacert
       python3
       writableTmpDirAsHomeHook
     ];
@@ -44,7 +43,6 @@ let
       runHook preBuild
 
       export PATH="/usr/bin:/bin:/usr/sbin:/sbin''${PATH:+:$PATH}"
-      export GIT_SSL_CAINFO=${cacert}/etc/ssl/certs/ca-bundle.crt
       export CFFIXED_USER_HOME="$HOME"
       unset DEVELOPER_DIR SDKROOT
 
@@ -166,7 +164,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-VPp9P0vypzDFQEoxJmdDdwKqYBngxpaiq/8cZkfCDZ0=";
+    outputHash = "sha256-VpPDt4johRbVqOFEkIaVpl1yeuHzM0t/J89ECJhyZGQ=";
 
     meta = {
       description = "SwiftPM dependency cache for vphone-cli";
