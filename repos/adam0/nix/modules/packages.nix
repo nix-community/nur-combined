@@ -9,7 +9,7 @@
       # keep-sorted end
       ;
 
-    legacy = import ../default.nix {inherit pkgs;};
+    legacy = import ../../default.nix {inherit pkgs;};
     packages = filterAttrs (_: isDerivation) legacy;
   in {
     legacyPackages = legacy;

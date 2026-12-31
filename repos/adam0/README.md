@@ -90,7 +90,7 @@ become fulltime job.
 | --- | --- |
 | `pkgs/` | Package definitions and grouped package sets |
 | `hm-modules/` | Home Manager modules exported by the flake |
-| `flake/` | Flake parts for packages, formatting, and dev shell wiring |
+| `nix/modules/` | Flake parts for packages, formatting, and dev shell wiring |
 | `scripts/` | Scripts the flake packages for CI |
 | `updater/` | Python package updater used by CI |
 | `ci.nix` | Build/cache selection for CI |
