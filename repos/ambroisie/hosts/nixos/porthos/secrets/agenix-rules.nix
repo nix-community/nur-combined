@@ -76,6 +76,7 @@ in
   "sso/auth-key.age".publicKeys = all;
   "sso/ambroisie/password-hash.age".publicKeys = all;
   "sso/ambroisie/totp-secret.age".publicKeys = all;
+  "sso/credentials.age".publicKeys = all;
 
   "stirling-pdf/login.age".publicKeys = all;
 

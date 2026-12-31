@@ -108,16 +108,7 @@ in
         credentialsFile = secrets."acme/dns-key".path;
       };
       sso = {
-        authKeyFile = secrets."sso/auth-key".path;
-        users = {
-          ambroisie = {
-            passwordHashFile = secrets."sso/ambroisie/password-hash".path;
-            totpSecretFile = secrets."sso/ambroisie/totp-secret".path;
-          };
-        };
-        groups = {
-          root = [ "ambroisie" ];
-        };
+        environmentFile = secrets."sso/credentials".path;
       };
     };
     paperless = {

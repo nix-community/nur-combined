@@ -78,11 +78,6 @@ in
           name = "git"; # Name must be the same as user for `ensureDBOwnership`
         };
 
-        # NixOS module uses `forgejo dump` to backup repositories and the database,
-        # but it produces a single .zip file that's not very backup friendly.
-        # I configure my backup system manually below.
-        dump.enable = false;
-
         secrets = {
           mailer = lib.mkIf cfg.mail.enable {
             PASSWD = cfg.mail.passwordFile;

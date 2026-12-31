@@ -4,6 +4,7 @@ let
   cfg = config.my.services.nginx;
 
   domain = config.networking.domain;
+  tinyauthSocket = "/run/tinyauth/tinyauth.sock";
 
   virtualHostOption = with lib; types.submodule ({ name, ... }: {
     options = {
@@ -126,59 +127,19 @@ in
     };
 
     sso = {
-      authKeyFile = mkOption {
+      environmentFile = mkOption {
         type = types.str;
-        example = "/var/lib/nginx-sso/auth-key.txt";
+        example = "/var/lib/tinyauth/credentials.env";
         description = ''
-          Path to the auth key.
+          Tinyauth secrets as an 'EnvironmentFile' (see `systemd.exec(5)`).
         '';
       };
 
       subdomain = mkOption {
         type = types.str;
-        default = "login";
+        default = "tinyauth";
         example = "auth";
         description = "Which subdomain, to use for SSO.";
-      };
-
-      port = mkOption {
-        type = types.port;
-        default = 8082;
-        example = 8080;
-        description = "Port to use for internal webui.";
-      };
-
-      users = mkOption {
-        type = types.attrsOf (types.submodule {
-          options = {
-            passwordHashFile = mkOption {
-              type = types.str;
-              example = "/var/lib/nginx-sso/alice/password-hash.txt";
-              description = "Path to file containing the user's password hash.";
-            };
-            totpSecretFile = mkOption {
-              type = types.str;
-              example = "/var/lib/nginx-sso/alice/totp-secret.txt";
-              description = "Path to file containing the user's TOTP secret.";
-            };
-          };
-        });
-        example = {
-          alice = {
-            passwordHashFile = "/var/lib/nginx-sso/alice/password-hash.txt";
-            totpSecretFile = "/var/lib/nginx-sso/alice/totp-secret.txt";
-          };
-        };
-        description = "Definition of users";
-      };
-
-      groups = mkOption {
-        type = with types; attrsOf (listOf str);
-        example = {
-          root = [ "alice" ];
-          users = [ "alice" "bob" ];
-        };
-        description = "Groups of users";
       };
     };
   };
@@ -293,13 +254,7 @@ in
               args.extraConfig
               # SSO configuration
               (lib.optionalAttrs args.sso.enable {
-                extraConfig = (args.extraConfig.extraConfig or "") + ''
-                  error_page 401 = @error401;
-                '';
-
-                locations."@error401".return = ''
-                  302 https://${cfg.sso.subdomain}.${config.networking.domain}/login?go=$scheme://$http_host$request_uri
-                '';
+                locations."@sso_error".return = "302 $tinyauth_location";
 
                 locations."/" = {
                   extraConfig =
@@ -308,18 +263,18 @@ in
                       # Use SSO
                       auth_request /sso-auth;
 
-                      # Set username through header
-                      auth_request_set $username $upstream_http_x_username;
-                      proxy_set_header X-User $username;
+                      # Redirect to Tinyauth's computed login/unauthorized URL on 401/403
+                      auth_request_set $tinyauth_location $upstream_http_x_tinyauth_location;
+                      error_page 401 403 = @sso_error;
 
-                      # Renew SSO cookie on request
-                      auth_request_set $cookie $upstream_http_set_cookie;
-                      add_header Set-Cookie $cookie;
+                      # Set username through header
+                      auth_request_set $username $upstream_http_remote_user;
+                      proxy_set_header X-User $username;
                     '';
                 };
 
                 locations."/sso-auth" = {
-                  proxyPass = "http://localhost:${toString cfg.sso.port}/auth";
+                  proxyPass = "http://unix:${tinyauthSocket}:/api/auth/nginx";
                   extraConfig = ''
                     # Do not allow requests from outside
                     internal;
@@ -328,11 +283,8 @@ in
                     proxy_pass_request_body off;
                     proxy_set_header Content-Length "";
 
-                    # Set X-Application according to subdomain for matching
-                    proxy_set_header X-Application "${subdomain}";
-
-                    # Set origin URI for matching
-                    proxy_set_header X-Origin-URI $request_uri;
+                    # Set original URI for matching
+                    proxy_set_header X-Forwarded-Uri $request_uri;
                   '';
                 };
               })
@@ -340,78 +292,33 @@ in
           );
         in
         lib.my.genAttrs' (lib.attrValues cfg.virtualHosts) mkVHost;
+    };
 
-      sso = {
-        enable = true;
+    services.tinyauth = {
+      enable = true;
+      enableUnixSocket = true;
 
-        configuration = {
-          listen = {
-            addr = "127.0.0.1";
-            inherit (cfg.sso) port;
-          };
+      inherit (cfg.sso) environmentFile;
 
-          audit_log = {
-            target = [
-              "fd://stdout"
-            ];
-            events = [
-              "access_denied"
-              "login_success"
-              "login_failure"
-              "logout"
-              "validate"
-            ];
-            headers = [
-              "x-origin-uri"
-              "x-application"
-            ];
-          };
+      settings = {
+        APPURL = "https://${cfg.sso.subdomain}.${domain}";
+        AUTH_SECURECOOKIE = true;
+        AUTH_TRUSTEDPROXIES = "127.0.0.1,::1";
+        UI_TITLE = "Ambroisie's SSO";
+        # Log auth-related events for fail2ban
+        LOG_STREAMS_AUDIT_ENABLED = true;
+      };
+    };
 
-          cookie = {
-            domain = ".${config.networking.domain}";
-            secure = true;
-            authentication_key = {
-              _secret = cfg.sso.authKeyFile;
-            };
-          };
-
-          login = {
-            title = "Ambroisie's SSO";
-            default_method = "simple";
-            hide_mfa_field = false;
-            names = {
-              simple = "Username / Password";
-            };
-          };
-
-          providers = {
-            simple =
-              let
-                applyUsers = lib.flip lib.mapAttrs cfg.sso.users;
-              in
-              {
-                users = applyUsers (_: v: { _secret = v.passwordHashFile; });
-
-                mfa = applyUsers (_: v: [{
-                  provider = "totp";
-                  attributes = {
-                    secret = {
-                      _secret = v.totpSecretFile;
-                    };
-                  };
-                }]);
-
-                inherit (cfg.sso) groups;
-              };
-          };
-
-          acl = {
-            rule_sets = [
-              {
-                rules = [{ field = "x-application"; present = true; }];
-                allow = [ "@root" ];
-              }
-            ];
+    services.fail2ban.jails = {
+      tinyauth = {
+        settings = {
+          port = "http,https";
+        };
+        filter = {
+          Definition = {
+            failregex = ''^[^"]* WRN event=login ip=<ADDR> provider=(?:"[^"]*"|\S+) reason=(?:"[^"]*"|\S+) result=failure stream=audit(?:\s|$)'';
+            journalmatch = "_SYSTEMD_UNIT=tinyauth.service";
           };
         };
       };
@@ -419,14 +326,23 @@ in
 
     my.services.nginx.virtualHosts = {
       ${cfg.sso.subdomain} = {
-        inherit (cfg.sso) port;
+        socket = tinyauthSocket;
       };
+    };
+
+    my.services.backup = {
+      paths = [
+        config.services.tinyauth.dataDir
+      ];
     };
 
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
-    # Nginx needs to be able to read the certificates
-    users.users.nginx.extraGroups = [ "acme" ];
+    # Nginx needs to be able to read the certificates and connect to tinyauth's socket
+    users.users.nginx.extraGroups = [
+      "acme"
+      config.services.tinyauth.group
+    ];
 
     security.acme = {
       defaults.email = lib.my.mkMailAddress "bruno.acme" "belanyi.fr";
