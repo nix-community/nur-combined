@@ -1,3 +1,4 @@
+const { isWayback, prefetch: prefetchWayback } = require("../updater/pkgs/wayback");
 const { slug } = require("../updater/pkgs/text");
 const fs = require("fs");
 
@@ -65,7 +66,11 @@ async function scan(target) {
 }
 
 async function prefetch({ url, unpack }) {
-  const args = ["store", "prefetch-file", encodeURI(decodeURI(url)), "--json", "--name", slug(url) || "download"];
+  const name = slug(url) || "download";
+
+  if (isWayback(url)) return (await prefetchWayback(url, { unpack, name })).storePath || null;
+
+  const args = ["store", "prefetch-file", encodeURI(decodeURI(url)), "--json", "--name", name];
 
   if (unpack) args.push("--unpack");
 

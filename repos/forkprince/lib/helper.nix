@@ -78,6 +78,11 @@
 
   read = path: builtins.fromJSON (builtins.readFile path);
 
+  waybackOptions = url:
+    lib.optionalAttrs (lib.hasInfix "web.archive.org/web/" url) {
+      curlOptsList = ["-A" "Mozilla/5.0 (compatible; nur-packages)"];
+    };
+
   getSingle = ver: let
     sourceType = ver.source.type or "";
     tagPrefix = ver.source.tag_prefix or "";
@@ -138,11 +143,13 @@
           };
 
       url = sanitizeUrl rawUrl;
-    in {
-      inherit url;
-      name = extractName url;
-      hash = ver.asset.hash or ver.hash;
-    };
+    in
+      {
+        inherit url;
+        name = extractName url;
+        hash = ver.asset.hash or ver.hash;
+      }
+      // waybackOptions url;
 
   getPlatform = platform: ver: let
     settings = lib.getAttr platform ver.platforms;
@@ -194,11 +201,13 @@
         });
 
     url = sanitizeUrl rawUrl;
-  in {
-    inherit url;
-    name = extractName url;
-    inherit (settings) hash;
-  };
+  in
+    {
+      inherit url;
+      name = extractName url;
+      inherit (settings) hash;
+    }
+    // waybackOptions url;
 
   getVariant = variant: ver: let
     settings = lib.getAttr variant ver.variants;
@@ -250,11 +259,13 @@
         };
 
     url = sanitizeUrl (applySubstitutions settings.substitutions baseUrl 0);
-  in {
-    inherit url;
-    name = extractName url;
-    inherit (settings) hash;
-  };
+  in
+    {
+      inherit url;
+      name = extractName url;
+      inherit (settings) hash;
+    }
+    // waybackOptions url;
 
   unpack = ver: ver.asset.unpack or false;
 

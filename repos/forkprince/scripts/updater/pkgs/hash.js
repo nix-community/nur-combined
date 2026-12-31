@@ -1,7 +1,10 @@
+const { isWayback, prefetch } = require("./wayback");
 const { slug, normalize } = require("./text");
 
 module.exports = async (url, unpack = false) => {
   const name = slug(url) || "download";
+
+  if (isWayback(url)) return (await prefetch(url, { unpack, name })).hash;
 
   const args = ["store", "prefetch-file", normalize(url), "--json", "--name", name];
 
