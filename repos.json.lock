@@ -216,8 +216,8 @@
             "url": "https://github.com/Sittymin/NUR"
         },
         "Skyb0rg007": {
-            "rev": "4d287dac48e893d32a9d2653cb873c274941efae",
-            "sha256": "1a57pbf4g2x1xkxrjkm2xfbb2jazl3ril5gwm991kpx3grd9cn2h",
+            "rev": "a4a6e29bf6504bfe2a86e7b037819011816a685e",
+            "sha256": "1z45vxswfc80ymca3mcybbpwx9w3izayzdazncvg87i0zcvpm8i1",
             "url": "https://github.com/Skyb0rg007/packages"
         },
         "VZstless": {
@@ -999,11 +999,6 @@
             "sha256": "0k02jssm2cgm2qwbvnz36z5002yjnm911iz79hxm278i9gd3nz96",
             "url": "https://github.com/EHfive/flakes"
         },
-        "elzorrorebelde": {
-            "rev": "b7d155644668b4fd00fd45a28a551df0c82ed564",
-            "sha256": "01xgn7kxcclrap9pdhbiay2gx95c9fka0pbnk8dxdd1w2hqx62hp",
-            "url": "https://oak.radicle.garden/z3YkDws5EsBLkbzbbrjzrzB775AJX.git"
-        },
         "emiller88": {
             "rev": "0e0450a7b5e653ecb7bf72103e4374d1e91c6c17",
             "sha256": "08hczl8k44dxdxfr234dfv6qnakirvxx7jmfbf7hzqzpiyd8jahq",
@@ -1110,8 +1105,8 @@
             "url": "https://github.com/foresense/nur-packages"
         },
         "forkprince": {
-            "rev": "97dcfea43965834c5544f1c1fb7105d40e2f6fa2",
-            "sha256": "0sqak1gb9fx3jk8g922xyd9q0k0xc9a0mbw57y65c90rc6fdw7ry",
+            "rev": "bab9167ac650b27ea4848cb0e2f7d6605a29e1bd",
+            "sha256": "1wq0xv0qa7nqsqxn645vydpc43syi3pczndvrsxhf01hf5v9v9c5",
             "url": "https://github.com/forkprince/nur-packages"
         },
         "fortuneteller2k": {
@@ -3102,8 +3097,8 @@
             "url": "https://github.com/drmikecrowe/nur-packages"
         },
         "xyenon": {
-            "rev": "2fd81dbb098afe2be167be5b9a39cf2df8e259cb",
-            "sha256": "0s5pxb5j65b9iscpcgy75c9wxb78kizsynsiv0dn5h4yy3l26man",
+            "rev": "8e548cc646423e1fa38cdce091a8aeb9b89d66be",
+            "sha256": "0yx1j997ilv56a6mfdn5hvly1s59lfsl27303q0xr1ffin878y84",
             "url": "https://github.com/XYenon/nur-packages"
         },
         "yakkhini": {
