@@ -92,6 +92,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     pnpm = pnpm_11;
     fetcherVersion = 5;
     hash = "sha256-Jpe0w9QXyTh34ITHo7TzMHmiaCOhFxlFsIrffccvsjc=";
+    env = finalAttrs.env;
   };
 
   buildPhase = ''
