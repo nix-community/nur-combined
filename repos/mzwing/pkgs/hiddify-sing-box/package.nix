@@ -910,6 +910,102 @@ in
         }
         EOF
                 fi
+                # Compare -hiddify-<semver> suffixes so update checks distinguish fork releases sharing a base version
+                if [[ -f common/badversion/version.go ]] && ! grep -qF 'forkVersion' common/badversion/version.go; then
+                  substituteInPlace common/badversion/version.go \
+                    --replace-fail \
+                    $'\tPreReleaseVersion    int\n}\n' \
+                    $'\tPreReleaseVersion    int\n\t// Value type keeps Version comparable with ==\n\tfork                 forkVersion\n}\n' \
+                    --replace-fail \
+                    $'\t\tif preReleaseIdentifier < anotherPreReleaseIdentifier {\n\t\t\treturn true\n\t\t} else if preReleaseIdentifier > anotherPreReleaseIdentifier {\n\t\t\treturn false\n\t\t}\n\t}\n\treturn false\n}\n' \
+                    $'\t\tif preReleaseIdentifier < anotherPreReleaseIdentifier {\n\t\t\treturn true\n\t\t} else if preReleaseIdentifier > anotherPreReleaseIdentifier {\n\t\t\treturn false\n\t\t}\n\t}\n\tif v.PreReleaseIdentifier == anotherVersion.PreReleaseIdentifier {\n\t\treturn compareForkVersion(v.fork, anotherVersion.fork)\n\t}\n\treturn false\n}\n' \
+                    --replace-fail \
+                    $'\t} else if strings.HasPrefix(identifier, "alpha") {\n\t\treturn 3\n\t}\n\treturn 0\n' \
+                    $'\t} else if strings.HasPrefix(identifier, "alpha") {\n\t\treturn 3\n\t} else if strings.HasPrefix(identifier, "dev") {\n\t\treturn 4\n\t}\n\treturn 0\n' \
+                    --replace-fail \
+                    'func Parse(versionName string) (version Version) {' \
+                    'func parseBaseVersion(versionName string) (version Version) {'
+                  cat >> common/badversion/version.go <<'EOF'
+
+        type forkVersion struct {
+        	has                  bool
+        	major                int
+        	minor                int
+        	patch                int
+        	commit               string
+        	preReleaseIdentifier string
+        	preReleaseVersion    int
+        }
+
+        func (f forkVersion) toVersion() Version {
+        	return Version{
+        		Major:                f.major,
+        		Minor:                f.minor,
+        		Patch:                f.patch,
+        		Commit:               f.commit,
+        		PreReleaseIdentifier: f.preReleaseIdentifier,
+        		PreReleaseVersion:    f.preReleaseVersion,
+        	}
+        }
+
+        func compareForkVersion(left, right forkVersion) bool {
+        	if left.has != right.has {
+        		return left.has
+        	}
+        	if !left.has {
+        		return false
+        	}
+        	return left.toVersion().GreaterThan(right.toVersion())
+        }
+
+        func Parse(versionName string) Version {
+        	versionName = strings.TrimPrefix(versionName, "v")
+        	basePart, forkPart, hasFork := strings.Cut(versionName, "-hiddify-")
+        	version := parseBaseVersion(basePart)
+        	if hasFork && forkPart != "" {
+        		fork := parseBaseVersion(forkPart)
+        		version.fork = forkVersion{
+        			has:                  true,
+        			major:                fork.Major,
+        			minor:                fork.Minor,
+        			patch:                fork.Patch,
+        			commit:               fork.Commit,
+        			preReleaseIdentifier: fork.PreReleaseIdentifier,
+        			preReleaseVersion:    fork.PreReleaseVersion,
+        		}
+        	}
+        	return version
+        }
+        EOF
+                  if [[ -f common/badversion/version_test.go ]] && ! grep -qF 'TestCompareForkVersion' common/badversion/version_test.go; then
+                    cat >> common/badversion/version_test.go <<'EOF'
+
+        func TestCompareForkVersion(t *testing.T) {
+        	t.Parallel()
+        	cases := [][2]string{
+        		{"1.15.0-beta.4-hiddify-6.2.1", "1.15.0-beta.4-hiddify-6.2.0"},
+        		{"1.15.0-beta.4-hiddify-6.2.1", "1.15.0-beta.4-hiddify-6.2.1-dev.1"},
+        		{"1.15.0-beta.4-hiddify-6.2.1-alpha.2", "1.15.0-beta.4-hiddify-6.2.1-dev.1"},
+        		{"1.15.0-beta.4-hiddify-6.2.1", "1.15.0-beta.4"},
+        		{"1.15.0-beta.5-hiddify-6.0.0", "1.15.0-beta.4-hiddify-6.2.1"},
+        	}
+        	for _, pair := range cases {
+        		newer := Parse(pair[0])
+        		older := Parse(pair[1])
+        		if !newer.GreaterThan(older) {
+        			t.Fatalf("expected %q > %q", pair[0], pair[1])
+        		}
+        		if older.GreaterThan(newer) || older.GreaterThanOrEqual(newer) {
+        			t.Fatalf("expected %q < %q", pair[1], pair[0])
+        		}
+        	}
+        	if Parse("v1.15.0-beta.4-hiddify-6.2.1") != Parse("1.15.0-beta.4-hiddify-6.2.1") {
+        		t.Fatal("expected v-prefixed fork version to parse identically")
+        	}
+        }
+        EOF
+                  fi
+                fi
                 localReplaceRegex='^[[:space:]]*(replace[[:space:]]+)?([^[:space:]]+)([[:space:]]+[^[:space:]]+)?[[:space:]]*=>[[:space:]]*\./([^[:space:]]+)'
                 while IFS= read -r line; do
                   line="''${line%%//*}"
@@ -924,6 +1020,13 @@ in
       '';
 
       doCheck = true;
+      # subPackages narrows goCheckHook to ./cmd/sing-box; run patched package unit tests explicitly
+      postCheck = ''
+        buildGoDir test ./common/badversion
+        if [[ -d protocol/redirect ]]; then
+          buildGoDir test ./protocol/redirect
+        fi
+      '';
 
       postInstall =
         (

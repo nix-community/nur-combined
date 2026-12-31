@@ -1,0 +1,5 @@
+[fallback]
+enabled = false
+exclude_workflows = ["Update packages"]
+triggers = ["push", "pull_request"]
+systems = ["x86_64-linux", "aarch64-linux", "aarch64-darwin"]
