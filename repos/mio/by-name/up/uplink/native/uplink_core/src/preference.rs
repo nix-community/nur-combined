@@ -26,7 +26,7 @@ struct ProviderStats {
 
 impl ProviderStats {
     /// Prefer the latest outcome; history is only a tiebreaker so hosts can recover.
-    fn score(&self) -> i64 {
+    fn score(&self) -> (i32, i128) {
         let recent = match (self.last_ok, self.last_fail) {
             (Some(ok), Some(fail)) if ok >= fail => 100,
             (Some(_), None) => 100,
@@ -34,7 +34,7 @@ impl ProviderStats {
             (None, Some(_)) => -100,
             (None, None) => 0,
         };
-        recent + self.ok as i64 - self.fail as i64
+        (recent, i128::from(self.ok) - i128::from(self.fail))
     }
 }
 
@@ -72,9 +72,11 @@ impl ProviderPrefs {
         let Ok(raw) = serde_json::to_string_pretty(self) else {
             return;
         };
-        let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, raw).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+        if let Some(parent) = path.parent()
+            && let Ok(mut tmp) = tempfile::NamedTempFile::new_in(parent)
+            && std::io::Write::write_all(&mut tmp, raw.as_bytes()).is_ok()
+        {
+            let _ = tmp.persist(path);
         }
     }
 
@@ -97,12 +99,12 @@ impl ProviderPrefs {
                 .providers
                 .get(*a)
                 .map(ProviderStats::score)
-                .unwrap_or(0);
+                .unwrap_or_default();
             let sb = self
                 .providers
                 .get(*b)
                 .map(ProviderStats::score)
-                .unwrap_or(0);
+                .unwrap_or_default();
             sb.cmp(&sa).then_with(|| ai.cmp(bi))
         });
     }
@@ -183,7 +185,7 @@ mod tests {
     #[test]
     fn recent_success_recovers_over_old_failures() {
         let mut prefs = ProviderPrefs::default();
-        for _ in 0..5 {
+        for _ in 0..500 {
             prefs.record_fail("catbox");
         }
         prefs.record_ok("catbox");

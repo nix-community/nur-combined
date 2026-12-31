@@ -254,6 +254,10 @@ impl TerminalTabs {
         self.keep_tab_after_exit = false;
         self.auto_reconnect = true;
         self.remember_session = false;
+        crate::settings::forget_session();
+        self.dynamic_tab_title = false;
+        self.confirm_link_open = true;
+        self.touchscreen_drag_scrolls = true;
         self.sync_font_size_across_tabs = true;
         self.remember_font_size = false;
         self.osc52 = crate::settings::Osc52Setting::Disabled;
@@ -263,6 +267,7 @@ impl TerminalTabs {
         let osc52 = self.osc52.into();
         for tab in &self.tabs {
             tab.update(cx, |session, cx| {
+                session.set_program_title_allowed(false, cx);
                 session.terminal_view.update(cx, |tv, cx| {
                     let mut config = tv.config().clone();
                     config.font_size = size;

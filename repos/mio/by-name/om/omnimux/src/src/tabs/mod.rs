@@ -148,7 +148,7 @@ impl TerminalTabs {
         let osc52 = settings.osc52.unwrap_or(Osc52Setting::Disabled);
         let dynamic_tab_title = settings.dynamic_tab_title.unwrap_or(false);
         let touchscreen_drag_scrolls = settings.touchscreen_drag_scrolls.unwrap_or(true);
-        let confirm_link_open = settings.confirm_link_open.unwrap_or(false);
+        let confirm_link_open = settings.confirm_link_open.unwrap_or(true);
         let appearance_mode = settings.appearance.unwrap_or_default();
         let font_size = if remember_font_size {
             px(

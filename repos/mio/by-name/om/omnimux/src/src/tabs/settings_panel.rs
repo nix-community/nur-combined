@@ -124,6 +124,8 @@ pub fn render_settings_panel(
                                         .map(|t| t.read(cx).host.clone())
                                         .collect();
                                     save_session(&hosts);
+                                } else {
+                                    crate::settings::forget_session();
                                 }
                                 cx.notify();
                             });
@@ -133,7 +135,7 @@ pub fn render_settings_panel(
                     let entity = entity.clone();
                     Switch::new("touchscreen_drag_scrolls_toggle")
                         .checked(this.touchscreen_drag_scrolls)
-                        .label("Touchscreen dragging scrolls instead of selecting")
+                        .label("Touchscreen dragging scrolls instead of selecting (restart required)")
                         .mb_3()
                         .text_color(colors.text)
                         .on_click(move |checked, _, app| {

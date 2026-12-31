@@ -63,7 +63,7 @@ pub fn validate_host_option(final_host: &str) -> Result<Option<String>, InvalidS
 
 /// Whether a host string may be stored in recents or session files.
 pub fn is_valid_stored_host(host: &str) -> bool {
-    !host.trim().is_empty() && validate_host_option(host).is_ok()
+    is_safe_ssh_destination(host)
 }
 
 /// Reject host strings that could confuse `ssh` argv or shell tooling.
@@ -74,7 +74,9 @@ pub fn is_safe_ssh_destination(host: &str) -> bool {
     if host.is_empty() || host.starts_with('-') {
         return false;
     }
-    if host.chars().filter(|&c| c == '@').count() > 1 {
+    if let Some((user, destination)) = host.split_once('@')
+        && (user.is_empty() || destination.is_empty() || destination.starts_with('-') || destination.contains('@'))
+    {
         return false;
     }
     host.chars().all(|c| {
@@ -134,6 +136,9 @@ mod tests {
 
     #[test]
     fn is_valid_stored_host_rejects_malformed_user_host() {
+        for invalid in ["@server", "user@", "user@-server", " server "] {
+            assert!(!is_valid_stored_host(invalid));
+        }
         assert!(is_valid_stored_host("localhost"));
         assert!(is_valid_stored_host("dev@mbp"));
         assert!(!is_valid_stored_host("dev@user@nixmac"));

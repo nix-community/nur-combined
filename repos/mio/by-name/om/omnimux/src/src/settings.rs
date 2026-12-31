@@ -116,11 +116,33 @@ pub fn load_settings() -> Settings {
         .unwrap_or_default()
 }
 
+fn store_json(path: &std::path::Path, value: &impl serde::Serialize) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    let dir = path.parent().unwrap();
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    // A private sibling file keeps the previous data intact until rename.
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    serde_json::to_writer_pretty(&mut file, value)?;
+    file.persist(path)?;
+    Ok(())
+}
+
+fn save_json(name: &str, value: &impl serde::Serialize) {
+    if let Err(err) = store_json(&config_dir().join(name), value) {
+        eprintln!("omnimux: cannot save {name}: {err}");
+    }
+}
+
 fn write_settings(settings: &Settings) {
-    let dir = config_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    if let Ok(json) = serde_json::to_string_pretty(settings) {
-        let _ = std::fs::write(dir.join("settings.json"), json);
+    save_json("settings.json", settings);
+}
+
+pub fn forget_session() {
+    if let Err(err) = std::fs::remove_file(config_dir().join("session.json"))
+        && err.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!("omnimux: cannot remove saved session: {err}");
     }
 }
 
@@ -135,15 +157,11 @@ pub fn save_window_maximized(maximized: bool) {
 }
 
 pub fn save_session(hosts: &[Option<String>]) {
-    let dir = config_dir();
-    let _ = std::fs::create_dir_all(&dir);
     let list: Vec<String> = hosts
         .iter()
         .map(|h| h.clone().unwrap_or_else(|| "localhost".to_string()))
         .collect();
-    if let Ok(json) = serde_json::to_string_pretty(&list) {
-        let _ = std::fs::write(dir.join("session.json"), json);
-    }
+    save_json("session.json", &list);
 }
 
 pub fn load_session() -> Vec<Option<String>> {
@@ -153,16 +171,13 @@ pub fn load_session() -> Vec<Option<String>> {
         .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
         .unwrap_or_default()
         .into_iter()
+        .filter(|h| crate::hosts::is_valid_stored_host(h))
         .map(|h| if h == "localhost" { None } else { Some(h) })
         .collect()
 }
 
 fn write_recent_hosts(recents: &[String]) {
-    let dir = config_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    if let Ok(json) = serde_json::to_string_pretty(recents) {
-        let _ = std::fs::write(dir.join("recent_hosts.json"), json);
-    }
+    save_json("recent_hosts.json", &recents);
 }
 
 pub fn load_recent_hosts() -> Vec<String> {
@@ -220,9 +235,25 @@ pub fn save_settings_from_tabs(tabs: &crate::tabs::TerminalTabs) {
         osc52: Some(tabs.osc52),
         dynamic_tab_title: Some(tabs.dynamic_tab_title),
         window_maximized: existing.window_maximized,
-        touchscreen_drag_scrolls: existing.touchscreen_drag_scrolls,
+        touchscreen_drag_scrolls: Some(tabs.touchscreen_drag_scrolls),
         confirm_link_open: Some(tabs.confirm_link_open),
         appearance: Some(tabs.appearance_mode),
     };
     write_settings(&settings);
+}
+
+#[test]
+fn private_save_replaces_symlink_without_writing_through_it() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("other");
+    let path = dir.path().join("session.json");
+    std::fs::write(&target, "original").unwrap();
+    symlink(&target, &path).unwrap();
+    store_json(&path, &["server"]).unwrap();
+    assert_eq!(std::fs::read_to_string(target).unwrap(), "original");
+    assert_eq!(path.metadata().unwrap().permissions().mode() & 0o077, 0);
+    let saved: Vec<String> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved, ["server"]);
 }

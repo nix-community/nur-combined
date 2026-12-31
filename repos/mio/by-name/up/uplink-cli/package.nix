@@ -2,7 +2,7 @@
   lib,
   rustPlatform,
   pkg-config,
-  openssl,
+  aws-lc,
 }:
 
 rustPlatform.buildRustPackage {
@@ -19,7 +19,7 @@ rustPlatform.buildRustPackage {
   buildAndTestSubdir = "native/uplink_cli";
 
   nativeBuildInputs = [ pkg-config ];
-  buildInputs = [ openssl ];
+  buildInputs = [ aws-lc ];
 
   meta = with lib; {
     description = "Uplink - Cross-platform pastebin CLI tool";

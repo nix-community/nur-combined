@@ -13,19 +13,18 @@ fn strip_ssh_comment(line: &str) -> &str {
 }
 
 fn is_usable_host_token(host: &str) -> bool {
-    !host.is_empty()
-        && !host.contains('*')
-        && !host.contains('?')
-        && !host.starts_with('!')
-        && !host.starts_with('-')
+    crate::hosts::is_safe_ssh_destination(host)
 }
 
 fn parse_ssh_config(config_path: &Path, hosts: &mut Vec<String>, visited: &mut HashSet<PathBuf>) {
-    if !visited.insert(config_path.to_path_buf()) {
+    let Ok(path) = config_path.canonicalize() else {
+        return;
+    };
+    if !path.is_file() || !visited.insert(path.clone()) {
         return;
     }
 
-    let Ok(content) = std::fs::read_to_string(config_path) else {
+    let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
 
@@ -103,13 +102,13 @@ mod tests {
 
     #[test]
     fn parse_ssh_config_collects_hosts_and_skips_wildcards() {
-        let path = std::env::temp_dir().join(format!(
-            "omnimux_ssh_config_test_{}",
-            std::process::id()
-        ));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config");
+        let alias = dir.path().join("alias");
+        std::os::unix::fs::symlink(&path, &alias).unwrap();
         std::fs::write(
             &path,
-            "Host web db\nHost *\n# wildcard line above\nHost backup\n",
+            format!("Host web db\nHost * bad;name\nInclude {}\nHost backup\n", alias.display()),
         )
         .expect("write config");
 
@@ -118,7 +117,6 @@ mod tests {
         parse_ssh_config(&path, &mut hosts, &mut visited);
 
         assert_eq!(hosts, vec!["web", "db", "backup"]);
-        assert!(visited.contains(&path));
-        let _ = std::fs::remove_file(path);
+        assert_eq!(visited, HashSet::from([path.canonicalize().unwrap()]));
     }
 }

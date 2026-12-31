@@ -51,18 +51,49 @@ fn file_part(
     reqwest::multipart::Part::stream_with_length(body, len).file_name(filename.to_owned())
 }
 
+const MAX_RESPONSE: usize = 64 * 1024;
+
+async fn response_text(mut response: reqwest::Response) -> Result<String, String> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if chunk.len() > MAX_RESPONSE - bytes.len() {
+            return Err("Upload response too large".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    String::from_utf8(bytes).map_err(|_| "Invalid upload response encoding".into())
+}
+
 fn validate_url(provider: &str, body: String) -> Result<String, String> {
     let url = body.trim();
-    let parsed =
-        reqwest::Url::parse(url).map_err(|_| format!("{provider} returned an invalid URL"))?;
-    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
-        return Err(format!("{provider} returned an invalid URL"));
+    let invalid = || format!("{provider} returned an invalid URL");
+    if url.chars().any(char::is_control) {
+        return Err(invalid());
+    }
+    let parsed = reqwest::Url::parse(url).map_err(|_| invalid())?;
+    let host = parsed.host_str().ok_or_else(invalid)?;
+    let allowed = match provider {
+        "catbox.moe" => host == "files.catbox.moe",
+        "uguu.se" => host == provider || host.ends_with(".uguu.se"),
+        "pasteboard.co" => host == provider || host == "www.pasteboard.co",
+        _ => host == provider,
+    };
+    if !allowed
+        || parsed.scheme() != "https"
+        || parsed.port().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.path() == "/"
+    {
+        return Err(invalid());
     }
     Ok(parsed.to_string())
 }
 
 fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent("curl/8.4.0")
         .timeout(PROVIDER_TIMEOUT)
         .connect_timeout(Duration::from_secs(10))
@@ -77,9 +108,7 @@ pub async fn upload_text_paste_rs(
     let client = http_client()?;
     let (body, _) = body_with_progress(text.as_bytes().to_vec(), on_progress);
     match client.post("https://paste.rs/").body(body).send().await {
-        Ok(res) if res.status().is_success() => {
-            validate_url("paste.rs", res.text().await.unwrap_or_default())
-        }
+        Ok(res) if res.status().is_success() => validate_url("paste.rs", response_text(res).await?),
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("paste.rs HTTP {}", res.status())),
     }
@@ -93,9 +122,7 @@ pub async fn upload_text_0x0(
     let part = file_part("paste.txt", text.as_bytes().to_vec(), on_progress);
     let form = reqwest::multipart::Form::new().part("file", part);
     match client.post("https://0x0.st").multipart(form).send().await {
-        Ok(res) if res.status().is_success() => {
-            validate_url("0x0.st", res.text().await.unwrap_or_default())
-        }
+        Ok(res) if res.status().is_success() => validate_url("0x0.st", response_text(res).await?),
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("0x0.st HTTP {}", res.status())),
     }
@@ -151,7 +178,7 @@ pub async fn upload_file_catbox(
         .await
     {
         Ok(res) if res.status().is_success() => {
-            validate_url("catbox.moe", res.text().await.unwrap_or_default())
+            validate_url("catbox.moe", response_text(res).await?)
         }
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("catbox.moe HTTP {}", res.status())),
@@ -168,9 +195,7 @@ pub async fn upload_file_0x0(
     let form = reqwest::multipart::Form::new().part("file", part);
 
     match client.post("https://0x0.st").multipart(form).send().await {
-        Ok(res) if res.status().is_success() => {
-            validate_url("0x0.st", res.text().await.unwrap_or_default())
-        }
+        Ok(res) if res.status().is_success() => validate_url("0x0.st", response_text(res).await?),
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("0x0.st HTTP {}", res.status())),
     }
@@ -192,7 +217,8 @@ pub async fn upload_file_uguu(
         .await
     {
         Ok(res) if res.status().is_success() => {
-            if let Ok(json) = res.json::<serde_json::Value>().await {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&response_text(res).await?)
+            {
                 if let Some(files) = json.get("files").and_then(|f| f.as_array()) {
                     if let Some(first_file) = files.first() {
                         if let Some(url) = first_file.get("url").and_then(|u| u.as_str()) {
@@ -224,7 +250,8 @@ pub async fn upload_file_pasteboard(
         .await
     {
         Ok(res) if res.status().is_success() => {
-            if let Ok(json) = res.json::<serde_json::Value>().await {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&response_text(res).await?)
+            {
                 if let Some(url) = json.get("url").and_then(|u| u.as_str()) {
                     let base = reqwest::Url::parse("https://pasteboard.co/").unwrap();
                     let resolved = base.join(url).map_err(|e| e.to_string())?;
@@ -277,6 +304,29 @@ pub async fn upload_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_only_provider_download_links() {
+        for url in [
+            "http://paste.rs/a",
+            "https://paste.rs/",
+            "https://other.test/a",
+            "https://user@paste.rs/a",
+            "https://paste.rs:123/a",
+            "https://paste.rs/a\nb",
+        ] {
+            assert!(validate_url("paste.rs", url.into()).is_err());
+        }
+        assert!(validate_url("uguu.se", "https://a.uguu.se/a".into()).is_ok());
+        assert!(validate_url("uguu.se", "https://notuguu.se/a".into()).is_err());
+        assert!(validate_url("catbox.moe", "https://files.catbox.moe/a".into()).is_ok());
+    }
+
+    #[tokio::test]
+    async fn limits_response_body() {
+        let response = reqwest::Response::from(http::Response::new(vec![0u8; MAX_RESPONSE + 1]));
+        assert!(response_text(response).await.is_err());
+    }
 
     #[tokio::test]
     #[ignore]

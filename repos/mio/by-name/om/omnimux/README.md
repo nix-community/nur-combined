@@ -47,6 +47,8 @@ Localhost / empty host runs a shell script that prefers `tmux` and falls back to
 - **OSC 52** remote clipboard: default disabled; opt-in in Settings (policy passed into `TerminalConfig`).
 - **OSC 0/2 tab titles**: programs cannot rename tabs by default; opt in with "Allow programs to change tab titles" in Settings.
 - **Appearance**: tab-bar button cycles auto / light / dark (saved in `settings.json` as `appearance`). The search button is hidden by default; use Ctrl/Cmd+F.
+- **Session privacy**: Turning off session restore or restoring defaults removes `session.json`. Recent hosts are stored separately in `recent_hosts.json`.
+- **Touchscreen dragging**: Restart Omnimux after changing this setting on Wayland.
 - Font size sync / remember, auto-reconnect, remember sessions, window maximized (resizing by dragging edges disabled while maximized), etc.
 
 On macOS, the app bundle opts out of Security Code AutoFill from Messages and
@@ -61,7 +63,7 @@ Mail. AppKit only offers those codes to fields that explicitly declare the
 - **Ctrl/Cmd + F**: Find in Terminal
 - **Ctrl/Cmd + G / Shift+G**: Find Next / Previous
 - **Ctrl/Cmd + = / - / 0**: Zoom In / Out / Reset
-- **Ctrl + Click**: Open http(s) links in your browser (confirmation required).
+- **Ctrl + Click**: Open http(s) links in your browser (confirmation enabled by default).
 - **Shift or Option/Alt + Click/Drag**: Bypass mouse reporting in terminal apps (like tmux, vim) to select and copy text locally via the OS clipboard.
 
 ## Packaging

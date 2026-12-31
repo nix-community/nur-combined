@@ -154,8 +154,12 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     return false;
   }
 
+  bool _readingClipboard = false;
+
   Future<void> _handlePaste({bool fromShortcut = false}) async {
-    if (_isUploading) return;
+    if (_isUploading || _readingClipboard) return;
+    _readingClipboard = true;
+    var ownsUpload = !fromShortcut;
     if (!fromShortcut) {
       setState(() {
         _isUploading = true;
@@ -165,11 +169,42 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     }
     try {
       final imageBytes = await Pasteboard.image;
-      if (!mounted) return;
+      if (!mounted || (fromShortcut && _isUploading)) return;
       if (imageBytes != null && imageBytes.isNotEmpty) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Upload clipboard image?'),
+            content: const Text(
+              'This image will be sent to a public file host. '
+              'If an upload fails, Uplink may retry with another host.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Upload'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || (fromShortcut && _isUploading)) return;
+        if (confirmed != true) {
+          if (!fromShortcut) {
+            setState(() {
+              _isUploading = false;
+              _status = '';
+            });
+          }
+          return;
+        }
         setState(() {
           _isUploading = true;
           _uploadProgress = null;
+          ownsUpload = true;
           _status = 'Uploading pasted image...';
         });
         UploadFileRequest(
@@ -183,12 +218,14 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         });
       }
     } catch (e) {
-      if (fromShortcut) return;
+      if (!mounted || !ownsUpload) return;
       setState(() {
         _status = 'Clipboard error: $e';
         _isUploading = false;
         _uploadProgress = null;
       });
+    } finally {
+      _readingClipboard = false;
     }
   }
 
@@ -210,19 +247,32 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
 
   Future<void> _uploadFile({bool imageOnly = false}) async {
     if (_isUploading) return;
-    FilePickerResult? result = await FilePicker.pickFiles(
-      type: imageOnly ? FileType.image : FileType.any,
-    );
-    if (result != null && result.files.single.path != null) {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: imageOnly ? FileType.image : FileType.any,
+      );
+      if (!mounted || _isUploading || result == null) return;
+      final file = result.files.single;
+      final path = file.path;
+      if (path == null) {
+        setState(() => _status = 'Unable to access the selected file.');
+        return;
+      }
       setState(() {
         _isUploading = true;
         _uploadProgress = null;
         _status = 'Uploading file...';
       });
-      final file = File(result.files.single.path!);
-      final bytes = await file.readAsBytes();
-      final filename = result.files.single.name;
-      UploadFileRequest(filename: filename).sendSignalToRust(bytes);
+      final bytes = await File(path).readAsBytes();
+      if (!mounted) return;
+      UploadFileRequest(filename: file.name).sendSignalToRust(bytes);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isUploading = false;
+        _uploadProgress = null;
+        _status = 'File upload failed: $e';
+      });
     }
   }
 
