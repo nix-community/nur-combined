@@ -12,19 +12,26 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tpm2sh";
-  version = "1.9.18";
+  version = "1.10.3";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
-    owner = "jarkkojs";
+    owner = "puavo-org";
     repo = "tpm2-library";
     tag = finalAttrs.version;
-    hash = "sha256-liIxyoo5kVTGq9i09E0YOXYd9t1EhurfmPy8vU3UziE=";
+    hash = "sha256-Az3bKLGnLLouCCkYxogQXWsmesFiGllZBhcffUoxR9I=";
   };
 
-  cargoHash = "sha256-lnyP44f+CaGqhY4R5y0CrVh+OhAwZ/YneIMJFrDydzM=";
+  cargoHash = "sha256-pI+nSdL81pkdfj/zM4fuDIe/J/VDiGP3NmHdz+yoxAk=";
+
+  # The selftest's password helpers use /bin/cat, which the sandbox lacks.
+  postPatch = ''
+    substituteInPlace packages/tpm2sh/src/selftest/model.rs \
+      --replace-fail /bin/cat "$(type -P cat)"
+  '';
 
   nativeBuildInputs = [
+    rustPlatform.bindgenHook
     pkg-config
     installShellFiles
   ];
@@ -36,10 +43,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoBuildFlags = [
     "--package=tpm2sh"
+    "--package=tpm2cd"
   ];
 
   postInstall = ''
     installManPage packages/tpm2sh/man/man1/tpm2sh.1
+    installManPage packages/tpm2cd/man/man1/tpm2cd.1
   '';
 
   nativeInstallCheckInputs = [ versionCheckHook ];
