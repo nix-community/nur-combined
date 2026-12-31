@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-wYV1tSPKiXQxOv3RfMG53XrkwYBPkasgNNHikCMVMmQ=",
+            "sha256": "sha256-dq0X0n0FlOCsduM9ma3avUwZmDmB164FdstnLNbujqE=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-arm64"
         },
-        "version": "1.8.1491"
+        "version": "1.9.1528"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-PHLqGaeDYn9wBvuzjmAw796BNzncUU+yaFiI7tFGu3M=",
+            "sha256": "sha256-C7weL/mo6uTPKXonygTmn4JAbNxvvxi2GPFzQQ6ip5s=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-x64"
         },
-        "version": "1.8.1491"
+        "version": "1.9.1528"
     },
     "nexus-media": {
         "cargoLock": null,
@@ -455,12 +455,12 @@
             "name": null,
             "owner": "sudoskys",
             "repo": "telegramify-markdown",
-            "rev": "pypi_1.4.4",
-            "sha256": "sha256-574OlUnFvOGIn7E2DkAII5lDEzAMMhw5OrzRB0CqOxk=",
+            "rev": "pypi_1.4.5",
+            "sha256": "sha256-B75ik/tUbPz/ADVML/MyTRkPU+yOY8/sQwCcxxG6A1A=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "pypi_1.4.4"
+        "version": "pypi_1.4.5"
     },
     "torrentool": {
         "cargoLock": null,
@@ -563,11 +563,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-HX3RX4Ml1DGwPTqRWRFo13U8nIMit6MzrnANYByozA4=",
+            "sha256": "sha256-gBFEOkEo0mwWJP6J8wcFhTEU2nUtYMHcNsewfN0IZZk=",
             "type": "url",
-            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.3/linux-x64/ZCode-4.2.3-linux-x64.deb"
+            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.4/linux-x64/ZCode-4.2.4-linux-x64.deb"
         },
-        "version": "4.2.3"
+        "version": "4.2.4"
     },
     "zhconv-rs": {
         "cargoLock": null,

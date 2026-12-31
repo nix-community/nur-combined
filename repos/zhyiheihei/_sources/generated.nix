@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.8.1491";
+    version = "1.9.1528";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-arm64";
-      hash = "sha256-wYV1tSPKiXQxOv3RfMG53XrkwYBPkasgNNHikCMVMmQ=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-arm64";
+      hash = "sha256-dq0X0n0FlOCsduM9ma3avUwZmDmB164FdstnLNbujqE=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.8.1491";
+    version = "1.9.1528";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.8.1491/nexttodo-linux-x64";
-      hash = "sha256-PHLqGaeDYn9wBvuzjmAw796BNzncUU+yaFiI7tFGu3M=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-x64";
+      hash = "sha256-C7weL/mo6uTPKXonygTmn4JAbNxvvxi2GPFzQQ6ip5s=";
     };
   };
   nexus-media = {
@@ -230,12 +230,12 @@
   };
   telegramify-markdown = {
     pname = "telegramify-markdown";
-    version = "pypi_1.4.4";
+    version = "pypi_1.4.5";
     src = fetchFromGitHub {
       owner = "sudoskys";
       repo = "telegramify-markdown";
-      tag = "pypi_1.4.4";
-      hash = "sha256-574OlUnFvOGIn7E2DkAII5lDEzAMMhw5OrzRB0CqOxk=";
+      tag = "pypi_1.4.5";
+      hash = "sha256-B75ik/tUbPz/ADVML/MyTRkPU+yOY8/sQwCcxxG6A1A=";
     };
   };
   torrentool = {
@@ -287,10 +287,10 @@
   };
   zcode = {
     pname = "zcode";
-    version = "4.2.3";
+    version = "4.2.4";
     src = fetchurl {
-      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.3/linux-x64/ZCode-4.2.3-linux-x64.deb";
-      hash = "sha256-HX3RX4Ml1DGwPTqRWRFo13U8nIMit6MzrnANYByozA4=";
+      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.4/linux-x64/ZCode-4.2.4-linux-x64.deb";
+      hash = "sha256-gBFEOkEo0mwWJP6J8wcFhTEU2nUtYMHcNsewfN0IZZk=";
     };
   };
   zhconv-rs = {
