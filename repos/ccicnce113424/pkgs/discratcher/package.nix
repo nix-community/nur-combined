@@ -10,7 +10,9 @@
   nodejs,
   pkg-config,
   wrapGAppsHook4,
+  glib-networking,
   webkitgtk_4_1,
+  gst_all_1,
   nix-update-script,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -47,8 +49,26 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    glib-networking
     webkitgtk_4_1
   ];
+
+  preFixup =
+    let
+      gstPluginPath = lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
+        gst_all_1.gstreamer
+        gst_all_1.gst-plugins-base
+        gst_all_1.gst-plugins-good
+        gst_all_1.gst-plugins-bad
+        gst_all_1.gst-plugins-ugly
+        gst_all_1.gst-libav
+      ];
+    in
+    ''
+      gappsWrapperArgs+=(
+        --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${gstPluginPath}"
+      )
+    '';
 
   __structuredAttrs = true;
 
