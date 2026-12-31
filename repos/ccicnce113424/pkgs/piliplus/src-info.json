@@ -1,7 +1,7 @@
 {
-  "version": "2.2.2-pre2",
-  "sourceSha256": "sha256-RVZUZWyRQ5f6lrWVF26Kz2/qqplZUu+disfCmwHk8Fg=",
-  "rev": "20f6f0228e3987da925af98dfc6320b84dbaf02f",
-  "time": 1798377361,
-  "revCount": 5726
+  "version": "2.2.2-pre3",
+  "sourceSha256": "sha256-W7xFNnb48rTbRuZ5Wz4KbUxQH75Hl//s8oCsCQISkYk=",
+  "rev": "948adfe5bddb566b1e4c3edebd8ae926882aa534",
+  "time": 1798610512,
+  "revCount": 5765
 }
