@@ -21,6 +21,7 @@ stdenv.mkDerivation rec {
     "-DMDSPAN_ENABLE_TESTS=OFF"
     "-DMDSPAN_ENABLE_BENCHMARKS=OFF"
     "-DMDSPAN_INSTALL_STDMODE_HEADERS=ON"
+    "-DMDSPAN_GENERATE_STD_NAMESPACE_TARGETS=ON"
   ];
 
   passthru.updateScript = nix-update-script { };
