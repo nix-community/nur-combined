@@ -173,6 +173,10 @@ let
       # "ocaml-ng" = ocamlNg;
     };
 in
+# cache.nixos.org has far fewer builds for the non-default Python versions
+assert lib.assertMsg
+  (python3PackagesFull.python.pythonVersion == pkgs.python3Packages.python.pythonVersion)
+  "python3Packages uses Python ${python3PackagesFull.python.pythonVersion}, but nixpkgs defaults to ${pkgs.python3Packages.python.pythonVersion}; update python3Packages in default.nix";
 {
   inherit nixosModules;
   lib = ourLib;
