@@ -1,0 +1,37 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  carbium:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          nix_path: nixpkgs=channel:nixpkgs-unstable
+      - name: The evaluation check NUR runs
+        run: |
+          nix-env -f . -qa '*' --meta --xml --drv-path --show-trace \
+            --option restrict-eval true --option allow-import-from-derivation true \
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" -I "$PWD" | tee eval.xml
+          grep -q 'attrPath="carbium"' eval.xml
+      - run: nix-build -A carbium
+      - run: test "$(./result/bin/carbium --version)" = "$(jq -r '.dependencies.carbium' pkgs/carbium/package.json)"
+      - run: nix run . -- --version
+      # The README's line, on a Nix that has turned nothing on, against this checkout instead of main.
+      - if: matrix.os == 'ubuntu-latest'
+        run: |
+          line=$(grep -m1 '^nix .*run github:carbium-sh/nur-packages' README.md)
+          docker run --rm -v "$PWD:/src:ro" nixos/nix:2.36.1 sh -c "${line/github:carbium-sh\/nur-packages/path:/src}"

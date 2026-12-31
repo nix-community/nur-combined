@@ -1,0 +1,8 @@
+{
+  "name": "carbium-nix",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "carbium": "0.2.17"
+  }
+}

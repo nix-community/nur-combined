@@ -1,0 +1,20 @@
+# Whitelist: everything is ignored unless allowed below. A new top-level path needs an allow line before its first commit.
+/*
+!/.gitignore
+!/.github/
+!/hooks/
+!/scripts/
+!/pkgs/
+!/LICENSE
+!/README.md
+!/default.nix
+!/flake.nix
+!/flake.lock
+
+# Denies last (they win over the allows above).
+.env*
+*.env
+*.key
+*secret*
+*keypair*
+*.local.*

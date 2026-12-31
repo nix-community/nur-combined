@@ -1,0 +1,80 @@
+# Points the package at the carbium version npm calls latest (it moves only after a release passes carbium-js's asset and
+# attestation checks) and commits it after the package builds and runs on each platform. GITHUB_TOKEN only: it writes to
+# this repository alone, in the last step.
+name: update
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to point at, for example 0.2.8 (empty = npm's latest carbium, when it is not the package's)
+        required: false
+permissions: {}
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        shell: bash
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          v="${WANTED}"
+          if [[ -z "${v}" ]]; then
+            v="$(curl -fsSL --proto '=https' https://registry.npmjs.org/-/package/carbium/dist-tags | jq -re .latest)"
+            [[ "${v}" != "$(jq -r .dependencies.carbium pkgs/carbium/package.json)" ]] || v=""
+          fi
+          echo "version=${v}" >>"${GITHUB_OUTPUT}"
+  test:
+    needs: version
+    if: needs.version.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          nix_path: nixpkgs=channel:nixpkgs-unstable
+      - run: scripts/bump.sh "${V}"
+      - run: nix-build -A carbium
+      - run: test "$(./result/bin/carbium --version)" = "$(jq -r '.dependencies.carbium' pkgs/carbium/package.json)"
+  commit:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/bump.sh "${V}"
+      - run: |
+          git add pkgs/carbium
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "carbium ${V}"
+          scripts/leak-check.sh HEAD
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
