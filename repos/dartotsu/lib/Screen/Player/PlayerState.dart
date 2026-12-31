@@ -524,7 +524,7 @@ class PlayerState extends ScreenState {
     PlayerEngine.fallBackToSoftware();
     final at = engine.position.value;
     final old = engine;
-    engine = PlayerEngine(settings);
+    engine = PlayerEngine(settings, audioDelay: old.audioDelay.value);
     _bindEngine();
     together.engineChanged(this);
     engineTick.value++;
@@ -543,7 +543,7 @@ class PlayerState extends ScreenState {
     HardwareKeyboard.instance.removeHandler(_noteKey);
     _feed?.cancel();
     _feedWatch?.dispose();
-    if (cast.active || cast.sharing) unawaited(cast.stop());
+    if (cast.active) unawaited(cast.stop());
     _castPositionSub?.dispose();
     _castEndedSub?.dispose();
     _blurTimer?.cancel();
@@ -929,7 +929,9 @@ class PlayerState extends ScreenState {
       await Future<void>.delayed(const Duration(milliseconds: 2000));
       if (_closed || generation != _generation) return;
       final tracks = engine.audioTracks.value;
-      if (tracks.isEmpty || !engine.playing.value) continue;
+      if (tracks.isEmpty || !engine.playing.value || engine.buffering.value) {
+        continue;
+      }
       final probe = await engine.audioProbe();
       final aid = probe['aid'] ?? '';
       final silent =
@@ -1836,6 +1838,29 @@ class PlayerState extends ScreenState {
       settings.disableSkips ? const [] : engine.chapters.value;
 
   bool get hasChapters => shownChapters.isNotEmpty || stamps.isNotEmpty;
+
+  void seekChapter(int step) {
+    final chapters = shownChapters;
+    final marks = chapters.isNotEmpty
+        ? [for (final c in chapters) c.start]
+        : [
+            for (final s in stamps.value) ...[s.start, s.end],
+          ];
+    marks.sort();
+    final at = shownPosition.inMilliseconds / 1000;
+    double? target;
+    for (final mark in step > 0 ? marks : marks.reversed) {
+      if (step > 0 ? mark > at + 0.5 : mark < at - 3) {
+        target = mark;
+        break;
+      }
+    }
+    if (target == null) return;
+    unawaited(HapticFeedback.selectionClick());
+    final title = chapters.where((c) => c.start == target).firstOrNull?.title;
+    if (title != null && title.isNotEmpty) flashOsd(title);
+    seekTo(Duration(milliseconds: (target * 1000).round()));
+  }
 
   Future<void> setColor(ColorValues values) async {
     updateSettings((s) => s.color = values);

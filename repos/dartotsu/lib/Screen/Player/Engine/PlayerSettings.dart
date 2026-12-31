@@ -50,6 +50,8 @@ class PlayerSettings {
   set skipDuration(int v) => _v['skipDuration'] = v;
   int get seekDuration => _get('seekDuration', 10);
   set seekDuration(int v) => _v['seekDuration'] = v;
+  double get audioDelay => _get('audioDelay', 0.0);
+  set audioDelay(double v) => _v['audioDelay'] = v;
   double get holdSpeed => _get('holdSpeed', 2.0);
   set holdSpeed(double v) => _v['holdSpeed'] = v;
   bool get swapGestures => _get('swapGestures', false);
@@ -120,7 +122,7 @@ class PlayerSettings {
   set subtitleBottomPadding(int v) => _v['subtitleBottomPadding'] = v;
   int get subtitleWeight => _get('subtitleWeight', 5);
   set subtitleWeight(int v) => _v['subtitleWeight'] = v;
-  bool get useLibass => _get('useLibass', false);
+  bool get useLibass => _get('useLibass', true);
   set useLibass(bool v) => _v['useLibass'] = v;
 
   String get decoder => _get(

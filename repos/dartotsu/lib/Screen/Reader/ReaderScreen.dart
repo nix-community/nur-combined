@@ -137,11 +137,30 @@ class _ReaderScreenState extends State<ReaderScreen>
                     ),
                   ),
                 ),
+              if (settings.tintStrength > 0)
+                Positioned.fill(
+                  key: const ValueKey('reader-tint'),
+                  child: IgnorePointer(
+                    child: ColoredBox(
+                      color: Color(0xFF000000 | settings.tint)
+                          .withValues(alpha: settings.tintStrength / 100),
+                    ),
+                  ),
+                ),
               if (!state.loading.value && settings.pageNumber)
                 Watch(
                   key: const ValueKey('reader-number'),
                   () => _pageNumber(context),
                 ),
+              Positioned.fill(
+                key: const ValueKey('reader-flash'),
+                child: Watch(() {
+                  final color = state.flash.value;
+                  return color == null
+                      ? const SizedBox.shrink()
+                      : IgnorePointer(child: ColoredBox(color: color));
+                }),
+              ),
               Positioned.fill(
                 key: const ValueKey('reader-controls'),
                 child: ReaderControls(state: state),
@@ -166,6 +185,13 @@ class _ReaderScreenState extends State<ReaderScreen>
     final scoped = ReaderCropScope(
       enabled: settings.cropBorders,
       quality: settings.filterQuality,
+      wide: ReaderWide(
+        mode: settings.widePages,
+        invert: settings.wideInvert,
+        stacked: settings.scrolls,
+        rightFirst: state.rightFirst,
+      ),
+      onShape: state.noteShape,
       onLongPress: settings.longPressSave ? state.openPageSheet : null,
       child: view,
     );
@@ -261,10 +287,31 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  static int? _zoomStep(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      return 1;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      return -1;
+    }
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
+      return 0;
+    }
+    return null;
+  }
+
   void _key(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
     final action = KeyBindings.match(BindingGroup.reader, event);
-    if (action == null || (event is KeyRepeatEvent && !action.repeat)) return;
+    if (action == null) {
+      final step = _zoomStep(event.logicalKey);
+      if (step != null) state.keyZoom(step);
+      return;
+    }
+    if (event is KeyRepeatEvent && !action.repeat) return;
     final reversed = state.settings.reversed;
     switch (action.id) {
       case 'readerRight':

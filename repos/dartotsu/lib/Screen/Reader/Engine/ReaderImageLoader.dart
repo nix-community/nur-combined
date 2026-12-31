@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dartotsu_extension_bridge/dartotsu_extension_bridge.dart';
@@ -92,6 +93,26 @@ class ReaderImageLoader {
       await manager.downloadFile(page.url, authHeaders: page.headers);
     } catch (e, st) {
       logError('ReaderImageLoader', e, st);
+    }
+  }
+
+  /// The page's size in pixels, read from its header.
+  static Future<Size?> sizeOf(PageUrl page) async {
+    try {
+      final file = await fileFor(page);
+      if (file == null) return null;
+      final buffer = await ImmutableBuffer.fromFilePath(file.path);
+      try {
+        final info = await ImageDescriptor.encoded(buffer);
+        final size = Size(info.width.toDouble(), info.height.toDouble());
+        info.dispose();
+        return size;
+      } finally {
+        buffer.dispose();
+      }
+    } catch (e, st) {
+      logError('ReaderImageLoader', e, st);
+      return null;
     }
   }
 
@@ -322,7 +343,10 @@ bool _isImage(List<int> b) {
   if (b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46) return true;
   if (b[4] == 0x66 && b[5] == 0x74 && b[6] == 0x79 && b[7] == 0x70) return true;
   final head = String.fromCharCodes(b.take(64)).trimLeft().toLowerCase();
-  return !(head.startsWith('<') || head.startsWith('{'));
+  if (head.startsWith('<') || head.startsWith('{')) return false;
+  return b
+      .take(64)
+      .any((c) => c != 9 && c != 10 && c != 13 && (c < 32 || c > 126));
 }
 
 class _BytesResponse implements FileServiceResponse {
