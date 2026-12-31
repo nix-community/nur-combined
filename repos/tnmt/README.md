@@ -9,6 +9,7 @@
 
 | Package | Description |
 |---------|-------------|
+| [fcitx5-karukan](./pkgs/fcitx5-karukan) | Neural kana-kanji input method addon for fcitx5 |
 | [sozoro-bridge](./pkgs/sozoro-bridge) | Bridge server connecting Claude Agent SDK and Codex CLI to mobile devices |
 | [givy](./pkgs/givy) | Local GitHub-like git viewer with a web UI |
 | [kagiana](./pkgs/kagiana) | OAuth Authenticator & Vault Certificate Getter |
