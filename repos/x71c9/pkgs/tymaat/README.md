@@ -120,9 +120,9 @@ project in the current folder: the names of `tym run`, the builds of
 mkdir greeter && cd greeter
 tym init                 # creates git, tymaat.ini, spec/main.ty, .gitignore
 $EDITOR spec/main.ty     # write the specification
-git add -A && git commit -m "spec: first draft"
 tym check                # checks the .ty files, lists the sections to build
-tym build                # the agent builds them on a branch; accept, discard or keep
+tym build                # offers to commit the changes, then the agent builds
+                         # the sections on a branch; accept, discard or keep
 tym test                 # runs the tests, each failure linked to its section
 ```
 
