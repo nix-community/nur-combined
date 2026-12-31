@@ -38,7 +38,9 @@
       "test-state-restore-fragmented"
     ];
 
-    # tools/ui lockfile follows upstream v0.9.0.
+    # tools/ui lockfile follows upstream v0.9.0. Newer nixpkgs llama-cpp
+    # moved the UI to ui/apps/chat; our fork still has it under tools/ui.
+    npmRoot = "tools/ui";
     npmDepsHash = "sha256-XLtEZsSFdk+2SyfXzBp8HQ2e27PQPpDCn1YjePU1/9w=";
     npmDeps = fetchNpmDeps {
       name = "${final.pname}-${final.version}-npm-deps";
