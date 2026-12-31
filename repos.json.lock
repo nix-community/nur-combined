@@ -999,11 +999,6 @@
             "sha256": "0k02jssm2cgm2qwbvnz36z5002yjnm911iz79hxm278i9gd3nz96",
             "url": "https://github.com/EHfive/flakes"
         },
-        "elzorrorebelde": {
-            "rev": "b7d155644668b4fd00fd45a28a551df0c82ed564",
-            "sha256": "01xgn7kxcclrap9pdhbiay2gx95c9fka0pbnk8dxdd1w2hqx62hp",
-            "url": "https://oak.radicle.garden/z3YkDws5EsBLkbzbbrjzrzB775AJX.git"
-        },
         "emiller88": {
             "rev": "0e0450a7b5e653ecb7bf72103e4374d1e91c6c17",
             "sha256": "08hczl8k44dxdxfr234dfv6qnakirvxx7jmfbf7hzqzpiyd8jahq",
@@ -1110,8 +1105,8 @@
             "url": "https://github.com/foresense/nur-packages"
         },
         "forkprince": {
-            "rev": "1c6ee71292ae4e526cdc018d2dd0089270ab2e92",
-            "sha256": "02wfwlws6nnsads5ckdp34qc6nrkjki7sfs7lgd97cmhn2jya7a2",
+            "rev": "013fb6f1cac1953954833f8483819caabe930b16",
+            "sha256": "0lidpl823ffgz5c5ch3jyzchk48fk2qsn3243gbpr1zdxdx5bcv6",
             "url": "https://github.com/forkprince/nur-packages"
         },
         "fortuneteller2k": {
@@ -1943,8 +1938,8 @@
             "url": "https://git.sr.ht/~misterio/nix-config"
         },
         "misuzu": {
-            "rev": "27d1695af659808310317a656b7bf2e04e260c95",
-            "sha256": "01aajpjqfcdl8yb0byj5hm27ikw49zcbi2gr0swr73ps9y3szlbm",
+            "rev": "19b462aac00934098e1ab66431aeb337f14845ca",
+            "sha256": "1mc3i45p7iab0fqbgh9chndbadk0nb6khd3iqrgvjad7khl0f0my",
             "url": "https://github.com/misuzu/mur"
         },
         "mloeper": {
@@ -2424,8 +2419,8 @@
             "url": "https://github.com/SINGH-RAJVEER/nur-packages"
         },
         "rapatao": {
-            "rev": "a3ba7d70c389ace3ecfb8c5e1efd64419d4b8b8d",
-            "sha256": "1g69xkrphg752s93lwia5ri97874dx4p524l9jjh4kss1ls14r9n",
+            "rev": "102e952d4350b1c581862b84c988244319ebac71",
+            "sha256": "1cdywxyhpr7hf9c0k0qmlv04j010qq9sk64vid668w7vladjxnhi",
             "url": "https://github.com/rapatao/nur-packages"
         },
         "rconan": {
@@ -2872,8 +2867,8 @@
             "url": "https://github.com/tox-rs/nur-tox"
         },
         "toyvo": {
-            "rev": "cb3429e4b9ebcd8fdb30a4173d8484f4bcad80c2d14cda10266a45059e03192f",
-            "sha256": "1zyr80f8mbdykdpg8aspg0923hxm3nnpq2qwf4c5drsfidlnimn6",
+            "rev": "8e814818cc56eb29c2cbeb798bd6563a71e19a692efed59ecfb3816e276bfc83",
+            "sha256": "0vqjnqhcn2dx3qdnid22ppw3g63hmi740812gd08kyhiy83mr0p3",
             "url": "https://github.com/ToyVo/nixcfg"
         },
         "trev": {
