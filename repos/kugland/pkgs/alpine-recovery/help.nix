@@ -10,5 +10,5 @@ if wifi then
   text
 else
   lib.concatStringsSep "\n" (
-    lib.filter (line: !lib.hasSuffix " wifi-up" line) (lib.splitString "\n" text)
+    lib.filter (line: !lib.hasInfix "wifi-up" line) (lib.splitString "\n" text)
   )

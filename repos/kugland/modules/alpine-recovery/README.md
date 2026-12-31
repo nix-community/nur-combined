@@ -20,7 +20,7 @@ Anyone at the keyboard gets a root shell in it, without a password.
 
 Here `inputs.kugland` is this repository added as a flake input
 (`kugland.url = "github:kugland/nur-packages";`). The module builds the image with the host's own
-`pkgs`, so it needs no overlay. The first build downloads the 1.5 GB Alpine Extended ISO.
+`pkgs`, so it needs no overlay. The first build downloads about 270 MB of the Alpine Extended ISO.
 
 ## Where things are
 
@@ -32,7 +32,7 @@ Here `inputs.kugland` is this repository added as a flake input
 | `modules/alpine-recovery/console.nix`     | Keymap, font, consoles and help text                                |
 | `modules/alpine-recovery/disks.nix`       | Crypttab and fstab options, warnings about unsupported disks        |
 | `modules/alpine-recovery/boot-loader.nix` | Signing, boot loader hooks                                          |
-| `pkgs/alpine-recovery/iso.nix`            | Alpine version and ISO hash                                         |
+| `pkgs/alpine-recovery/iso.nix`            | Alpine version and ISO address                                      |
 | `pkgs/alpine-recovery/apks.nix`           | All packages on the ISO, without most firmware                      |
 | `pkgs/alpine-recovery/rootfs.nix`         | Root tree: core packages, kernel modules, firmware                  |
 | `pkgs/alpine-recovery/default.nix`        | Arguments of the image, initramfs and UKI                           |
@@ -76,7 +76,8 @@ Here `inputs.kugland` is this repository added as a flake input
 - **Package source**: Alpine deletes superseded packages from its mirrors but keeps the release
   ISOs, so packages come from the Extended ISO. `apks.nix` is a fixed-output derivation, and the
   system closure keeps its output (about 260 MB, see `keepPackages`), so updating nixpkgs does not
-  download the ISO again.
+  download them again. Most of the 1.5 GB ISO is firmware, so `apks.nix` downloads only the parts
+  with the packages. The mirror must support range requests.
 
 ## Commands in the image
 
@@ -189,13 +190,12 @@ The checks build most variants of the image with `compressionLevel = 1`, which i
 
 ## Updating Alpine
 
-1. In `pkgs/alpine-recovery/iso.nix`, change `version`, `branch` and `sha256`, using the hash
-   published next to the ISO.
+1. In `pkgs/alpine-recovery/iso.nix`, change `version` and `branch`.
 2. Change the version in the `alpine-recovery-image` check in
    `pkgs/alpine-recovery/tests/default.nix`.
 3. The hash in `apks.nix` only changes with the ISO. Set `outputHash` there to an empty string,
-   build `.#alpine-recovery.apks`, and copy in the hash it reports. This downloads about 1.5 GB
-   unless the ISO is already in the store.
+   build `.#alpine-recovery.apks`, and copy in the hash it reports. This downloads about 270 MB.
+   The hash published next to the ISO cannot be used, since the ISO is not downloaded whole.
 4. Run every check, as shown above, and try `gparted-up` and `gpm-up` by hand.
 
 ## Removing it from a host

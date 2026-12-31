@@ -50,7 +50,7 @@
       machine.succeed("bootctl set-oneshot alpine-recovery.efi")
       machine.shutdown()
       machine.start()
-      machine.wait_for_console_text("Alpine recovery system")
+      machine.wait_for_console_text("Welcome to Alpine Recovery")
       machine.crash()
     '';
   };

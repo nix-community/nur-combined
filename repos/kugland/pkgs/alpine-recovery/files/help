@@ -1,26 +1,26 @@
+[0;40;37m
+  [1mWelcome to Alpine Recovery
 
-  Alpine recovery system. It runs from RAM; no disk has been touched.
+[0m  This runs from RAM[1;30m;[0m no disk has been touched[1;30m.[0m Any changes you make here
+  will be lost after a reboot[1;30m.
 
-  If NixOS is hibernated, do not mount its disks read-write: resuming it
-  afterwards can corrupt them.
+[0m  [1;31mIf NixOS is hibernated[0;31m,[37m [1;31mdo not mount[0m [1;31mits disks read-write[0;31m:[37m [1;31mresuming it
+[0m  [1;31mafterwards can corrupt them[0;31m.
 
-  Discard hibernation     discard-hibernation (before mounting)
-  Unlock NixOS disks      nixos-unlock
-  Mount NixOS             nixos-mount /mnt    (unlock the disks first)
-  Enter NixOS             nixos-chroot /mnt   (mount it first)
+[37m  Unlock NixOS disks[8C[32mnixos-unlock
+[37m  Mount NixOS[15C[32mnixos-mount[37m [35m/mnt[37m[8C[1;30m([0munlock the disks first[1;30m)
+[0m  Enter NixOS[15C[32mnixos-chroot[37m [35m/mnt[37m[7C[1;30m([0mmount it first[1;30m)
+[0m  Discard hibernation[7C[32mdiscard-hibernation[37m[5C[1;30m([0mbefore mounting[1;30m,[0m if needed[1;30m)
 
-  Find volumes            blkid
-  Unlock LUKS             cryptsetup open /dev/sdXN root
-  Mount btrfs             mount -o subvol=@root /dev/mapper/root /mnt
+[0m  Wired network[13C[32mnet-up
+[37m  Wi[1;30m-[0mFi[21C[32mwifi-up
 
-  Wired network           net-up
-  Wi-Fi                   wifi-up
-  Graphical partitioning  gparted-up          (needs the network; kept in RAM)
-  Search for a program    apk search -U NAME  (needs the network)
-  Install a program       apk add PACKAGE     (needs the network; kept in RAM)
+[37m  Graphical partitioning    [32mgparted-up[37m[14C[1;30m([0mneeds the network[1;30m)
+[0m  VT mouse copy[1;30m/[0mpaste[7C[32mgpm-up[37m[18C[1;30m([0mneeds the network[1;30m)
 
-  Edit a file             nano FILE
-  Copy and paste (mouse)  gpm-up              (needs the network; kept in RAM)
+[0m  Search for a program[6C[32mapk[37m [33msearch[37m -U [1;30m<[0mNAME[1;30m>[0m    [1;30m([0mneeds the network[1;30m)
+[0m  Install a program[9C[32mapk[37m [33madd[37m [1;30m<[0mPACKAGE[1;30m>[0m[7C[1;30m([0mneeds the network[1;30m)
 
-  Reboot                  reboot
-  Power off               poweroff
+[0m  Reboot[20C[32mreboot
+[37m  Power off[17C[32mpoweroff[0m
+

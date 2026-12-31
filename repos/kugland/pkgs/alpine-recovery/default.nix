@@ -64,7 +64,7 @@
   compressionLevel ? 19,
 }:
 let
-  iso = callPackage ./iso.nix { };
+  iso = import ./iso.nix;
   apks = callPackage ./apks.nix { inherit iso; };
   rootfs = callPackage ./rootfs.nix {
     inherit
@@ -252,8 +252,8 @@ runCommand "alpine-recovery-${iso.version}"
         rootfs
         stub
         ;
-      # Only for ci.nix, which would otherwise push the image and the 1.5 GB ISO
-      # to the binary cache.
+      # Only for ci.nix, which would otherwise push the image to the binary
+      # cache.
       preferLocalBuild = true;
     };
     meta = {
