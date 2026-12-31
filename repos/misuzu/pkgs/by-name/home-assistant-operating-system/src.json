@@ -1,13 +1,13 @@
 {
   "platforms": {
     "aarch64-linux": {
-      "url": "https://github.com/home-assistant/operating-system/releases/download/18.4/haos_generic-aarch64-18.4.qcow2.xz",
-      "sha256": "1616dd368542591f7b144fc4b21fae51c8d1d23b4545a5b3904011d11ed724a3"
+      "url": "https://github.com/home-assistant/operating-system/releases/download/19.0/haos_generic-aarch64-19.0.qcow2.xz",
+      "sha256": "c4c7f5dc5cfb6ff04870ca505da46a28200d7b1f7584e1b117608fe9873ad991"
     },
     "x86_64-linux": {
-      "url": "https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.qcow2.xz",
-      "sha256": "756ec485b1b153099ca53e88a5eebd63a801d56b791afe5c6d63ef94a35dc02d"
+      "url": "https://github.com/home-assistant/operating-system/releases/download/19.0/haos_ova-19.0.qcow2.xz",
+      "sha256": "242ba983a8a736e2415b8a0702a9b7f68176ea1e2ee3196e1f0263ab4ce4ff97"
     }
   },
-  "version": "18.4"
+  "version": "19.0"
 }
