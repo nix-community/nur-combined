@@ -25,7 +25,6 @@
 
     nix-index-database.url = "github:Mic92/nix-index-database";
 
-
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
     nbr.url = "github:nixosbrasil/nixpkgs-brasil";
@@ -220,6 +219,10 @@
         nodes = {
           ravenrock = {
             modules = [ ./nix/nodes/ravenrock ];
+            inherit pkgs;
+          };
+          gpu-turbo = {
+            modules = [ ./nix/nodes/gpu-turbo ];
             inherit pkgs;
           };
           riverwood = {

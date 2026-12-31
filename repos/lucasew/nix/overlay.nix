@@ -103,6 +103,7 @@ in
     );
     colorpipe = cp ./pkgs/colorpipe;
     ncdu = cp ./pkgs/custom/ncdu.nix;
+    nomad = cp ./pkgs/custom/nomad.nix;
     neovim = cp ./pkgs/custom/neovim;
     emacs = cp ./pkgs/custom/emacs;
     firefox = cp ./pkgs/custom/firefox;

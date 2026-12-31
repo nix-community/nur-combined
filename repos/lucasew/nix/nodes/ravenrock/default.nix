@@ -1,22 +1,16 @@
 {
   pkgs,
-  lib,
   global,
-  self,
-  config,
   ...
 }:
 let
-  inherit (global) username rootPath;
-  inherit (lib) mkOverride;
+  inherit (global) username;
 in
 {
   imports = [
-    "${self.inputs.nixpkgs}/nixos/modules/virtualisation/google-compute-image.nix"
-    # "${self.inputs.impermanence}/nixos.nix"
-
+    ./hardware-configuration.nix
     ./modules
-    ./nvidia.nix
+    ./nomad.nix
 
     ../common
   ];
@@ -24,33 +18,42 @@ in
   nix.settings.min-free = 64 * 1024 * 1024; # trigger do gc mais baixo
 
   services.openssh.settings.X11Forwarding = true;
-  fileSystems = {
-    # "/persist" = {
-    #   neededForBoot = true;
-    #   device = "/dev/sdb1";
-    #   fsType = "ext4";
-    # };
-  };
+  services.qemuGuest.enable = true;
 
-  vps = {
-    domain = "ztvps.biglucas.tk";
-    # alibot.enable = true;
-    # pgbackup.enable = true;
-  };
-
-  # environment.persistence."/persist" = {
-  #   hideMounts = true;
-  #   files = [ "/etc/machine-id" ];
-  #   directories = [ "/backups" ];
-  #   users.${username}.directories = [
-  #     "WORKSPACE"
-  #     "TMP2"
-  #   ];
-  # };
-
-  swapDevices = [ { device = "/persist/swapfile"; } ];
+  vps.domain = "ravenrock.n.infra.lew.tec.br";
 
   networking.hostName = "ravenrock";
+  # Hostinger KVM: static IP on the virtio NIC (eth0 under their netplan,
+  # enp0s18 under NixOS predictable naming).
+  networking.useDHCP = false;
+  networking.interfaces.enp0s18 = {
+    ipv4.addresses = [
+      {
+        address = "31.97.160.97";
+        prefixLength = 24;
+      }
+    ];
+    ipv6.addresses = [
+      {
+        address = "2a02:4780:14:40c3::1";
+        prefixLength = 48;
+      }
+    ];
+  };
+  networking.defaultGateway = {
+    address = "31.97.160.254";
+    interface = "enp0s18";
+  };
+  networking.defaultGateway6 = {
+    address = "2a02:4780:14::1";
+    interface = "enp0s18";
+  };
+  networking.nameservers = [
+    "45.143.83.10"
+    "1.1.1.1"
+    "8.8.4.4"
+  ];
+
   environment.systemPackages = with pkgs; [
     htop
     fastfetch
@@ -80,29 +83,13 @@ in
       description = "Ademir";
     };
   };
-  services = {
-    # dnsmasq = {
-    #   enable = true;
-    #   resolveLocalQueries = true;
-    # };
-    # php-utils.enable = true;
-    # postgresql = {
-    #   enable = true;
-    #   enableTCPIP = true;
-    #   authentication = mkOverride 10 ''
-    #     local all all trust
-    #     host all all 192.168.69.0/24 trust
-    #   '';
-    # };
-    # randomtube = { # TODO: Bump git commit
-    #   enable = false;
-    #   extraParameters = "-ms 120";
-    #   secretsDotenv = "${rootPath}/secrets/randomtube.env";
-    # };
+
+  boot.loader.grub = {
+    enable = true;
+    device = "/dev/sda";
   };
 
   cachix.enable = true;
 
-  # boot.kernelPackages = pkgs.linuxPackages_5_4;
   system.stateVersion = "20.03";
 }

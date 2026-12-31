@@ -14,7 +14,8 @@
 - machines referenced:
     - riverwood: my main laptop, Acer A315-51-51SL 12GB RAM 1TB SSD dual booted with windows 10 (i think)
     - whiterun: my battlestation, Ryzen 5600G, 32GB RAM 1TB SSD + 2x1TB DVR HDDs + a RTX 3060 in the future
-    - ravenrock: a machine in the cloud, it's provisioned using terraform from `infra/turbo/gcp.tf`
+    - ravenrock: Hostinger VPS, currently running Ubuntu, with NixOS config in `nix/nodes/ravenrock`
+    - gpu-turbo: cloud GPU machine, provisioned using terraform from `infra/turbo/gcp.tf`
 
 - licence
     - nothing special

@@ -3,6 +3,7 @@
 {
   config = lib.mkIf config.services.nomad.enable {
     services.nomad = {
+      package = pkgs.custom.nomad;
       extraSettingsPlugins = [
         pkgs.nomad-driver-podman
       ];

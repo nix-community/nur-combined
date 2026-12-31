@@ -23,7 +23,8 @@
 
 - riverwood - laptop, Intel CPU/GPU, ext4, Sway/i3
 - whiterun - desktop, Ryzen 5600G, ZFS, monitoring/containers
-- ravenrock - Hostinger VPS, running debian, config has a older version for GCP
+- ravenrock - Hostinger VPS, currently running Ubuntu, NixOS config in `nix/nodes/ravenrock`
+- gpu-turbo - cloud GPU machine (`infra/turbo/gcp.tf`), NVIDIA legacy 470 config moved from old ravenrock
 - grok-bot-vm-* - `#is_grokbot`
 
 ## Common commands
