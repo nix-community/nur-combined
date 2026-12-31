@@ -6,13 +6,13 @@
 }:
 stdenvNoCC.mkDerivation (final: {
   pname = "comfyui-lora-manager";
-  version = "1.3.4";
+  version = "1.3.5";
 
   src = fetchFromGitHub {
     owner = "willmiao";
     repo = "ComfyUI-Lora-Manager";
     tag = "v${final.version}";
-    hash = "sha256-AUmTs6sJdeL/SYRN6e7vR8wvZgNTsjneh9Q/PGsBrJs=";
+    hash = "sha256-g5/odLVjySwpyC/PC7MOFMsknqvaZ8KOqCdeiDpPimY=";
   };
 
   propagatedBuildInputs = with python3.pkgs; [
