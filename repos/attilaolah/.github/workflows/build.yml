@@ -1,0 +1,42 @@
+name: Evaluate packages
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+      - name: Check evaluation
+        run: |
+          # nix-env can skip attributes that throw while discovering packages.
+          nix-instantiate --eval --strict \
+            -E 'builtins.mapAttrs (_: value: builtins.seq value true) (import ./.github/ci.nix)' \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --show-trace \
+            -I "nixpkgs=$(nix-instantiate --find-file nixpkgs)" \
+            -I "$PWD"
+          nix-env -f .github/ci.nix -qa \* --meta --xml \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I "nixpkgs=$(nix-instantiate --find-file nixpkgs)" \
+            -I "$PWD"
+      - name: Check flake
+        # Revert the path-reference workaround once mainline Nix supports SHA-256 Git repositories.
+        run: nix flake check path:. --show-trace

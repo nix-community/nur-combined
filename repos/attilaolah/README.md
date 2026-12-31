@@ -1,0 +1,50 @@
+# Attila's [Nix User Repository (NUR)](https://github.com/nix-community/NUR)
+
+## Packages
+
+<!-- prettier-ignore -->
+| Package | Upstream release | Repology | nixpkgs |
+| --- | --- | --- | --- |
+| `agent-deck` | [asheshgoplani/agent-deck](https://github.com/asheshgoplani/agent-deck/releases) | [agent-deck](https://repology.org/project/agent-deck) | |
+| `bitbucket-cli` | [swisscom/bitbucket-cli](https://github.com/swisscom/bitbucket-cli/releases) | | [#343292](https://github.com/NixOS/nixpkgs/pull/343292) |
+| `bitbucket-mcp` | [MatanYemini/bitbucket-mcp (tags)](https://github.com/MatanYemini/bitbucket-mcp/tags) | | |
+| `bosun` | [yetidevworks/bosun](https://github.com/yetidevworks/bosun/releases) | [bosun](https://repology.org/project/bosun) | |
+| `catppuccin-atuin` | [catppuccin/atuin (commits)](https://github.com/catppuccin/atuin/commits/main) | | |
+| `catppuccin-foot` | [catppuccin/foot (commits)](https://github.com/catppuccin/foot/commits/main) | | |
+| `catppuccin-fzf` | [catppuccin/fzf (commits)](https://github.com/catppuccin/fzf/commits/main) | | |
+| `coderabbit` | [cli.coderabbit.ai](https://cli.coderabbit.ai/releases/latest/VERSION) | [coderabbit](https://repology.org/project/coderabbit) | |
+| `gcf-proxy` | [blackwell-systems/gcf-proxy](https://github.com/blackwell-systems/gcf-proxy/releases) | | |
+| `gnfinder` | [gnames/gnfinder](https://github.com/gnames/gnfinder/releases) | [gnfinder](https://repology.org/project/gnfinder) | [#506865](https://github.com/NixOS/nixpkgs/pull/506865) |
+| `gnparser` | [gnames/gnparser](https://github.com/gnames/gnparser/releases) | | [#506869](https://github.com/NixOS/nixpkgs/pull/506869) |
+| `headroom` | [headroomlabs-ai/headroom](https://github.com/headroomlabs-ai/headroom/releases) | | [#569784](https://github.com/NixOS/nixpkgs/pull/569784) |
+| `kubernetes-mcp-server` | [containers/kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server/releases) | [kubernetes-mcp-server](https://repology.org/project/kubernetes-mcp-server) | |
+| `mcp-atlassian` | [sooperset/mcp-atlassian](https://github.com/sooperset/mcp-atlassian/releases) | [mcp-atlassian](https://repology.org/project/mcp-atlassian) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
+| `opencode-model-router` | [marco-jardim/opencode-model-router](https://github.com/marco-jardim/opencode-model-router/releases) | | |
+| `python3Packages.dukpy` | [amol-/dukpy](https://github.com/amol-/dukpy/releases) | [python:dukpy](https://repology.org/project/python:dukpy) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
+| `python3Packages.markdown-to-confluence` | [hunyadi/md2conf (tags)](https://github.com/hunyadi/md2conf/tags) | [python:markdown-to-confluence](https://repology.org/project/python:markdown-to-confluence) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
+| `python3Packages.pyobjc-framework-SystemConfiguration` | [ronaldoussoren/pyobjc](https://github.com/ronaldoussoren/pyobjc/releases) | [python:pyobjc-framework-systemconfiguration](https://repology.org/project/python:pyobjc-framework-systemconfiguration) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
+| `python3Packages.pypac` | [carsonyl/pypac](https://github.com/carsonyl/pypac/releases) | [python:pypac](https://repology.org/project/python:pypac) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
+| `python3Packages.qrcode` | [lincolnloop/python-qrcode](https://github.com/lincolnloop/python-qrcode/releases) | [python:qrcode](https://repology.org/project/python:qrcode) | [#6789](https://github.com/NixOS/nixpkgs/pull/6789) |
+| `python3Packages.types-pexpect` | [types-pexpect (PyPI)](https://pypi.org/project/types-pexpect/) | | |
+| `sonarqube-mcp-server` | [SonarSource/sonarqube-mcp-server](https://github.com/SonarSource/sonarqube-mcp-server/releases) | | |
+| `teamcity-mcp` | [Daghis/teamcity-mcp](https://github.com/Daghis/teamcity-mcp/releases) | | |
+
+## Upstreamed packages
+
+Packages already in `nixpkgs` are tracked here with `nvfetcher` so new upstream releases can be spotted and temporarily overridden before being upstreamed to `nixpkgs`.
+When a temporary override is present, `overlays.default` and `default.nix` only apply it if the consumer's `nixpkgs` ships an older version, leaving already-updated or patched `nixpkgs` inputs untouched.
+Once an update lands in `nixpkgs` and the temporary override is removed, NUR falls back to passing through the `nixpkgs` package and `overlays.default` becomes a no-op for it.
+Note that consumers using NUR or a flake with `nixpkgs.follows` pinned to an older `nixpkgs` revision may revert to that older version once a temporary override is removed.
+
+## Updating sources
+
+Package sources are managed with `nvfetcher` and checked in under `_sources/`.
+From the Nix development shell (`nix develop path:.`), update and verify sources with:
+
+```sh
+nvfetcher
+git diff -- _sources
+nix flake check path:. --show-trace
+prek run --all-files
+pytest
+```

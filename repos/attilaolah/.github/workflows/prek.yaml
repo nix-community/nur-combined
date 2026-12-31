@@ -1,0 +1,28 @@
+name: Prek checks
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  prek:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Run prek
+        run: nix develop path:.#ci --command prek run --all-files
+
+      - name: Run tests
+        run: nix develop path:.#ci --command pytest

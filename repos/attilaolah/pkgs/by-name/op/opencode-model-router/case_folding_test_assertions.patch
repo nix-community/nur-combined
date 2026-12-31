@@ -1,0 +1,73 @@
+diff --git a/test/integration/v2-executor-assembly.test.ts b/test/integration/v2-executor-assembly.test.ts
+--- a/test/integration/v2-executor-assembly.test.ts
++++ b/test/integration/v2-executor-assembly.test.ts
+@@ -32,6 +32,8 @@ import * as createModule from "../../src/executor/create";
+ import * as pathsModule from "../../src/executor/paths";
+ import * as platformModule from "../../src/executor/platform";
+ import * as roleAgentsModule from "../../src/router/role-agents";
++import { foldedDenyPattern, namesFoldCase } from "../../src/router/common-dir";
++import { evaluatePermission, permissionRules, type PermissionMap } from "../../src/router/read-only";
+ 
+ // Every assembled instance must release its repository's executor claim.
+ const executors: V2Executor[] = [];
+@@ -1112,8 +1114,17 @@ describe("G-16: the plan executor on an unsupported platform (platform seam)", (
+     expect(roles).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ executorPlatform: false }));
+     const registration = await roles.mock.results[0]?.value as Awaited<ReturnType<typeof roleAgentsModule.registerRoleAgents>>;
+     expect(registration.registered).toContain("implementer");
+-    expect(registration.externalDirectoryDenied).toHaveLength(1);
+-    expect(registration.externalDirectoryDenied[0]).toMatch(/[\\/]\.git[\\/]omr-executor[\\/]\*$/);
++    const executorHome = join(fixture.repo, ".git", "omr-executor");
++    const folded = process.platform !== "win32" && namesFoldCase(executorHome);
++    expect(registration.externalDirectoryDenied).toEqual([
++      join(executorHome, "*"), ...(folded ? [foldedDenyPattern(executorHome)] : []),
++    ]);
++    const agents = roles.mock.calls[0]![0];
++    const policy = permissionRules(agents.implementer!.permission as PermissionMap);
++    expect(evaluatePermission(policy, "external_directory", join(executorHome, "ledger.json"))).toBe("deny");
++    if (folded) {
++      expect(evaluatePermission(policy, "external_directory", join(fixture.repo, ".GIT", "OMR-EXECUTOR", "ledger.json"))).toBe("deny");
++    }
+     expect(registration.externalDirectory.some(pattern => pattern.includes(fixture.slotsRoot) || pattern.toLowerCase().includes(".omr-slots"))).toBe(false);
+     expect(home).not.toHaveBeenCalled();
+     // Start-up executor discovery did nothing.
+diff --git a/test/unit/role-agents-work-roots.test.ts b/test/unit/role-agents-work-roots.test.ts
+--- a/test/unit/role-agents-work-roots.test.ts
++++ b/test/unit/role-agents-work-roots.test.ts
+@@ -14,6 +14,7 @@ import { evaluatePermission, permissionMatches, permissionRules, type Permission
+ import { listWorktrees, registerRoleAgents, roleHasLocalActions, roleMaxPermission, type RoleRegistrationOptions } from "../../src/router/role-agents";
+ import { SHIPPED_ROLE_SPECS } from "../../src/router/roles";
+ import * as gitTools from "../../src/router/git-tools";
++import { foldedDenyPattern, namesFoldCase } from "../../src/router/common-dir";
+ 
+ const temps: string[] = [];
+ afterEach(() => {
+@@ -330,10 +331,14 @@ describe("QA-DF1-19/G-12 role agent registration and routing.workRoots", () => {
+     expect(executorHome).toHaveBeenCalledExactlyOnceWith(outside);
+     expect(result.externalDirectory).toEqual([`${base}${sep}omr-*`]);
+     expect(result.externalDirectory).not.toContain(join(slots, "*"));
+-    expect(result.externalDirectoryDenied).toEqual([join(home, "*")]);
++    const folded = process.platform !== "win32" && namesFoldCase(home);
++    expect(result.externalDirectoryDenied).toEqual([join(home, "*"), ...(folded ? [foldedDenyPattern(home)] : [])]);
+     const policy = permissionRules(agents.implementer!.permission as PermissionMap);
+     expect(evaluatePermission(policy, "external_directory", join(main, "src", "x.ts"))).toBe("allow");
+     expect(evaluatePermission(policy, "external_directory", join(home, "ledger.json"))).toBe("deny");
++    if (folded) {
++      expect(evaluatePermission(policy, "external_directory", join(main, ".GIT", "OMR-EXECUTOR", "ledger.json"))).toBe("deny");
++    }
+     expect(evaluatePermission(policy, "external_directory", join(slots, "plan", "slot-1", "x"))).toBe("deny");
+     expect(opts.warn).toHaveBeenCalledTimes(1);
+     expect(opts.warn).toHaveBeenCalledWith("roles:worktrees", expect.stringContaining("worktree listing unavailable"));
+@@ -388,8 +393,12 @@ describe("QA-DF1-19/G-12 role agent registration and routing.workRoots", () => {
+     expect(evaluatePermission(policy, "external_directory", join(wt1, "src", "x.ts"))).toBe("allow");
+     // QA-62F-1: the main worktree's allow covers <git common dir>\omr-executor; the home deny still wins.
+     expect(executorHome).toHaveBeenCalledExactlyOnceWith(slash(project));
+-    expect(result.externalDirectoryDenied).toEqual([join(home, "*")]);
++    const folded = process.platform !== "win32" && namesFoldCase(home);
++    expect(result.externalDirectoryDenied).toEqual([join(home, "*"), ...(folded ? [foldedDenyPattern(home)] : [])]);
+     expect(evaluatePermission(policy, "external_directory", join(project, ".git", "omr-executor", "ledger.json"))).toBe("deny");
++    if (folded) {
++      expect(evaluatePermission(policy, "external_directory", join(project, ".GIT", "OMR-EXECUTOR", "ledger.json"))).toBe("deny");
++    }
+     expect(opts.warn).not.toHaveBeenCalled();
+   });
+ 

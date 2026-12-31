@@ -1,0 +1,7 @@
+.direnv/
+.nvfetcher.keys.toml
+.pytest_cache/
+_sources/.shake/
+__pycache__/
+/result
+/result-*

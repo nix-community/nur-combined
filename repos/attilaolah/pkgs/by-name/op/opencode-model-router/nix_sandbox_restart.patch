@@ -1,0 +1,20 @@
+diff --git a/test/integration/v2-background-restart.test.ts b/test/integration/v2-background-restart.test.ts
+--- a/test/integration/v2-background-restart.test.ts
++++ b/test/integration/v2-background-restart.test.ts
+@@ -265,10 +265,13 @@ describe("QA-SYNC1-3: a restored held entry is never re-gated with fewer checks
+   it("an entry journaled with its dispatch-time head is re-gated with the branch check: a head on another branch is refused", async () => {
+     const handle = `vrf_${"9".repeat(24)}`;
+     const callID = "call-sync1-dispatchHead";
+-    // The tree the gate reads now is this checkout (the entry's cwd); the journaled head names another branch at another commit.
+-    const dispatchHead = { root: realpathSync.native(process.cwd()), head: "0".repeat(40), branch: "qa-sync1-not-this-branch" };
++    const checkout = mkdtempSync(join(tmpdir(), "restart-checkout-"));
++    execFileSync("git", ["init", "-q"], { cwd: checkout });
++    execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "fixture"], { cwd: checkout });
++    // The journaled head names another branch at another commit in the fixture checkout.
++    const dispatchHead = { root: realpathSync.native(checkout), head: "0".repeat(40), branch: "qa-sync1-not-this-branch" };
+     const h = await boot([
+-      heldEntry(handle, callID, { hadHead: true, dispatchHead }),
++      heldEntry(handle, callID, { hadHead: true, dispatchHead, cwd: checkout }),
+       { v: 1, kind: "hold", handle, parent: ORCH, child: CHILD, callID, label: 'fast "write c"', dispatch: { prompt, description: "write c", subagentType: "fast" }, at: Date.now() },
+       { v: 1, kind: "hold-text", handle, text: "I wrote src/c.ts", status: "succeeded", at: Date.now() },
+     ]);

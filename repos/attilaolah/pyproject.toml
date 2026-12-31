@@ -1,0 +1,56 @@
+[project]
+name = "nur-packages"
+requires-python = ">=3.16"
+version = "0"
+
+[dependency-groups]
+dev = [
+  # keep-sorted start
+  "pexpect>=4.9.0",
+  "pytest>=9.1.1",
+  "types-pexpect>=4.9.0",
+  # keep-sorted end
+]
+
+[tool.ruff]
+preview = true
+line-length = 119
+
+[tool.ruff.lint]
+select = [
+  "ALL",
+  "multi-line-summary-first-line",
+]
+ignore = [
+  "multi-line-summary-second-line",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["assert"] # asserts allowed in tests
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 119
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-copyright]
+# Prefer module docstring for .py files, comments in .pyi stubs.
+notice-rgx = "(^|\\n)(# )?SPDX-FileCopyrightText: 2026 Attila Oláh\\n(# )?SPDX-License-Identifier: MIT\\n"
+
+[tool.pytest]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ty.environment]
+# The locked ty does not yet support targeting Python 3.16; 3.16-specific syntax and APIs are not checked.
+python-version = "3.15"
+
+[tool.pyright]
+exclude = [
+  "**/__pycache__",
+  "**/.*",
+  "result",
+  "result-*",
+]
+strict = ["."]

@@ -1,0 +1,169 @@
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = [
+  "pre-commit",
+  "commit-msg",
+]
+
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "deny-filename-pattern"
+name = "filenames contain no dashes outside pkgs/"
+args = ["--", "-"]
+exclude = '^pkgs/'
+types = []
+stages = ["pre-commit"]
+
+# These tools come from the locked nixpkgs in the development shell.
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "tests-python-only"
+name = "tests contain only Python files and Nix helpers"
+entry = "Files under tests/ must have a .py extension (or .nix under tests/nix/)."
+language = "fail"
+files = '^tests/'
+exclude = '(\.py$|^tests/nix/.*\.nix$)'
+types = []
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "no-by-name-default-nix"
+name = "packages under pkgs/by-name use package.nix"
+entry = "Packages under pkgs/by-name/??/*/ must use package.nix instead of default.nix."
+language = "fail"
+files = '^pkgs/by-name/[^/]{2}/[^/]+/default\.nix$'
+types = []
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "pyupgrade"
+name = "pyupgrade check"
+entry = "bash scripts/pyupgrade_check.sh"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "shellcheck"
+name = "shellcheck"
+entry = "shellcheck --shell=bash --"
+language = "system"
+types_or = ["shell"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "ruff"
+name = "ruff check"
+entry = "ruff check --"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "ty"
+name = "ty"
+entry = "ty check"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "pyright"
+name = "pyright"
+entry = "pyright"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "statix"
+name = "statix"
+entry = '''bash -c 'status=0; for file do statix check -- "$file" || status=1; done; exit "$status"' --'''
+language = "system"
+files = '\.nix$'
+exclude = '^_sources/generated\.nix$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "deadnix"
+name = "deadnix"
+entry = "deadnix --fail --"
+language = "system"
+files = '\.nix$'
+exclude = '^_sources/generated\.nix$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "alejandra"
+name = "alejandra"
+entry = "alejandra -q --"
+language = "system"
+files = '\.nix$'
+# nvfetcher regenerates this file without Alejandra formatting.
+exclude = '^_sources/generated\.nix$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "taplo-format"
+name = "taplo-format"
+entry = "taplo format --"
+language = "system"
+types = ["toml"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "keep-sorted"
+name = "keep-sorted"
+entry = "keep-sorted --mode lint --"
+language = "system"
+types_or = ["toml", "nix"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "zizmor"
+name = "zizmor"
+entry = "zizmor --no-progress"
+language = "system"
+types = ["yaml"]
+files = '(^|/)(\.github/(workflows/[^/]+|dependabot)\.ya?ml|action\.ya?ml|\.pre-commit-(config|hooks)\.ya?ml)$'
+require_serial = true
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "yamllint"
+name = "yamllint"
+entry = "yamllint"
+language = "system"
+types = ["file", "yaml"]
+args = ["--strict", "-c", "yaml_lint.yaml"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "prettier"
+name = "prettier"
+# The upstream wrapper discovers Node plugins, none of which are used here.
+entry = "prettier --write --ignore-unknown --experimental-cli --no-cache --"
+language = "system"
+types = ["text"]
+files = '\.md$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "markdownlint-cli2"
+name = "markdownlint-cli2"
+entry = "markdownlint-cli2 --fix --"
+language = "system"
+files = '\.md$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "committed"
+name = "committed"
+entry = "committed --config .committed.toml --commit-file"
+language = "system"
+always_run = true
+stages = ["commit-msg"]

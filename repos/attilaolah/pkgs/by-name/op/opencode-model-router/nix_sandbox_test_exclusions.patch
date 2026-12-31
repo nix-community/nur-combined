@@ -1,0 +1,15 @@
+diff --git a/vitest.config.ts b/vitest.config.ts
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -77,7 +77,10 @@ export default defineConfig({
+     projects: [
+       {
+         test: { ...projectDefaults, name: "default", include: ["test/**/*.test.ts"],
+-          exclude: [...excluded, "test/unit/exec.test.ts", "test/unit/executor-integrate-queue-heartbeat.test.ts"],
++          // Nix's Darwin sandbox kills the exec-branches worker; the Linux sandbox runs it.
++          exclude: [...excluded, "test/unit/exec.test.ts",
++            ...(process.platform === "darwin" ? ["test/unit/exec-branches.test.ts"] : []),
++            "test/unit/executor-integrate-queue-heartbeat.test.ts"],
+           maxWorkers: DEFAULT_PROJECT_MAX_WORKERS, sequence: { groupOrder: 0 } },
+       },
+       {

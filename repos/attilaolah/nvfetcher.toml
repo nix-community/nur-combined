@@ -1,0 +1,114 @@
+[agent-deck]
+src.github_tag = "asheshgoplani/agent-deck"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "asheshgoplani/agent-deck"
+
+[bitbucket-cli]
+src.github_tag = "swisscom/bitbucket-cli"
+src.include_regex = '^v[0-9]+\.[0-9]+\.[0-9]+$'
+fetch.github = "swisscom/bitbucket-cli"
+
+[bitbucket-mcp]
+src.github_tag = "MatanYemini/bitbucket-mcp"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "MatanYemini/bitbucket-mcp"
+
+[bosun]
+src.github_tag = "yetidevworks/bosun"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "yetidevworks/bosun"
+
+[catppuccin-atuin]
+src.git = "https://github.com/catppuccin/atuin"
+fetch.github = "catppuccin/atuin"
+git.date_format = "%Y-%m-%d"
+git.date_tz = "UTC"
+
+[catppuccin-foot]
+src.git = "https://github.com/catppuccin/foot"
+fetch.github = "catppuccin/foot"
+git.date_format = "%Y-%m-%d"
+git.date_tz = "UTC"
+
+[catppuccin-fzf]
+src.git = "https://github.com/catppuccin/fzf"
+fetch.github = "catppuccin/fzf"
+git.date_format = "%Y-%m-%d"
+git.date_tz = "UTC"
+
+[coderabbit-aarch64-darwin]
+src.manual = "1.20261221.1"
+fetch.url = "https://cli.coderabbit.ai/releases/$ver/coderabbit-darwin-arm64.zip"
+
+[coderabbit-x86_64-linux]
+src.manual = "1.20261221.1"
+fetch.url = "https://cli.coderabbit.ai/releases/$ver/coderabbit-linux-x64.zip"
+
+[dukpy]
+src.github_tag = "amol-/dukpy"
+src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "amol-/dukpy"
+
+[gcf-proxy]
+src.github_tag = "blackwell-systems/gcf-proxy"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "blackwell-systems/gcf-proxy"
+
+[gnfinder]
+src.github_tag = "gnames/gnfinder"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "gnames/gnfinder"
+
+[gnparser]
+src.github_tag = "gnames/gnparser"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "gnames/gnparser"
+
+[headroom]
+src.github_tag = "headroomlabs-ai/headroom"
+src.include_regex = '^v[0-9]+\.[0-9]+\.[0-9]+$'
+fetch.github = "headroomlabs-ai/headroom"
+
+[kubernetes-mcp-server]
+src.github_tag = "containers/kubernetes-mcp-server"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "containers/kubernetes-mcp-server"
+
+[markdown-to-confluence]
+src.github_tag = "hunyadi/md2conf"
+src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "hunyadi/md2conf"
+
+[mcp-atlassian]
+src.github_tag = "sooperset/mcp-atlassian"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "sooperset/mcp-atlassian"
+
+[opencode-model-router]
+src.github_tag = "marco-jardim/opencode-model-router"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "marco-jardim/opencode-model-router"
+
+[pypac]
+src.github_tag = "carsonyl/pypac"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "carsonyl/pypac"
+
+[qrcode]
+src.github_tag = "lincolnloop/python-qrcode"
+src.include_regex = '^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
+fetch.github = "lincolnloop/python-qrcode"
+
+[sonarqube-mcp-server]
+src.github_tag = "SonarSource/sonarqube-mcp-server"
+src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
+fetch.url = "https://binaries.sonarsource.com/Distribution/sonarqube-mcp-server/sonarqube-mcp-server-$ver.jar"
+
+[teamcity-mcp]
+src.github_tag = "Daghis/teamcity-mcp"
+src.include_regex = 'teamcity-mcp-v[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "Daghis/teamcity-mcp"
+
+[types-pexpect]
+src.pypi = "types-pexpect"
+fetch.pypi = "types_pexpect"

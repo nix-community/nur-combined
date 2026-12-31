@@ -1,0 +1,11 @@
+extends: default
+
+rules:
+  document-start: disable
+  indentation:
+    indent-sequences: whatever
+  line-length:
+    max: 120
+  truthy:
+    # GitHub Actions uses the unquoted key "on" for workflow triggers.
+    check-keys: false
