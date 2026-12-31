@@ -19,7 +19,7 @@ let
   # The 2026.3 tree pins Kotlin 2.4.21-RC in .idea/kotlinc.xml and is developed
   # against JBR 25.
   kotlinVersion = "2.4.21-RC";
-  jcefBuild = "263-b16";
+  jcefBuild = "263-b21";
   jcefArch = if stdenv.hostPlatform.isAarch64 then "aarch64" else "x64";
 
   # JetBrains publishes the JCEF and JBR archives per OS; the IDE build normally
@@ -59,13 +59,14 @@ let
     hash =
       if isDarwin then
         {
-          aarch64 = "sha256-KuL6IFCTSH4ZZCFUuMyvWrZsT6gfV0RDL6hcIN4iK5s=";
+          x64 = "sha256-vXR9LaukIV4PUsAK/69iT9w7WqSblVAdwDP8i36zPDg=";
+          aarch64 = "sha256-7nzBZhEDDW5wLZpjlntOkOvLL5uvxCoh3F4GkEPYC+A=";
         }
         .${jcefArch}
       else
         {
-          x64 = "sha256-rMmW7P+kPXcux5YpTek6a1UmszR4wPdswWq1+RdHTJ0=";
-          aarch64 = "sha256-s2vJRKRZDagNm4dWqqnlH6Fux4oBo77dOmsFtclp7Zs=";
+          x64 = "sha256-mScYJD8+wglwxPhw8wRcs/EI2CCeXumhzWosnNjP9eE=";
+          aarch64 = "sha256-yT/Gw2WMjmtlPSG63ZSWeNt1/SR/mCCnGhxuY3x88aU=";
         }
         .${jcefArch};
   };
@@ -83,16 +84,21 @@ let
   };
 
   libGhosttyVtArchive = fetchurl {
-    url = "https://packages.jetbrains.team/files/p/ij/intellij-build-dependencies/libghostty-vt/libghostty-vt-0.1.0-tip+3a3047f6b.8.zip.zst";
-    hash = "sha256-a1HgeiFLEU+HJMSrDt4uMaqJ8DdyOKt2ouJQZLvh2jk=";
+    url = "https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/libghostty-vt/libghostty-vt-1.0.1-tip+108cacb17.11.zip.zst";
+    hash = "sha256-zlfZRh4c/HZ/vUjQ4P0Skm1oBIqlB0KVMICgYICBhmI=";
   };
 
   # On Darwin the IDE is packaged as an application bundle that carries its own
   # JBR, so the build needs a macOS JBR archive instead of the Linux-only
   # nixpkgs JetBrains JDK.
   jbrArchive = fetchurl {
-    url = "https://cache-redirector.jetbrains.com/intellij-jbr/jbr_jcef-25.0.4.1-osx-${jcefArch}-b635.79.tar.gz";
-    hash = "sha256-EAwIIpmr6yOYfaKlOxdWSvuFi2Qux/l9DUKreBhu5nA=";
+    url = "https://cache-redirector.jetbrains.com/intellij-jbr/jbr_jcef-25.0.5.1-osx-${jcefArch}-b635.117.tar.gz";
+    hash =
+      {
+        x64 = "sha256-Nob6ApOlklZlJ/26QQDHeE0jpdBxH/4adqvNljFno7U=";
+        aarch64 = "sha256-zhBtC0Vv6rM8Gvlp+oV2HmJRlUpJ9yood/yIwcEMeP8=";
+      }
+      .${jcefArch};
   };
 
   # The build compiles against the JetBrains Runtime (the UI code subclasses

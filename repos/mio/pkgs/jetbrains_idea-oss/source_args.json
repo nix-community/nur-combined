@@ -1,9 +1,9 @@
 {
-  "version": "2026.3",
-  "buildNumber": "263.7307.200",
+  "version": "2026.3.2",
+  "buildNumber": "263.9005.84",
   "buildType": "idea",
-  "ideaHash": "sha256-9RWLBAZN8OGS8o1a+KwYiO94YwQ4qWRbp1jZRbGHS6o=",
-  "androidHash": "sha256-xt0Vcs/fkTDj7umEXto3kr9WEytTBwDBA0e2DqCbicU=",
+  "ideaHash": "sha256-Fmzj8gTAYfR9krW8zFjIgVPY86r2X1kBoOJqr/fk6wE=",
+  "androidHash": "sha256-QaAGK8LSjGm2e+5cfT9tFUxaVOl1HUfuvlFBD9Us2fk=",
   "jpsHash": "sha256-KzTRLvrF9+gHR20COUB8yJXYA8RxcnFa4x1jHHuNg8k=",
   "restarterHash": "sha256-acCmC58URd6p9uKZrm0qWgdZkqu9yqCs23v8qgxV2Ag=",
   "repositories": [
