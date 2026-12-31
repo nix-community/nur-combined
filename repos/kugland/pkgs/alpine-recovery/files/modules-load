@@ -3,6 +3,7 @@ btrfs
 ext4
 vfat
 exfat
+ntfs
 fuse
 nls_ascii
 nls_cp437
@@ -11,4 +12,3 @@ nls_utf8
 efivarfs
 loop
 af_packet
-mousedev

@@ -15,6 +15,7 @@ vm = VM(os.environ["IMAGE"], netdev=False)
 vm.boot()
 status, out = vm.run_status("net-up", 30)
 assert status != 0 and "no wired connection" in out
-status, out = vm.run_status("gparted-up", 30)
-assert status != 0 and "no wired connection" in out
+for command in ["gparted-up", "gpm-up"]:
+    status, out = vm.run_status(command, 30)
+    assert status != 0 and "no wired connection" in out
 vm.stop()

@@ -149,6 +149,7 @@ import ./options.nix { inherit pkgs image; }
   alpine-recovery-apk = vmCheck "alpine-recovery-apk" ./apk.py {
     APKS = image.apks;
     BRANCH = image.apks.branch;
+    GPM = "${pkgs.pkgsStatic.gpm}/bin/gpm";
   };
   alpine-recovery-chroot = vmCheck "alpine-recovery-chroot" ./chroot.py { NIXOS_DISK = nixosDisk; };
   alpine-recovery-mount = vmCheck "alpine-recovery-mount" ./mount.py (
@@ -256,7 +257,7 @@ import ./options.nix { inherit pkgs image; }
         for m in btrfs ext4 vfat exfat dm-crypt nvme uas e1000e r8152 i915 nouveau fuse kvm-intel mousedev evdev \
         ata_piix vmd sdhci-pci mmc_block virtio_scsi \
         r8169 igc igb e1000 tg3 atlantic alx atl1c sky2 forcedeth \
-        psmouse i2c-hid-acpi hid-multitouch xfs f2fs kvm-amd; do
+        psmouse i2c-hid-acpi hid-multitouch xfs f2fs ntfs kvm-amd; do
           modprobe -d "$root" -S "$version" --show-depends "$m" || fail "module $m"
         done
         test -z "$(find "$root" -name '*.ko.gz')" || fail "compressed modules left"

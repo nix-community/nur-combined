@@ -70,7 +70,7 @@ let
     "hid-multitouch"
     "i2c-hid-acpi"
     "psmouse"
-    # Provides /dev/input/mice for gpm.
+    # Provides /dev/input/mice for gpm-up.
     "mousedev"
     # Keyboards and mice in X, for gparted-up.
     "evdev"
@@ -92,6 +92,7 @@ let
     "exfat"
     "xfs"
     "f2fs"
+    "ntfs"
     "nls_cp437"
     "nls_iso8859-1"
     "nls_utf8"

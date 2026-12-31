@@ -3,18 +3,18 @@ import subprocess
 
 from vm import VM, blank_disk
 
-ntfs_image = blank_disk(64)
-subprocess.run(["mkntfs", "-F", "-Q", ntfs_image], check=True)
 exfat_image = blank_disk(64)
 subprocess.run(["mkfs.exfat", exfat_image], check=True)
+ntfs_image = blank_disk(64)
+subprocess.run(["mkntfs", "-F", "-Q", ntfs_image], check=True)
 
 others = {"xfs": blank_disk(320), "f2fs": blank_disk(128)}
 for fstype, path in others.items():
     subprocess.run([f"mkfs.{fstype}", "-q", path], check=True)
 
-vm = VM(os.environ["IMAGE"], disks=[blank_disk(512), ntfs_image, exfat_image, *others.values()])
+vm = VM(os.environ["IMAGE"], disks=[blank_disk(512), exfat_image, ntfs_image, *others.values()])
 vm.boot()
-gpt, ntfs, exfat, *rest = vm.disks
+gpt, exfat, ntfs, *rest = vm.disks
 vm.run(r"printf 'label: gpt\nsize=100M,type=U\ntype=L\n' | sfdisk " + gpt)
 for part, mkfs, fsck in [
     ("1", "mkfs.vfat", "fsck.vfat -n"),
@@ -47,17 +47,12 @@ vm.run("mkfs.ext4 -q /dev/vg/lv && mount /dev/vg/lv /mnt && echo ok > /mnt/f && 
 vm.run("vgchange -an vg && test ! -e /dev/vg/lv && vgchange -ay vg")
 vm.run("mount /dev/vg/lv /mnt && grep -qx ok /mnt/f && umount /mnt && vgchange -an vg")
 
-# NTFS, through the program and through mount.
-vm.run(f"ntfs-3g {ntfs} /mnt && echo ok > /mnt/f && umount /mnt")
-vm.run(f"mount -t ntfs-3g {ntfs} /mnt")
-assert vm.run("cat /mnt/f").strip() == "ok"
-vm.run("umount /mnt")
-
-# exFAT, without naming the type.
-vm.run(f"mount {exfat} /mnt && echo ok > /mnt/f && umount /mnt && mount {exfat} /mnt")
-assert vm.run("cat /mnt/f").strip() == "ok"
-assert " /mnt exfat " in vm.run("cat /proc/mounts")
-vm.run("umount /mnt")
+# exFAT and NTFS, without naming the type.
+for fstype, dev in [("exfat", exfat), ("ntfs", ntfs)]:
+    vm.run(f"mount {dev} /mnt && echo ok > /mnt/f && umount /mnt && mount {dev} /mnt")
+    assert vm.run("cat /mnt/f").strip() == "ok"
+    assert f" /mnt {fstype} " in vm.run("cat /proc/mounts")
+    vm.run("umount /mnt")
 
 # These have no tools in the image, but NixOS may be on them.
 for fstype, dev in zip(others, rest):

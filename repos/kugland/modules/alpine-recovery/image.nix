@@ -30,8 +30,6 @@ let
       xkb
       ;
     wifi = cfg.wifi.enable;
-    # Copies paths to the store, which toString would not.
-    extraTools = map (tool: "${tool}") cfg.extraTools;
     consolePackages = config.console.packages;
     microcode =
       lib.optional cfg.microcode.intel "${cpu.intel.microcodePackage}/intel-ucode.img"

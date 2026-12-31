@@ -4,9 +4,7 @@
   lib,
   buildEnv,
   callPackage,
-  pkgsStatic,
   runCommand,
-  binutils-unwrapped,
   writeText,
   cpio,
   kbd,
@@ -55,9 +53,6 @@
   hostName ? "recovery",
   # Where apk downloads packages from in the running system.
   mirror ? "https://dl-cdn.alpinelinux.org/alpine",
-  # Paths of more static programs. Only the programs themselves are copied, to
-  # /opt/static/bin. Alpine's programs of the same name come first in PATH.
-  extraTools ? [ ],
   # wifi-up, with the drivers for common cards. Most cards also need their
   # firmware in extraFirmware.
   wifi ? true,
@@ -133,17 +128,6 @@ let
     ];
   };
 
-  # Not on the ISO. Only the programs are copied, since static ones need no
-  # other store paths.
-  tools = [
-    "${pkgsStatic.ddrescue}/bin/ddrescue"
-    "${pkgsStatic.gpm}/bin/gpm"
-    "${pkgsStatic.ntfs3g}/bin/ntfs-3g"
-    "${pkgsStatic.ntfs3g}/bin/ntfsfix"
-    "${pkgsStatic.smartmontools}/bin/smartctl"
-  ]
-  ++ extraTools;
-
   stub = callPackage ./stub.nix { };
 
   initExtra = writeText "init-extra" extraInitCommands;
@@ -152,7 +136,6 @@ let
     runCommand "alpine-recovery-initrd-${iso.version}"
       {
         nativeBuildInputs = [
-          binutils-unwrapped
           cpio
           kbd
           zstd
@@ -200,30 +183,14 @@ let
           fi
         fi
 
-        declare -A names
-        for tool in ${lib.escapeShellArgs tools}; do
-          if ! [ -f "$tool" ] || ! readelf -hW "$tool" >/dev/null 2>&1 ||
-            readelf -lW "$tool" | grep -q INTERP || readelf -dW "$tool" | grep -q NEEDED; then
-            echo "alpine-recovery: not a static program: $tool" >&2
-            exit 1
-          fi
-          # Without the hash, if the program is a store path itself.
-          name=$(stripHash "$tool")
-          if [ -n "''${names[$name]:-}" ]; then
-            echo "alpine-recovery: duplicate program: $name" >&2
-            exit 1
-          fi
-          names[$name]=$tool
-        done
-
         cp -r ${rootfs}/root root
         chmod -R u+w root
         cd root
-        mkdir -p dev proc sys run mnt root tmp usr/bin opt/static/bin etc/profile.d
+        mkdir -p dev proc sys run mnt root tmp usr/bin etc/profile.d
         chmod 700 root
         chmod 1777 tmp
         rm -f etc/fstab
-        # gpm exits if it cannot write its PID file here.
+        # gpm, from gpm-up, exits if it cannot write its PID file here.
         ln -s /run var/run
 
         install -m 755 ${./files/init} init
@@ -235,6 +202,7 @@ let
         install -m 755 ${./files/net-up} usr/bin/net-up
         ${lib.optionalString wifi "install -m 755 ${./files/wifi-up} usr/bin/wifi-up"}
         install -m 755 ${./files/gparted-up} usr/bin/gparted-up
+        install -m 755 ${./files/gpm-up} usr/bin/gpm-up
         install -m 755 ${./files/nixos-chroot} usr/bin/nixos-chroot
         install -m 755 ${./files/disk-links} usr/bin/disk-links
         install -m 755 ${./files/nixos-unlock} usr/bin/nixos-unlock
@@ -244,13 +212,6 @@ let
         # The scripts skip a last line without a newline.
         install -m 644 ${writeText "nixos-crypttab" "${crypttab}\n"} etc/nixos-crypttab
         install -m 644 ${writeText "nixos-fstab" "${fstab}\n"} etc/nixos-fstab
-        # Apart from Alpine's own directories, so that installing a package with the
-        # same program does not overwrite it. It is last in PATH.
-        for name in "''${!names[@]}"; do
-          install -m 755 "''${names[$name]}" "opt/static/bin/$name"
-        done
-        # mount only looks for helpers in /sbin.
-        ln -s /opt/static/bin/ntfs-3g sbin/mount.ntfs-3g
         install -m 644 ${./files/mdev.conf} etc/mdev.conf
         install -m 644 ${./files/modules-load} etc/modules-load
         install -m 644 ${./files/profile} etc/profile.d/recovery.sh

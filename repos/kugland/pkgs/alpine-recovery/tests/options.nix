@@ -125,11 +125,6 @@ in
   alpine-recovery-settings =
     let
       custom = variant {
-        extraTools = [
-          "${pkgs.pkgsStatic.hello}/bin/hello"
-          # A store path itself, as for a path literal.
-          "${pkgs.runCommand "greet" { } "cp ${pkgs.pkgsStatic.hello}/bin/hello $out"}"
-        ];
         hostName = "rescue";
         mirror = "https://mirror.example/alpine";
         title = "Rescue";
@@ -161,25 +156,12 @@ in
 
         mkdir root
         zstd -dc ${custom.initrd} | (cd root && cpio -idm --quiet --no-absolute-filenames)
-        test -x root/opt/static/bin/hello || fail "extra tool"
-        test -x root/opt/static/bin/greet || fail "extra tool from a store path"
-        test -x root/opt/static/bin/ntfs-3g || fail "built-in tool"
         [ "$(cat root/etc/hostname)" = rescue ] || fail "host name"
         printf 'https://mirror.example/alpine/v${image.iso.branch}/%s\n' main community |
           cmp - root/etc/apk/repositories || fail mirror
         printf '%s\n' 'Call $HOME `reboot`' HELP | cmp - root/etc/recovery-help || fail "help text"
         touch $out
       '';
-  alpine-recovery-dynamic-tool =
-    fails (variant { extraTools = [ "${pkgs.hello}/bin/hello" ]; }).initrd
-      "alpine-recovery: not a static program: ";
-  alpine-recovery-tool-directory =
-    fails (variant { extraTools = [ "${pkgs.pkgsStatic.hello}" ]; }).initrd
-      "alpine-recovery: not a static program: ";
-  alpine-recovery-duplicate-tool =
-    fails (variant { extraTools = pkgs.lib.replicate 2 "${pkgs.pkgsStatic.hello}/bin/hello"; }).initrd
-      "alpine-recovery: duplicate program: hello";
-
   alpine-recovery-console =
     let
       unpack =

@@ -12,6 +12,7 @@ from vm import VM
 # ones, but its index has lost its signature.
 www = tempfile.mkdtemp()
 os.symlink(os.environ["APKS"], f"{www}/signed")
+os.symlink(os.environ["GPM"], f"{www}/gpm")
 shutil.copytree(os.environ["APKS"], f"{www}/unsigned", copy_function=os.symlink)
 os.chmod(f"{www}/unsigned/x86_64", 0o755)
 index = f"{www}/unsigned/x86_64/APKINDEX.tar.gz"
@@ -60,4 +61,20 @@ vm.run("nano --version")
 status, out = vm.run_status("gparted-up", 60)
 assert status != 0 and "cannot install the packages" in out, out
 assert vm.run_status("command -v udevd || command -v X")[0] != 0
+
+# Nor gpm, which is not on the ISO.
+status, out = vm.run_status("gpm-up", 60)
+assert status != 0 and "cannot install gpm" in out, out
+
+# With another build of gpm in its place, gpm-up only starts it, also when it is
+# already running. gpm forks before it opens the mouse, so its exit status says
+# little. pidof would also find a dead process that init has not reaped.
+vm.run(f"wget -q -O /usr/bin/gpm {url}/gpm && chmod +x /usr/bin/gpm")
+pids = []
+for _ in range(2):
+    vm.run("gpm-up")
+    vm.run("sleep 1; ls -l /proc/$(cat /run/gpm.pid)/fd | grep -q /dev/input/mice")
+    vm.run("test -S /dev/gpmctl")
+    pids.append(vm.run("cat /run/gpm.pid"))
+assert pids[0] != pids[1], pids
 vm.stop()

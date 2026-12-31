@@ -1,7 +1,7 @@
 #!/bin/sh
 # Set up the RAM system, then hand over to busybox init. A failed step warns
 # and carries on, so that a shell always appears.
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/opt/static/bin
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 warn() { echo "init: warning: $*" >&2; }
 
@@ -55,10 +55,6 @@ if [ -e /etc/font.psf ]; then
     warn "cannot load the font"
   fi
 fi
-
-# Copy and paste with the mouse. /dev/input/mice combines all mice, including
-# those plugged in later.
-gpm -m /dev/input/mice -t exps2 || warn "cannot start gpm"
 
 # In a shell of its own, so that not even a syntax error stops the boot.
 if [ -e /etc/init-extra ]; then

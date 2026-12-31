@@ -12,8 +12,6 @@
   Find volumes            blkid
   Unlock LUKS             cryptsetup open /dev/sdXN root
   Mount btrfs             mount -o subvol=@root /dev/mapper/root /mnt
-  Mount NTFS              ntfs-3g /dev/sdXN /mnt
-  Copy a bad disk         ddrescue /dev/sdX IMAGE MAPFILE
 
   Wired network           net-up
   Wi-Fi                   wifi-up
@@ -22,7 +20,7 @@
   Install a program       apk add PACKAGE     (needs the network; kept in RAM)
 
   Edit a file             nano FILE
-  Copy and paste          select with the left button, paste with the middle
+  Copy and paste (mouse)  gpm-up              (needs the network; kept in RAM)
 
   Reboot                  reboot
   Power off               poweroff

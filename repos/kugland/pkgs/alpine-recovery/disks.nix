@@ -22,6 +22,7 @@ rec {
     "ext3"
     "ext4"
     "f2fs"
+    "ntfs"
     "vfat"
     "xfs"
   ];

@@ -30,17 +30,6 @@ in
           "tmux"
           "xfsprogs"
         ];
-    extraTools = mkOption {
-      type = types.listOf types.path;
-      default = [ ];
-      example = lib.literalExpression ''["''${pkgs.pkgsStatic.hello}/bin/hello"]'';
-      description = ''
-        Paths of more static programs for the image. Only the programs
-        themselves are copied, so they must not need other store paths. They
-        go in `/opt/static/bin`, which is last in `PATH`: Alpine's programs of
-        the same name, including BusyBox applets, are used instead.
-      '';
-    };
     extraKernelModules = mkList ''
       Names of more modules from Alpine's `linux-lts` kernel. Their dependencies
       are added automatically, and they are loaded on demand. Filesystems of
