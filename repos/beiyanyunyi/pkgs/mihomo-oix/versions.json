@@ -1,15 +1,15 @@
 {
-  "version": "alpha-oix-24fba49",
+  "version": "alpha-oix-7c9e463",
   "aarch64-darwin": {
     "name": "mihomo-darwin-arm64",
-    "hash": "sha256-L7NAlpIjnKzIeCdUY2qhO3PqFT7DYdcJ0+ogR8eIw8o="
+    "hash": "sha256-jCEgV6/qu5YIZLA8B8eAnAh/sZ/dqCQDMXRkcA3bWJY="
   },
   "x86_64-linux": {
     "name": "mihomo-linux-amd64-v3",
-    "hash": "sha256-7mEmWq4uKMFtFYm58G8gaGkrYYzsYplo68mWfozKy+w="
+    "hash": "sha256-XwME1uo4cu2+yEFpkkudx5WMlpUUTbWR4szvHpaSjDM="
   },
   "aarch64-linux": {
     "name": "mihomo-linux-arm64",
-    "hash": "sha256-qG7bn2RJB26E6ulG6qfvOSJ7gk2HHpvQMxoaCWISeSA="
+    "hash": "sha256-fG19EFu6FRIf/mGgLAXYx9ds7BMg47Mbs5to/DrwNNQ="
   }
 }
