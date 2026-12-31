@@ -28,10 +28,6 @@
   services.nginx = {
     enable = true;
 
-    prependConfig = ''
-      worker_processes auto;
-    '';
-
     eventsConfig = ''
       use epoll;
     '';
@@ -79,7 +75,48 @@
         useACMEHost = "berry.shiroki.tech";
         locations = {
           "/" = {
-            proxyPass = "http://[::1]:8080";
+            proxyPass = "http://127.0.0.1:8080";
+          };
+        };
+      };
+      "qui.berry.shiroki.tech" = {
+        addSSL = true;
+        acmeRoot = null;
+        useACMEHost = "berry.shiroki.tech";
+        locations = {
+          "/" = {
+            proxyPass = "http://127.0.0.1:${toString config.services.qui.settings.port}";
+          };
+        };
+      };
+      "pbh.berry.shiroki.tech" = {
+        addSSL = true;
+        acmeRoot = null;
+        useACMEHost = "berry.shiroki.tech";
+        locations = {
+          "/" = {
+            proxyPass = "http://127.0.0.1:${toString config.services.peerbanhelper.port}";
+          };
+          "= /api/logs/live" = {
+            proxyPass = "http://127.0.0.1:${toString config.services.peerbanhelper.port}";
+            extraConfig = ''
+              proxy_buffering off;
+              proxy_read_timeout 300s;
+            '';
+          };
+        };
+      };
+      "debuginfod.berry.shiroki.tech" = {
+        addSSL = true;
+        acmeRoot = null;
+        useACMEHost = "berry.shiroki.tech";
+        locations = {
+          "/" = {
+            proxyPass = "http://127.0.0.1:${toString config.services.nixseparatedebuginfod2.port}";
+            extraConfig = ''
+              proxy_buffering off;
+              proxy_read_timeout 300s;
+            '';
           };
         };
       };
@@ -99,17 +136,5 @@
       };
     };
   };
-
-  # If you enabled ACME above, configure the email address for registration.
-  # Uncomment and set your email if you want automatic Let's Encrypt certs.
-  # services.acme = {
-  #   acceptTerms = true;
-  #   email = "you@example.com";
-  #   certs = {
-  #     "your.hass.domain" = {
-  #       webroot = "/var/www/letsencrypt";
-  #     };
-  #   };
-  # };
 
 }

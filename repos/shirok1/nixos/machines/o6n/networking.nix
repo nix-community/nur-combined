@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 
 {
   # Configure network connections interactively with nmcli or nmtui.
@@ -20,13 +20,6 @@
           TransmitHashPolicy = "layer3+4";
         };
       };
-      "20-vm0" = {
-        netdevConfig = {
-          Kind = "macvtap";
-          Name = "vm0";
-          MACAddress = "00:48:54:20:b7:ff";
-        };
-      };
     };
     networks = {
       "30-r8169" = {
@@ -40,7 +33,6 @@
           IPv6AcceptRA = true;
         };
         linkConfig.RequiredForOnline = "routable";
-        macvtap = [ "vm0" ];
       };
     };
   };
@@ -53,7 +45,7 @@
     5970
     8080
     8234
-    9898 # PeerBanHelper
+    config.services.peerbanhelper.port # PeerBanHelper
     9000
     13831 # Snell
     8123 # Home Assistant

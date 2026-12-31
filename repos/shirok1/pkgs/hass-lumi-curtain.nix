@@ -8,13 +8,13 @@
 buildHomeAssistantComponent (finalAttrs: {
   owner = "shirok1";
   domain = "lumi_curtain";
-  version = "0.4.0";
+  version = "0.4.2";
 
   src = fetchFromGitHub {
     owner = "shirok1";
     repo = "hass-lumi-curtain";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-9/G/iGxt435hIXtx5F2tNN3RVT13+vKkNq9/6kV/DxM=";
+    hash = "sha256-4H5iNgPDRzwNPpczdw+DJDmph/ASATJ629rGNvQZTjw=";
   };
 
   dependencies = with home-assistant.python3Packages; [

@@ -1,0 +1,15 @@
+table ip leigod_dns_fallback
+delete table ip leigod_dns_fallback
+table ip leigod_dns_fallback {
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    # Never override a packet already claimed by the accelerator.
+    meta mark 0x99 return
+    ip daddr @address@ meta l4proto { tcp, udp } th dport 53 counter dnat to @upstream@
+  }
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    # Clients and upstream share a subnet: replies must return through this VM.
+    ct status dnat ct original ip daddr @address@ ip daddr @upstream@ meta l4proto { tcp, udp } th dport 53 counter snat to @address@
+  }
+}

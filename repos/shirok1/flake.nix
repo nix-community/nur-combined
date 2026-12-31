@@ -28,6 +28,7 @@
       sops-nix,
       rules,
       flake-parts,
+      microvm,
     }@inputs:
     # https://flake.parts/module-arguments.html
     flake-parts.lib.mkFlake { inherit inputs; } (
@@ -124,6 +125,14 @@
                   };
               in
               {
+                leigod = nixpkgs.lib.nixosSystem {
+                  system = "aarch64-linux";
+                  modules = [
+                    inputs.microvm.nixosModules.microvm
+                    ./nixos/machines/leigod/configuration.nix
+                  ];
+                };
+
                 nixo6n = mkSystem "o6n" [
                   sops-nix.nixosModules.sops
                   {

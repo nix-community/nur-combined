@@ -17,6 +17,7 @@
     ./home-assistant/default.nix
     ./ingress.nix
     ./networking.nix
+    ./leigod.nix
     ./shairport.nix
 
     ../../fragments/bbr.nix

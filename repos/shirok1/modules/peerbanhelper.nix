@@ -22,6 +22,12 @@ in
       description = "The peerbanhelper package to use.";
     };
 
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 9898;
+      description = "HTTP port for the WebUI and API; overrides the application configuration.";
+    };
+
     jrePackage = lib.mkPackageOption pkgs "jre" { };
 
     jvmOptions = lib.mkOption {
@@ -50,6 +56,7 @@ in
           ${cfg.jrePackage}/bin/java \
             -Djna.tmpdir=/tmp \
             -Djdk.attach.allowAttachSelf=true -Dsun.net.useExclusiveBind=false \
+            -Dpbh.port=${toString cfg.port} \
             -Dpbh.release=github:shirok1/flakes \
             -Dpbh.datadir=/var/lib/${StateDirectory} \
             ${toString cfg.jvmOptions} \

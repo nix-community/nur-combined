@@ -19,15 +19,15 @@ let
   # pkgs = import <nixpkgs> {}
   # builtins.readDir (pkgs.fetchzip { url = "https://dl.nssurge.com/snell/snell-server-v${version}-${platform}.zip"; })
   hashes = {
-    "x86_64-linux" = "sha256-fcmYo1wkcXIpQ3/kArovYOpbs4qwibs5nyPpY/0pwHs=";
-    "i686-linux" = "sha256-uWJsWogdKZRH/EWVMe9pRgouzSB3J4yXuNXn4pyizVE=";
-    "aarch64-linux" = "sha256-PLQLxVNw23YMbFQYf6QKO2hRtyluZOEa9FP9KgILgns=";
+    "x86_64-linux" = "sha256-t2cft85o1uMKiS4c3Bs7KGbE7PC3GBMwvdva9LSOpCE=";
+    "i686-linux" = "sha256-+lYCGql5Q0Zul1tLVL3MgiQBPgNK1cv8Ccmj3cl3DDk=";
+    "aarch64-linux" = "sha256-Bcwu/9TfMFuOKRSHuSBzPJVrpmysoMXF4fiB/G7NH1A=";
   };
 
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "snell-server";
-  version = "6.0.0rc";
+  version = "6.0.0";
 
   src = fetchzip {
     url = "https://dl.nssurge.com/snell/snell-server-v${finalAttrs.version}-${platformMap.${system}}.zip";
