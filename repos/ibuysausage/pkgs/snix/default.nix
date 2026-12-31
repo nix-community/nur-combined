@@ -7,12 +7,12 @@
 }:
 stdenv.mkDerivation rec {
   pname = "snix";
-  version = "9b88d66";
+  version = "99f8e8d";
   src = fetchFromGitHub {
     owner = "ibuysausage";
     repo = "snix";
     rev = version;
-    sha256 = "sha256-vvWUYz+StvZXDdXqdEnq5Qw7BdSDutlodhvy2tdy4n4=";
+    sha256 = "sha256-ktPd+w389ynE9cWDzniw7cU/SMlNYlD8zNj8M+W+Gk8=";
   };
   nativeBuildInputs = [pkg-config ncurses];
   buildInputs = [ncurses];
