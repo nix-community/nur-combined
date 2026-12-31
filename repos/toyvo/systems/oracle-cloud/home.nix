@@ -7,8 +7,10 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
     inputs.nvf.homeModules.nvf
-    ./secretspec-hm.nix
+    ../../modules/home/secretspec.nix
   ];
+
+  nixcfg.secretspecHM.enable = true;
   # knot.toyvo.dev: off-LAN fallback to the nas's NetBird IP (with
   # HostKeyAlias) is defined in modules/home/users/toyvo.nix — the
   # LAN router-relay probe fails here and the fallback takes over.

@@ -33,6 +33,7 @@
   rio = ./programs/terminals/rio.nix;
   root = ./users/root.nix;
   session = ./session.nix;
+  secretspec = ./secretspec.nix;
   shells = ./shells.nix;
   ssh = ./programs/ssh.nix;
   toyvo = ./users/toyvo.nix;

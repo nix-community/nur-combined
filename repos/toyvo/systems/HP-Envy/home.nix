@@ -8,8 +8,10 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
     inputs.nvf.homeModules.nvf
-    ./secretspec-hm.nix
+    ../../modules/home/secretspec.nix
   ];
+
+  nixcfg.secretspecHM.enable = true;
   nixpkgs = {
     overlays = [
       inputs.nixpkgs-esp-dev.overlays.default

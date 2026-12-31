@@ -7,8 +7,16 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
     inputs.nvf.homeModules.nvf
-    ./secretspec-hm.nix
+    ../../modules/home/secretspec.nix
   ];
+
+  # Headless (no gnome-keyring): fs key provider; login retried because
+  # boot-time HM activation races DNS readiness (Protectli lesson).
+  nixcfg.secretspecHM = {
+    enable = true;
+    useFsKeyProvider = true;
+    loginAttempts = 12;
+  };
   nixpkgs = {
     overlays = [
       inputs.nixpkgs-esp-dev.overlays.default
