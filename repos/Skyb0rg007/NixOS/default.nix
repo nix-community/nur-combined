@@ -81,13 +81,13 @@ let
   python315 = pythonOverride pkgs.python315;
 
   # Full package sets
-  python3PackagesFull = python313PackagesFull;
+  python3PackagesFull = python314PackagesFull;
   python313PackagesFull = python313.pkgs;
   python314PackagesFull = python314.pkgs;
   python315PackagesFull = python315.pkgs;
 
   # Packages defined only in this project
-  python3ModulePackages = python313ModulePackages;
+  python3ModulePackages = python314ModulePackages;
   python313ModulePackages = lib.filesystem.packagesFromDirectoryRecursive {
     callPackage = python313.pkgs.callPackage;
     directory = ./pkgs/python-modules;
@@ -101,7 +101,7 @@ let
     directory = ./pkgs/python-modules;
   };
 
-  python3Packages = lib.recurseIntoAttrs python313ModulePackages;
+  python3Packages = lib.recurseIntoAttrs python314ModulePackages;
   python313Packages = lib.recurseIntoAttrs python313ModulePackages;
   python314Packages = lib.recurseIntoAttrs python314ModulePackages;
   python315Packages = lib.recurseIntoAttrs python315ModulePackages;
