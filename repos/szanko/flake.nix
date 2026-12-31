@@ -4,11 +4,11 @@
     nixpkgs-2311.url = "github:nixos/nixpkgs/nixos-23.11";
     nixpkgs-2411.url = "github:nixos/nixpkgs/nixos-24.11";
     nixpkgs-2505.url = "github:nixos/nixpkgs/nixos-25.05"; 
-    nixpkgs-2511.url = "github:nixos/nixpkgs/nixos-25.11"; 
-    nixpkgs-2605.url = "github:nixos/nixpkgs/nixos-26.05"; 
-    nixpkgs-2611.url = "github:nixos/nixpkgs/nixos-26.11"; 
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11"; 
+    nixpkgs-2511.url = "https://channels.nixos.org/nixos-25.11/nixexprs.tar.xz"; 
+    nixpkgs-2605.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+    nixpkgs-2611.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
+    nixpkgs-unstable.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
     pnpm2nix-nzbr = {
       url = "github:nzbr/pnpm2nix-nzbr";
       inputs.nixpkgs.follows = "nixpkgs";
