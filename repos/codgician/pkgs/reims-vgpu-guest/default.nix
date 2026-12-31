@@ -69,10 +69,7 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "reims-vgpu-guest";
   inherit (reims-vgpu) version src;
 
-  patches = [
-    ./apple-account.patch
-    ./extended-xr10-formats.patch
-  ];
+  patches = [ ./apple-account.patch ];
 
   # The warnings that are errors are those of Xcode's clang.
   postPatch = ''

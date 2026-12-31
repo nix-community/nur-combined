@@ -41,8 +41,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "qemu-reims-vgpu";
-    rev = "b06103f9f8ed1250d5eaa433aafc8105b41b889a";
-    hash = "sha256-RvDAYQzJr/noZPyWwljmmSYbU+KQL+jiZh4jcsbcZBM=";
+    rev = "7747a17a7e39b273985efc0d8038f3c56d4a2ec4";
+    hash = "sha256-ZKy6idfjiXel0LKl5AgIJ4TGe+L87XrdHLtXwK4l3tg=";
   };
 
   # A meson subproject that release archives contain.

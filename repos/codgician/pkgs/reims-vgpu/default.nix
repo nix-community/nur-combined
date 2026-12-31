@@ -29,19 +29,19 @@
 }:
 
 let
-  metal2vulkanRev = "da1d2f2621e93edd6007bd4d31a58312157bd56d";
+  metal2vulkanRev = "00cbdd185e57d418cadcdcabf92f88a6f0104c5b";
 in
 # The host library of the GPU that QEMU's reims-graphics-pci device gives macOS
 # guests. An arm64 guest boots with the drivers of reims-vgpu-guest.
 rustPlatform.buildRustPackage {
   pname = "reims-vgpu";
-  version = "0-unstable-2026-12-29";
+  version = "0-unstable-2026-12-30";
 
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "reims-vgpu";
-    rev = "f7e2984370f1f2595ec814dd5bd2d20c66fdafa0";
-    hash = "sha256-0pcYau4WBmGA9lPiJIjhurXAByzLEQwU9RpscLAkTI0=";
+    rev = "383581f9353dddb1d0ab76fc07f5e115801222ae";
+    hash = "sha256-3nFAWd9RX7gyWG6r4f3xmG6uENK3AzBghFOkMXZ0+zw=";
   };
 
   metal2vulkan = applyPatches {
@@ -49,7 +49,7 @@ rustPlatform.buildRustPackage {
       owner = "steelbrain";
       repo = "metal2vulkan";
       rev = metal2vulkanRev;
-      hash = "sha256-hj1GNwSQWzzD2MLobsTahhV65UJaLQ50HYjoBpgyeZk=";
+      hash = "sha256-3wNA7xaU51eUZP2rfFEStQJMRo53jpIZ+bPcd7zpan0=";
     };
     patches = [ ./metal2vulkan-two-plane-textures.patch ];
   };
