@@ -23,7 +23,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "rrs";
-  version = "1.9.4";
+  version = "1.10.0";
 
   __structuredAttrs = true;
 
@@ -31,14 +31,8 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "maisvendoo";
     repo = "RRS";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-111dO+K77PQ7t92uaIzydRIU1TMCjPOmFazYZTiJ518=";
+    hash = "sha256-zf6YTyTIlBrsoOUHFsauqAWpUukO34R2Lpj/NRaJKfQ=";
   };
-
-  postPatch = ''
-    substituteInPlace filesystem/src/filesystem.cpp \
-      --replace-fail "QDir::currentPath().toStdString()" "\"$out/bin\"" \
-      --replace-fail "getLevelUpDirectory(workDir, 1)" "\"$out/\""
-  '';
 
   nativeBuildInputs = [
     cmake
@@ -56,7 +50,14 @@ stdenv.mkDerivation (finalAttrs: {
     curl
     draco
     glslang
-    ktx-tools
+    (ktx-tools.overrideAttrs (old: {
+      src = fetchFromGitHub {
+        owner = "KhronosGroup";
+        repo = "KTX-Software";
+        tag = "v5.0.0-rc2";
+        hash = "sha256-Ib8Nnh0/TPwr6QlPewxFbkq/5ke1SRHLQsLcWWf4/Pc=";
+      };
+    }))
     lua5_4
     openal
     sfml
@@ -83,7 +84,7 @@ stdenv.mkDerivation (finalAttrs: {
   noAuditTmpdir = true;
 
   postInstall = ''
-    cp -r /build/source/{bin,lib,modules,plugins} $out
+    cp -r /build/source/{bin,lib,modules} $out
     cp -r $src/{cfg,data,docs,fonts,routes,themes} $out
     install -Dm644 $src/launcher/resources/images/RRS_logo.png -t $out/share/icons/hicolor/48x48/apps
   '';
@@ -103,6 +104,5 @@ stdenv.mkDerivation (finalAttrs: {
     platforms = lib.platforms.linux;
     skip.ci = stdenv.hostPlatform.isDarwin;
     mainProgram = "launcher";
-    broken = true; # error: 'KTX_BASIS_CODEC_ETC1S' was not declared in this scope
   };
 })
