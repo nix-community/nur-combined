@@ -3,7 +3,7 @@ let
   inherit (dnsData) propA;
 in
 {
-  vacu.ns.vanity = 5;
+  vacu.ns.vanity = 4;
   vacu.liamMail = true;
   A = propA;
   subdomains = {
