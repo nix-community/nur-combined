@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.8.0",
+  "version": "0.8.1",
   "platforms": {
     "aarch64-darwin": {
       "file": "transit-v{version}-macos-arm64.dmg",
-      "hash": "sha256-4DsHN95yHxMyzLurgVSWRB6UtzdLp9YFM/aCxcUkd2U="
+      "hash": "sha256-gjm7xMS7ZghdMn5Pj88+H0UnItQX0sDD8v/avs+Ujz8="
     },
     "x86_64-linux": {
       "file": "transit-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-tgrAp4CEc0glnrO8aXZkxwEPX3xm14lzHZr9wphBAl8="
+      "hash": "sha256-/uNlG9LHm6Zox7kuuf8mePfEmwIPF/tTVAyUiEX4NOc="
     }
   }
 }

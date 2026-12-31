@@ -5,19 +5,19 @@
     "url": "https://pkgs.fluxer.com/desktop/stable/darwin/x64/RELEASES.json",
     "version_path": ".currentRelease"
   },
-  "version": "2026.1229.191201",
+  "version": "2026.1230.214704",
   "platforms": {
     "aarch64-darwin": {
       "url": "https://pkgs.fluxer.com/desktop/stable/darwin/x64/Fluxer-{version}-mac-universal.zip",
-      "hash": "sha256-lqt4ovvK6W0niauNlnN2q0MPLDRvE5DgEoqyTXsZ3p8="
+      "hash": "sha256-6r0mcdyFZCQQHS+C1nnSNib326p8EA5WsOHpihyMfxE="
     },
     "x86_64-linux": {
       "url": "https://pkgs.fluxer.com/desktop/stable/linux/x64/Fluxer-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-ganiDvvvm0IZN4hCKr9dTLB/XJzQc6sHwIUeRYixTbI="
+      "hash": "sha256-wvygFsjyODhrDsrGOyiy37bampHV57WWUSkelNkn/tw="
     },
     "aarch64-linux": {
       "url": "https://pkgs.fluxer.com/desktop/stable/linux/arm64/Fluxer-{version}-linux-arm64.AppImage",
-      "hash": "sha256-F5OIXSIcoQQtZqo5Zu4on+RvlOd7EJ2vZ/m1tfRr8x4="
+      "hash": "sha256-aUFT3qCqKjF1q50WEYslLcMli76gueVhPfBiuogJsC4="
     }
   }
 }

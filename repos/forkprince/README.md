@@ -169,6 +169,7 @@ This repository contains three types of packages:
 | [`removemacai`](pkgs/removemacai/default.nix) | [removemacai](https://github.com/omlahore/RemoveMacAI), turn off Apple Intelligence on macOS 27 and remove its models |
 | [`retroarch`](pkgs/retroarch/default.nix) | [retroarch](https://libretro.com), multi-platform emulator frontend for libretro cores |
 | [`rhythia`](pkgs/rhythia/default.nix) | [rhythia](https://github.com/Rhythia/Client), aim-based rhythm game client, built in Godot 4 |
+| [`rhythm-typer`](pkgs/rhythm-typer/default.nix) | [rhythm-typer](https://github.com/andrewli336/RhythmTyper), free browser-based rhythm game that uses your whole keyboard |
 | [`roblox`](pkgs/roblox/default.nix) | [roblox](https://www.roblox.com), online multiplayer game platform |
 | [`rpcs3`](pkgs/rpcs3/default.nix) | [rpcs3](https://rpcs3.net/), pS3 emulator/debugger |
 | [`rustdesk`](pkgs/rustdesk/default.nix) | [rustdesk](https://rustdesk.com), virtual / remote desktop infrastructure for everyone! Open source TeamViewer / Citrix alternative |
