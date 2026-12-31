@@ -23,10 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@v7.0.1
 
     - name: Install nix
-      uses: cachix/install-nix-action@v32
+      uses: cachix/install-nix-action@v32.1.1
       with:
         extra_nix_config: |
           experimental-features = nix-command flakes
@@ -64,7 +64,7 @@ jobs:
         rm -f update.log
 
     - name: Create pull request
-      uses: peter-evans/create-pull-request@v8
+      uses: peter-evans/create-pull-request@v8.1.5
       with:
         # PRs opened with GITHUB_TOKEN do not trigger other workflows. Add a
         # personal access token as UPDATE_PR_TOKEN so the build workflow runs.

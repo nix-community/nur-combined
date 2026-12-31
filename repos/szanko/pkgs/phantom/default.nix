@@ -1,10 +1,22 @@
 { lib
+, go
 , buildGoModule
+, buildGo126Module ? null
 , fetchFromGitea
 , esbuild
 }:
 
-buildGoModule (finalAttrs: {
+let
+  # go.mod requires this Go version or newer.
+  minGo = "1.26";
+
+  # Prefer the default Go; fall back to Go 1.26 on older nixpkgs releases.
+  buildGo =
+    if lib.versionAtLeast go.version minGo then buildGoModule
+    else if buildGo126Module != null then buildGo126Module
+    else null;
+in
+(if buildGo != null then buildGo else buildGoModule) (finalAttrs: {
   pname = "phantom";
   version = "0-unstable-2026-11-03";
 
@@ -47,5 +59,7 @@ buildGoModule (finalAttrs: {
       szanko
     ];
     mainProgram = "phantom";
+    # No Go >= minGo in this nixpkgs: ci.nix skips broken packages.
+    broken = buildGo == null;
   };
 })

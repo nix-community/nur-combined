@@ -44,9 +44,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@v7.0.1
     - name: Install nix
-      uses: cachix/install-nix-action@v32
+      uses: cachix/install-nix-action@v32.1.1
       with:
         nix_path: "${{ matrix.nixPath }}"
         extra_nix_config: |
