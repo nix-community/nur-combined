@@ -106,7 +106,64 @@ import inputs.nixpkgs {
 
 ## Binary cache
 
-This is a work in progress.
+> [!NOTE]
+> This binary cache is currently experimental and only provides `x86_64-linux`
+> packages, with a few small exceptions, use at your own discretion if you
+> trust me.
+
+There is a binary cache at `cache.bartoostveen.nl`. You can find the public key
+below. When (if ever) the public key gets rotated, it'll be noted here.
+
+### Usage
+
+<details open>
+<summary>Using flakes</summary>
+
+Add this to `flake.nix`:
+
+```nix
+{
+  nixConfig = {
+    extra-substituters = [
+      "https://cache.bartoostveen.nl"
+    ];
+    extra-trusted-public-keys = [
+      "cache.bartoostveen.nl-1:0gPERwddB9HV6CKUyojCw1693lVH2I4oWrxC/ntIlGU="
+    ];
+  };
+}
+```
+
+</details>
+
+<details>
+<summary>nix.conf</summary>
+
+Add this to `nix.conf`:
+
+```text
+substituters = http://127.0.0.1:48720 https://cache.nixos.org/
+trusted-public-keys = cache.bartoostveen.nl-1:0gPERwddB9HV6CKUyojCw1693lVH2I4oWrxC/ntIlGU=
+```
+
+</details>
+
+### More information
+
+The binary cache holds binaries built on [my personal Hydra instance](https://hydra.bartoostveen.nl/jobset/pkgs/unstable).
+
+I only guarantee that binaries for packages contained in the last evaluation on
+Hydra are available, though there might be binaries for packages of many more
+evaluations depending on how recent the last garbage collect was, for example.
+
+In the future, I will have release branches (for convenience, no testing
+guarantees) so the latest commit on the release branch always points to the
+point in time Hydra has managed to build up to.
+
+### Disclaimer
+
+There are no availability or testing guarantees. Refer to this project's
+license for the legally binding terms.
 
 ## Package search
 
