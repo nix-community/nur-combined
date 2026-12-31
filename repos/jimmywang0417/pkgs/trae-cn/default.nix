@@ -49,11 +49,11 @@ assert lib.assertMsg (
 stdenv.mkDerivation (finalAttrs: {
   pname = "trae-cn";
   # CDN path uses this build id. The China manifest's app version for it is 3.4.22.
-  version = "2.3.125734";
+  version = "2.3.127174";
 
   src = fetchurl {
     url = "https://lf-cdn.trae.com.cn/obj/trae-com-cn/pkg/app/releases/stable/${finalAttrs.version}/linux/TRAE_CN-linux-x64.deb";
-    hash = "sha256-qRTKxxya4epat+CQT+5POJLYD1typ4hLN0tXJMD1ots=";
+    hash = "sha256-8OZwD3ww4LSrOKVHrVwZNrG2ityaYzROwIfk3vL6/2U=";
   };
 
   nativeBuildInputs = [
