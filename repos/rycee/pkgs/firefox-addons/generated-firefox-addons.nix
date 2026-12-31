@@ -1572,10 +1572,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.49.0";
+      version = "1.50.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5466495/bramble-1.49.0.xpi";
-      sha256 = "e05601d2238dff128b7ce2badb62667cd4f0653ec61bbe80054008f0708b09e2";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5501586/bramble-1.50.0.xpi";
+      sha256 = "6bdfdb4ba7dd482af6da19a7398275deabe32cdda232d064c620ad7344243d25";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -2617,10 +2617,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.43.0";
+      version = "1.44.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5450215/control_panel_for_youtube-1.43.0.xpi";
-      sha256 = "54ff3b194f333c03f8e72ce455c1408ddcb6bd211534b59737bc58e8ef826933";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5500969/control_panel_for_youtube-1.44.0.xpi";
+      sha256 = "b96a93749f1ab60eaa0213db1e5095ed28a19d8b4dd61b2cea0e937f8c4d18d6";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -4531,10 +4531,10 @@
     };
     "flagfox" = buildMozillaXpiAddon {
       pname = "flagfox";
-      version = "7.0.3";
+      version = "7.0.4";
       addonId = "{1018e4d6-728f-4b20-ad56-37578a4de76b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5327740/flagfox-7.0.3.xpi";
-      sha256 = "ed27d9829402db5b0c664669b2522eac0143ff0dfd560e55d26d23854fffe76f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5501190/flagfox-7.0.4.xpi";
+      sha256 = "fc822ce950c7bc889caa887766799fa95b5874c49745b4ccc92b73ea51a22417";
       meta = with lib;
       {
         homepage = "https://flagfox.wordpress.com/";
@@ -10907,10 +10907,10 @@
     };
     "onepassword-password-manager" = buildMozillaXpiAddon {
       pname = "onepassword-password-manager";
-      version = "8.12.50.20";
+      version = "8.12.51.4";
       addonId = "{d634138d-c276-4fc8-924b-40a0ea21d284}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5408630/1password_x_password_manager-8.12.50.20.xpi";
-      sha256 = "a080d672b921509edcfa99320dc7607125d73d2c03c8ed627295f29df28d498d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5492900/1password_x_password_manager-8.12.51.4.xpi";
+      sha256 = "4ebb03f812e265164b699a233666230035a4996da9683b5fc49d19a97647dcdc";
       meta = with lib;
       {
         homepage = "https://1password.com";
@@ -11617,10 +11617,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.16.0";
+      version = "7.17.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5470698/print_friendly_pdf-7.16.0.xpi";
-      sha256 = "53e21ea3f67db3b9be3928885fb01b8eb5f551f3022315222b1928564181f61b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5500640/print_friendly_pdf-7.17.0.xpi";
+      sha256 = "814c9a62e6f1e28fadd61565c7bc2ed468eb6ef26e530512d690927786744249";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -12183,10 +12183,10 @@
     };
     "private-grammar-checker-harper" = buildMozillaXpiAddon {
       pname = "private-grammar-checker-harper";
-      version = "3.4.0";
+      version = "3.5.0";
       addonId = "harper@writewithharper.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5371034/private_grammar_checker_harper-3.4.0.xpi";
-      sha256 = "65c4fb3f0820adcf2c6a2306a6bac6798ba0f6e847c03f6c255c454be80814de";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5499027/private_grammar_checker_harper-3.5.0.xpi";
+      sha256 = "8d0cc63cf4df7ff0a0891a1c40a8626807d6eab0dea68c7553680ba0d5c61fca";
       meta = with lib;
       {
         homepage = "https://writewithharper.com";
@@ -14680,10 +14680,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.51.1";
+      version = "1.52.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5490950/single_file-1.51.1.xpi";
-      sha256 = "ea98ef0acfddab03dac8ac69581f85911f4daae9ce664561b91fc8dad1293c81";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5498642/single_file-1.52.0.xpi";
+      sha256 = "1087a0dd3acf26650ccd1c66ec96625afa9843f76fb9e669690e745af3d1bfdb";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -16540,10 +16540,10 @@
     };
     "ublacklist" = buildMozillaXpiAddon {
       pname = "ublacklist";
-      version = "10.1.3";
+      version = "10.1.4";
       addonId = "@ublacklist";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5436678/ublacklist-10.1.3.xpi";
-      sha256 = "7e4aeabf25fec3a4f5110b226dfea411925983e762bd7dffbc9baf07aa4a5707";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5497010/ublacklist-10.1.4.xpi";
+      sha256 = "6a085ede522e7e63dfd149f6bb9afc7709daa75f2f06fa20003184a4b967608b";
       meta = with lib;
       {
         homepage = "https://ublacklist.github.io/";
