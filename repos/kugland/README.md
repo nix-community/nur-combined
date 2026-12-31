@@ -66,6 +66,8 @@ Each module's directory has a README with its options and more details.
   single root-protected TOTP secret.
 - [issue](./modules/issue/) (`console.issue`): Generates a colorful `/etc/issue` that shows the IP
   addresses of chosen network interfaces.
+- [lanzaboote-memtest86](./modules/lanzaboote-memtest86/) (`boot.loader.systemd-boot.memtest86`):
+  Makes nixpkgs' option for Memtest86+ work with lanzaboote, signed with its keys.
 - [locale-en-xx](./modules/locale-en-xx/) (`i18n.locale-en-xx`): Adds Xyne's `en_XX.UTF-8@POSIX`
   locale: English with ISO 8601 dates and 24-hour time.
 - [psfnova](./modules/psfnova/) (`console.psfnova`): Uses the PSF Nova font on the virtual consoles,
