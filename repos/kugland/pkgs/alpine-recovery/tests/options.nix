@@ -184,7 +184,8 @@ in
     let
       unpack =
         name: args:
-        "zstd -dc ${(variant args).initrd} | (mkdir ${name} && cd ${name} && cpio -idm --quiet --no-absolute-filenames etc/keymap.bmap etc/font.psf etc/X11/xorg.conf.d/00-keyboard.conf)";
+        "zstd -dc ${(variant args).initrd} | (mkdir ${name} && cd ${name} && cpio -idm --quiet --no-absolute-filenames etc/keymap.bmap etc/font.psf etc/X11/xorg.conf.d/00-keyboard.conf 'usr/share/X11/xkb/*')";
+      symbols = pkgs.writeText "symbols" "xkb_symbols \"basic\" { include \"us\" };\n";
       fontFile = pkgs.runCommand "font.psfu" { } ''
         zcat ${pkgs.kbd}/share/consolefonts/LatArCyrHeb-16.psfu.gz > $out
       '';
@@ -207,6 +208,14 @@ in
           font = fontFile;
           keymap = "${pkgs.kbd}/share/keymaps/i386/qwerty/br-abnt2.map.gz";
         }}
+        ${unpack "xkb" {
+          keymap = "${pkgs.kbd}/share/keymaps/i386/qwerty/br-abnt2.map.gz";
+          xkb = {
+            layout = "mine,us";
+            options = "caps:ctrl_modifier";
+            extraLayouts.mine.symbolsFile = symbols;
+          };
+        }}
 
         [ "$(head -c 7 default/etc/keymap.bmap)" = bkeymap ] || fail "not a keymap"
         [ "$(head -c 7 named/etc/keymap.bmap)" = bkeymap ] || fail "not a keymap"
@@ -218,6 +227,10 @@ in
         grep -q '"XkbModel" "abnt2"' named/$layout || fail "X keyboard model"
         if grep -q XkbVariant named/$layout; then fail "empty X variant"; fi
         [ ! -e path/$layout ] || fail "X layout for a keymap file"
+        grep -q '"XkbLayout" "mine,us"' xkb/$layout || fail "explicit X layout"
+        grep -q '"XkbOptions" "caps:ctrl_modifier"' xkb/$layout || fail "explicit X options"
+        if grep -q -e XkbModel -e XkbVariant xkb/$layout; then fail "X settings that are not set"; fi
+        cmp ${symbols} xkb/usr/share/X11/xkb/symbols/mine || fail "X symbols"
 
         [ ! -e default/etc/font.psf ] || fail "font by default"
         zcat ${pkgs.kbd}/share/consolefonts/Lat2-Terminus16.psfu.gz | cmp - named/etc/font.psf ||

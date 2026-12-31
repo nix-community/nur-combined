@@ -27,6 +27,7 @@ let
       mirror
       sortKey
       title
+      xkb
       ;
     wifi = cfg.wifi.enable;
     # Copies paths to the store, which toString would not.

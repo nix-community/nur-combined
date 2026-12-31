@@ -269,6 +269,36 @@ in
             font = null;
           };
         };
+        # The layout of a host that does not set one says nothing about its keymap.
+        testXkbUnset = {
+          expr = german.boot.alpineRecovery.xkb.layout;
+          expected = null;
+        };
+        testXkb = {
+          expr =
+            let
+              inherit
+                ((withSystemdBoot {
+                  imports = [ ../../../modules/abnt2ext ];
+                  i18n.abnt2ext = {
+                    enable = true;
+                    defaultLayout = true;
+                    capsLockAsControl = true;
+                  };
+                }).boot.alpineRecovery
+                )
+                xkb
+                ;
+            in
+            xkb // { extraLayouts = lib.mapAttrs (_: layout: layout.symbolsFile) xkb.extraLayouts; };
+          expected = {
+            layout = "abnt2ext";
+            model = "pc104";
+            variant = "";
+            options = "caps:ctrl_modifier";
+            extraLayouts.abnt2ext = "${pkgs.callPackage ../../abnt2ext { }}/share/X11/xkb/symbols/abnt2ext";
+          };
+        };
         # Built from the default, as in the example of the option.
         testHelpText = {
           expr =

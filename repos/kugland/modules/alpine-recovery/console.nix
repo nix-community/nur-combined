@@ -2,11 +2,28 @@
 {
   config,
   lib,
+  options,
   ...
 }:
 let
   inherit (lib) mkOption types;
   cfg = config.boot.alpineRecovery;
+
+  hostXkb = config.services.xserver.xkb;
+  # The layout has a default even on hosts without X.
+  hostSetsLayout =
+    options.services.xserver.xkb.layout.highestPrio < (lib.mkOptionDefault null).priority;
+  mkXkbOption =
+    name:
+    mkOption {
+      type = types.str;
+      default = hostXkb.${name};
+      defaultText = lib.literalExpression "config.services.xserver.xkb.${name}";
+      description = ''
+        As in {option}`services.xserver.xkb.${name}`. It is only used if
+        {option}`boot.alpineRecovery.xkb.layout` is not `null`.
+      '';
+    };
 in
 {
   options.boot.alpineRecovery = {
@@ -15,6 +32,41 @@ in
       default = config.console.keyMap;
       defaultText = lib.literalExpression "config.console.keyMap";
       description = "Keymap of the consoles, as in {option}`console.keyMap`.";
+    };
+    xkb = {
+      layout = mkOption {
+        type = types.nullOr types.str;
+        default = if hostSetsLayout then hostXkb.layout else null;
+        defaultText = lib.literalMD "{option}`services.xserver.xkb.layout`, if the host sets it";
+        example = "de";
+        description = ''
+          Keyboard layout in X, for `gparted-up`. With `null`, it follows
+          {option}`boot.alpineRecovery.keymap`, which only works for keymaps
+          that systemd knows, not for files.
+        '';
+      };
+      model = mkXkbOption "model";
+      variant = mkXkbOption "variant";
+      options = mkXkbOption "options";
+      extraLayouts = mkOption {
+        inherit (options.services.xserver.xkb.extraLayouts) type;
+        default = hostXkb.extraLayouts;
+        defaultText = lib.literalExpression "config.services.xserver.xkb.extraLayouts";
+        example = lib.literalExpression ''
+          {
+            mine = {
+              description = "My layout";
+              languages = [ "eng" ];
+              symbolsFile = ./mine;
+            };
+          }
+        '';
+        description = ''
+          Layouts to add to Alpine's, as in
+          {option}`services.xserver.xkb.extraLayouts`. Only `symbolsFile` is
+          used. The other files, such as `typesFile`, are ignored.
+        '';
+      };
     };
     font = mkOption {
       type = types.nullOr (types.either types.str types.path);

@@ -15,6 +15,11 @@
   zstd,
   # A name or path that loadkeys accepts.
   keymap ? "us",
+  # The layout in X, for gparted-up: layout, model, variant and options, as in
+  # services.xserver.xkb. Without a layout, it follows the keymap.
+  # extraLayouts has layouts that Alpine does not have, of which only symbolsFile
+  # is used.
+  xkb ? { },
   # A font name or the path of a PSF file, or null to keep the kernel's font.
   font ? null,
   # Where to look for the keymap and font by name, besides kbd.
@@ -95,6 +100,30 @@ let
       VERSION_ID=${iso.version}
     '';
 
+  # In the format of systemd's table, where "-" is an empty field.
+  xkbModelMap =
+    if xkb.layout or null == null then
+      "${systemd}/share/systemd/kbd-model-map"
+    else
+      let
+        field =
+          name:
+          let
+            value = lib.replaceStrings [ " " "\t" "\n" ] [ "" "" "" ] (xkb.${name} or "");
+          in
+          if value == "" then "-" else value;
+      in
+      writeText "kbd-model-map" ''
+        ${keymap} ${
+          lib.concatMapStringsSep " " field [
+            "layout"
+            "model"
+            "variant"
+            "options"
+          ]
+        }
+      '';
+
   consoleEnv = buildEnv {
     name = "alpine-recovery-console-env";
     paths = [ kbd ] ++ consolePackages;
@@ -132,8 +161,8 @@ let
       ''
         export LOADKEYS_KEYMAP_PATH="${consoleEnv}/share/keymaps/**"
         loadkeys -b -u ${lib.escapeShellArg "${keymap}"} > keymap.bmap
-        # The same layout in X, for gparted-up. Stays empty if systemd does not know
-        # the keymap, or if it is a file.
+        # The layout in X, for gparted-up. Without an explicit one, stays empty if
+        # systemd does not know the keymap, or if it is a file.
         awk -v keymap=${lib.escapeShellArg "${keymap}"} '
           function option(name, value) {
             if (value != "" && value != "-") printf "  Option \"%s\" \"%s\"\n", name, value
@@ -149,7 +178,7 @@ let
             print "EndSection"
             exit
           }
-        ' ${systemd}/share/systemd/kbd-model-map > keyboard.conf
+        ' ${xkbModelMap} > keyboard.conf
 
         font=${lib.escapeShellArg (lib.optionalString (font != null) "${font}")}
         if [ -n "$font" ]; then
@@ -233,6 +262,12 @@ let
         if [ -s ../keyboard.conf ]; then
           install -D -m 644 ../keyboard.conf etc/X11/xorg.conf.d/00-keyboard.conf
         fi
+        # gparted-up installs Alpine's own layouts around these.
+        ${lib.concatStrings (
+          lib.mapAttrsToList (name: layout: ''
+            install -D -m 644 ${layout.symbolsFile} usr/share/X11/xkb/symbols/${lib.escapeShellArg name}
+          '') (lib.filterAttrs (_: layout: layout.symbolsFile or null != null) (xkb.extraLayouts or { }))
+        )}
         if [ -e ../font.psf ]; then
           install -m 644 ../font.psf etc/font.psf
         fi

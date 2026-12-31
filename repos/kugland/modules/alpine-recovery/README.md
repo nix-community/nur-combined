@@ -102,9 +102,10 @@ WPA2, WPA3, open and hidden networks, but not WPA Enterprise or WEP. The passwor
 
 `gparted-up` downloads its packages from Alpine's mirror each time the image is booted, because
 GParted and X would add about 90 MB to it, and they are not on the ISO. That is a download of about
-120 MB, and takes about 350 MB of RAM. The keyboard layout in X follows `keymap`, through systemd's
-`kbd-model-map`. For a keymap that is not listed there, or that is a file, X uses the `us` layout
-and the command warns.
+120 MB, and takes about 350 MB of RAM. The keyboard layout in X is the host's
+`services.xserver.xkb`, including `extraLayouts`. If the host does not set a layout there, it
+follows `keymap`, through systemd's `kbd-model-map`. For a keymap that is not listed there, or that
+is a file, X uses the `us` layout and the command warns. Set `xkb.layout` to choose one.
 
 ## Wi-Fi
 
@@ -135,7 +136,7 @@ All are in `boot.alpineRecovery`. Their descriptions are in the module.
 | Contents             | `extraPackages`, `extraTools`, `extraKernelModules`, `extraFirmware`, `extraInitCommands` |
 | Wi-Fi                | `wifi.enable`                                                                             |
 | Microcode            | `microcode.intel`, `microcode.amd` (follow `hardware.cpu`)                                |
-| Console              | `keymap`, `font` (follow `console`), `consoles`, `helpText`                               |
+| Console              | `keymap`, `font` (follow `console`), `xkb.*`, `consoles`, `helpText`                      |
 | Disks                | `crypttab`, `fstab`, `extraMountPoints`                                                   |
 | Boot menu and system | `title`, `sortKey`, `kernelParams`, `hostName`, `mirror`                                  |
 | Build and signing    | `package`, `image` (read-only), `keepPackages`, `signing.*`                               |
