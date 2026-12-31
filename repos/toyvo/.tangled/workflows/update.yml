@@ -1,5 +1,5 @@
 # Spindle CI (converted from .forgejo/workflows/build.yml, update job).
-# Refreshes package versions + flake.lock + formatting on schedule/manual
+# Refreshes package versions + tack pins.lock + formatting on schedule/manual
 # and pushes the update-lock branch.
 #
 # NOT YET PORTED from the Forgejo version: PR creation/reuse, stale-PR
@@ -34,20 +34,40 @@ steps:
       # Always rebuild the branch from current main first (see old
       # Forgejo workflow comment: avoids frozen-branch conflicts).
       git checkout -B "$BRANCH"
+      # Tangled clones are SHA-256 object-format repos (.git/config:
+      # extensions.objectformat=sha256). Nix's libgit2 fetcher rejects
+      # those when resolving "." as git+file: ("unknown object format
+      # 'sha256'"), which killed every bare `nix develop`/`nix fmt`
+      # before it started. Hide .git while the nix/tack steps run so
+      # nix sees a plain path flake instead (the CI counterpart of
+      # the local `path:.` workaround; bare `nix fmt` has no
+      # installable argument to hang `path:` on). Restore it on exit
+      # for the git commit/push below. None of the updaters shell out
+      # to git, and the devshell just skips installing its hooks
+      # without a repo.
+      GIT_HIDDEN="$(mktemp -d)/gitdir"
+      restore_git() {
+        if [ -e "$GIT_HIDDEN" ] && [ ! -e .git ]; then mv "$GIT_HIDDEN" .git; fi
+      }
+      trap restore_git EXIT
+      mv .git "$GIT_HIDDEN"
       nix develop --command bun ./scripts/update-all.ts
       nix run nixpkgs#tack update
       nix fmt
+      restore_git
+      trap - EXIT
       if git diff --quiet; then
-        echo "flake.lock and formatting already up to date"
+        echo "package versions, pins and formatting already up to date"
         exit 0
       fi
       if ! git diff --quiet -- 'pkgs/*/versions.json'; then
         git add 'pkgs/*/versions.json'
         git commit -m "chore: update package versions"
       fi
-      if ! git diff --quiet -- flake.lock; then
-        git add flake.lock
-        git commit -m "chore: update flake.lock"
+      # tack writes .tack/pins.lock.json (this flake has no flake.lock).
+      if ! git diff --quiet -- .tack/pins.lock.json; then
+        git add .tack/pins.lock.json
+        git commit -m "chore: update tack pins.lock"
       fi
       git add -A
       if ! git diff --staged --quiet; then
