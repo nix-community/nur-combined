@@ -3,10 +3,10 @@
 { fetchurl }:
 
 {
-  version = "1.30.5";
+  version = "1.31.1";
   src = fetchurl {
-    name = "Gemini-1.30.5.crx3";
-    url = "https://dl.google.com/release2/Google%20DeepMind/ktdfpjeqmrdcwwbnewzxwhlj2y_1.30.5/-533dd80c-942a-4464-b6a9-2e59428d784e-_1.30.5_all_acnm3a6hicmcsshizv4uz4nnbfca.crx3";
-    hash = "sha256-8O/L99pj0aZef+e+5z9Mz6fwU0Orjt7QvdJ3MZgRu6w=";
+    name = "Gemini-1.31.1.crx3";
+    url = "https://dl.google.com/release2/Google%20DeepMind/iwlf5cn2yh6pzn43afqq3btx2m_1.31.1/-533dd80c-942a-4464-b6a9-2e59428d784e-_1.31.1_all_gtpbnx44ggespmhflteltr6klu.crx3";
+    hash = "sha256-2gIr4k/d87SRQOthl9DAcjUIXUaVs27kX3fluOo4HR8=";
   };
 }
