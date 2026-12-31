@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "narumitw-pi-usage";
-  version = "0.74.0";
+  version = "0.75.0";
 
   __structuredAttrs = true;
 
@@ -14,11 +14,11 @@ buildNpmPackage (finalAttrs: {
     owner = "narumiruna";
     repo = "pi-extensions";
     tag = "@narumitw/pi-usage@${finalAttrs.version}";
-    hash = "sha256-PR4w5P/njm37ViJGMMt0mtCY8iXyF5PZXGa2G31hUpI=";
+    hash = "sha256-pEk/YRCchadC/L8CkulE03bIjmWkWXW/W6xIma7pOH4=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-DR/jT6v9YCKopsmRkSbIWbADu0JmS3ztcz0UnVT1J2s=";
+  npmDepsHash = "sha256-lXS5bPU6BstKk8k9yB7/T4J+6yFq+30Iuq19GgI8UXM=";
 
   npmWorkspace = "packages/pi-usage";
 
@@ -27,11 +27,13 @@ buildNpmPackage (finalAttrs: {
   npmInstallFlags = [ "--workspace=${finalAttrs.npmWorkspace}" ];
 
   preInstall = ''
-    kit=$out/lib/node_modules/pi-extensions/node_modules/@narumitw/pi-tui-kit
+    modules=$out/lib/node_modules/pi-extensions/node_modules
+    kit=$modules/@narumitw/pi-tui-kit
     mkdir -p $kit/node_modules
     cp -r packages/pi-tui-kit/{dist,package.json} $kit/
     cp -r packages/pi-tui-kit/node_modules/{diff,highlight.js} $kit/node_modules/
     cp -r node_modules/grok-mermaid $kit/node_modules/
+    cp -r node_modules/{graceful-fs,proper-lockfile,signal-exit} $modules/
   '';
 
   postInstall = ''

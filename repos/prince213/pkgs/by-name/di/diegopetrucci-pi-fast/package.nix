@@ -6,7 +6,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "diegopetrucci-pi-fast";
-  version = "0.1.18";
+  version = "0.1.19";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -14,8 +14,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "diegopetrucci";
     repo = "pi-extensions";
-    rev = "9cceeab71ee8b1abc740c8e4f8b662888306f1b7";
-    hash = "sha256-yKTjd2e9y5L48w4MSEiPIpqK4mv/EWzRJs7lxTZWgkM=";
+    rev = "67800a625462f93fd35dcbb0ab0a2208b702037b";
+    hash = "sha256-yNauyo5IE3Ap/GFnbUZYOs1iFU0sJx8md1divrkHX8k=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/extensions/fast";
