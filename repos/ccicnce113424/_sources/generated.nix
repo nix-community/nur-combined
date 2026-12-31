@@ -282,21 +282,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "d2489f4a5feef31c6b3f2789b45827b173b3e2e2";
+    version = "d69b83f3b011d0d2a1db83132f1176c4b1ad5882";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "d2489f4a5feef31c6b3f2789b45827b173b3e2e2";
+      rev = "d69b83f3b011d0d2a1db83132f1176c4b1ad5882";
       fetchSubmodules = false;
-      sha256 = "sha256-AEZYtogJ3CspamKp5cFwXMkt1JciZL7dlTGoF3Cz1bI=";
+      sha256 = "sha256-a9mr8AdMHYK5nmz1bFF86y564TMm5H9XwcAX2FtOK6s=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-AEZYtogJ3CspamKp5cFwXMkt1JciZL7dlTGoF3Cz1bI=/Cargo.lock";
+      lockFile = ./. + "/sha256-a9mr8AdMHYK5nmz1bFF86y564TMm5H9XwcAX2FtOK6s=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-25";
+    date = "2026-12-31";
   };
   uosc-danmaku-git = {
     pname = "uosc-danmaku-git";
