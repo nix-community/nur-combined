@@ -56,6 +56,8 @@ stdenv.mkDerivation (finalAttrs: {
     ./clip-distances.patch
     # They also draw what other things cover.
     ./linked-overdraw.patch
+    # Draws that leave out one of several render targets erase it.
+    ./masked-attachments.patch
   ];
 
   # nixpkgs keeps Clang apart from LLVM.

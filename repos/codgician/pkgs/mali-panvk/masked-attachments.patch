@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 04:16:42 +0800
+Subject: [PATCH] panvk: Keep what is behind a draw where it writes no color
+
+A draw can leave out one of its color attachments: by a write mask of 0, by
+disabled color writes, or by the logic op NO_OP. It still killed the
+fragments behind it then, so that attachment lost what they had drawn.
+
+Count such an attachment as one that the draw reads, like one of which only
+some channels are masked.
+
+On a Mali-G720, a draw on top of one that writes two attachments made the
+one that it left out lose 99.99 % of its pixels. The widgets on the desktop
+of macOS guests lost letters.
+---
+ src/panfrost/vulkan/panvk_vX_blend.c | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_blend.c b/src/panfrost/vulkan/panvk_vX_blend.c
+--- a/src/panfrost/vulkan/panvk_vX_blend.c
++++ b/src/panfrost/vulkan/panvk_vX_blend.c
+@@ -320,22 +320,25 @@
+       rt_loc[i] = loc;
+       loc_rt[loc] = i;
+ 
+-      if (!(cb->color_write_enables & BITFIELD_BIT(i)))
+-         continue;
+-
+       if (color_attachment_formats[i] == VK_FORMAT_UNDEFINED)
+          continue;
+ 
+-      if (!cb->attachments[i].write_mask)
++      /* The draw leaves this attachment as it is, so it must not kill what is behind it. */
++      if (!(cb->color_write_enables & BITFIELD_BIT(i)) ||
++          !cb->attachments[i].write_mask) {
++         blend_info->any_dest_read = true;
+          continue;
++      }
+ 
+       rt->format = vk_format_to_pipe_format(color_attachment_formats[i]);
+ 
+       /* Disable blending for LOGICOP_NOOP unless the format is float/srgb */
+       bool is_float = util_format_is_float(rt->format);
+       if (bs.logicop_enable && bs.logicop_func == PIPE_LOGICOP_NOOP &&
+-          !(is_float || util_format_is_srgb(rt->format)))
++          !(is_float || util_format_is_srgb(rt->format))) {
++         blend_info->any_dest_read = true;
+          continue;
++      }
+ 
+       rt->nr_samples = color_attachment_samples[i];
+       rt->equation.blend_enable = cb->attachments[i].blend_enable;
