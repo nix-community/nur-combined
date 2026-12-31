@@ -277,6 +277,9 @@
             "file": "pkgs/default.nix",
             "url": "https://github.com/AtaraxiaSjel/nur"
         },
+        "attilaolah": {
+            "url": "https://github.com/attilaolah/nur-packages"
+        },
         "avrahambenaram": {
             "url": "https://github.com/avrahambenaram/nur-packages"
         },
@@ -392,6 +395,9 @@
         },
         "cameronyule": {
             "url": "https://github.com/cameronyule/nurpkgs"
+        },
+        "carbium": {
+            "url": "https://github.com/carbium-sh/nur-packages"
         },
         "cawilliamson": {
             "url": "https://github.com/cawilliamson/nur-packages"
@@ -1809,6 +1815,9 @@
         "vdemeester": {
             "file": "pkgs/default.nix",
             "url": "https://gitlab.com/vdemeester/home"
+        },
+        "verdictan": {
+            "url": "https://github.com/verdictan/nur-packages"
         },
         "vieb-nix": {
             "url": "https://github.com/tejing1/vieb-nix"
