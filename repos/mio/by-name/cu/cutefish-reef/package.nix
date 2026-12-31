@@ -112,8 +112,10 @@ buildFHSEnv {
     pkgs.libxslt
     pkgs.openjpeg
     pkgs.openssl
+    pkgs.pipewire
     pkgs.sqlite
     pkgs.systemd
+    pkgs.wayland
     pkgs.xdg-dbus-proxy
     pkgs.xz
     pkgs.zlib
@@ -129,7 +131,13 @@ buildFHSEnv {
     export GST_PLUGIN_SYSTEM_PATH_1_0=/usr/lib/gstreamer-1.0
   '';
 
+  # The compositor identifies Reef by its real executable path, which is the
+  # payload binary inside the FHS environment. Expose that path under a stable
+  # name in the system profile.
   extraInstallCommands = ''
+    mkdir -p "$out/bin"
+    ln -s ${payload}/bin/reef "$out/bin/reef-real"
+
     mkdir -p "$out/share"
     cp -r --no-preserve=mode ${payload}/share/{applications,doc,thumbnailers} "$out/share/"
     substituteInPlace "$out/share/applications/cutefish-reef.desktop"       --replace-fail /usr/bin/reef "$out/bin/reef"

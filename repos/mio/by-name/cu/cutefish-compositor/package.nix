@@ -37,7 +37,9 @@ mkCutefishDerivation {
         '${cutefish-core}/libexec/cutefish-screenrecorder'
     substituteInPlace src/core/compositor_shell.cpp \
       --replace-fail '/usr/bin/cutefish-services' '${cutefish-core}/bin/cutefish-services' \
-      --replace-fail '/usr/bin/cutefish-polkit-agent' '${cutefish-core}/bin/cutefish-polkit-agent'
+      --replace-fail '/usr/bin/cutefish-polkit-agent' '${cutefish-core}/bin/cutefish-polkit-agent' \
+      --replace-fail '/usr/bin/cutefish-computer-use' '/run/current-system/sw/bin/cutefish-computer-use' \
+      --replace-fail '"/usr/bin/reef"' '"/run/current-system/sw/bin/reef-real"'
     substituteInPlace src/xwayland/xwayland_server.h \
       --replace-fail '/usr/bin/Xwayland' '${xwayland}/bin/Xwayland'
     substituteInPlace src/shell/wallpaper/wallpaper.cpp src/session/secure_container.cpp \

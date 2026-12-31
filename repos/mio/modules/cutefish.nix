@@ -51,6 +51,7 @@ let
     cu.cutefish-calculator
     cu.cutefish-clock
     cu.cutefish-disk-utility
+    cu.cutefish-computer-use
   ]
   ++ lib.optional (lib.meta.availableOn pkgs.stdenv.hostPlatform cu.cutefish-reef) cu.cutefish-reef;
 in
@@ -97,9 +98,18 @@ in
           pkgs.adwaita-icon-theme
           pkgs.hwdata
           pkgs.shared-mime-info
+          pkgs.sound-theme-freedesktop
+          pkgs.wl-clipboard
           pkgs.xkeyboard-config
           pkgs.xdg-user-dirs
           pkgs.xdg-utils
+          # Disk Utility formats with these when they are present.
+          pkgs.btrfs-progs
+          pkgs.dosfstools
+          pkgs.e2fsprogs
+          pkgs.exfatprogs
+          pkgs.ntfs3g
+          pkgs.xfsprogs
         ];
 
       # xdg.icons links /share/icons, and /lib already covers Qt plugins.
@@ -118,6 +128,9 @@ in
       hardware.graphics.enable = lib.mkDefault true;
       programs.xwayland.enable = lib.mkDefault true;
       xdg.icons.enable = true;
+
+      # File Manager mounts archives, devices and remote shares through FUSE.
+      programs.fuse.enable = lib.mkDefault true;
 
       services.udev.packages = [ cu.cutefish-core ];
       services.dbus.packages = [ cu.cutefish-core ];

@@ -14,6 +14,7 @@ lib.makeScope newScope (self: {
     self.callPackage ../../../by-name/xd/xdg-desktop-portal-cutefish/package.nix
       { };
   cutefish-compositor = self.callPackage ../../../by-name/cu/cutefish-compositor/package.nix { };
+  cutefish-computer-use = self.callPackage ../../../by-name/cu/cutefish-computer-use/package.nix { };
   cutefish-settings = self.callPackage ../../../by-name/cu/cutefish-settings/package.nix { };
   cutefish-filemanager = self.callPackage ../../../by-name/cu/cutefish-filemanager/package.nix { };
   cutefish-terminal = self.callPackage ../../../by-name/cu/cutefish-terminal/package.nix { };

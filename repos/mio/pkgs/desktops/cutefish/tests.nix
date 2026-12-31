@@ -80,6 +80,7 @@ let
             "journalctl -b --no-pager -o cat | grep -iE 'cutefish|compositor|libseat|drm|egl|session' | tail -120",
             "ls -la /run/user/${toString uid} || true",
             "coredumpctl --no-pager || true",
+            "cat /tmp/reef-coteditor.log 2>/dev/null || true",
             user("systemctl --user status graphical-session.target --no-pager || true"),
         ]:
             status, output = machine.execute(command)
