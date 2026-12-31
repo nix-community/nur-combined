@@ -11,13 +11,13 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "audioseal";
-  version = "0.2.1";
+  version = "0.2.2";
   pyproject = true;
 
   # Upstream does not tag releases on GitHub.
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-/hhchHQknYZqCckrR4jYKJVslAf9JmTidVxX3XLYwak=";
+    hash = "sha256-VTQFAfRSl1Pr0gfxOkP/bfZk3DrGV2KlTtwLyG3vsJM=";
   };
 
   # Only flit_core is used; the other pins are leftovers. flit_core 4 works too.

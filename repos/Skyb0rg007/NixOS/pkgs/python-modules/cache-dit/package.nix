@@ -14,14 +14,14 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "cache-dit";
-  version = "1.5.11";
+  version = "1.5.14";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "vipshop";
     repo = "cache-dit";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-GjwnErYh+KkOke/u8mnxhKr0nyZpYi3zkdgtkX7ID2I=";
+    hash = "sha256-oStqlJNhJlb5ZqnasVqb1FtqcuZEctEccAMmPKrcg4U=";
   };
 
   build-system = [
