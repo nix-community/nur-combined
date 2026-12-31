@@ -38,7 +38,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchzip {
     url = "https://github.com/umousoft/umoupen-releases/releases/download/v${finalAttrs.version}/Umoupen-linux-x86_64.tar.gz";
-    hash = "sha256-Tp4EekCf+X8uypsbmB23gslDcFezEdGCxb8YPn6QMpU=";
+    hash = "sha256-9qNuU8AL0zHtJPSCV5/5vZ2msgUKXQ+r24JCN3XrPWA=";
   };
 
   icon = fetchurl {
