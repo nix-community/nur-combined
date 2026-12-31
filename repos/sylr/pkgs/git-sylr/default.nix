@@ -4,7 +4,7 @@
 # wrappers, man pages and the test suite stay in sync with nixpkgs.
 #
 # To bump: set `version` to the new fork tag without its leading "v"
-# (e.g. 2.56.0+sylr.2), set `hash = "";`, build once and paste the hash
+# (e.g. 2.98.0+sylr.1), set `hash = "";`, build once and paste the hash
 # nix reports.
 { lib
 , git
@@ -14,13 +14,13 @@
 
 git.overrideAttrs (old: rec {
   pname = "git-sylr";
-  version = "2.56.1+sylr.2";
+  version = "2.98.0+sylr.1";
 
   src = fetchFromGitHub {
     owner = "sylr";
     repo = "git";
     tag = "v${version}";
-    hash = "sha256-+O+1I8ZnDowjYTWz83kW06OdmxAuVzuKeTHesAf6PMU=";
+    hash = "sha256-4cv5m16jaxvcw3hPjpyN/ylRaDfLtE86iq6F1yZT34w=";
   };
 
   # Older nixpkgs revisions (flake.lock, nixos-26.05) carry backports for
@@ -55,6 +55,6 @@ git.overrideAttrs (old: rec {
 
   meta = old.meta // {
     description = "Distributed version control system (sylr's fork with .gitcleanignore support)";
-    homepage = "https://github.com/sylr/git/tree/v2.56+sylr";
+    homepage = "https://github.com/sylr/git/tree/v2.98+sylr";
   };
 })
