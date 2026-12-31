@@ -64,7 +64,7 @@ let
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "mkosi";
-  version = "27.1-unstable-2026-12-24";
+  version = "27.1-unstable-2026-12-30";
   pyproject = true;
 
   outputs = [
@@ -75,8 +75,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
   src = fetchFromGitHub {
     owner = "systemd";
     repo = "mkosi";
-    rev = "d081c40f66091bdc0a59039b551f06a14838d577";
-    hash = "sha256-C61/B6804zhBZ1QaftoSkZIirxJgZCZO/pbjgO3Alqk=";
+    rev = "77918b9a881b669db5dfc2ea2105906037430206";
+    hash = "sha256-6myJ2RCmwZvakRDf0XxPorwuW6B18ol1e2KBVRICCmI=";
   };
 
   patches = [
