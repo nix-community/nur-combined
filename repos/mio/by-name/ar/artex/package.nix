@@ -12,13 +12,13 @@
 }:
 
 let
-  version = "0.7.2";
+  version = "0.7.3";
 
   src = fetchFromGitHub {
     owner = "BaaRai";
     repo = "ARTEX";
     tag = "v${version}";
-    hash = "sha256-dZTbFWutw8r5+kZE04TZFqRXtqd84Pcv/zW2OxxFmNA=";
+    hash = "sha256-LRvGFySRBB7rcmGnWdjvU7h6CvFZrXOvKnfbuXfQmXw=";
   };
 
   # Next.js static export, embedded into the Go binary through `go:embed`
@@ -27,7 +27,7 @@ let
     pname = "artex-web";
     inherit version src;
     sourceRoot = "${src.name}/web";
-    npmDepsHash = "sha256-BCfov9a1pSZlmKCFuagWmIX18gUOI6ly9Oi8nbgAc14=";
+    npmDepsHash = "sha256-n7gNjsq55JVq5PxWOT36xQSBbLKGLC/37DdgigbxUGM=";
     npmBuildScript = "build:static";
     env.NEXT_TELEMETRY_DISABLED = "1";
 
@@ -43,7 +43,7 @@ buildGoModule {
   pname = "artex";
   inherit version src;
 
-  vendorHash = "sha256-ZZbeLlg7JoubRU1avjnimIboANzNy0g8nJAsFmdUJvY=";
+  vendorHash = "sha256-PpArzgUlGVNy5oaBNCXgtifrLkv630zAHIGXwFsrnxM=";
 
   # The UI is only compiled in with this tag; the rest of the server is unchanged.
   tags = [ "embedui" ];

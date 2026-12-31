@@ -24,11 +24,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "flectar";
     repo = "mail";
-    rev = "d5171fcb2bd52a17f4a1a35d6e665c1fa6c58237";
-    hash = "sha256-1HrH8dieMWgceVXiWv+relw4WX9zTAqNf0MZ68gIcYY=";
+    rev = "c61993d097067c0ae5b52f363ad1c6b4ccd76e6f";
+    hash = "sha256-81IwFvuK3RyFY5x0o21uP0247/6kIpUNDcqui7MCejA=";
   };
 
-  cargoHash = "sha256-LQ6narRjjGuFxXDubCMEp6mle88fGZ4YQWpnp2gVAZM=";
+  cargoHash = "sha256-JoTgF+mJnFhehPDWmEfPT8Hbcv5Jqhqexnmblu65Iew=";
 
   nativeBuildInputs = [
     pkg-config

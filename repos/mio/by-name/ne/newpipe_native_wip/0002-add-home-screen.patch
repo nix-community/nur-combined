@@ -77,13 +77,13 @@ index 000000000..c9daa59e0
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.unit.dp
 +import net.newpipe.app.navigation.Destination
++import net.newpipe.app.navigation.LocalNavigator
 +import net.newpipe.app.navigation.Navigator
-+import org.koin.compose.koinInject
 +
 +@OptIn(ExperimentalMaterial3Api::class)
 +@Composable
 +fun HomeScreen() {
-+    val navigator = koinInject<Navigator>()
++    val navigator = LocalNavigator.current
 +
 +    Scaffold(
 +        topBar = {

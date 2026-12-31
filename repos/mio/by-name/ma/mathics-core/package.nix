@@ -62,7 +62,7 @@ let
 in
 buildPythonPackage rec {
   pname = "Mathics3";
-  version = "10.0.1-unstable-2026-12-29";
+  version = "10.0.1-unstable-2026-12-30";
   pyproject = true;
 
   # setuptools rejects Nix's "-unstable-" version suffix; use a PEP 440 local version.
@@ -71,8 +71,8 @@ buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "mathics-core";
-    rev = "e6dcecee8ac97b51e004c5604bd14b675cbe3402";
-    hash = "sha256-kU8IlMiSO9fpIOQYYFAJV5OwYCL/8WvRqDBYqBEAQyY=";
+    rev = "1b9221fd4bb2fd76730e9fa72b88a1f1de3860a5";
+    hash = "sha256-SP0koHx032pz8Eqr+9FdeotJMdnAKXif+bi0H6Kb2LM=";
   };
 
   postPatch = ''

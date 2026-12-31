@@ -50,7 +50,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      # Decode the game's H.264 access units with the Windows hardware video
      # decoder. Guest APIs retain their PS3 memory/PTS contracts.
      target_sources(ps3recomp_runtime PRIVATE "${PS3RECOMP_DIR}/libs/codec/vdec_mf.cpp")
-@@ -1129,6 +1140,26 @@
+@@ -1129,6 +1140,27 @@
      )
  endif()
  
@@ -61,16 +61,17 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/gt6_posix")
 +    file(WRITE "${CMAKE_BINARY_DIR}/gt6_posix/windows.h"
 +        "#pragma once\n"
-+        "#include \"win32_compat.h\"\n"
-+        "#include \"gt6_posix_compat.h\"\n"
++        "#include \"${PS3RECOMP_DIR}/runtime/platform/win32_compat.h\"\n"
++        "#include \"${GT6_SRC_DIR}/gt6_posix_compat.h\"\n"
 +        "#ifndef __try\n"
 +        "#  define __try if (1)\n"
 +        "#  define __except(x) else if (0)\n"
 +        "#endif\n")
 +    file(WRITE "${CMAKE_BINARY_DIR}/gt6_posix/intrin.h"
 +        "#pragma once\n"
-+        "#include \"gt6_posix_compat.h\"\n")
++        "#include \"${GT6_SRC_DIR}/gt6_posix_compat.h\"\n")
 +    target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}/gt6_posix")
++    target_include_directories(ps3recomp_runtime PRIVATE "${CMAKE_BINARY_DIR}/gt6_posix")
 +    target_compile_options(ps3recomp_runtime PRIVATE -fdeclspec)
 +endif()
 +
@@ -171,7 +172,7 @@ new file mode 100644
 index 0000000..4d26afe
 --- /dev/null
 +++ b/src/gt6_posix_compat.h
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,132 @@
 +/*
 + * GT6 native port -- the last few Win32 names the host runner uses that
 + * ps3recomp's POSIX shim (runtime/platform/win32_compat.h) does not provide.
@@ -219,6 +220,7 @@ index 0000000..4d26afe
 +typedef void* HMODULE;
 +typedef void* HINSTANCE;
 +
++#ifndef PS3RECOMP_MSVC_COMPAT_H
 +static inline unsigned char _BitScanReverse(unsigned long* index, unsigned long mask)
 +{
 +    if (!mask) return 0;
@@ -226,12 +228,22 @@ index 0000000..4d26afe
 +    return 1;
 +}
 +
++static inline unsigned char _BitScanForward(unsigned long* index, unsigned long mask)
++{
++    if (!mask) return 0;
++    *index = (unsigned long)__builtin_ctzl(mask);
++    return 1;
++}
++#endif
++
 +/* Windows-only diagnostics: compile, do nothing. */
 +static inline HWND  GetForegroundWindow(void) { return NULL; }
 +static inline short GetAsyncKeyState(int vk) { (void)vk; return 0; }
 +static inline int   DeleteFileA(const char* path) { (void)path; return 0; }
++#ifndef PS3RECOMP_WIN32_BACKTRACE_H
 +static inline HMODULE GetModuleHandleA(const char* name) { (void)name; return NULL; }
 +static inline HMODULE GetModuleHandleW(const wchar_t* name) { (void)name; return NULL; }
++#endif
 +static inline void* GetProcAddress(HMODULE mod, const char* name) { (void)mod; (void)name; return NULL; }
 +static inline int   SetWindowTextA(HWND w, const char* text) { (void)w; (void)text; return 0; }
 +static inline int   GetProcessTimes(void* process, void* create, void* exit, void* kernel, void* user)
@@ -247,6 +259,7 @@ index 0000000..4d26afe
 +{ (void)process; _exit((int)code); }
 +
 +/* Path helpers the runner really uses: map them onto their POSIX calls. */
++#ifndef PS3RECOMP_WIN32_BACKTRACE_H
 +static inline unsigned long GetModuleFileNameA(HMODULE mod, char* buf, unsigned long n)
 +{
 +    (void)mod;
@@ -256,6 +269,11 @@ index 0000000..4d26afe
 +    buf[r] = 0;
 +    return (unsigned long)r;
 +}
++static inline DWORD GetModuleFileNameW(HMODULE mod, LPWSTR buf, DWORD n)
++{
++    (void)mod; (void)buf; (void)n; return 0;
++}
++#endif
 +static inline unsigned long GetFullPathNameA(const char* name, unsigned long n, char* buf, char** part)
 +{
 +    (void)part;

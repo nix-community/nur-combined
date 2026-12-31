@@ -12,13 +12,13 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "agent2api";
-  version = "3.7.9";
+  version = "3.7.10";
 
   src = fetchFromGitHub {
     owner = "aimod-cc";
     repo = "Agent2API";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-JWM29p9+Yg3nm4A+M77yUXszn1mjcI6DnVnJ0xdV5LY=";
+    hash = "sha256-KnyKn4R0NJ7a2Tg6Cu28aFo1KwRjE+OuoL94kKBVYgY=";
   };
 
   cargoRoot = "desktop-tauri/src-tauri";

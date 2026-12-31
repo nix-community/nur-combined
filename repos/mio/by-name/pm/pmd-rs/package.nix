@@ -9,21 +9,21 @@
 
 rustPlatform.buildRustPackage {
   pname = "pmd-rs";
-  version = "0.1.0-unstable-2026-12-23";
+  version = "0.1.0-unstable-2026-12-30";
 
   src = fetchFromGitHub {
     owner = "portable-markdown";
     repo = "pmd-rs";
-    rev = "19c7a36d85b435e87b32398a389c2f27dcedbf6c";
-    hash = "sha256-Y0FaN1W3tHNm5h+o5COJYp4SM34DcmAk842RSB7Px/o=";
+    rev = "d4ae642f36f30db8d8a5483a27bd67fcb0660cd8";
+    hash = "sha256-MYM6JZ76dS6CRSNTDJJEezC0y4jtRMX+0QmRUAkfX/I=";
     # The upstream tests use fixtures from the specification repository.
     fetchSubmodules = true;
   };
 
-  cargoHash = "sha256-mqrz/T3cIEnSR2umAz0NHhOMw0+IR9cpulzDDh4ellw=";
+  cargoHash = "sha256-lL9OJxtLpqZQ65yrlymlbjF9F8V9IRLbkTYdLFpLgP0=";
   cargoBuildFlags = [
     "-p"
-    "pmd-cli"
+    "portable-markdown"
   ];
 
   passthru.updateScript = writeShellApplication {

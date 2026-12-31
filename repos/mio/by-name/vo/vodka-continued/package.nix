@@ -27,15 +27,15 @@
 }:
 
 let
-  version = "1.1.3";
-  rev = "b2676aa62d760f406d9b7a07502d420ffcee4076";
+  version = "1.1.4";
+  rev = "0209b943fd2b52faa66b208bb5c160a4d9d41fc4";
   # The commit's date, which the programs report as part of their build id.
-  buildStamp = "20261227183501";
+  buildStamp = "20261229164444";
 
   src = fetchgit {
     url = "https://codefloe.com/ClemEsBot1/vodka-continued.git";
     tag = "vodka-continued-${version}";
-    hash = "sha256-1q0uflME17KcYPgxakOefa3Nkd+8w1XqFD3h32K/cts=";
+    hash = "sha256-BMmImP1YNX5BC6OtpOW0tctJJbTa1NOe4ZUYMJoL5aU=";
   };
 
   mingw = pkgsCross.mingw-msvcrt-x86_64;

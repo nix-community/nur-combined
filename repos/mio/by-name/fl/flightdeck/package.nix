@@ -36,18 +36,18 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flightdeck";
-  version = "0.3.24";
+  version = "0.3.25";
 
   src = fetchFromGitHub {
     owner = "marselnenaj";
     repo = "flightdeck-msfs-2024-linux-xbox";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-pRUxLCw3ww5U9fF4UddP3hgQzJRq9tz1AKc1CQdiQEg=";
+    hash = "sha256-ka2P73zvwqTuABVO7t6Ec6e71DH3vY+pJmbWMLARTDE=";
   };
 
   # Cargo.toml pins the Fenix Wine overlay to a git revision, which cargoLock
   # cannot vendor in pure evaluation; cargoHash covers it and the registry.
-  cargoHash = "sha256-xCM/zEydjWQMjNJLYLkSCeBcO3logYv9AOGeMb9S8qM=";
+  cargoHash = "sha256-OkJsBwEFSjNix1iJW+QEsdajJwvHxSstKNpi0DaZvMI=";
 
   cargoBuildFlags = [
     "--package"

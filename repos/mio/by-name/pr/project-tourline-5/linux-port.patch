@@ -199,7 +199,7 @@ diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
 diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 --- a/src/gt5p_linux_link_stubs.c
 +++ b/src/gt5p_linux_link_stubs.c
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,110 @@
 +/*
 + * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
 + * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
@@ -306,6 +306,10 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 +void rsx_d3d12_set_scale_drop(int drop) { (void)drop; }
 +int rsx_d3d12_scale_drops(void) { return 0; }
 +double rsx_d3d12_scale_pixels(int drop) { (void)drop; return 1.0; }
++void rsx_d3d12_pace_counters(uint64_t out[4])
++{
++    for (int i = 0; i < 4; ++i) out[i] = 0;
++}
 diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 --- a/src/gt5p_linux_ui_stubs.cpp
 +++ b/src/gt5p_linux_ui_stubs.cpp
@@ -377,7 +381,7 @@ diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 --- a/src/gt5p_posix_compat.h
 +++ b/src/gt5p_posix_compat.h
-@@ -0,0 +1,515 @@
+@@ -0,0 +1,555 @@
 +/*
 + * Project Tourline 5 -- Linux port: Win32 names beyond ps3recomp's win32_compat.h.
 + */
@@ -889,6 +893,46 @@ diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 +    (void)group;
 +    long n = sysconf(_SC_NPROCESSORS_ONLN);
 +    return n > 0 ? (DWORD)n : 1u;
++}
++
++typedef struct {
++    int ACLineStatus;
++} SYSTEM_POWER_STATUS;
++
++typedef struct {
++    DWORD dwLength;
++    DWORD dwMemoryLoad;
++    DWORD64 ullTotalPhys;
++    DWORD64 ullAvailPhys;
++    DWORD64 ullTotalPageFile;
++    DWORD64 ullAvailPageFile;
++    DWORD64 ullTotalVirtual;
++    DWORD64 ullAvailVirtual;
++    DWORD64 ullAvailExtendedVirtual;
++} MEMORYSTATUSEX;
++
++static inline BOOL QueryIdleProcessorCycleTime(ULONG* len, ULONG64* cycles)
++{
++    (void)len; (void)cycles;
++    return FALSE;
++}
++static inline BOOL GetSystemPowerStatus(SYSTEM_POWER_STATUS* status)
++{
++    if (status) memset(status, 0, sizeof *status);
++    return FALSE;
++}
++static inline BOOL GlobalMemoryStatusEx(MEMORYSTATUSEX* status)
++{
++    if (!status) return FALSE;
++    status->dwMemoryLoad = 0;
++    status->ullTotalPhys = 0;
++    status->ullAvailPhys = 0;
++    status->ullTotalPageFile = 0;
++    status->ullAvailPageFile = 0;
++    status->ullTotalVirtual = 0;
++    status->ullAvailVirtual = 0;
++    status->ullAvailExtendedVirtual = 0;
++    return TRUE;
 +}
 +
 +#endif /* !_WIN32 */

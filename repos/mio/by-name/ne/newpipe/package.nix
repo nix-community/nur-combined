@@ -41,13 +41,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "newpipe";
-  version = "0.29.3";
+  version = "0.29.4";
 
   src = fetchFromGitHub {
     owner = "TeamNewPipe";
     repo = "NewPipe";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-au3S2W+R3wzF72U+zJvqwY0oOQcWG7MsrCvcz4/JU9o=";
+    hash = "sha256-T+TMJX7Okz5/f+aLjh2uY0zb/Wa+SZCix4chqlRQefU=";
   };
 
   patches = [

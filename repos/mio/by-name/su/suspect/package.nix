@@ -31,13 +31,13 @@
 }:
 
 let
-  version = "3.2.0";
-  rev = "25ca103d50972ad54d207c3a1b63c377ba34d807";
+  version = "3.2.2";
+  rev = "cfba49ed4f2f1e39b4eab6e33a3faa0f6873e364";
 
   src = fetchgit {
     url = "https://github.com/DKSus17/Suspect.git";
     tag = "v${version}";
-    hash = "sha256-ezO+v3AVkIRTJ3kPHqOzzmBxXvmeMdmgwlqjOdQY+uE=";
+    hash = "sha256-BHxtmBiZ6gRL0jdCNRh4nbzcqEqssJYJ00JDpbF9eO0=";
   };
 
   mingw = pkgsCross.mingw-msvcrt-x86_64;

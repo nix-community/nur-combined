@@ -145,10 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "0d45a13b83da047edc2dfa75c5a87907987d30cd";
+    rev = "6200b7a4eca1f04019a65525e844e51a222bf02a";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-HEsMlzgau/ifyXI+ScZlOeltRA3+1az61MsH1raH7Io=";
+    hash = "sha256-5myLdS8qCQ0mu//FXL9B79HoSPJjGpgzDA4mIY7iErE=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test

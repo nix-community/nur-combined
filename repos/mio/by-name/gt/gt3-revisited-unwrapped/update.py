@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Update GT3 Revisited to its latest tagged release."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+REPOSITORY = "matt-pulsipher/GT3-revisited"
+PACKAGE = Path("by-name/gt/gt3-revisited-unwrapped/package.nix")
+
+
+def run(argv: list[str]) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(f"{' '.join(argv)} failed:\n{result.stderr or result.stdout}")
+    return result.stdout
+
+
+def api(path: str) -> dict:
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{path}",
+        headers={"User-Agent": "gt3-revisited-nix-updater"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def raw_file(path: str, tag: str) -> str:
+    request = urllib.request.Request(
+        f"https://raw.githubusercontent.com/{REPOSITORY}/{tag}/{path}",
+        headers={"User-Agent": "gt3-revisited-nix-updater"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read().decode("utf-8")
+
+
+def prefetch_archive_sri(url: str) -> str:
+    return json.loads(
+        run(["nix", "store", "prefetch-file", "--unpack", "--json", "--hash-type", "sha256", url])
+    )["hash"]
+
+
+def declaration(cmake: str, name: str) -> str:
+    match = re.search(rf"FetchContent_Declare\(\s*{name}\b(.*?)\)", cmake, re.S)
+    if not match:
+        raise SystemExit(f"update.py: could not find FetchContent_Declare({name})")
+    return match.group(1)
+
+
+def split_github(url: str) -> tuple[str, str]:
+    match = re.match(r"https://github\.com/([^/]+)/([^/]+?)(?:\.git)?$", url.strip())
+    if not match:
+        raise SystemExit(f"update.py: unexpected GitHub URL {url!r}")
+    return match.group(1), match.group(2)
+
+
+def github_pin(cmake: str, name: str) -> tuple[str, str, str]:
+    body = declaration(cmake, name)
+    repository = re.search(r"GIT_REPOSITORY\s+(\S+)", body)
+    tag = re.search(r"GIT_TAG\s+(\S+)", body)
+    if not repository or not tag:
+        raise SystemExit(f"update.py: could not read {name}'s repository and tag")
+    owner, repo = split_github(repository.group(1))
+    return owner, repo, tag.group(1)
+
+
+def url_pin(cmake: str, name: str) -> str:
+    body = declaration(cmake, name)
+    url = re.search(r"\bURL\s+(\S+)", body)
+    if not url:
+        raise SystemExit(f"update.py: could not read {name}'s URL")
+    return url.group(1)
+
+
+def replace_once(text: str, pattern: str, replacement: str) -> str:
+    updated, count = re.subn(pattern, replacement, text, count=1)
+    if count != 1:
+        raise SystemExit(f"update.py: could not match {pattern!r} in {PACKAGE}")
+    return updated
+
+
+def set_github_block(
+    text: str, attr: str, owner: str, repo: str, tag: str, hash_value: str
+) -> str:
+    pattern = (
+        rf'(?ms)(  {attr} = fetchFromGitHub \{{\n    owner = ")[^"]+(";\n'
+        rf'    repo = ")[^"]+(";\n    tag = ")[^"]+(";\n    hash = ")[^"]+(";)'
+    )
+    return replace_once(
+        text,
+        pattern,
+        rf"\g<1>{owner}\g<2>{repo}\g<3>{tag}\g<4>{hash_value}\g<5>",
+    )
+
+
+def latest_tag() -> str:
+    tags = [tag["name"] for tag in api(f"{REPOSITORY}/tags")]
+    releases = [tag for tag in tags if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+    if not releases:
+        raise SystemExit(f"no vX.Y.Z release tag found for {REPOSITORY}")
+    return max(releases, key=lambda tag: tuple(map(int, tag[1:].split("."))))
+
+
+def main() -> None:
+    root = Path(run(["git", "rev-parse", "--show-toplevel"]).strip())
+    package = root / PACKAGE
+    target = sys.argv[1] if len(sys.argv) > 1 else latest_tag()
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", target):
+        raise SystemExit(f"not a vX.Y.Z release tag: {target}")
+    version = target.removeprefix("v")
+
+    source_hash = prefetch_archive_sri(
+        f"https://github.com/{REPOSITORY}/archive/refs/tags/{target}.tar.gz"
+    )
+
+    dependencies = raw_file("cmake/Dependencies.cmake", target)
+    retro = raw_file("cmake/RetroAchievements.cmake", target)
+
+    lua_url = url_pin(dependencies, "lua")
+    lua_hash = prefetch_archive_sri(lua_url)
+
+    retro_body = declaration(retro, "rcheevos")
+    retro_match = re.search(
+        r"URL\s+https://codeload\.github\.com/([^/]+)/([^/]+)/tar\.gz/([0-9a-f]{40})\s*#\s*(\S+)",
+        retro_body,
+    )
+    if not retro_match:
+        raise SystemExit("update.py: could not read rcheevos' rev and version")
+    retro_owner, retro_repo, retro_rev, retro_version = retro_match.groups()
+    retro_hash = prefetch_archive_sri(
+        f"https://github.com/{retro_owner}/{retro_repo}/archive/{retro_rev}.tar.gz"
+    )
+
+    git_pins = {}
+    for attr, name in [
+        ("libchdr", "libchdr"),
+        ("zstdSrc", "zstd_upstream"),
+        ("glslangSrc", "glslang"),
+        ("spirvCrossSrc", "spirv_cross"),
+    ]:
+        owner, repo, tag = github_pin(dependencies, name)
+        hash_value = prefetch_archive_sri(
+            f"https://github.com/{owner}/{repo}/archive/refs/tags/{tag}.tar.gz"
+        )
+        git_pins[attr] = (owner, repo, tag, hash_value)
+
+    text = package.read_text(encoding="utf-8")
+    text = replace_once(text, r'(?m)^  version = "[^"]+";$', f'  version = "{version}";')
+    text = replace_once(
+        text,
+        r'(?ms)(  src = fetchFromGitHub \{\n    owner = "matt-pulsipher";\n'
+        r'    repo = "GT3-revisited";\n    tag = "v\$\{version\}";\n    hash = ")[^"]+(";)',
+        rf"\g<1>{source_hash}\g<2>",
+    )
+    text = replace_once(
+        text,
+        r'(?ms)(  luaSrc = fetchzip \{\n    url = ")[^"]+(";\n    hash = ")[^"]+(";)',
+        rf"\g<1>{lua_url}\g<2>{lua_hash}\g<3>",
+    )
+    text = replace_once(
+        text,
+        r'(?ms)(  rcheevosSrc = stdenv\.mkDerivation \{\n'
+        r'    pname = "rcheevos-source";\n    version = ")[^"]+(";\n'
+        r'    src = fetchFromGitHub \{\n      owner = ")[^"]+(";\n'
+        r'      repo = ")[^"]+(";\n      rev = ")[^"]+(";\n      hash = ")[^"]+(";)',
+        rf"\g<1>{retro_version}\g<2>{retro_owner}\g<3>{retro_repo}\g<4>"
+        rf"{retro_rev}\g<5>{retro_hash}\g<6>",
+    )
+    for attr, pin in git_pins.items():
+        text = set_github_block(text, attr, *pin)
+
+    package.write_text(text, encoding="utf-8")
+    run(["nixfmt", str(package)])
+
+    print(f"updated {REPOSITORY} to {target}")
+
+
+if __name__ == "__main__":
+    main()

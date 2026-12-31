@@ -2,17 +2,52 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchzip,
   cmake,
   ninja,
   sdl3,
   zlib,
+  curl,
   desktopToDarwinBundle,
-  nix-update-script,
+  cacert,
+  git,
+  nix,
+  nixfmt,
+  python3,
   writeShellApplication,
 }:
 
 let
-  version = "0.11.1";
+  version = "0.12.0";
+
+  # cmake/Dependencies.cmake fetches Lua from lua.org at configure time; the
+  # sandbox has no network, so it gets this pinned source tree instead.
+  luaSrc = fetchzip {
+    url = "https://www.lua.org/ftp/lua-5.5.1.tar.gz";
+    hash = "sha256-vb3Nt5dMPL/G6L1MmJPGQnQT3F8p6iK6Gu2F/cG00ho=";
+  };
+
+  # cmake/RetroAchievements.cmake fetches rcheevos from GitHub; apply its
+  # follow-up patch here because FetchContent_SOURCE_DIR skips PATCH_COMMAND.
+  rcheevosSrc = stdenv.mkDerivation {
+    pname = "rcheevos-source";
+    version = "12.5.0";
+    src = fetchFromGitHub {
+      owner = "RetroAchievements";
+      repo = "rcheevos";
+      rev = "1433173220a7eaede6a9ed7a18e94117be1821e0";
+      hash = "sha256-bZVhIZXi98X/uF2306OvVnlvl1wcacKc8DPRmFR19KQ=";
+    };
+    dontBuild = true;
+    installPhase = ''
+            mkdir -p "$out"
+            cp -r . "$out/"
+            substituteInPlace "$out/src/rcheevos/rc_internal.h" \
+              --replace-fail 'RC_OFFSETOF((*(container_type*)NULL),trailing_field)' 'offsetof(container_type, trailing_field)' \
+              --replace-fail '#include "rc_util.h"' "#include \"rc_util.h\"
+      #include <stddef.h>"
+    '';
+  };
 
   # cmake/Dependencies.cmake fetches libchdr from git at configure time; the
   # sandbox has no network, so it gets this pinned source tree instead.
@@ -53,7 +88,7 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT3-revisited";
     tag = "v${version}";
-    hash = "sha256-5I9a46NdmeO+tusEyib8m6a8/v7wEDfoY4cyL9LSSGc=";
+    hash = "sha256-N9OJaLHfu/R3hjKAJ/912BlZFlDFpk3guNlI2LMvSoo=";
   };
 
   patches = [
@@ -70,6 +105,7 @@ stdenv.mkDerivation {
   buildInputs = [
     sdl3
     zlib
+    curl
   ];
 
   cmakeFlags = [
@@ -78,6 +114,8 @@ stdenv.mkDerivation {
     # desktopToDarwinBundle creates the .app from the installed desktop entry
     # and icon, avoiding upstream's sips/iconutil/codesign bundle phase.
     "-DGT3R_DARWIN_BUNDLE=OFF"
+    "-DFETCHCONTENT_SOURCE_DIR_LUA=${luaSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_RCHEEVOS=${rcheevosSrc}"
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
     "-DFETCHCONTENT_SOURCE_DIR_ZSTD_UPSTREAM=${zstdSrc}"
     "-DFETCHCONTENT_SOURCE_DIR_GLSLANG=${glslangSrc}"
@@ -148,16 +186,17 @@ stdenv.mkDerivation {
 
   passthru.updateScript = writeShellApplication {
     name = "update-gt3-revisited-unwrapped";
+    runtimeInputs = [
+      cacert
+      git
+      nix
+      nixfmt
+      python3
+    ];
     text = ''
+      export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
       export UPDATE_NIX_ATTR_PATH="gt3-revisited-unwrapped"
-      exec ${
-        lib.escapeShellArgs (nix-update-script {
-          extraArgs = [
-            "--version-regex"
-            "v(.*)"
-          ];
-        })
-      } "$@"
+      exec ${python3}/bin/python3 ${./update.py} "$@"
     '';
   };
 

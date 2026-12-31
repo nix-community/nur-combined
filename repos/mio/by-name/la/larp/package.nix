@@ -70,17 +70,34 @@ let
               git
               nix
               nix-update
+              python3
             ];
             text = ''
-              # nix-update cannot list tags for this self-hosted Gitea host, so
-              # resolve the newest stable tag here and pass it explicitly.
-              version=$(
-                git ls-remote --tags --refs https://git.larpcity.xyz/larpcity/larp.git \
-                  | sed 's#.*refs/tags/##' \
-                  | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-                  | sort -V | tail -n 1
-              )
-              nix-update --flake --url https://git.larpcity.xyz/larpcity/larp --version "''${version#v}" --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
+                            # nix-update cannot list tags for this self-hosted Gitea host, so
+                            # resolve the newest stable tag here and pass it explicitly.
+                            version=$(
+                              git ls-remote --tags --refs https://git.larpcity.xyz/larpcity/larp.git \
+                                | sed 's#.*refs/tags/##' \
+                                | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+                                | sort -V | tail -n 1
+                            )
+                            pkg="$(git rev-parse --show-toplevel)/by-name/la/larp/package.nix"
+                            # The Linux/Proton build is pinned to its own tag; nix-update also
+                            # rewrites its cargoHash when it updates the Windows build, so save
+                            # and restore that line.
+                            proton_cargo=$(grep '^    cargoHash = ' "$pkg" | tail -n 1 | sed -E 's/^    cargoHash = "(.*)";$/\1/')
+                            nix-update --flake --url https://git.larpcity.xyz/larpcity/larp --version "''${version#v}" --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
+                            if [ -n "$proton_cargo" ]; then
+                              python3 -c '
+              import pathlib, sys
+              p = pathlib.Path(sys.argv[1])
+              lines = p.read_text().splitlines(keepends=True)
+              idx = [i for i, l in enumerate(lines) if l.startswith("    cargoHash = ")]
+              if idx:
+                  lines[idx[-1]] = f"    cargoHash = \"{sys.argv[2]}\";\n"
+                  p.write_text("".join(lines))
+              ' "$pkg" "$proton_cargo"
+                            fi
             '';
           };
         };
@@ -98,15 +115,15 @@ let
 
   # Upstream's stable Windows source tag.
   windows = buildLarp (rec {
-    version = "1.4.0";
+    version = "1.4.2";
 
     src = fetchgit {
       url = "https://git.larpcity.xyz/larpcity/larp.git";
       tag = "v${version}";
-      hash = "sha256-O6l6zH4WQmcSAUy3OvkvqYKxlUsI9dkKHthsTQvnmTI=";
+      hash = "sha256-J+ivO4nKRxLIqajV2d7ovXHKMd5dTzUTQ+5xDCWljMA=";
     };
 
-    cargoHash = "sha256-oKIfdzevGqZYJByB7OP+KC1jUnK22OvMX7a5jfQD/Ko=";
+    cargoHash = "sha256-BWfvAcpTj7z91j2tosOVCkVYstcXkzLbZjIbIFHxp0k=";
   });
 
   protonBuild = buildLarp {

@@ -76,19 +76,19 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cheip-shell";
-  version = "0.6.46";
+  version = "0.6.48";
 
   src = fetchFromGitHub {
     owner = "cheipstudio-cmyk";
     repo = "cheip-os";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-E4GgFVHezGOnkcCMJAUtoFROjiyeazYufalQB721wdE=";
+    hash = "sha256-GH8hVPiGWHiy3I5Ajp7k0oDSZqFsfiQf1VyZqfVSbOk=";
   };
 
   cargoRoot = "shell";
   buildAndTestSubdir = "shell";
 
-  cargoHash = "sha256-lQG9JFynHcWHYoU0o0yQsRVJwjAE8jEzZeunYoR57S8=";
+  cargoHash = "sha256-8dXQy6zUXsxNWADw25qb83ub0DOerJSUY1ZaxFDh1ck=";
 
   cargoPatches = [
     ./enable-libseat.patch

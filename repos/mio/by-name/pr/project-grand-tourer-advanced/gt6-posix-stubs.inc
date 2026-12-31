@@ -55,7 +55,6 @@ static inline LPVOID MapViewOfFile(HANDLE h, DWORD acc, DWORD oh, DWORD ol, SIZE
 static inline BOOL UnmapViewOfFile(LPCVOID base) { (void)base; return TRUE; }
 static inline BOOL GetFileSizeEx(HANDLE h, LARGE_INTEGER* sz) { (void)h; if (sz) sz->QuadPart = 0; return FALSE; }
 static inline DWORD GetFileAttributesW(LPCWSTR path) { (void)path; return INVALID_FILE_ATTRIBUTES; }
-static inline DWORD GetModuleFileNameW(HMODULE m, LPWSTR buf, DWORD n) { (void)m;(void)buf;(void)n; return 0; }
 static inline DWORD GetEnvironmentVariableW(LPCWSTR n, LPWSTR b, DWORD c) { (void)n;(void)b;(void)c; return 0; }
 static inline BOOL FreeLibrary(HMODULE m) { (void)m; return TRUE; }
 static inline HMODULE LoadLibraryW(LPCWSTR p) { (void)p; return NULL; }
@@ -77,12 +76,14 @@ static inline HANDLE CreateFileW(LPCWSTR name, DWORD access, DWORD share, void* 
 /* ---- Stubs for POSIX compatibility of the 2026-12-23 upstream ---- */
 #ifndef GT6_POSIX_STUBS_20261223
 #define GT6_POSIX_STUBS_20261223
+#ifndef PS3RECOMP_MSVC_COMPAT_H
 static inline int fopen_s(FILE** fp, const char* path, const char* mode)
 {
     if (!fp) return -1;
     *fp = fopen(path, mode);
     return *fp ? 0 : -1;
 }
+#endif
 #ifndef CpuSetInformation
 typedef enum { CpuSetInformation = 0 } GT6_CPU_SET_INFORMATION_TYPE;
 #endif
