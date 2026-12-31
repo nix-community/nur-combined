@@ -68,8 +68,8 @@
           # nixos/darwin config becomes a node with inferred type, system,
           # hostname, and user. Standalone home-manager machines and other
           # exceptions live in `deployOverrides` below, which wins over the
-          # generated set. Adding a standard host to
-          # `configurations/default.nix` is enough to make it deployable.
+          # generated set. Adding a standard host directory (see
+          # `configurations/default.nix`) is enough to make it deployable.
           deploy.nodes =
             let
               configsFor =
@@ -119,9 +119,36 @@
                 pixel10a = mkNode {
                   type = "home-manager";
                   system = "aarch64-linux";
-                  config = "droid@debian";
+                  config = "pixel10a";
                   hostname = "debian";
                   user = "droid";
+                };
+                # Same-name overrides pinning hostname to the pre-rename
+                # name (output names are now directory-derived; SSH/DNS
+                # aliases still use the old names).
+                oracle-cloud = mkNode {
+                  type = "nixos";
+                  system = configurations.nixosConfigurations.oracle-cloud.pkgs.stdenv.hostPlatform.system;
+                  config = "oracle-cloud";
+                  hostname = "oracle-cloud-nixos";
+                  user = "toyvo";
+                };
+                MacMini-Intel = mkNode {
+                  type = "nixos";
+                  system = configurations.nixosConfigurations.MacMini-Intel.pkgs.stdenv.hostPlatform.system;
+                  config = "MacMini-Intel";
+                  hostname = "MacMini-Intel-NixOS";
+                  user = "toyvo";
+                };
+                # Deploys the MacBook-Pro NixOS config under a distinct node
+                # name (MacBook-Pro itself is the darwin node, which wins
+                # in the nixos // darwin merge).
+                MacBook-Pro-NixOS = mkNode {
+                  type = "nixos";
+                  system = configurations.nixosConfigurations.MacBook-Pro.pkgs.stdenv.hostPlatform.system;
+                  config = "MacBook-Pro";
+                  hostname = "MacBook-Pro-NixOS";
+                  user = "toyvo";
                 };
                 # Deploys the pixel10a NixOS config under a distinct node
                 # name (pixel10a itself is the home-manager node above).
@@ -135,9 +162,18 @@
                 steamdeck = mkNode {
                   type = "home-manager";
                   system = "x86_64-linux";
-                  config = "deck@steamdeck";
+                  config = "steamdeck";
                   hostname = "steamdeck";
                   user = "deck";
+                };
+                # Deploys the steamdeck NixOS config under a distinct node
+                # name (steamdeck itself is the home-manager node above).
+                steamdeck-nixos = mkNode {
+                  type = "nixos";
+                  system = configurations.nixosConfigurations.steamdeck.pkgs.stdenv.hostPlatform.system;
+                  config = "steamdeck";
+                  hostname = "steamdeck-nixos";
+                  user = "toyvo";
                 };
               };
             in

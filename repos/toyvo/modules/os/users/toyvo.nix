@@ -111,7 +111,6 @@ let
       dust
       fd
       flex
-      forgejo-cli
       gh
       gnugrep
       gnumake
@@ -160,6 +159,7 @@ let
       secretspec
       sqlite
       systemfd
+      tangled-cli
       tlrc
       tlrc
       unzip

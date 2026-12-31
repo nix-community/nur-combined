@@ -175,8 +175,8 @@ and `nixcfg` modules they need, so a `home.nix` typically imports only its profi
 
 ### System Configurations (`configurations/`)
 
-Machines live in `configurations/<class>/<hostname>/`, where class is `nixos`, `darwin`,
-or `home`. Each machine directory contains:
+Darwin and Home Manager machines live in `configurations/<class>/<hostname>/`;
+NixOS machines live in `systems/<hostname>/`. Each machine directory contains:
 
 - `default.nix`: Function of flake inputs returning the built configuration
   (`nixosSystem` / `darwinSystem` / `homeConfiguration`); wires up `specialArgs`
@@ -184,8 +184,11 @@ or `home`. Each machine directory contains:
 - `configuration.nix`: System configuration (NixOS/Darwin)
 - `home.nix`: Shared Home Manager config, where applicable
 
-Machines are registered **explicitly** in `configurations/default.nix`, which maps
-flake output names (e.g., `nixosConfigurations.nas`) to the directories.
+Registration is filesystem-derived: `configurations/default.nix` scans `systems/`
+(NixOS, entry `system.nix`), `configurations/darwin/` and `configurations/home/`
+(entry `default.nix`), and each directory's name becomes the flake output name
+(e.g., `nixosConfigurations.nas` from `systems/nas/`). There is no registry to
+edit — adding the directory (with its entry file) is enough.
 
 ### Homelab Service Registry (`homelab.nix`)
 
@@ -253,11 +256,17 @@ Exposed as `self.lib`. Key utilities:
 
 ### Adding a New System
 
-1. Create `configurations/<class>/<hostname>/`
-1. Add `default.nix` (function of inputs returning the `*System` call) and
-   `configuration.nix` (NixOS/Darwin) or `home.nix` (Home Manager)
-1. Register it in `configurations/default.nix`
-1. Optionally add a `deploy.nodes.<hostname>` entry in `flake.nix` for deploy-rs
+1. Create the machine directory: `systems/<hostname>/` (NixOS),
+   `configurations/darwin/<hostname>/`, or `configurations/home/<hostname>/`
+1. Add the entry file (`system.nix` for NixOS, `default.nix` otherwise;
+   function of flake inputs returning the `*System` call) and
+   `configuration.nix` (NixOS/Darwin) or `home.nix` (Home Manager).
+   The directory name becomes the flake output name — no registration step.
+1. Optionally add a `deploy.nodes.<hostname>` entry in `flake.nix` for deploy-rs.
+   Standard nodes are auto-generated from the configurations; a machine with
+   both NixOS and Darwin configs under one directory name (or a NixOS config
+   sharing a name with a home deploy node) needs a workaround node there
+   (see `MacBook-Pro-NixOS` / `steamdeck-nixos` in `flake.nix`)
 
 ### Adding a New Package
 
