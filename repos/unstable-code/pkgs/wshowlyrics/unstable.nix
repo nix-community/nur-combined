@@ -52,7 +52,7 @@ generic {
   src = fetchFromGitHub {
     owner = "wshowlyrics";
     repo = "wshowlyrics";
-    rev = "bbfcada1458c4e044f14480870b51e0497a9bfed";
-    hash = "sha256-95yEyi0+pBi0c8NPO4IgwktvtYelj679OJDrowYc3hM=";
+    rev = "5c5e06eb232342c8728cdc6cecdfab0fcbccda32";
+    hash = "sha256-V+570jZ54BzcInB15zYtSv/ik4Hz6VCBb5sOR7Jugh8=";
   };
 }
