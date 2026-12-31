@@ -999,6 +999,11 @@
             "sha256": "0k02jssm2cgm2qwbvnz36z5002yjnm911iz79hxm278i9gd3nz96",
             "url": "https://github.com/EHfive/flakes"
         },
+        "elzorrorebelde": {
+            "rev": "b7d155644668b4fd00fd45a28a551df0c82ed564",
+            "sha256": "01xgn7kxcclrap9pdhbiay2gx95c9fka0pbnk8dxdd1w2hqx62hp",
+            "url": "https://oak.radicle.garden/z3YkDws5EsBLkbzbbrjzrzB775AJX.git"
+        },
         "emiller88": {
             "rev": "0e0450a7b5e653ecb7bf72103e4374d1e91c6c17",
             "sha256": "08hczl8k44dxdxfr234dfv6qnakirvxx7jmfbf7hzqzpiyd8jahq",
@@ -2049,8 +2054,8 @@
             "url": "https://github.com/n1kolasM/nur-packages"
         },
         "nagy": {
-            "rev": "39b67b5d2d9d5979b340ca1b522021939d4f724c",
-            "sha256": "1i34i51n9y5jivgxnhcqqr16bs92r2djj60gxgc9gr9l6y3ils7p",
+            "rev": "26c0a4a5c88cf11bd43bad95bf9409b4840391e1",
+            "sha256": "0ljs7jbla87m730b20rqd8icdkmpbvvpnyyhp9siq20ck3p32jxq",
             "url": "https://github.com/nagy/nur-packages"
         },
         "nakido": {
