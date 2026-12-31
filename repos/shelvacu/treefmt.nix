@@ -5,7 +5,6 @@ let
     "*.bash"
     "dcd"
     "dliam"
-    "dmmm"
     "dnod"
     "sops"
     "tliam"
@@ -32,9 +31,6 @@ in
 
     ".gitignore"
     "flake.lock"
-
-    "mmm/firmware/all_firmware.tar.gz"
-    "mmm/firmware/kernelcache.release.mac13g"
 
     "secrets/*"
   ];

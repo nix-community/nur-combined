@@ -142,11 +142,6 @@
       primaryIp = "178.128.79.152";
       ssh.keys = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHOqJYVHOIFmEA5uRbbirIupWvyBLAFwic/8EZQRdN/c";
     };
-    mmm = {
-      primaryIp = "10.78.79.11";
-      isLan = true;
-      ssh.keys = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFsorkZ3rIZ2lLigwQWfA64xZRlt5lk6QPzypg55eLlD";
-    };
     pbxvm = {
       altNames = [
         "pbx"

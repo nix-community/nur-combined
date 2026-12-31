@@ -16,7 +16,6 @@ declare -a hosts=(
   #skip shel-installer-*
   fw
   legtop
-  mmm
   prophecy
 )
 

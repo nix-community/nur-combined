@@ -73,11 +73,6 @@ in
       "agent-vm"
       "vacu-agent-vm"
     ];
-    "10.78.79.11" = [
-      "mmm"
-      "mmm.shelvacu-static"
-      "mmm.t2d.lan.shelvacu-static"
-    ];
     "10.78.79.69" = [
       "oeto"
       "oeto.shelvacu-static"
