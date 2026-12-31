@@ -32,5 +32,6 @@ in
   qoder-cn = pkgs.callPackage ./pkgs/qoder-cn { };
   zcode = pkgs.callPackage ./pkgs/zcode { };
   tencent-docs = pkgs.callPackage ./pkgs/tencent-docs { };
+  workbuddy = pkgs.callPackage ./pkgs/workbuddy { };
   sculta = pkgs.callPackage ./pkgs/sculta { };
 }

@@ -1,0 +1,72 @@
+name: Update WorkBuddy package
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-workbuddy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: experimental-features = nix-command flakes
+
+      - name: Update package metadata
+        id: update
+        shell: bash
+        env:
+          PACKAGE_FILE: pkgs/workbuddy/default.nix
+          RELEASE_URL: https://www.workbuddy.cn/v2/update?platform=workbuddy-linux-x64-deb
+        run: |
+          set -euo pipefail
+
+          release="$(curl -fsSL --retry 3 --max-time 60 "$RELEASE_URL")"
+          version="$(jq -er '.version | select(test("^[0-9]+(\\.[0-9]+){3}$"))' <<<"$release")"
+          url="$(jq -er --arg version "$version" '
+            ("https://download.codebuddy.cn/workbuddy/saas/linux-x64-deb/WorkBuddy-linux-x64-deb-" + $version + "-") as $prefix
+            | .url | select(startswith($prefix) and (ltrimstr($prefix) | test("^[0-9a-f]+\\.deb$")))
+          ' <<<"$release")"
+          checksum="$(jq -er '.sha256hash | select(test("^[0-9a-fA-F]{64}$"))' <<<"$release")"
+          hash="$(nix hash convert --hash-algo sha256 --to sri "$checksum")"
+
+          VERSION="$version" URL="$url" HASH="$hash" perl -0pi -e '
+            s{^(  version = )"[^"]+";}{$1"$ENV{VERSION}";}m or die "Missing version";
+            s{^(    url = )"[^"]+";}{$1"$ENV{URL}";}m or die "Missing URL";
+            s{^(    hash = )"[^"]+";}{$1"$ENV{HASH}";}m or die "Missing hash";
+          ' "$PACKAGE_FILE"
+
+          if git diff --quiet -- "$PACKAGE_FILE"; then
+            echo "WorkBuddy is already up to date."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate updated package
+        if: steps.update.outputs.changed == 'true'
+        run: nix build .#workbuddy --no-link --print-build-logs
+
+      - name: Commit and push changes
+        if: steps.update.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pkgs/workbuddy/default.nix
+          git commit -m "update: workbuddy"
+          git push
