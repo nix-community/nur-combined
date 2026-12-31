@@ -6,7 +6,7 @@
   pkg-config,
   pcsclite,
   tpm2-tss,
-  nettle,
+  nettle_3,
   capnproto,
   nix-update-script,
   sequoia-chameleon-gnupg,
@@ -35,7 +35,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = [
     pcsclite
     tpm2-tss
-    nettle
+    nettle_3 # nettle-sys does not support nettle 4
   ];
 
   nativeCheckInputs = [ sequoia-chameleon-gnupg ];

@@ -87,7 +87,7 @@ rustPlatform.buildRustPackage.override { stdenv = clangStdenv; } (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    skia=$(echo target/*/release/build/skia-bindings-*/out/skia)
+    skia=$(echo target/*/release/build/skia-bindings/*/out/skia)
     staging=$(mktemp -d)
     mkdir $staging/skia-binaries
     cp $skia/*.a $skia/bindings.rs $staging/skia-binaries/

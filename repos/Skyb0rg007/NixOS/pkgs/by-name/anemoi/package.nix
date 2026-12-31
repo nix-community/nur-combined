@@ -6,7 +6,7 @@
   versionCheckHook,
 }:
 python3.pkgs.buildPythonApplication (finalAttrs: {
-  pname = "anemoi";
+  pname = "anemoi-dns";
   version = "1.0.5";
   pyproject = true;
 

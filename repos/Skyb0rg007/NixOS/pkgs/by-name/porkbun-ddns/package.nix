@@ -18,6 +18,9 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
     hash = "sha256-SSLNCmFaW9P5+LXPDcVUvyWGOGMXd1kqXbxTlYUTsas=";
   };
 
+  # setup.py reads the version from the environment
+  env.VERSION = finalAttrs.version;
+
   build-system = with python3.pkgs; [ setuptools ];
   dependencies = with python3.pkgs; [
     jinja2

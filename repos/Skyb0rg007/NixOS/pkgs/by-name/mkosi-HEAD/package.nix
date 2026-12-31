@@ -63,7 +63,7 @@ let
   ++ extraDeps;
 in
 python3Packages.buildPythonApplication (finalAttrs: {
-  pname = "mkosi-HEAD";
+  pname = "mkosi";
   version = "27.1-unstable-2026-12-24";
   pyproject = true;
 

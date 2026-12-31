@@ -12,7 +12,7 @@
   aws-lc,
   gtk4,
   libadwaita,
-  nettle,
+  nettle_3,
   openssl,
   pcsclite,
   pipewire,
@@ -51,7 +51,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     aws-lc
     gtk4
     libadwaita
-    nettle
+    nettle_3 # nettle-sys does not support nettle 4
     openssl
     pcsclite
     # The camera, through the camera portal

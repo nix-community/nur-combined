@@ -20,11 +20,11 @@ buildPythonPackage (finalAttrs: {
     hash = "sha256-/hhchHQknYZqCckrR4jYKJVslAf9JmTidVxX3XLYwak=";
   };
 
-  # Only flit_core is used; the other pins are leftovers.
+  # Only flit_core is used; the other pins are leftovers. flit_core 4 works too.
   postPatch = ''
     substituteInPlace pyproject.toml \
       --replace-fail 'requires = ["flit_core >=3.2,<4", "packaging~=23.1", "setuptools~=67.8", "wheel~=0.40"]' \
-        'requires = ["flit_core >=3.2,<4"]'
+        'requires = ["flit_core >=3.2"]'
   '';
 
   build-system = [ flit-core ];

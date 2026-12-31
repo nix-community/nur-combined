@@ -32,7 +32,7 @@ let
     };
 in
 python3Packages.buildPythonApplication {
-  pname = "darnit";
+  pname = "darnit-mcp";
   inherit (darnit-core) version src;
   pyproject = true;
 

@@ -19,6 +19,11 @@ let
   ocamlPackages = baseOcamlPackages.overrideScope (
     self: super: {
       keith-prelude = self.callPackage ./keith-prelude.nix { };
+      # The GnuTLS bindings do not compile against nettle 4, and only netstring
+      # is needed here.
+      ocamlnet = (super.ocamlnet.override { gnutls = null; }).overrideAttrs (old: {
+        preConfigure = lib.replaceStrings [ "-enable-gnutls" ] [ "-disable-gnutls" ] old.preConfigure;
+      });
     }
   );
 in
