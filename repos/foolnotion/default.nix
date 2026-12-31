@@ -22,11 +22,7 @@ rec {
 
   manpages-ro-dev = pkgs.callPackage ./pkgs/manpages-ro-dev { };
 
-  asmjit = pkgs.callPackage ./pkgs/asmjit { };
-
   betterbird = pkgs.callPackage ./pkgs/betterbird { };
-
-  autodiff = pkgs.callPackage ./pkgs/autodiff { };
 
   eigen-patched = pkgs.callPackage ./pkgs/eigen-patched { };
 
@@ -98,13 +94,9 @@ rec {
 
   cpp-sort = pkgs.callPackage ./pkgs/cpp-sort { };
 
-  cppitertools = pkgs.callPackage ./pkgs/cppitertools { };
-
   dynamic-bitset = pkgs.callPackage ./pkgs/dynamic-bitset { };
 
   eve = pkgs.callPackage ./pkgs/eve { };
-
-  expected-lite = pkgs.callPackage ./pkgs/expected-lite { };
 
   fastor = pkgs.callPackage ./pkgs/fastor { };
 
@@ -122,13 +114,7 @@ rec {
 
   foonathan-lexy = pkgs.callPackage ./pkgs/foonathan-lexy { };
 
-  libdwarf = pkgs.callPackage ./pkgs/libdwarf { };
-
-  cpptrace = pkgs.callPackage ./pkgs/cpptrace { libdwarf = libdwarf; };
-
   libassert = pkgs.callPackage ./pkgs/libassert {
-    libdwarf = libdwarf;
-    cpptrace = cpptrace;
     enableTesting = false;
   };
 
@@ -142,17 +128,11 @@ rec {
     rocmPackages = pkgs.rocmPackages or { };
   };
 
-  plutovg = pkgs.callPackage ./pkgs/plutovg { };
-
-  lunasvg = pkgs.callPackage ./pkgs/lunasvg { plutovg = plutovg; };
-
   mathpresso = pkgs.callPackage ./pkgs/mathpresso { };
 
   mdspan = pkgs.callPackage ./pkgs/mdspan { };
 
   mppp = pkgs.callPackage ./pkgs/mppp { };
-
-  nanobench = pkgs.callPackage ./pkgs/nanobench { };
 
   parallel-hashmap = pkgs.callPackage ./pkgs/parallel-hashmap { };
 
@@ -188,15 +168,9 @@ rec {
 
   tlfloat = pkgs.callPackage ./pkgs/tlfloat { };
 
-  tl-expected = pkgs.callPackage ./pkgs/tl-expected { };
-
   sleef = pkgs.callPackage ./pkgs/sleef { tlfloat = tlfloat; };
 
   slint = pkgs.callPackage ./pkgs/slint { };
-
-  span-lite = pkgs.callPackage ./pkgs/span-lite { };
-
-  taskflow = pkgs.callPackage ./pkgs/taskflow { };
 
   tessil-robin-map = pkgs.callPackage ./pkgs/tessil-robin-map { };
 
@@ -213,9 +187,7 @@ rec {
   };
 
   velaterm = pkgs.callPackage ./pkgs/velaterm { };
-  paseo = pkgs.callPackage ./pkgs/paseo { };
   ompanion = pkgs.callPackage ./pkgs/ompanion { };
-  fooyin = pkgs.callPackage ./pkgs/fooyin { };
   ricercar = pkgs.callPackage ./pkgs/ricercar { };
 
   xad = pkgs.callPackage ./pkgs/xad { };
@@ -229,15 +201,12 @@ rec {
   ned14-status-code = pkgs.callPackage ./pkgs/ned14-status-code { };
   ned14-quickcpplib = pkgs.callPackage ./pkgs/ned14-quickcpplib {
     byte-lite = byte-lite;
-    span-lite = span-lite;
   };
   ned14-outcome = pkgs.callPackage ./pkgs/ned14-outcome {
     quickcpplib = ned14-quickcpplib;
     status-code = ned14-status-code;
     byte-lite = byte-lite;
-    span-lite = span-lite;
   };
 
-  unordered_dense = pkgs.callPackage ./pkgs/unordered_dense { };
   obsbot-camera-control = pkgs.callPackage ./pkgs/obsbot-camera-control { };
 }
