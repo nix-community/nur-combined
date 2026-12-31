@@ -18,5 +18,5 @@ in
     "www".A = propA;
     # keep-sorted end
   };
-  vacu.ns.vanity = 8;
+  vacu.ns.vanity = 4;
 }
