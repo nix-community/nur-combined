@@ -4,24 +4,7 @@ Bart's packages for the Nix package manager that can't/won't get upstreamed.
 
 ## Usage
 
-### Using `nix-env`
-
-#### Using channels
-
-Execute the following commands:
-
-```bash
-nix-channel --add git+https://git.bartoostveen.nl/bart/nix-packages.git
-nix-channel --update
-```
-
-Then, import like so:
-
-```nix
-import <bart-packages> { }
-```
-
-#### Using fetchers
+### Using fetchers
 
 ```nix
 import (pkgs.fetchFromForgejo {
