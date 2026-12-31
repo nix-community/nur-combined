@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+# Boots the NixOS configuration from the bump PR branch (default: bump-and-cook).
+
+set -euo pipefail
+
+branch="${BUMP_BRANCH:-bump-and-cook}"
+repo="$(sd d root)"
+
+remote="$(git -C "$repo" remote get-url origin)"
+slug="${remote#*github.com[:/]}"
+slug="${slug%.git}"
+
+nh os boot --refresh "github:$slug/$branch" "$@"
