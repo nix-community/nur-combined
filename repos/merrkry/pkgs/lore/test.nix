@@ -15,7 +15,7 @@ in
     server = {
       imports = [
         "${pkgs.path}/nixos/tests/common/acme/client"
-        ../../modules/loreserver.nix
+        ../../modules/nixos/loreserver.nix
       ];
 
       networking.domain = "test";

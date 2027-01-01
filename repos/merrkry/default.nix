@@ -11,6 +11,7 @@ let
     kvlibadwaita-kvantum = pkgs.callPackage ./pkgs/kvlibadwaita-kvantum.nix { };
     lore = pkgs.callPackage ./pkgs/lore { };
     nix-hash = pkgs.callPackage ./pkgs/nix-hash { };
+    pi-roam = pkgs.callPackage ./pkgs/pi-roam.nix { };
     symseek = pkgs.callPackage ./pkgs/symseek.nix { };
     t3code-bin = pkgs.callPackage ./pkgs/t3code-bin { channel = "stable"; };
     t3code-nightly-bin = t3code-bin.override { channel = "nightly"; };
@@ -22,7 +23,7 @@ in
 packages
 // {
   lib = import ./lib { inherit pkgs; };
-  modules = import ./modules;
+  inherit (import ./modules) nixosModules homeModules;
   overlays = import ./overlays;
 
   # Top-level packages must evaluate without import from derivation (IFD).
