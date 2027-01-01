@@ -64,13 +64,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "yamtrack";
-  version = "0.26.3";
+  version = "0.27.0";
 
   src = fetchFromGitHub {
     owner = "FuzzyGrim";
     repo = "Yamtrack";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-laDjja0JOWByZCl6/oRonmSLK3i56gjsrKleQA5b9ec=";
+    hash = "sha256-LOWSD1xGJCC/i5lJvpHlU5N4j2Y46tCfYy7DAP4cP2E=";
   };
 
   nativeBuildInputs = [
