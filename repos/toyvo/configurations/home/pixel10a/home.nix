@@ -9,7 +9,10 @@
     ../../../modules/home/secretspec.nix
   ];
 
-  nixcfg.secretspecHM.enable = true;
+  nixcfg.secretspecHM = {
+    enable = true;
+    loginAttempts = 12;
+  };
   nixpkgs = {
     overlays = [
       inputs.nur.overlays.default

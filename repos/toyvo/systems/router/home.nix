@@ -27,5 +27,10 @@
     };
   };
 
-  nixcfg.secretspecHM.enable = true;
+  nixcfg.secretspecHM = {
+    enable = true;
+    # HM activation races the switch bouncing Technitium (local DNS);
+    # retry the PAT login like the system service does.
+    loginAttempts = 12;
+  };
 }

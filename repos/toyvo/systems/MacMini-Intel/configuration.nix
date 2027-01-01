@@ -122,6 +122,12 @@
   };
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
+  # The PAT re-login needs working DNS/network to Proton Pass, which a
+  # boot/switch may not have yet: order after network-online, retry the
+  # login (shared script), and restart on failure so a recovered
+  # PAT/DNS self-heals without a manual restart.
+  systemd.services.secretspec.after = [ "network-online.target" ];
+  systemd.services.secretspec.wants = [ "network-online.target" ];
   systemd.services.secretspec.serviceConfig = {
     Environment = [
       "PROTON_PASS_KEY_PROVIDER=fs"
@@ -132,26 +138,10 @@
       "/var/lib/secretspec/pass-session"
       "/var/lib/secretspec/home"
     ];
+    Restart = "on-failure";
+    RestartSec = "30s";
     # Lazy PAT renewal (2h sessions): check validity, login only if expired.
-    ExecStartPre = toString (
-      pkgs.writeShellScript "secretspec-protonpass-login" ''
-        pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
-        if $pass_cli info >/dev/null 2>&1; then
-          exit 0
-        fi
-        echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
-        pat_file=/var/lib/secretspec/proton-pass-pat
-        if [ ! -f "$pat_file" ]; then
-          echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
-          exit 0
-        fi
-        IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
-        export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-        $pass_cli logout --force >/dev/null 2>&1 || true
-        $pass_cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
-        exit 0
-      ''
-    );
+    ExecStartPre = toString (import ../../lib/secretspec-protonpass-login.nix { inherit pkgs; });
   };
   systemd.tmpfiles.rules = [
     "d /var/lib/secretspec/pass-session 0700 root root -"

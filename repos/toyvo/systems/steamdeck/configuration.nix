@@ -113,7 +113,13 @@
     useSystemdActivation = true;
     secrets.SSH_NIX_REMOTE_BUILDER_AUTH_MLDSA44_ED25519.mode = "0400";
   };
+  # The PAT re-login needs working DNS/network to Proton Pass, which a
+  # boot/switch may not have yet: order after network-online, retry the
+  # login (shared script), and restart on failure so a recovered
+  # PAT/DNS self-heals without a manual restart.
   systemd.services.secretspec = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
     serviceConfig = {
       Environment = [
         "PROTON_PASS_KEY_PROVIDER=fs"
@@ -124,26 +130,11 @@
         "/var/lib/secretspec/pass-session"
         "/var/lib/secretspec/home"
       ];
+      Restart = "on-failure";
+      RestartSec = "30s";
       # Lazy PAT renewal (sessions expire after ~2h); warn-and-continue
       # so a failed login falls back to the encrypted cache.
-      ExecStartPre = toString (
-        pkgs.writeShellScript "secretspec-protonpass-login" ''
-          if ${pkgs.proton-pass-cli}/bin/pass-cli info >/dev/null 2>&1; then
-            exit 0
-          fi
-          echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
-          pat_file=/var/lib/secretspec/proton-pass-pat
-          if [ ! -f "$pat_file" ]; then
-            echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
-            exit 0
-          fi
-          IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
-          export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-          ${pkgs.proton-pass-cli}/bin/pass-cli logout --force >/dev/null 2>&1 || true
-          ${pkgs.proton-pass-cli}/bin/pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
-          exit 0
-        ''
-      );
+      ExecStartPre = toString (import ../../lib/secretspec-protonpass-login.nix { inherit pkgs; });
     };
   };
   systemd.tmpfiles.rules = [

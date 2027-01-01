@@ -481,8 +481,14 @@ in
   # pass-cli (protonpass provider) keeps its session as root: filesystem key
   # storage so it survives reboots (kernel keyring does not), in a persisted
   # dir the sandboxed service may write (ProtectHome hides /root). The PAT
-  # itself is an imperative per-machine file (see secretspec-login.nix).
+  # itself is an imperative per-machine file (see the shared login script).
+  # The PAT re-login needs working DNS/network to Proton Pass, which a
+  # boot/switch may not have yet: order after network-online, retry the
+  # login (shared script), and restart on failure so a recovered
+  # PAT/DNS self-heals without a manual restart.
   systemd.services.secretspec = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
     serviceConfig = {
       Environment = [
         "PROTON_PASS_KEY_PROVIDER=fs"
@@ -493,7 +499,9 @@ in
         "/var/lib/secretspec/pass-session"
         "/var/lib/secretspec/home"
       ];
-      ExecStartPre = toString (import ./secretspec-login.nix { inherit pkgs; });
+      Restart = "on-failure";
+      RestartSec = "30s";
+      ExecStartPre = toString (import ../../lib/secretspec-protonpass-login.nix { inherit pkgs; });
     };
   };
   systemd.tmpfiles.rules = [

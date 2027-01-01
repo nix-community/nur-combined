@@ -228,7 +228,13 @@ in
   # pass-cli (protonpass provider) keeps its session as root: filesystem key
   # storage so it survives reboots (kernel keyring does not), in a persisted
   # dir the sandboxed service may write (ProtectHome hides /root).
+  # The PAT re-login needs working DNS/network to Proton Pass, which a
+  # boot/switch may not have yet: order after network-online, retry the
+  # login (shared script), and restart on failure so a recovered
+  # PAT/DNS self-heals without a manual restart.
   systemd.services.secretspec = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
     serviceConfig = {
       Environment = [
         "PROTON_PASS_KEY_PROVIDER=fs"
@@ -239,28 +245,13 @@ in
         "/var/lib/secretspec/pass-session"
         "/var/lib/secretspec/home"
       ];
+      Restart = "on-failure";
+      RestartSec = "30s";
       # Lazy PAT session renewal: PAT sessions expire after 2h, so check
       # validity on every refresh and only re-login when actually expired.
       # Warn-and-continue: a failed login must not block refresh from
       # falling back to the encrypted cache.
-      ExecStartPre = toString (
-        unstablePkgs.writeShellScript "secretspec-protonpass-login" ''
-          if pass-cli info >/dev/null 2>&1; then
-            exit 0
-          fi
-          echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
-          pat_file=/var/lib/secretspec/proton-pass-pat
-          if [ ! -f "$pat_file" ]; then
-            echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
-            exit 0
-          fi
-          IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
-          export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-          pass-cli logout --force >/dev/null 2>&1 || true
-          pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
-          exit 0
-        ''
-      );
+      ExecStartPre = toString (import ../../lib/secretspec-protonpass-login.nix { pkgs = unstablePkgs; });
     };
   };
   # Pin netbird-wt0 uid/gid: dynamic allocation shifted when nixpkgs added

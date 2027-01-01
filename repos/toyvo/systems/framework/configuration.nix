@@ -135,29 +135,30 @@
     # (24GB UMA: K_M 14.4 + KV 2 + rs 0.6 + compute ~0.5 = ~17.5GB).
     # null: context comes from the presets below (a CLI -c would override
     # them). [*] keeps 32768 for the other models; Qwen4 sets 524288.
-    contextSize = 200000;
+    contextSize = 262144;
     modelsPreset = pkgs.writeText "llama-models.ini" ''
       version = 1
 
       [*]
-      ctx-size = 200000
+      ctx-size = 262144
 
-      ; Qwen4-35B-A3B UD-IQ4_XS for pi at ~500k. Weights ~20.5GB on GPU,
-      ; 11.5GB engram table stays mmapped on NVMe (lazy). Only 10 of 40
-      ; layers carry a regular KV cache, so q8_0 KV at 512k is est. ~4GB
-      ; (unverified; measure). MTP head ships inside the GGUF.
-      [Qwen4-35B-A3B-UD-IQ4_XS]
-      ctx-size = 200000
+      ; Muse Glimmer 1.5 30B Uncensored Q4_K_M (AtomicChat, 16.94GB,
+      ; dense 30B finetune) + AtomicChat DFlash drafter (Q4_0, 1.57GB).
+      ; Same recipe benched 2026-12-28 on the Unsloth UD-Q4_K_XL build
+      ; (plain tg128 14.4 t/s, draft-dflash ~25 t/s; ROCm tied within
+      ; noise so the router stays Vulkan). KV q8_0: q4_0 measured
+      ; identical speed and only 0.7GB less at 200k ctx.
+      [Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M]
+      ctx-size = 262144
       cache-type-k = q8_0
       cache-type-v = q8_0
-      spec-type = draft-mtp
-      spec-draft-n-max = 2
+      spec-type = draft-dflash
+      model-draft = /var/lib/llama-models/dflash-Muse-Glimmer-1.5-30B-Q4_0.gguf
       load-mode = mmap
       lazy-mode = on
-      override-tensor = per_layer_token_embd=CPU
       temp = 1.0
       top-p = 0.95
-      top-k = 20
+      top-k = 64
       min-p = 0.0
     '';
     # Full offload retry now that BIOS UMA is 16GB (was 512MB when the
@@ -179,20 +180,23 @@
       # recurrent state) shrink ~4x — the 2.3GB rs cache then fits in VRAM.
       "--parallel"
       "1"
+      # Router default keeps up to 4 models resident; on a 26GiB GTT
+      # box that OOMs when pi switches between the big GGUFs. Evict LRU.
+      "--models-max"
+      "1"
       "-fa"
       "1"
       # NOTE: --load-mode none (resident) removed 2026-11-21: it pulls the
       # file's bundled-but-unused MTP tensors (~335MB) into the device
       # buffer, pushing 15.44GB -> 15.77GB and OOMing 16GB VRAM. mmap stays.
-      # No --model-draft: neither Mini GGUF ships an MTP draft head
-      # (Qwen-only setup, removed with the Qwen models 2026-12-03).
+      # Draft model comes from the preset (model-draft), not extraArgs.
     ];
     openFirewall = true;
   };
 
   boot.kernelParams = [
-    # 26GiB GPU-addressable (of 30GiB): Qwen4-35B-A3B UD-IQ4_XS (~20.5GB
-    # on-GPU weights) + q8_0 KV at 500k ctx (~4GB est.). Limit only, not a
+    # 26GiB GPU-addressable (of 30GiB): Glimmer Uncensored Q4_K_M
+    # (~16.9GB) + drafter (~1.6GB) + q8_0 KV at 262k ctx (~1.8GB est.).
     # reservation; was 5242880 (20GiB).
     "ttm.pages_limit=6815744"
     "ttm.page_pool_size=6815744"
@@ -205,11 +209,11 @@
 
   # Prefetch the GGUFs once (skip if present). HF_TOKEN is read from the
   # runtime environment only for gated repos — never baked into the store.
-  # 2026-12-03: Qwen retired for Inkling-2-Mini UD-IQ4_XS + Caveling Q4_K_M
-  # (both fit 20GB VRAM one-at-a-time; router loads on demand). Old Qwen
-  # files are purged below so the router stops listing them.
+  # 2026-12-28: Glimmer Uncensored is the only router model; Qwen3.8,
+  # Qwen4, Inkling, Caveling and the Unsloth Glimmer build are purged
+  # below so the router stops listing them.
   systemd.services.llama-model-fetch = {
-    description = "Prefetch Inkling/Caveling GGUFs for llama-server";
+    description = "Prefetch Glimmer GGUFs for llama-server";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     before = [ "llama-server.service" ];
@@ -217,42 +221,30 @@
     script = ''
       set -eu
       mkdir -p /var/lib/llama-models
-      # Retired 2026-12-03: purge Qwen files + MTP draft so the router
-      # stops listing them (frees ~45GB in /var/lib/llama-models).
+      # Retired models purged so the router stops listing them:
+      # Qwen3.8, Qwen4, Inkling, Caveling, Unsloth Glimmer build.
       rm -f /var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_XL.gguf
       rm -f /var/lib/llama-models/Qwen3.8-27B-UD-IQ4_XS.gguf
       rm -f /var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_M.gguf
       rm -rf /var/lib/llama-models/MTP
-      # Inkling-2-Mini UD-IQ4_XS (14.65GB): quality sweet spot, 97.7% top-1.
-      f=/var/lib/llama-models/Inkling-2-Mini-UD-IQ4_XS.gguf
-      if [ ! -f "$f" ]; then
-        args=(-L -o "$f.tmp" https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/main/Inkling-2-Mini-UD-IQ4_XS.gguf)
-        if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
-        ${pkgs.curl}/bin/curl "''${args[@]}"
-        mv "$f.tmp" "$f"
+      rm -rf /var/lib/llama-models/Qwen4-35B-A3B-UD-IQ4_XS
+      rm -f /var/lib/llama-models/Inkling-2-Mini-UD-IQ4_XS.gguf
+      rm -f /var/lib/llama-models/Caveling-2-Mini-Q4_K_M.gguf
+      rm -f /var/lib/llama-models/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf
+      rm -f /var/lib/llama-models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf
+      # Muse Glimmer 1.5 30B Uncensored Q4_K_M (16.94GB) + AtomicChat
+      # DFlash drafter Q4_0 (1.57GB). The router hides the draft file
+      # from the model list. Text-only: no mmproj.
+      g=/var/lib/llama-models/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+      if [ ! -f "$g" ]; then
+        ${pkgs.curl}/bin/curl -L -C - -o "$g.tmp" "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf"
+        mv "$g.tmp" "$g"
       fi
-      # Caveling-2-mini Q4_K_M (17.13GB): reasoning-efficiency finetune.
-      q=/var/lib/llama-models/Caveling-2-Mini-Q4_K_M.gguf
-      if [ ! -f "$q" ]; then
-        args=(-L -o "$q.tmp" https://huggingface.co/caveman-so/caveling-2-mini-GGUF/resolve/main/Caveling-2-Mini-Q4_K_M.gguf)
-        if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
-        ${pkgs.curl}/bin/curl "''${args[@]}"
-        mv "$q.tmp" "$q"
+      df=/var/lib/llama-models/dflash-Muse-Glimmer-1.5-30B-Q4_0.gguf
+      if [ ! -f "$df" ]; then
+        ${pkgs.curl}/bin/curl -L -C - -o "$df.tmp" "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/dflash-Muse-Glimmer-1.5-30B-Q4_0.gguf"
+        mv "$df.tmp" "$df"
       fi
-      # Qwen4-35B-A3B UD-IQ4_XS (32GB, 2 shards): router wants sharded GGUFs
-      # in a per-model subdir named like the preset section. Shard 2 is the
-      # 11.5GB engram table (mmapped, not GPU-resident). -C - resumes.
-      d=/var/lib/llama-models/Qwen4-35B-A3B-UD-IQ4_XS
-      mkdir -p "$d"
-      for n in 1 2; do
-        s=Qwen4-35B-A3B-UD-IQ4_XS-0000$n-of-00002.gguf
-        if [ ! -f "$d/$s" ]; then
-          args=(-L -C - -o "$d/$s.tmp" "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/$s")
-          if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
-          ${pkgs.curl}/bin/curl "''${args[@]}"
-          mv "$d/$s.tmp" "$d/$s"
-        fi
-      done
       chown -R llama:llama /var/lib/llama-models
     '';
     serviceConfig = {
@@ -276,6 +268,12 @@
   };
   # Order k3s after the secretspec refresh and restart it on token change.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
+  # The PAT re-login needs working DNS/network to Proton Pass, which a
+  # boot/switch may not have yet: order after network-online, retry the
+  # login (shared script), and restart on failure so a recovered
+  # PAT/DNS self-heals without a manual restart.
+  systemd.services.secretspec.after = [ "network-online.target" ];
+  systemd.services.secretspec.wants = [ "network-online.target" ];
   systemd.services.secretspec.serviceConfig = {
     Environment = [
       "PROTON_PASS_KEY_PROVIDER=fs"
@@ -286,26 +284,10 @@
       "/var/lib/secretspec/pass-session"
       "/var/lib/secretspec/home"
     ];
+    Restart = "on-failure";
+    RestartSec = "30s";
     # Lazy PAT renewal (2h sessions): check validity, login only if expired.
-    ExecStartPre = toString (
-      pkgs.writeShellScript "secretspec-protonpass-login" ''
-        pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
-        if $pass_cli info >/dev/null 2>&1; then
-          exit 0
-        fi
-        echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
-        pat_file=/var/lib/secretspec/proton-pass-pat
-        if [ ! -f "$pat_file" ]; then
-          echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
-          exit 0
-        fi
-        IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
-        export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-        $pass_cli logout --force >/dev/null 2>&1 || true
-        $pass_cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
-        exit 0
-      ''
-    );
+    ExecStartPre = toString (import ../../lib/secretspec-protonpass-login.nix { inherit pkgs; });
   };
   systemd.tmpfiles.rules = [
     "d /var/lib/secretspec/pass-session 0700 root root -"

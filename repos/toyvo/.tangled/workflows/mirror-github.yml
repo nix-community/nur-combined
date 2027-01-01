@@ -1,9 +1,3 @@
-# Mirror to GitHub: every push (branches + tags) is force-mirrored to
-# https://github.com/ToyVo/nixcfg.
-# Requires repo secret GITHUB_TOKEN (Settings -> Pipelines -> Secrets):
-# a GitHub PAT with contents write (classic `repo` scope also covers
-# the create-if-missing step below).
-# First run creates the GitHub repo if it does not exist yet.
 when:
   - event: "push"
     branch: "main"

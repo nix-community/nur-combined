@@ -27,5 +27,8 @@
     };
   };
 
-  nixcfg.secretspecHM.enable = true;
+  nixcfg.secretspecHM = {
+    enable = true;
+    loginAttempts = 12;
+  };
 }

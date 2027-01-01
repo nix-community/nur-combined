@@ -82,6 +82,25 @@ in
     (builtins.any (s: s == system) (p.meta.platforms or [ system ]))
     && !(builtins.any (s: s == system) (p.meta.badPlatforms or [ ]));
 
+  # Shared system SecretSpec PAT re-login script (retrying; see the
+  # file header). Hosts import the file directly by relative path;
+  # this entry just keeps it discoverable via self.lib.
+  mkSecretspecProtonPassLogin =
+    pkgs:
+    {
+      attempts ? 12,
+      retryDelaySeconds ? 5,
+      patFile ? "/var/lib/secretspec/proton-pass-pat",
+    }:
+    import ./secretspec-protonpass-login.nix {
+      inherit
+        pkgs
+        attempts
+        retryDelaySeconds
+        patFile
+        ;
+    };
+
   mkWrappedProgram =
     pkgs:
     {

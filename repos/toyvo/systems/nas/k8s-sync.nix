@@ -12,7 +12,7 @@
   ...
 }:
 let
-  loginScript = import ./secretspec-login.nix { inherit pkgs; };
+  loginScript = import ../../lib/secretspec-protonpass-login.nix { inherit pkgs; };
   syncScript = pkgs.writeShellApplication {
     name = "secretspec-k8s-sync";
     runtimeInputs = [
