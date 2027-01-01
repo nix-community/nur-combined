@@ -1,5 +1,6 @@
 {
   lib,
+  e2fsprogs,
   fetchFromGitHub,
   stdenvNoCC,
   meson,
@@ -58,7 +59,35 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   mesonFlags = [
     (lib.mesonOption "sysconfdir" "/etc")
+    # Runs pytest through uv; see nativeCheckInputs
     (lib.mesonEnable "unit-tests" false)
+  ];
+
+  doCheck = true;
+  nativeCheckInputs = [
+    e2fsprogs
+    python3.pkgs.pytestCheckHook
+  ];
+  disabledTestPaths = [
+    # Expect the paths changed in postPatch and by our prefix
+    "test/test_run0edit_inner.py::TestEditorEnvironment::test_env_vars"
+    "test/test_run0edit_inner.py::TestEditorEnvironment::test_login_defs_failed_open"
+    "test/test_run0edit_main.py::TestGlobalConstants::test_inner_script_path"
+    "test/test_run0edit_main.py::TestFindCommand::test_finds_cmds"
+    "test/test_run0edit_main.py::TestFindCommand::test_check_args"
+    "test/test_run0edit_main.py::TestBuildRun0Arguments::test_python3_not_found"
+    "test/test_run0edit_main.py::TestBuildRun0Arguments::test_args"
+    "test/test_run0edit_main.py::TestBuildRun0Arguments::test_args_bgcolor"
+    # Need /bin/true, /etc/shadow, /var and a root-owned /etc/hostname
+    "test/test_run0edit_inner.py::TestGetFdForOriginal::test_other_os_error"
+    "test/test_run0edit_inner.py::TestOpenTempFile::test_fail_wrong_owner"
+    "test/test_run0edit_main.py::TestGetEditorPathFromConf::test_read_conf_path_valid"
+    "test/test_run0edit_main.py::TestGetEditorPathFromConf::test_read_conf_path_valid_with_comment"
+    "test/test_run0edit_main.py::TestGetFallbackEditorPath::test_provided_fallbacks"
+    "test/test_run0edit_main.py::TestGetEditorPath::test_valid_provided"
+    "test/test_run0edit_main.py::TestGetEditorPath::test_valid_provided_path"
+    "test/test_run0edit_main.py::TestValidatePath::test_directory"
+    "test/test_run0edit_main.py::TestMain::test_valid_inner_script"
   ];
 
   nativeInstallCheckInputs = [ versionCheckHook ];

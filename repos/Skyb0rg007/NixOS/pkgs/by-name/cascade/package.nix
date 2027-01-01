@@ -31,6 +31,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
   nativeInstallCheckInputs = [ versionCheckHook ];
   buildInputs = [ openssl ];
 
+  # crates/policy-file is not a default member
+  cargoTestFlags = [ "--workspace" ];
+
   doInstallCheck = true;
 
   postInstall = ''

@@ -53,8 +53,16 @@ buildGoModule (finalAttrs: {
     wrapProgram $out/bin/ollama --set-default GODEBUG cgocheck=0
   '';
 
-  # Tests need network access and a running server.
-  doCheck = false;
+  # subPackages also limits which packages are tested, and the root has no
+  # tests. The integration tests, which need a server, are behind a build tag.
+  preCheck = ''
+    unset subPackages
+  '';
+  excludedPackages = [
+    "^\\./integration$"
+    # The tests don't compile, since their mocks don't match the fork's interfaces
+    "^\\./server$"
+  ];
 
   nativeInstallCheckInputs = [
     writableTmpDirAsHomeHook

@@ -10,6 +10,7 @@
   libxslt,
   docbook-xsl-ns,
   nix-update-script,
+  nixosTests,
   testers,
   validatePkgConfig,
 }:
@@ -59,8 +60,12 @@ stdenv.mkDerivation (finalAttrs: {
     updateScript = nix-update-script {
       extraArgs = [ "--version=branch" ];
     };
-    tests.pkg-config = testers.hasPkgConfigModules {
-      package = finalAttrs.finalPackage;
+    tests = {
+      pkg-config = testers.hasPkgConfigModules {
+        package = finalAttrs.finalPackage;
+      };
+      # Upstream's test suite needs a running systemd
+      nixos = nixosTests.exec0;
     };
   };
 

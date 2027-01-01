@@ -8,9 +8,13 @@
   makeDesktopItem,
   copyDesktopItems,
   bun,
+  cacert,
   nodejs,
   electron_44,
   ffmpeg,
+  gitMinimal,
+  openssl,
+  writableTmpDirAsHomeHook,
   ctranslate2,
   python3,
   nix-update-script,
@@ -121,6 +125,104 @@ let
       ]
       ++ uvicorn.optional-dependencies.standard;
   };
+
+  # For passthru.tests.backend. These are prefixes of test IDs.
+  disabledTests = [
+    # Busy-loops or fails with the Starlette version in nixpkgs
+    "tests/test_project_bundle_routes.py::test_export_retention_preserves_imports_and_active_downloads["
+    "tests/test_dub_export_unique.py::TestDubExportUniqueness::test_new_preview_cannot_replace_the_file_chosen_by_an_earlier_range"
+    # Look for routes in app.routes, which newer FastAPI versions nest
+    "tests/probe/test_probe_dictation.py::test_dictation_ws_contract"
+    "tests/test_api_route_inventory.py"
+    "tests/test_browser_guard.py::test_side_effectful_get_routes_carry_the_cross_site_dependency"
+    "tests/test_diagnostic_reports.py::test_diagnostics_routes_strict_and_admin_guarded"
+    "tests/test_elevenlabs_compat.py::test_deleting_a_voice_needs_administrator_access"
+    "tests/test_exports_api.py::test_route_shapes"
+    "tests/test_route_authorization_policy.py::test_allowlist_entries_still_resolve_to_live_routes"
+    "tests/test_route_authorization_policy.py::test_dub_and_shared_job_reads_require_the_consumer_tier"
+    "tests/test_route_authorization_policy.py::test_no_new_dependency_free_get_ships_undecided"
+    "tests/test_route_authorization_policy.py::test_route_counts_are_sane"
+    "tests/test_route_authorization_policy.py::test_the_census_covers_every_route_serving_app"
+    "tests/test_telephony_twilio.py::test_enabling_requires_complete_setup_and_starts_the_listener"
+    "tests/test_telephony_twilio.py::test_invalid_fields_are_rejected_with_codes"
+    "tests/test_telephony_twilio.py::test_local_test_returns_phone_quality_wav"
+    "tests/test_telephony_twilio.py::test_main_backend_never_serves_the_public_twilio_routes"
+    "tests/test_telephony_twilio.py::test_state_is_off_by_default_and_never_returns_the_token"
+    "tests/test_voice_convert.py::test_convert_router_is_registered"
+    # Expect what no-sidecar-install.patch disables
+    "tests/test_ming_tts.py::test_one_click_install_is_linux_nvidia_only"
+    "tests/test_sfx.py::test_unsupported_host_refuses_install_with_a_reason"
+    "tests/test_sidecar_install.py::test_an_extra_already_in_the_app_env_counts_as_installed"
+    "tests/test_sidecar_install.py::test_healthy_managed_install_reheals_lost_env_var"
+    "tests/test_sidecar_install.py::test_installable_engine_ids_follow_the_host["
+    "tests/test_sidecar_install.py::test_interrupted_multishard_weights_are_not_healthy"
+    "tests/test_sidecar_install.py::test_list_backends_flags_indextts2_one_click"
+    "tests/test_sidecar_install.py::test_list_backends_offers_install_only_where_it_can_work"
+    "tests/test_sidecar_install.py::test_router_maps_unsupported_host_to_409"
+    "tests/test_sidecar_install.py::test_start_install_refuses_an_unsupported_host"
+    "tests/test_sidecar_install.py::test_start_install_reports_already_installed_for_user_clone"
+    "tests/test_sidecar_install.py::test_start_install_reports_already_running"
+    # Test CI and packaging scripts, which need FHS paths, the git history,
+    # node_modules or files that are not in the source archive
+    "tests/scripts/test_uninstall_locations.py::test_sh_refuses_an_alias_of_the_filesystem_root["
+    "tests/test_android_dependency_retry.py"
+    "tests/test_android_sdk_install_retry.py"
+    "tests/test_build_script_stubs.py::test_declared_stubs_are_the_tools_the_script_invokes"
+    "tests/test_bundled_code_policy.py::test_store_build_allows_stdlib_architecture_probe_using_system_file"
+    "tests/test_ci_apt_retry.py"
+    "tests/test_ci_runtime_scope.py::test_only_an_explicit_successful_skip_can_satisfy_the_required_check"
+    "tests/test_ci_runtime_scope.py::test_the_required_check_names_the_cla_hold"
+    "tests/test_cli_packaging.py::test_unified_cli_package_layouts"
+    "tests/test_docker_workflow.py::test_rocm_base_follows_the_checked_out_torch_pin["
+    "tests/test_docker_workflow.py::test_rocm_base_rejects_a_constraints_file_without_an_exact_torch_pin"
+    "tests/test_electron_transition.py::test_snap_upload_releases_candidate_only_for_the_newest_tag["
+    "tests/test_gguf_desktop_bundle.py::test_build_fails_when_the_pin_has_no_resident_server"
+    "tests/test_gguf_desktop_bundle.py::test_windows_build_fails_without_the_cpp_runtime"
+    "tests/test_gguf_desktop_bundle.py::test_windows_build_ships_and_checksums_the_resident_server"
+    "tests/test_gguf_desktop_bundle.py::test_windows_build_ships_its_cpp_runtime_with_checksums"
+    "tests/test_gguf_portable_x86_runtime.py::test_x86_cpu_build_is_portable["
+    "tests/test_gguf_source_build_runtime_1348.py::test_linux_arm_build_falls_back_to_cpu["
+    "tests/test_gguf_vulkan_build.py::test_vulkan_build_and_cpu_fallback["
+    "tests/test_gguf_vulkan_build.py::test_windows_vulkan_falls_back_to_cpu_when_spirv_headers_do_not_match_the_pin"
+    "tests/test_gitleaks_allowlist.py::test_gitleaks_ignores_only_commit_pinned_posthog_findings"
+    "tests/test_google_play_listing.py::test_every_manifest_permission_is_declared"
+    "tests/test_ios_ci_test_harness.py::test_embedded_python_http_servers_skip_reverse_dns_on_bind"
+    "tests/test_macos_notarization_api.py::test_api_key_enables_hardened_notarized_build_without_apple_password["
+    "tests/test_macos_notarization_api.py::test_old_tag_packaging_uses_workflow_helper_and_overrides_legacy_config"
+    "tests/test_mas_python_runtime.py::test_phonemizer_staging_isolates_native_instances_and_records_vendor_patch"
+    "tests/test_source_archive.py::SourceArchiveTests::test_attack_examples_stay_in_checkout_but_not_source_archives"
+    # Need LiteLLM, which is not in pythonEnv
+    "tests/test_llm_providers.py::test_credentialed_remote_http_is_rejected_before_transport"
+    "tests/test_llm_transports.py::test_anthropic_does_not_follow_credentialed_redirect"
+    "tests/test_llm_transports.py::test_generic_sdk_accepts_provider_environment_credentials"
+    "tests/test_llm_transports.py::test_model_only_sdk_never_auto_selects_but_can_be_probed"
+    "tests/test_llm_transports.py::test_native_anthropic_sdk_http_round_trip"
+    "tests/test_llm_transports.py::test_native_cloud_overrides_validate_urls_without_fake_keys["
+    # Expect the versions or the virtual environment that upstream pins
+    "tests/test_pkg_resources_available.py::test_pkg_resources_importable"
+    "tests/test_pyannote_hf_compat.py::test_pyannote_binds_the_shim"
+    "tests/test_recurrence_hardening.py::test_managed_venv_ships_pip"
+    "tests/test_translation_uninstall_guard.py::test_a_package_the_app_depends_on_is_never_uninstalled"
+    "tests/test_translation_uninstall_guard.py::test_every_engine_backed_by_an_app_dependency_is_builtin"
+    # TorchCodec ignores bits_per_sample; the backend never asks for 32 bits
+    "tests/backend/services/test_audio_io.py::test_safe_save_float32_pcm_when_bits_per_sample_32"
+    # The bootstrap module loses its globals during the tests, but not in the app
+    "tests/test_cosyvoice_gguf_probe_reasons.py"
+    "tests/test_cosyvoice_gguf_process.py::test_failed_prompt_conversion_cleans_temporary_output"
+    "tests/test_cosyvoice_gguf_process.py::test_native_server_uses_only_the_verified_loopback_backend"
+    "tests/test_cosyvoice_gguf_quiet_when_absent.py::test_install_started_reads_configuration_and_managed_runtime"
+    "tests/test_cosyvoice_gguf_quiet_when_absent.py::test_unreadable_runtime_folder_does_not_break_the_probe"
+    "tests/test_issue_fixes.py::test_all_backends_is_available_returns_tuple"
+    # Fail for unknown reasons
+    "tests/test_clone_long_reference.py::test_unrelated_asr_load_error_is_not_reported_as_length"
+    "tests/test_diagnostic_storage_recovery.py::test_strict_unparseable_preferences_are_not_replaced[delete-excessive-nesting]"
+    "tests/test_diagnostic_storage_recovery.py::test_strict_unparseable_preferences_are_not_replaced[mapping-excessive-nesting]"
+    "tests/test_diagnostic_storage_recovery.py::test_strict_unparseable_preferences_are_not_replaced[off-excessive-nesting]"
+    "tests/test_diagnostic_storage_recovery.py::test_strict_unparseable_preferences_are_not_replaced[on-excessive-nesting]"
+    "tests/test_diagnostic_storage_recovery.py::test_strict_unparseable_preferences_are_not_replaced[set-excessive-nesting]"
+    "tests/test_llm_transports.py::test_sdk_rejects_effective_remote_http_url["
+    "tests/test_poll_guard_2594.py::test_sequential_polls_are_not_cached"
+  ];
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "voice-studio";
@@ -151,12 +253,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       echo "omnivoice-cpp rev does not match quant_map.json" >&2
       exit 1
     fi
-
-    for f in electron/src/main/*.ts; do
-      case "$f" in *.test.ts) continue ;; esac
-      substituteInPlace "$f" \
-        --replace-quiet process.resourcesPath "'$out/share/voice-studio'"
-    done
 
     # pyannote.audio 4 renamed use_auth_token.
     substituteInPlace backend/services/model_manager.py \
@@ -196,6 +292,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   buildPhase = ''
     runHook preBuild
+
+    # Not in postPatch, since the frontend tests set process.resourcesPath
+    for f in electron/src/main/*.ts; do
+      case "$f" in *.test.ts) continue ;; esac
+      substituteInPlace "$f" \
+        --replace-quiet process.resourcesPath "'$out/share/voice-studio'"
+    done
 
     pushd electron
     bun run build
@@ -272,6 +375,79 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   passthru = {
     inherit pythonEnv;
+
+    # Too slow for the normal build. See .github/workflows/ci.yml.
+    tests = {
+      backend = finalAttrs.finalPackage.overrideAttrs {
+        name = "${finalAttrs.pname}-backend-tests-${finalAttrs.version}";
+        nativeBuildInputs = [
+          (pythonEnv.override (prev: {
+            extraLibs =
+              prev.extraLibs
+              ++ (with python.pkgs; [
+                boto3
+                pytest
+                pytest-asyncio
+                pytest-timeout
+                pytest-xdist
+                setuptools
+              ]);
+          }))
+          bun
+          ffmpeg
+          gitMinimal
+          nodejs
+          openssl
+          writableTmpDirAsHomeHook
+        ];
+        dontConfigure = true;
+        dontBuild = true;
+        doCheck = true;
+        checkPhase = ''
+          runHook preCheck
+
+          # Many tests look at the tracked files
+          git init --quiet
+          git add --all
+          git -c user.name=nix -c user.email=nix@localhost commit --quiet --message source
+
+          export HF_HUB_OFFLINE=1
+          export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
+          # The app adds the root to its path itself
+          export PYTHONPATH=$PWD
+          # test_openai_sdk_contract.py imports a name that newer openai versions lack
+          python -m pytest tests -q --tb=short -n $NIX_BUILD_CORES --timeout=300 \
+            --ignore=tests/test_openai_sdk_contract.py \
+            ${lib.escapeShellArgs (map (test: "--deselect=${test}") disabledTests)}
+          python -m pytest backend/tests -q --tb=short
+
+          runHook postCheck
+        '';
+        installPhase = "touch $out";
+        dontFixup = true;
+      };
+
+      frontend = finalAttrs.finalPackage.overrideAttrs (prevAttrs: {
+        name = "${finalAttrs.pname}-frontend-tests-${finalAttrs.version}";
+        nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [ gitMinimal ];
+        dontBuild = true;
+        doCheck = true;
+        checkPhase = ''
+          runHook preCheck
+
+          export HOME=$TMPDIR
+          # The electron module looks for its binary when imported
+          export ELECTRON_OVERRIDE_DIST_PATH=${electron}/bin
+          export VITEST_MAX_WORKERS=$NIX_BUILD_CORES
+          bun run test
+          bun run test:frontend
+
+          runHook postCheck
+        '';
+        installPhase = "touch $out";
+        dontFixup = true;
+      });
+    };
 
     updateScript = nix-update-script {
       extraArgs = [

@@ -4,6 +4,9 @@
   fetchFromGitLab,
   setuptools,
   aiohttp,
+  httpx,
+  pytest-asyncio,
+  pytestCheckHook,
   async-lru,
   cachetools,
   pydantic,
@@ -35,6 +38,15 @@ buildPythonPackage (finalAttrs: {
     requests
     tenacity
   ];
+
+  nativeCheckInputs = [
+    httpx
+    pytest-asyncio
+    pytestCheckHook
+  ];
+  enabledTestPaths = [ "tests" ];
+
+  pythonImportsCheck = [ "buildgrid_metering" ];
 
   passthru.updateScript = null;
 

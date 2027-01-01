@@ -41,6 +41,7 @@ rustPlatform.buildRustPackage (
       "--package=landlock-exec"
       "--package=landlock-policy-cli"
     ];
+    cargoTestFlags = [ "--workspace" ];
 
     postPatch = ''
       for p in landlock-exec landlock-policy-cli; do

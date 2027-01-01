@@ -42,7 +42,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   cargoBuildFlags = [ "--package=landlock-top" ];
-  cargoTestFlags = [ "--package=landlock-top" ];
+  cargoTestFlags = [ "--workspace" ];
 
   passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
 

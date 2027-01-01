@@ -2,6 +2,9 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  util-linux,
+  writableTmpDirAsHomeHook,
+  zsh,
   nix-update-script,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -23,7 +26,22 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ./nix-paths.patch
   ];
 
-  doCheck = false;
+  postPatch = ''
+    patchShebangs tests
+  '';
+
+  nativeCheckInputs = [
+    util-linux # the tests match the messages of its kill
+    writableTmpDirAsHomeHook
+    zsh
+  ];
+  checkFlags = [
+    # Compares the version with the git revision
+    "--skip=test_version"
+  ];
+  preCheck = ''
+    export XDG_RUNTIME_DIR=$TMPDIR
+  '';
 
   passthru.updateScript = nix-update-script {
     extraArgs = [ "--version=branch" ];

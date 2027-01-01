@@ -5,6 +5,7 @@
   tcl,
   autoreconfHook,
   nix-update-script,
+  nixosTests,
 }:
 
 mkTclDerivation (finalAttrs: {
@@ -20,7 +21,10 @@ mkTclDerivation (finalAttrs: {
 
   nativeBuildInputs = [ autoreconfHook ];
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    updateScript = nix-update-script { };
+    tests.nixos = nixosTests.tcl-syslog;
+  };
 
   meta = {
     description = "Syslog interface for Tcl";

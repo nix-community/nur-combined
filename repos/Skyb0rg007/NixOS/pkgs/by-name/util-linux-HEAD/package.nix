@@ -65,7 +65,45 @@
     versionCheckProgram = "${placeholder "bin"}/bin/lsblk";
 
     passthru = prevAttrs.passthru // {
-      tests = { };
+      # Too slow for the normal build
+      tests.check = finalAttrs.finalPackage.overrideAttrs (prevAttrs: {
+        pname = "util-linux-HEAD-check";
+        doCheck = true;
+        # test_mkfds is linked statically
+        dontDisableStatic = true;
+        preCheck =
+          let
+            # Need /bin/bash, /etc/fstab, /sys or socket details that the build
+            # sandbox does not have
+            excludedTests = [
+              "choom/choom"
+              "enosys/enosys"
+              "findmnt/df-options"
+              "lsblk/lsblk"
+              "lsfd/column-ainodeclass"
+              "lsfd/column-type"
+              "lsfd/mkfds-netlink-protocol"
+              "lsfd/mkfds-socketpair"
+              "lsfd/mkfds-tcp"
+              "lsfd/mkfds-tcp6"
+              "lsfd/mkfds-udp"
+              "lsfd/mkfds-udp6"
+              "lsfd/mkfds-unix-dgram"
+              "lsfd/mkfds-unix-stream"
+              "lsfd/mkfds-unix-stream-requiring-sockdiag"
+              "lsfd/option-inet"
+              "unshare/env"
+            ];
+          in
+          ''
+            checkFlagsArray+=(
+              "TESTS_OPTIONS=--nonroot --show-diff --exclude='${toString excludedTests}'"
+            )
+          '';
+        postPatch = prevAttrs.postPatch + ''
+          patchShebangs tests
+        '';
+      });
       updateScript = nix-update-script {
         extraArgs = [ "--version=branch" ];
       };

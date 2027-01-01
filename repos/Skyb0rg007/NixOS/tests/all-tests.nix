@@ -65,4 +65,41 @@
       };
     };
   };
+  libpathrs = pkgs.testers.runNixOSTest {
+    imports = [ ./libpathrs.nix ];
+    _module.args = {
+      inherit (packages) libpathrs;
+    };
+  };
+  debspawn = pkgs.testers.runNixOSTest {
+    imports = [ ./debspawn.nix ];
+    _module.args = {
+      inherit (packages) debspawn;
+    };
+  };
+  tcl-syslog = pkgs.testers.runNixOSTest {
+    imports = [ ./tcl-syslog.nix ];
+    _module.args = {
+      inherit (pkgs) tcl9Packages;
+      inherit (packages.tcl9Packages) tcl-syslog;
+    };
+  };
+  ublksrv-upstream = pkgs.testers.runNixOSTest {
+    imports = [ ./ublksrv-upstream.nix ];
+    _module.args = {
+      inherit (packages) ublksrv;
+    };
+  };
+  exec0 = pkgs.testers.runNixOSTest {
+    imports = [ ./exec0.nix ];
+    _module.args = {
+      inherit (packages) exec0;
+    };
+  };
+  landstrip = pkgs.testers.runNixOSTest {
+    imports = [ ./landstrip.nix ];
+    _module.args = {
+      inherit (packages) landstrip;
+    };
+  };
 }

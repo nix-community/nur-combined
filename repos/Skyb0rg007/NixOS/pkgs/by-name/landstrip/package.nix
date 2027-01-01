@@ -3,6 +3,7 @@
   fetchFromGitHub,
   jq,
   nix-update-script,
+  nixosTests,
   rustPlatform,
   versionCheckHook,
 }:
@@ -27,7 +28,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   nativeBuildInputs = [ jq ];
   nativeInstallCheckInputs = [ versionCheckHook ];
 
-  doCheck = false; # Requires permissions
+  doCheck = false; # Requires permissions, see passthru.tests.nixos
   doInstallCheck = true;
 
   # Upstream's install target also runs `cargo build --release`
@@ -38,7 +39,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     export CARGO_BUILD_JOBS=$NIX_BUILD_CORES
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    updateScript = nix-update-script { };
+    tests.nixos = nixosTests.landstrip;
+  };
 
   meta = {
     description = "Run tools in OS-level sandboxes";

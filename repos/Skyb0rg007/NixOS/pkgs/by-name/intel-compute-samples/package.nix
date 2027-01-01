@@ -3,6 +3,7 @@
   fetchFromGitHub,
   stdenv,
   cmake,
+  ctestCheckHook,
   ninja,
   fetchzip,
   which,
@@ -64,6 +65,15 @@ stdenv.mkDerivation {
   cmakeFlags = [
     "-DL0_ROOT=${level-zero}"
     "-DMEDIADATA_ROOT=${mediadata}"
+  ];
+
+  doCheck = true;
+  nativeCheckInputs = [ ctestCheckHook ];
+  dontUseNinjaCheck = true;
+  ctestFlags = [
+    # These need a GPU
+    "--exclude-regex"
+    "_hw$"
   ];
 
   patchPhase = ''

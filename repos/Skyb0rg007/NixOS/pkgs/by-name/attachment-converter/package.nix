@@ -11,6 +11,7 @@
   pandoc,
   vips,
   ghostscript,
+  imagemagick,
   poppler-utils,
   nix-update-script,
 }:
@@ -26,6 +27,16 @@ let
       });
     }
   );
+
+  # See lib/package.ml
+  converters = [
+    libreoffice
+    pandoc
+    vips
+    imagemagick
+    ghostscript
+    poppler-utils
+  ];
 in
 ocamlPackages.buildDunePackage (finalAttrs: {
   pname = "attachment-converter";
@@ -50,6 +61,11 @@ ocamlPackages.buildDunePackage (finalAttrs: {
                      "$out/lib/attachment-converter/scripts/"
   '';
 
+  doCheck = true;
+  checkInputs = [ ocamlPackages.ounit2 ];
+  # The tests check that the converters are available
+  nativeCheckInputs = converters;
+
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
 
@@ -69,15 +85,7 @@ ocamlPackages.buildDunePackage (finalAttrs: {
     install -d $out/lib/attachment-converter/scripts
     install -m 755 ./conversion-scripts/*.sh $out/lib/attachment-converter/scripts
     wrapProgram $out/bin/attc \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          libreoffice
-          pandoc
-          vips
-          ghostscript
-          poppler-utils
-        ]
-      }
+      --prefix PATH : ${lib.makeBinPath converters}
   '';
 
   passthru.updateScript = nix-update-script {

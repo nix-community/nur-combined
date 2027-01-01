@@ -45,6 +45,10 @@ stdenv.mkDerivation (finalAttrs: {
   postPatch = ''
     substituteInPlace bin/* tools/* \
       --replace-quiet /usr/bin/perl ${lib.getExe perl}
+    substituteInPlace test/perl-syntax.in test/sbuild-options-parsing.t \
+      --replace-fail /usr/bin/perl ${lib.getExe perl}
+    substituteInPlace test/perl-syntax.in \
+      --replace-fail '@abs_top_srcdir@/lib"' '@abs_top_srcdir@/lib:$PERL5LIB"'
     substituteInPlace lib/Buildd.pm \
       --replace-fail /bin/hostname ${lib.getExe hostname}
     substituteInPlace bin/check-old-builds \
@@ -61,6 +65,17 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace lib/Sbuild/Conf.pm \
       --replace-fail "DEFAULT => 'mmdebstrap'" "DEFAULT => '${lib.getExe mmdebstrap}'"
   '';
+
+  doCheck = true;
+  # check-shfmt and check-perltidy only check the source formatting
+  checkFlags = [ "TESTS=perl-syntax sbuild-options-parsing.t" ];
+  nativeCheckInputs = [
+    perlPackages.ClassDataInheritable
+    perlPackages.DevelStackTrace
+    perlPackages.ExceptionClass
+    perlPackages.MIMELite
+    perlPackages.YAMLTiny
+  ];
 
   postInstall = ''
     pushd ${lib.getDev stdenv.cc.libc}/include

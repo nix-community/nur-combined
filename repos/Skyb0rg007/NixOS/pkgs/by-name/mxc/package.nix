@@ -87,7 +87,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     makeWrapper
     pkg-config
   ];
-  nativeCheckInputs = [ bubblewrap ];
+  nativeCheckInputs = [
+    bubblewrap
+    openssl # creates certificates for the W365 fixtures
+  ];
   buildInputs = [
     libgit2
     lxc
@@ -104,6 +107,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # (its bins are Windows sandbox daemons).
   cargoTestFlags = [
     "--package=mxc-sdk"
+    "--package=mxc_ffi"
+    "--package=mxc_schema_gen"
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux linuxPackages
   ++ lib.optionals stdenv.hostPlatform.isDarwin darwinPackages;

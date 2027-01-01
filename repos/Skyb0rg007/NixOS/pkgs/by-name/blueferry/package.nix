@@ -11,6 +11,9 @@
   makeDesktopItem,
   copyDesktopItems,
   nix-update-script,
+  dbus,
+  tzdata,
+  writableTmpDirAsHomeHook,
 }:
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "blueferry";
@@ -124,6 +127,46 @@ python3Packages.buildPythonPackage (finalAttrs: {
     install -Dm644 data/icons/io.weirdware.BlueFerry.svg \
       $out/share/icons/hicolor/scalable/apps/io.weirdware.BlueFerry.svg
   '';
+
+  nativeCheckInputs = [
+    dbus
+    tzdata
+    writableTmpDirAsHomeHook
+  ];
+  # See TESTING.md
+  checkPhase =
+    let
+      # The tests run Python with PYTHONPATH replaced, so that the dependencies
+      # have to come from the interpreter's environment
+      testPython = python3Packages.python.withPackages (
+        ps:
+        finalAttrs.propagatedBuildInputs
+        ++ [
+          ps.hypothesis
+          ps.pytest
+        ]
+      );
+      disabledTests = [
+        # Expect the paths changed in postPatch
+        "test_authorized_cod_change_uses_packaged_systemd_unit"
+        "test_root_cod_change_gives_btmgmt_an_empty_stdin_pipe"
+        "test_set_cod_helper_runs_btmgmt_with_an_empty_environment"
+        "test_systemd_hosts_keep_querying_bluetooth_service"
+      ];
+    in
+    ''
+      runHook preCheck
+
+      export QT_QPA_PLATFORM=offscreen
+      dbus-run-session --config-file=tests/dbus-test.conf -- sh -c '
+        export BLUEFERRY_TEST_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+        export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+        export PYTHONPATH="$PWD/src"
+        ${lib.getExe testPython} -m pytest -k "not (${lib.concatStringsSep " or " disabledTests})"
+      '
+
+      runHook postCheck
+    '';
 
   dontWrapGApps = true;
   dontWrapQtApps = true;

@@ -6,8 +6,14 @@
   libffi,
   sdl3,
   mlton,
+  tzdata,
+  coreutils,
+  gitMinimal,
+  iana-etc,
+  util-linux,
   pkg-config,
   versionCheckHook,
+  writeShellScript,
   nix-update-script,
   # The checked-in SDL bindings are generated for Linux/x86-64 only.
   withSdl ? stdenv.hostPlatform.isx86_64,
@@ -22,6 +28,11 @@ stdenv.mkDerivation (finalAttrs: {
     rev = "2ceaa7bfd9a05d5d598e9c6d9038b55d1d2908a2";
     hash = "sha256-K0dAoaepTl61+zGs64/KBH9vgX0vafSmVVcPwE66LMU=";
   };
+
+  postPatch = ''
+    substituteInPlace lib/calendar/time_zone.sml \
+      --replace-fail '"/usr/share/zoneinfo"' '"${tzdata}/share/zoneinfo"'
+  '';
 
   preBuild = ''
     mkdir -p build
@@ -42,7 +53,11 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   makeFlags = [
-    "MLTON=${lib.getExe' mlton "mlton"}"
+    # MLton sizes its heap by the machine's memory, and can exceed the limit of
+    # the build's cgroup
+    "MLTON=${writeShellScript "mlton" ''
+      exec ${lib.getExe' mlton "mlton"} @MLton max-heap 5g -- "$@"
+    ''}"
     "GMP=yes"
     "FFI=yes"
     "DOCTOR=no"
@@ -116,7 +131,32 @@ stdenv.mkDerivation (finalAttrs: {
     [ "$(./hello)" = "native ok" ]
   '';
 
-  passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
+  passthru = {
+    updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
+    # Upstream's smoke test
+    tests.quick = finalAttrs.finalPackage.overrideAttrs (prevAttrs: {
+      pname = "rune-quick";
+      postPatch = prevAttrs.postPatch + ''
+        substituteInPlace tests/runner/matrixexecutionfaults.sml \
+          --replace-fail /bin/false ${coreutils}/bin/false
+        substituteInPlace tests/lib/calendar/civil_time.sml \
+          --replace-fail '"/usr/share/zoneinfo/' '"${tzdata}/share/zoneinfo/'
+      '';
+      nativeCheckInputs = [
+        gitMinimal
+        iana-etc
+        util-linux # setsid
+      ];
+      # A test lists the tracked files. Without a commit, the version stays as
+      # written in preBuild.
+      preCheck = ''
+        git init --quiet
+        git add --all
+      '';
+      doCheck = true;
+      checkTarget = "quick";
+    });
+  };
 
   meta = {
     homepage = "https://github.com/ruudkoot/rune";

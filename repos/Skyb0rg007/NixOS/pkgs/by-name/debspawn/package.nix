@@ -9,6 +9,7 @@
   systemd,
   debootstrap,
   nix-update-script,
+  nixosTests,
   versionCheckHook,
 }:
 python3.pkgs.buildPythonApplication (finalAttrs: {
@@ -60,7 +61,10 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
     ])
   ];
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    updateScript = nix-update-script { };
+    tests.nixos = nixosTests.debspawn;
+  };
 
   meta = {
     description = "Debian package builder and build helper using systemd-nspawn";

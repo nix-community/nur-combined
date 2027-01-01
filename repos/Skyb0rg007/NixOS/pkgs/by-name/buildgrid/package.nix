@@ -3,6 +3,8 @@
   fetchFromGitLab,
   python3,
   nix-update-script,
+  postgresql,
+  writableTmpDirAsHomeHook,
 }:
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
@@ -24,6 +26,12 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
   pythonRemoveDeps = [
     "lark-parser" # Nixpkgs calls this package 'lark'
   ];
+
+  # Style checks
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail " --pycodestyle" ""
+  '';
 
   build-system = with python3.pkgs; [
     setuptools
@@ -53,6 +61,48 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
     requests
     sentry-sdk
     sqlalchemy
+  ];
+
+  nativeCheckInputs =
+    with python3.pkgs;
+    [
+      fakeredis
+      flaky
+      flask
+      flask-cors
+      jwcrypto
+      moto
+      psutil
+      pyopenssl
+      pytest-cov-stub
+      pytest-forked
+      pytest-postgresql
+      pytest-xdist
+      pytestCheckHook
+      redis
+    ]
+    ++ [
+      postgresql
+      writableTmpDirAsHomeHook
+    ];
+  # Upstream does not fork, and forked tests all fail with Python 3.14
+  dontUsePytestForked = true;
+  preCheck = ''
+    # Some tests use paths four levels above their temporary directory
+    export TMPDIR=$TMPDIR/a/b/c/d
+    mkdir -p $TMPDIR
+
+    moto_server -p 5000 > /dev/null 2>&1 &
+    motoPid=$!
+    timeout 60 bash -c 'until (: < /dev/tcp/localhost/5000) 2> /dev/null; do sleep 1; done'
+  '';
+  postCheck = ''
+    kill $motoPid
+  '';
+  enabledTestPaths = [ "tests" ];
+  disabledTests = [
+    # Expects a background thread to have run within a fixed time
+    "test_pruner_thread"
   ];
 
   passthru.updateScript = nix-update-script { };

@@ -82,6 +82,9 @@ stdenv.mkDerivation (finalAttrs: {
         '${publicsuffix-list}/share/publicsuffix/public_suffix_list.dat'
   '';
 
+  doCheck = true;
+  nativeCheckInputs = [ dbus ];
+
   dontWrapGApps = true;
 
   postFixup = ''

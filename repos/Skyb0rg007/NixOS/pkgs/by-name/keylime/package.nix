@@ -7,7 +7,16 @@
   installShellFiles,
   tpm2-tools,
   nixosTests,
+  writableTmpDirAsHomeHook,
   nix-update-script,
+  cpio,
+  createrepo_c,
+  efivar,
+  gnupg,
+  openssl,
+  rpm,
+  xz,
+  zstd,
 }:
 python3.pkgs.buildPythonApplication rec {
   pname = "keylime";
@@ -70,7 +79,10 @@ python3.pkgs.buildPythonApplication rec {
     "--prefix"
     "PATH"
     ":"
-    (lib.makeBinPath [ tpm2-tools ])
+    (lib.makeBinPath [
+      openssl # ek-openssl-verify
+      tpm2-tools
+    ])
   ];
 
   patchPhase = ''
@@ -78,6 +90,9 @@ python3.pkgs.buildPythonApplication rec {
 
     substituteInPlace keylime/config.py keylime/cmd/convert_config.py \
       --replace-fail /usr/share/keylime/templates $out/share/keylime/templates
+    substituteInPlace keylime/config.py \
+      --replace-fail '"libefivar.so.1"' '"${lib.getLib efivar}/lib/libefivar.so.1"'
+    patchShebangs scripts test/data
 
     runHook postPatch
   '';
@@ -96,6 +111,37 @@ python3.pkgs.buildPythonApplication rec {
     mkdir -pv ''${!outputInfo}/share/info
     cp docs/_build/texinfo/*.info ''${!outputInfo}/share/info
   '';
+
+  nativeCheckInputs = [
+    python3.pkgs.pytestCheckHook
+    python3.pkgs.rpm
+    # Create the initrds and package repositories for the policy tests
+    cpio
+    createrepo_c
+    gnupg
+    rpm
+    xz
+    zstd
+    openssl
+    tpm2-tools
+    writableTmpDirAsHomeHook
+  ];
+  preCheck = ''
+    # rpmbuild's defaults are in /var and the store
+    mkdir $TMPDIR/rpmdb
+    cat > $HOME/.rpmmacros <<EOF
+    %_dbpath $TMPDIR/rpmdb
+    %_tmppath $TMPDIR
+    %_prefix /usr
+    EOF
+
+    mkdir test-config
+    python3 -m keylime.cmd.convert_config --defaults --templates templates --out test-config
+    for c in verifier tenant registrar ca logging; do
+      export KEYLIME_''${c^^}_CONFIG=$PWD/test-config/$c.conf
+    done
+  '';
+  enabledTestPaths = [ "test" ];
 
   passthru.updateScript = nix-update-script { };
   passthru.tests.nixos = nixosTests.keylime;

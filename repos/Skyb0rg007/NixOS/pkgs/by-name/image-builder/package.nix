@@ -10,6 +10,9 @@
   linuxHeaders,
   krb5,
   pkg-config,
+  skopeo,
+  systemd,
+  writableTmpDirAsHomeHook,
   nix-update-script,
 }:
 buildGoModule (finalAttrs: {
@@ -36,12 +39,20 @@ buildGoModule (finalAttrs: {
 
   vendorHash = "sha256-XcE3D/PBaBOI+GGplX61F5pAtrHor60EWfDXyGBBm1U=";
 
-  doCheck = false;
+  postPatch = ''
+    substituteInPlace internal/testutil/testutil.go \
+      --replace-fail '#!/bin/bash' "#!${stdenv.shell}"
+  '';
 
-  # postPatch = ''
-  #   substituteInPlace internal/testutil/testutil.go \
-  #     --replace-fail '#!/bin/bash' "#!${stdenv.shell}"
-  # '';
+  nativeCheckInputs = [
+    skopeo
+    systemd # systemd-escape
+    writableTmpDirAsHomeHook
+  ];
+  checkFlags = [
+    # Need /etc/os-release, and /var/tmp for skopeo copy
+    "-skip=^(TestOpenSCAPCheckSkipIncomplete|TestSimpleUpload|TestUploadWithCredentials)$"
+  ];
 
   passthru.updateScript = nix-update-script { };
 

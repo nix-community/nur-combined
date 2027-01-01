@@ -18,6 +18,15 @@ buildNpmPackage (finalAttrs: {
 
   npmDepsHash = "sha256-aeLnbcfqwSQIS4aOYvotoIl5pH65Ql9q/Fc2vsqPu6w=";
 
+  doCheck = true;
+  checkPhase = ''
+    runHook preCheck
+
+    npx vitest run
+
+    runHook postCheck
+  '';
+
   # `npm pack` honours .gitignore, which excludes the built frontend
   postInstall = ''
     cp -r dist $out/lib/node_modules/bgd-browser/

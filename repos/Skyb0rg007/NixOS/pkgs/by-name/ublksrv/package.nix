@@ -77,6 +77,7 @@ stdenv.mkDerivation (finalAttrs: {
         package = finalAttrs.finalPackage;
       };
       nixos = nixosTests.ublksrv;
+      upstream = nixosTests.ublksrv-upstream;
     };
   };
 

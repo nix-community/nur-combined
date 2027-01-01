@@ -19,6 +19,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-Sk/2E91KsUJmff2JKdZdQLBRZOb4xNzTyROCvSbBkFc=";
 
+  # The test crates are not default members
+  cargoTestFlags = [ "--workspace" ];
+
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
 

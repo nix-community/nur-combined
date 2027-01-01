@@ -2,6 +2,7 @@
   lib,
   fetchFromGitHub,
   buildGoModule,
+  gitMinimal,
   installShellFiles,
   versionCheckHook,
   nix-update-script,
@@ -52,8 +53,17 @@ buildGoModule (finalAttrs: {
       --zsh <($out/bin/grant completion zsh)
   '';
 
+  # subPackages also limits which packages are tested, and the commands have few tests
+  preCheck = ''
+    unset subPackages
+
+    # The tests look for the root of the git repository
+    git init --quiet
+  '';
+  nativeCheckInputs = [ gitMinimal ];
+
   doInstallCheck = true;
-  nativeCheckInputs = [ versionCheckHook ];
+  nativeInstallCheckInputs = [ versionCheckHook ];
 
   passthru.updateScript = nix-update-script { };
 

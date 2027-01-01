@@ -6,6 +6,7 @@
   getopt,
   llvmPackages,
   nix-update-script,
+  nixosTests,
   testers,
   validatePkgConfig,
 }:
@@ -58,6 +59,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     runHook postInstall
   '';
 
+  # The tests create setgid directories, which the build sandbox forbids. They
+  # run in passthru.tests.nixos instead.
   doCheck = false;
 
   nativeInstallCheckInputs = [
@@ -67,8 +70,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   passthru = {
     updateScript = nix-update-script { };
-    tests.pkg-config = testers.hasPkgConfigModules {
-      package = finalAttrs.finalPackage;
+    tests = {
+      pkg-config = testers.hasPkgConfigModules {
+        package = finalAttrs.finalPackage;
+      };
+      nixos = nixosTests.libpathrs;
     };
   };
 

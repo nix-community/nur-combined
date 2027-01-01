@@ -58,7 +58,12 @@ xdg-desktop-portal.overrideAttrs (
 
     mesonFlags = builtins.filter (flag: !lib.hasPrefix "-Dinstalled" flag) prevAttrs.mesonFlags;
 
-    doCheck = false;
+    doCheck = true;
+
+    # The output can't be dropped, see nixpkgs
+    preFixup = ''
+      mkdir -p $installedTests
+    '';
 
     passthru = prevAttrs.passthru // {
       tests.nixos = nixosTests.credentialsd;

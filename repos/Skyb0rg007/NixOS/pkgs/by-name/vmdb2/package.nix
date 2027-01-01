@@ -24,6 +24,17 @@ python3.pkgs.buildPythonPackage (finalAttrs: {
     hash = "sha256-XHcOKsKEIxHzm66iVfK0QoVYqIo79Je1Kq/tqyzdWEE=";
   };
 
+  nativeCheckInputs = [ python3.pkgs.unittestCheckHook ];
+  unittestFlags = [
+    "-s"
+    "vmdb"
+    "-t"
+    "."
+    "-p"
+    "*_tests.py"
+    "-v"
+  ];
+
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
 
