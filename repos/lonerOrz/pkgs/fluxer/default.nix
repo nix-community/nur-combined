@@ -19,18 +19,22 @@ let
   # Endpoint used to retrieve the shared desktop version.
   versionUrl = "https://api.fluxer.app/dl/desktop/stable/linux/x64/latest/appimage";
 
-  # Use the x86_64 endpoint to retrieve the shared desktop version.
+  # Derive the shared desktop version from the release that the stable
+  # `latest` endpoint actually serves. The X-Fluxer-Version header can be
+  # bumped before its GitHub release assets are published, so trusting it
+  # directly would produce URLs that 404.
   templateCommands = {
     VERSION = ''
       curl -fsSIL "${versionUrl}" |
         awk '
-          tolower($1) == "x-fluxer-version:" {
-            gsub(/\r/, "", $2)
-            version = $2
+          tolower($1) == "location:" && $2 ~ /fluxer-desktop-stable%40/ {
+            sub(/\r$/, "", $2)
+            match($2, /fluxer-desktop-stable%40[^/]+/)
+            version = substr($2, RSTART + 24, RLENGTH - 24)
           }
           END {
             if (version == "") {
-              print "Failed to find X-Fluxer-Version header" > "/dev/stderr"
+              print "Failed to find stable release in redirect chain" > "/dev/stderr"
               exit 1
             }
             print version
