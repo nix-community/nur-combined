@@ -35,7 +35,7 @@
     ../../modules/apps/development/python.nix
     ../../modules/apps/development/rust.nix
     ## Frameworks
-    ../../modules/apps/development/flutter.nix
+    ../../modules/apps/development/android.nix
     ## Game Development
     ../../modules/apps/development/godot.nix
     # Games

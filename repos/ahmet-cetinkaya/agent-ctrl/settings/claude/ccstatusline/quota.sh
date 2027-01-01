@@ -15,7 +15,8 @@ case "$alias" in
 esac
 
 root=${ANTHROPIC_BASE_URL%/v1}
-fetch() { curl -fsS -m "$timeout_seconds" -H "Authorization: Bearer $ANTHROPIC_AUTH_TOKEN" "$root/$1" 2>/dev/null; }
+# The header goes to curl on stdin: arguments are readable by every process on the machine. printf is a shell builtin.
+fetch() { printf 'Authorization: Bearer %s\n' "$ANTHROPIC_AUTH_TOKEN" | curl -fsS -m "$timeout_seconds" -H @- "$root/$1" 2>/dev/null; }
 connections=$(fetch api/usage/quota) || exit 0
 limits=$(fetch api/usage/provider-limits) || exit 0
 

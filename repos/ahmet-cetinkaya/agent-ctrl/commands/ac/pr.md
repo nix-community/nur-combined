@@ -124,16 +124,28 @@ If the push fails because the remote branch has commits that the local branch la
 
 **Body** — if a template was found, fill each section (keep all sections; mark "N/A" rather than deleting). Otherwise use the structure below.
 
-Use GitHub alert blocks when they clarify skimmable PR context: `NOTE` for useful context, `TIP` for optional success guidance, `IMPORTANT` for required reviewer/user information, `WARNING` for immediate risk, and `CAUTION` for negative consequences. When the latest `reports/*-verify.md` of a work item whose `state.json` `branch` equals the head branch lists `WAIVED` checks, list each one (criterion, check, owner, date, reason) under an `IMPORTANT` alert in Implementation Details. When that work item has no `reports/*-verify.md`, take them from the `check` events with status `WAIVED` in its `ledger.jsonl`, with the check, owner, date, and reason that each event records.
+Use GitHub alert blocks when they clarify skimmable PR context: `NOTE` for useful context, `TIP` for optional success guidance, `IMPORTANT` for required reviewer/user information, `WARNING` for immediate risk, and `CAUTION` for negative consequences. When the latest `reports/*-verify.md` of a work item whose `state.json` `branch` equals the head branch lists `WAIVED` checks, list each one (criterion, check, owner, date, reason) in the `IMPORTANT` alert under What. When that work item has no `reports/*-verify.md`, take them from the `check` events with status `WAIVED` in its `ledger.jsonl`, with the check, owner, date, and reason that each event records.
+
+Write the body in the language of the repository's pull requests and keep technical terms in English. State each fact once. Process notes, such as commit hashes and review history, stay out of the body.
 
 Use Mermaid diagrams when they make architecture, data flow, state transitions, or rollout sequencing easier to review than prose alone.
 
 ```markdown
-### 🚀 Context
+## 🧭 Context
 
-[Summarize the feature/fix/chore from the commit messages and branch name.]
+### What
 
-#### 🔗 Related [optional]
+[The change and its blast radius in one or two sentences, from the commit messages and branch name.]
+
+> [!IMPORTANT]
+> **Open items**
+> - [What someone must still do or decide before merge or release, and unverified behavior; link to [Risk / rollback](#user-content-risk) when it explains one. Omit the alert when there is nothing open.]
+
+### Why
+
+[The problem or need behind it.]
+
+### Related [optional]
 
 Always a Markdown list — one reference per line, never inline prose or a comma-separated run. Use the closing keyword that matches the relationship, and keep one item per issue/PR even when several share a keyword.
 
@@ -144,20 +156,41 @@ Always a Markdown list — one reference per line, never inline prose or a comma
 
 Omit the whole section when there is nothing to link. Do not link this PR to itself.
 
----
+## ⚙️ Implementation Details
 
-### ⚙️ Implementation Details
+### How
 
-[Technical approach, key changes, relevant considerations.]
+[Key changes, one bullet each.]
 
----
+<details>
+<summary><b>Design decisions</b></summary>
 
-### 📋 Checklist for Reviewer
+[Rejected alternatives and the reasons for the less obvious choices. Omit when there are none.]
 
-- [ ] Tests passed locally.
-- [ ] Commit history is clean and descriptive.
-- [ ] Documentation updated (if applicable).
-- [ ] Code quality standards met (e.g., linter passed).
+</details>
+
+### Test plan
+
+| Check | Result |
+| --- | --- |
+| [check] | [✅ result, 🟡 passed earlier but not repeated after the last commits, or ❌ not run or failed. Mark ✅ only what ran and passed on the delivered state.] |
+
+<details>
+<summary><b>Test details</b></summary>
+
+[Scenarios, setup, what was mocked, and what to check after release. Omit when the table says enough.]
+
+</details>
+
+<a name="risk"></a>
+
+### Risk / rollback [optional]
+
+[Unverified assumptions, known limits, rollout concerns, and how to revert. Never fold this into `<details>`. Omit the anchor and the section when there is no behavior, data, or deployment risk, and drop the link to it.]
+
+## 📋 Checklist for Reviewer
+
+- [ ] [A decision specific to this PR that the reviewer should confirm; one line each.]
 ```
 
 **Create:**

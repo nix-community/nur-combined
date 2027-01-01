@@ -1,5 +1,5 @@
 ---
-name: uspto-database
+name: scientific-db-uspto-database
 description: USPTO patent and trademark data workflow for official record lookup, Open Data Portal queries, TSDR checks, assignment data, and reproducible IP research logs. Use when searching patents or pre-grant publications, checking application status, trademark records, or assignment history, or building a prior-art or portfolio research log. Not for legal advice.
 metadata:
   origin: community

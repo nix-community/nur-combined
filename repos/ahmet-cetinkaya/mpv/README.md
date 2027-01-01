@@ -12,7 +12,7 @@ The script needs `curl`, `unzip` and `sha256sum`.
 
 ## Layout
 
-- `mpv.conf`: turns off the built-in on-screen controller, which uosc replaces.
+- `mpv.conf`: turns off the built-in on-screen controller, which uosc replaces, and holds the picture presets.
 - `input.conf`: key bindings and the uosc right-click menu (lines ending in `#! Title`).
 - `script-opts/`: settings for uosc, skipsilence, memo and SmartSkip.
 - `scripts.lock`: pinned version, SHA-256 and URL of each third-party script.
@@ -47,5 +47,11 @@ The hashes prove a download does not change afterwards, not that upstream was au
 - `F2`: toggle silence skipping
 - `F3` / `F4`: lower / raise the silence threshold
 - `h`: recently played files
+- `Ctrl+1` / `Ctrl+2`: brighten / brighten strongly (also under the `Picture` menu)
+- `Ctrl+3`: toggle the shadow lift filter
+- `Ctrl+0`: reset the picture adjustments
+- `Shift` + scroll: gamma; `Alt` + scroll: brightness
+- `1`-`8`: mpv defaults for contrast, brightness, gamma and saturation
+- mpv saves these adjustments per file on quit and restores them when the file is resumed.
 - `<` / `>`: previous / next file (SmartSkip also uses them for chapter countdowns)
 - Opening and ending chapters named `OP`, `Opening`, `ED`, `Ending` are skipped after a 3 second countdown. `Esc` cancels it.

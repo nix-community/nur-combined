@@ -47,8 +47,9 @@
         "auto"
         "nofail"
         "user"
-        # This data disk does not run binaries or scripts directly.
-        "noexec"
+        # The Steam library on this disk runs Proton and games. "user" implies
+        # noexec, so "exec" has to come after it.
+        "exec"
         "uid=1000"
         "gid=100"
         "umask=022"

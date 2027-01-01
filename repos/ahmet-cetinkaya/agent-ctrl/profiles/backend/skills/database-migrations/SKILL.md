@@ -17,10 +17,13 @@ Use the migration tool the project already has. These are the rules that a migra
 ## Zero-downtime order (rename, retype, or replace a column)
 
 1. Add the new column, nullable or with a constant default.
-2. Deploy code that writes to both columns and still reads the old one.
-3. Backfill in batches. Do this after step 2, or rows written in between keep a NULL.
-4. Deploy code that reads and writes only the new column.
-5. Drop the old column in a later migration.
+2. Deploy code that writes to both columns and still reads the old one. Cover every writer, also jobs, imports, and admin tools.
+3. Wait until the last instance of the earlier code and its open transactions are gone. It can change the old column after a row was copied, and that write is lost.
+4. Backfill in batches. Copy inside the `UPDATE`, for every row whose new value `IS DISTINCT FROM` the old one (or from its converted form), not only where it is NULL.
+5. Compare both columns while the double writes go on. Continue only at zero differences.
+6. Deploy code that reads the new column and still writes both, so that the instances of step 2 and a rollback keep working.
+7. When a rollback is no longer needed, move constraints, indexes, and other readers to the new column, let the old one accept rows without a value, and deploy code that uses only the new column. From here the old column is out of date: do not run the backfill again.
+8. Drop the old column in a later migration, after the last instance of step 6 is gone.
 
 To remove a column, deploy the code without it first, then drop it.
 

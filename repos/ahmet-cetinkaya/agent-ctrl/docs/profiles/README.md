@@ -1,6 +1,6 @@
 # Profile Catalog
 
-Restored legacy profile catalog plus later additions: 38 profiles across 8 categories. Directory IDs are stable (unchanged from the legacy tree) for compatibility; display names and category tags were normalized.
+Restored legacy profile catalog plus later additions: 39 profiles across 8 categories. Directory IDs are stable (unchanged from the legacy tree) for compatibility; display names and category tags were normalized.
 
 | ID | Name | Category | Artifacts | Tags |
 | --- | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ Restored legacy profile catalog plus later additions: 38 profiles across 8 categ
 | `godot-csharp-gamedev` | Godot C# Game Development | [platform](platform.md) | skills (28), rules (2), mcps (1) | platform, godot, csharp, dotnet, game, 3d |
 | `java` | Java | [language](language.md) | agents (2), commands (1), skills (3), rules (5) | java, jvm, spring, backend, enterprise |
 | `kotlin` | Kotlin | [language](language.md) | agents (2), commands (3), rules (5) | kotlin, jvm, android, multiplatform |
+| `kvkk` | KVKK (Turkish Data Protection) | [domain](domain.md) | skills (1) | kvkk, privacy, turkey, compliance |
 | `machine-learning` | Machine Learning | [data-ai](data-ai.md) | agents (1), skills (2) | ai, training, mlops, pytorch |
 | `mcp` | MCP Development | [integration](integration.md) | skills (1) | mcp, protocol, tools, integrations |
 | `media` | Media Processing | [domain](domain.md) | skills (6) | media, audio, video, image, ffmpeg |
@@ -50,6 +51,6 @@ Restored legacy profile catalog plus later additions: 38 profiles across 8 categ
 - [Platform Profiles](platform.md) — 7 profiles. Hosting platforms, engines, and OS-level environments.
 - [Infrastructure Profiles](infrastructure.md) — 3 profiles. Deployment, operations, and network infrastructure work.
 - [Data & AI Profiles](data-ai.md) — 2 profiles. Data engineering and machine-learning workflows.
-- [Domain Profiles](domain.md) — 3 profiles. Broad engineering domains that span languages and frameworks.
+- [Domain Profiles](domain.md) — 4 profiles. Broad engineering domains that span languages and frameworks.
 - [Integration Profiles](integration.md) — 3 profiles. Third-party service and protocol integrations.
 - [Workflow Profiles](workflow.md) — 2 profiles. Cross-cutting process workflows independent of stack.

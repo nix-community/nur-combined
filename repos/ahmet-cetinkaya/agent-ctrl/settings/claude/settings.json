@@ -19,7 +19,7 @@
     "GIT_ALLOW_PROTOCOL": "https:ssh",
     "ANTHROPIC_BASE_URL": "${OMNIROUTE_BASE_URL}",
     "ANTHROPIC_AUTH_TOKEN": "${OMNIROUTE_AUTH_TOKEN}",
-    "ANTHROPIC_DEFAULT_FABLE_MODEL": "cc/claude-fable-5-1[1m]",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "cc/claude-fable-5-2[1m]",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "cc/claude-opus-5-6[1m]",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "cc/claude-sonnet-5-6[1m]",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "cc/claude-haiku-5-5",
@@ -39,12 +39,12 @@
       {
         "model": "cc/claude-opus-5-6[1m]",
         "label": "Claude Opus 5.6",
-        "behavesAs": "claude-opus-5-5"
+        "behavesAs": "claude-opus-5-6"
       },
       {
         "model": "cc/claude-sonnet-5-6[1m]",
         "label": "Claude Sonnet 5.6",
-        "behavesAs": "claude-sonnet-5-5"
+        "behavesAs": "claude-sonnet-5-6"
       },
       {
         "model": "cc/claude-haiku-5-5",
@@ -64,21 +64,26 @@
       {
         "model": "combo/max-models",
         "label": "Max Models",
-        "behavesAs": "claude-fable-5-1"
+        "behavesAs": "claude-fable-5-2"
       },
       {
         "model": "combo/high-models",
         "label": "High Models",
-        "behavesAs": "claude-opus-5-5"
+        "behavesAs": "claude-opus-5-6"
       },
       {
         "model": "combo/mid-models",
         "label": "Mid Models",
-        "behavesAs": "claude-sonnet-5-5"
+        "behavesAs": "claude-sonnet-5-6"
       },
       {
         "model": "combo/lite-models",
         "label": "Lite Models",
+        "behavesAs": "claude-haiku-5-5"
+      },
+      {
+        "model": "combo/deepseek-flash",
+        "label": "DeepSeek Flash",
         "behavesAs": "claude-haiku-5-5"
       },
       {
@@ -103,6 +108,9 @@
     },
     "combo/lite-models": {
       "autoCompactWindow": 800000
+    },
+    "combo/deepseek-flash": {
+      "autoCompactWindow": 200000
     }
   },
   "hooks": {
@@ -210,7 +218,11 @@
       "Read(~/.local/share/keyrings/**)",
       "Read(~/.zsh_history)",
       "Read(~/.bash_history)",
-      "Read(**/.env*)"
+      "Read(./.env*)",
+      "Read(*/.env*)",
+      "Read(*/*/.env*)",
+      "Read(*/*/*/.env*)",
+      "Read(*/*/*/*/.env*)"
     ],
     "ask": [
       "Bash(gh secret *)",

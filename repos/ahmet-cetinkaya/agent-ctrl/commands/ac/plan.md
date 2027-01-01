@@ -55,7 +55,7 @@ Before presenting the draft, run the skill's gap analysis and fold the findings 
 
 ## Output
 
-The plan path, its Summary, the task and phase count, anything added beyond the request with a one-line reason (or "none"), how completion will be verified, the review result when one ran, and any user-owned blockers awaiting an answer.
+Open the plan in the browser and start with the plain summary and the link, as [Presenting for approval](../../skills/work-planning/references/presenting-for-approval.md) says, for a new and for a revised plan. Then, briefly: the task and phase count, anything added beyond the request with a one-line reason (or "none"), how completion will be verified, the review result when one ran, and any user-owned blockers awaiting an answer.
 
 ## Next Step
 

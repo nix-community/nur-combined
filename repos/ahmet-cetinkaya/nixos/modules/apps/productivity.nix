@@ -15,6 +15,11 @@
           "$out/share/applications/me.ahmetcetinkaya.whph.desktop"
       '';
   });
+  # TODO(ahmet-cetinkaya): use pkgs.affine again once NixOS/nixpkgs#610168 reaches
+  # nixos-unstable. Node.js 26 breaks its packaging, so this is the last revision that builds.
+  affinePinned =
+    (builtins.getFlake "github:nixos/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6")
+    .legacyPackages.${pkgs.stdenv.hostPlatform.system}.affine;
 in {
   # Flatpak
   services.flatpak.packages = [
@@ -28,7 +33,7 @@ in {
   environment.systemPackages = with pkgs; [
     whph
     obsidian
-    affine
+    affinePinned
     pdfcraft-bin # PDF editor; replaces Okular, which plasma.nix excludes
   ];
 }

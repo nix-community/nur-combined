@@ -1,5 +1,5 @@
 ---
-name: literature-review
+name: scientific-thinking-literature-review
 description: Systematic literature-review workflow covering search planning, source screening, synthesis, citation checks, and evidence logging. Use when writing a systematic, scoping, or narrative review, or looking for gaps and contradictions across papers.
 metadata:
   origin: community

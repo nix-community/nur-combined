@@ -12,6 +12,9 @@
     database.passwordFile = "/var/lib/secrets/dokploy-db-password";
     auth.secretFile = "/var/lib/secrets/dokploy-auth-secret";
     encryption.keyFile = "/var/lib/secrets/dokploy-encryption-key";
+    # Dokploy recreates Traefik with its own bundled version when ports change,
+    # so give it the module's version to keep security fixes.
+    environment.TRAEFIK_VERSION = lib.removePrefix "traefik:v" config.services.dokploy.traefik.image;
   };
 
   networking.firewall.allowedTCPPorts = [80 443];

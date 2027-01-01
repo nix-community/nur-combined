@@ -12,6 +12,12 @@ Broad engineering domains that span languages and frameworks.
 - Artifacts: skills (7)
 - Tags: frontend, ui, ux, accessibility, web, css, html
 
+## KVKK (Turkish Data Protection) (`kvkk`)
+
+- Artifacts: skills (1)
+- Tags: kvkk, privacy, turkey, compliance
+- Provenance: [SOURCES.md](../../profiles/kvkk/SOURCES.md)
+
 ## Media Processing (`media`)
 
 - Artifacts: skills (6)

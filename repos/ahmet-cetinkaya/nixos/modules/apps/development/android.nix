@@ -1,33 +1,30 @@
-{
-  pkgs,
-  ...
-}: let
-  androidSdk = pkgs.androidenv.composeAndroidPackages { # Match the Android API/build-tool levels used by current Flutter projects.
+{pkgs, ...}: let
+  # Build tooling only (Flutter, Tauri, Gradle). Emulator and system images are
+  # deliberately left out: the images alone held about 65 GB in the store.
+  androidSdk = pkgs.androidenv.composeAndroidPackages {
+    # Flutter plugins still compile against older levels, and Gradle cannot
+    # download missing ones into this read-only SDK.
     platformVersions = [
       "34"
       "35"
       "36"
     ];
-    abiVersions = ["x86_64"]; # The emulator cannot run ARM images on this x86_64 host.
     buildToolsVersions = [
       "34.0.0"
       "35.0.0"
       "36.0.0"
     ];
-    includeEmulator = true; # Keep local emulator development available without a separate SDK install.
+    includeEmulator = false;
+    includeSystemImages = false;
     includeSources = false;
-    includeSystemImages = true;
-    includeNDK = false;
-    includeExtras = [
-      "extras;google;m2repository"
-      "extras;android;m2repository"
-    ];
+    includeCmake = false; # ~/Android/Sdk/cmake is managed by sdkmanager.
+    includeNDK = false; # ~/Android/Sdk/ndk is managed by sdkmanager.
   };
 
-  # Helper script to fix Android SDK structure for Flutter
+  # Links the Nix SDK into a writable SDK root.
   # Flutter expects cmdline-tools/latest/bin/sdkmanager
   # Nix provides cmdline-tools/bin/sdkmanager
-  fixFlutterAndroid = pkgs.writeShellScriptBin "fix-flutter-android" ''
+  linkAndroidSdk = pkgs.writeShellScriptBin "link-android-sdk" ''
     set -eu
     NIX_SDK="${androidSdk.androidsdk}/libexec/android-sdk"
     SDK_ROOT=$HOME/Android/Sdk
@@ -46,16 +43,25 @@
     }
 
     # Symlink Nix-managed SDK components to a local folder.
-    for dir in platforms platform-tools build-tools emulator system-images; do
+    for dir in platforms platform-tools build-tools; do
       if [ -d "$NIX_SDK/$dir" ]; then
         ensure_managed_sdk_link "$NIX_SDK/$dir" "$SDK_ROOT/$dir"
       fi
+    done
+
+    # Drop links to components this module no longer provides; they would
+    # dangle after garbage collection. User-managed directories stay.
+    for dir in emulator system-images; do
+      case "$(readlink "$SDK_ROOT/$dir" 2>/dev/null)" in
+        /nix/store/*) rm "$SDK_ROOT/$dir" ;;
+      esac
     done
 
     # Fix cmdline-tools structure. The marker identifies the directory as
     # managed by this script and prevents replacing a user-managed SDK.
     # Flutter probes cmdline-tools/latest/bin/sdkmanager.
     # We provide a local wrapper that always uses --sdk_root=$SDK_ROOT.
+    # The marker keeps its old name so existing SDK roots are still recognized.
     if [ -e "$SDK_ROOT/cmdline-tools" ] && [ ! -f "$SDK_ROOT/cmdline-tools/.nix-flutter-managed" ]; then
       echo "Refusing to replace user-managed Android SDK component: $SDK_ROOT/cmdline-tools" >&2
       exit 1
@@ -104,74 +110,34 @@
 
     echo "Android SDK structure fixed in $SDK_ROOT"
   '';
-
 in {
   environment = {
-    systemPackages = with pkgs; [
-      # Flutter & Android
-      dart
-      fvm
+    systemPackages = [
       androidSdk.androidsdk
-      fixFlutterAndroid
-      ktlint
-
-      # Linux Development
-      gtk3
-      gtk3.dev
-      glib
-      glib.dev
-      pango
-      pango.dev
-      cairo
-      cairo.dev
-      gdk-pixbuf
-      gdk-pixbuf.dev
-      atk
-      atk.dev
-      at-spi2-atk
-      at-spi2-atk.dev
-      harfbuzz
-      harfbuzz.dev
-      libsecret
-      libsecret.dev
-      libwebp
-      jsoncpp
-      pkg-config
-
-      # Graphics
-      libglvnd
-      mesa
-      mesa-demos
-      egl-wayland
+      linkAndroidSdk
+      pkgs.ktlint
     ];
-    variables = {
-      ANDROID_HOME = "$HOME/Android/Sdk";
-      ANDROID_SDK_ROOT = "$HOME/Android/Sdk";
-    };
     sessionVariables = {
-      # Updated ANDROID_HOME to point to our structured local folder
       ANDROID_HOME = "$HOME/Android/Sdk";
       ANDROID_SDK_ROOT = "$HOME/Android/Sdk";
       JAVA_HOME = "${pkgs.jdk17}/lib/openjdk";
     };
   };
-
   nixpkgs.config.android_sdk.accept_license = true;
 
   # Activation Scripts
-  # Keep Flutter SDK layout and Android licenses synced after each system switch.
+  # Keep the Android SDK layout and licenses synced after each system switch.
   # Runs as user "ac" so files in $HOME/Android/Sdk keep correct ownership.
-  system.activationScripts.fixFlutterAndroid = {
+  system.activationScripts.linkAndroidSdk = {
     deps = ["users"];
     text = ''
       if [ -d /home/ac ]; then
-        echo "Running fix-flutter-android for user ac..."
+        echo "Running link-android-sdk for user ac..."
         ${pkgs.util-linux}/bin/runuser -u ac -- \
           ${pkgs.coreutils}/bin/env HOME=/home/ac USER=ac \
-          ${fixFlutterAndroid}/bin/fix-flutter-android ||
-          echo "warning: fix-flutter-android failed; run it as ac to see why" >&2
+          ${linkAndroidSdk}/bin/link-android-sdk ||
+          echo "warning: link-android-sdk failed; run it as ac to see why" >&2
       fi
     '';
   };
-
 }

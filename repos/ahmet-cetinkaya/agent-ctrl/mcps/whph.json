@@ -1,15 +1,15 @@
 {
   "mcpServers": {
     "whph": {
-      "command": "bunx",
+      "command": "sh",
       "args": [
-        "-y",
-        "mcp-remote",
-        "http://127.0.0.1:44041/mcp",
-        "--header",
-        "Authorization:Bearer ${WHPH_MCP_TOKEN}"
+        "-c",
+        "exec bunx -y mcp-remote http://127.0.0.1:44041/mcp --header 'Authorization:$''{WHPH_AUTH}'"
       ],
-      "description": "WHPH local MCP server (Streamable HTTP, IPv4 loopback only) exposing user-authorized WHPH actions. Disabled by default: enable it in WHPH Settings, create a named connection with the needed scopes, and export the one-time token as WHPH_MCP_TOKEN in mcps/.env. Use the port shown in Settings if it differs from 44041. WHPH must keep running. Bridged to stdio via mcp-remote because agent-ctrl does not render HTTP headers."
+      "env": {
+        "WHPH_AUTH": "Bearer ${WHPH_MCP_TOKEN}"
+      },
+      "description": "WHPH local MCP server (Streamable HTTP, IPv4 loopback only) exposing user-authorized WHPH actions. Disabled by default: enable it in WHPH Settings, create a named connection with the needed scopes, and export the one-time token as WHPH_MCP_TOKEN in mcps/.env. Use the port shown in Settings if it differs from 44041. WHPH must keep running. Bridged to stdio via mcp-remote because agent-ctrl does not render HTTP headers. The token travels in the environment only, never in an argument (arguments are readable by every process): the two quotes inside the sh line keep agent-ctrl and the CLI from filling the name, so mcp-remote fills it itself. Needs sh."
     }
   }
 }

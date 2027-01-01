@@ -28,6 +28,10 @@
     };
     # No follows: whph is a Flutter build, so following nixpkgs would rebuild it locally on every update.
     whph.url = "github:ahmet-cetinkaya/whph?dir=packaging/nix";
+    office-harness = {
+      url = "github:ahmet-cetinkaya/office-harness";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";

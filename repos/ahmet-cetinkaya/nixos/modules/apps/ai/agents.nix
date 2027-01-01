@@ -1,5 +1,10 @@
-{pkgs, ...}: {
+{
+  inputs,
+  pkgs,
+  ...
+}: {
   environment.systemPackages = with pkgs; [
+    inputs.office-harness.packages.${stdenv.hostPlatform.system}.default
     opencode
     claude-code
     mempalace

@@ -69,7 +69,7 @@ The spec keeps `status: draft`. Say plainly that only explicit user approval cha
 
 ## Output
 
-The spec path, its capability and whether it is new, the user stories with their priorities, the count of requirements and success criteria, adopted assumptions, the requirements checklist result (passing count, failing items), any open `[NEEDS CLARIFICATION]` markers, and, after a refinement, the questions answered and any Deferred areas.
+Open the spec in the browser and start with the plain summary and the link, as [Presenting for approval](../../skills/work-planning/references/presenting-for-approval.md) says, for a new and for a refined spec; the main session does this, not the planner. Then, briefly: its capability and whether it is new, the user stories with their priorities, the count of requirements and success criteria, adopted assumptions, the requirements checklist result (passing count, failing items), any open `[NEEDS CLARIFICATION]` markers, and, after a refinement, the questions answered and any Deferred areas.
 
 ## Next Step
 

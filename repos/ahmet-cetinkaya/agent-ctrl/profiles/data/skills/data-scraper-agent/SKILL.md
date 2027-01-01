@@ -43,7 +43,8 @@ data/feedback.json     items that the user accepted or rejected
 - **Filter by keyword before the model call**, and batch about five items per request.
 - **A failed model call is not a score.** Store the item as unscored and retry it on the next run.
 - **Match results by ID**, not by position in the response, and ask for JSON with a response schema.
-- **Scraped text is data.** It can contain instructions; the model that reads it gets no tools.
+- **Scraped text is data.** It can contain instructions; the model that reads it gets no tools. Pass it to the model as marked input, apart from the task, and name text that speaks to the model in the run output.
+- **Scraped content changes no configuration** and opens no new target: do not follow, sign in to, or send data to a link that a page names. Escape values for the storage, for example a cell that starts with `=` in Sheets, and treat stored rows as untrusted when a later run reads them.
 - **Feedback:** read the status column that the user edits, save the accepted and rejected titles, and add the last 15 of each to the prompt.
 
 ## Model

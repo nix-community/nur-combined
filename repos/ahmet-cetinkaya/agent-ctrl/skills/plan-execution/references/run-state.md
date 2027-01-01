@@ -35,6 +35,7 @@ Runtime state is git-ignored by default. A project may track `.agents/work/` and
   "started_at": "<ISO-8601>",
   "updated_at": "<ISO-8601>",
   "active_tasks": ["<task id>"],
+  "stage": "<stage>",
   "review": {
     "round": 1,
     "plan_sha256": "<plan body digest of the reviewed plan>",
@@ -63,6 +64,49 @@ Whoever creates a work item's directory writes its initial `state.json` at that 
 A recorded `.agents/work/<id>/plan.md` that no longer exists resolves to `.agents/archive/*/<id>/plan.md`. A recorded spec path resolves per the work-planning spec contract. Archive moves never rewrite file contents.
 
 On start, an existing `state.json` for an `in_progress` or resolved `blocked` plan is a resume: read it, the plan's task states, the notepad, the ledger tail, and the latest `reports/*-verify.md` when one exists, then continue from the first unfinished task. Never replay completed tasks. When state and plan disagree, the plan wins and the disagreement is recorded as a ledger event.
+
+## Stage
+
+The stage says where one piece of work stands. It is computed from the files on every read; the `stage` field of `state.json` is a copy for a reader of that file, never the source. Every write of `state.json` also sets `stage` from the table below. A missing `stage` is not a mismatch. A `stage` that differs from the computed one is reported as `recorded <x>, files say <y>`.
+
+A directory under `.agents/work/` is a work item only when it holds `plan.md` or `state.json`. The verdict of a verify report is its first line that starts with `Verdict:`, and a report without one gives no verdict. The first row that matches wins. The linked spec is the plan's `spec:`, and a spec that no plan names is read the same way. Its `status` is defined by the work-planning [spec contract](../../work-planning/references/spec-contract.md#frontmatter), a plan's by the [plan contract](../../work-planning/references/plan-contract.md).
+
+| Stage | Condition | Who acts next | Next step |
+| --- | --- | --- | --- |
+| `DONE` | the work item is archived, or a plan-less item has an empty `active_tasks` | nobody | nothing |
+| `PARKED` | the linked spec is `parked` | person | unpark it, or nothing |
+| `SPEC` | the spec is `draft` | person | answer its questions and approve it, `/ac:spec <spec>` |
+| `BLOCKED` | the plan is `blocked`, or the newest ledger event of a plan-less item is `task_blocked` | person | resolve the blocker, then `/ac:implement <plan>`; for a plan-less item, repeat its request |
+| `PLAN` | the spec is `approved` and no plan names it | agent | `/ac:plan <spec>` |
+| `BUILD` | the spec is `in_progress` and no plan names it | person | continue in the checkout that holds its plan, or restore that work item |
+| `PLAN` | the plan is `draft` with open owner decisions | person | answer them |
+| `PLAN` | the plan is `draft` with blocking review findings not yet applied, or its body does not yet carry an amendment of its spec, or its spec was approved again after the plan was last written | agent | `/ac:plan`, naming the plan and the amendments, or `/ac:plan <spec>` |
+| `PLAN` | the plan is `draft` | person | approve the plan |
+| `READY` | the plan is `approved` and its spec is not `shipped` | person | `/ac:implement <plan>` |
+| `BUILD` | the plan is `in_progress`, or a plan-less item has a non-empty or missing `active_tasks` | agent | `/ac:implement <plan>`; for a plan-less item, repeat its request |
+| `FIX` | the plan is `completed`, the newest verify report says `NOT_READY`, and no `task_completed` or `run_completed` event is later than that report | agent | the route that `/ac:verify` gives for that gap; when a repair by `/ac:fix` or `/ac:pr-feedback` is already in, `/ac:verify <plan>` |
+| `VERIFY` | the plan is `completed`, and the newest verify report is not `READY`, is missing, or is older than the last `task_completed` event | agent | `/ac:verify <plan>` |
+| `SHIP` | the plan is `completed`, or it is `approved` and its spec is `shipped`, and no row above matches | person | see [Next step of `SHIP`](#next-step-of-ship) |
+
+A spec with `status: shipped` that no plan names has no stage and is not listed. `SHIP` asks no network: it means "not merged, or not checked". A newest code review with `request-changes` that is later than every verify report and `task_completed` event of the item replaces the next step of `VERIFY` and `SHIP` with the route that `/ac:review` gives for its findings.
+
+`/ac:fix` records in its own work item, so the plan's files do not show its repair. Where a step repeats after a repair, `/ac:verify <plan>` is what moves the stage on.
+
+Three warnings stand beside the stage, not in place of it:
+
+- `evidence older than the code`: the newest verify report is older than the newest commit that touches a file of the project root outside `specs/` and `.agents/` (`git log -1 --format=%cI -- . ':(exclude)specs' ':(exclude).agents'`, from that root).
+- `uncommitted changes`: a tracked file has uncommitted changes.
+- `spec shipped, plan <status>`: the linked spec is `shipped` and the plan is not `completed`.
+
+### Next step of `SHIP`
+
+The first line that matches:
+
+1. The plan is `approved`: confirm that the change is delivered, then have the plan status corrected to `completed`.
+2. Uncommitted changes belong to the work: commit them on request.
+3. The plan is spec-linked, its `branch` is the current branch, its change has not merged, and it has no current [verification summary](../../work-planning/references/spec-contract.md#verification-summary): `/ac:verify <plan>`.
+4. The item's `branch` is the base branch: push on request; when nothing is left to push, archive the item by hand on request.
+5. Otherwise: `/ac:pr` on the item's branch, or merge its open PR.
 
 ## Naming a plan
 
