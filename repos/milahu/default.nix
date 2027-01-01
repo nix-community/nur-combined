@@ -1732,6 +1732,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
 
   z-library-desktop = callPackage ./pkgs/by-name/z-/z-library-desktop/package.nix { };
 
+  pnimrp = callPackage ./pkgs/by-name/pn/pnimrp/package.nix { };
+
 }
 
 # based on https://github.com/dtzWill/nur-packages
