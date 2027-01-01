@@ -32,6 +32,9 @@ in
           "render"
           "ssh"
         ];
+        openssh.authorizedKeys.keyFiles = [
+          ../../../authorized_keys
+        ];
         initialPassword = "changeme";
       };
     };
