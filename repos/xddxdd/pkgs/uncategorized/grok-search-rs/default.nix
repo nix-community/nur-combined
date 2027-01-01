@@ -7,16 +7,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "grok-search-rs";
-  version = "0.1.28";
+  version = "0.1.30";
   src = fetchFromGitHub {
     owner = "Episkey-G";
     repo = "GrokSearch-rs";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-RVLgojDNBK9QS26Ce53wdCb8hy6ZnMhERq2zvpeXlVw=";
+    hash = "sha256-n5klJUkBBuY7g/xST1teYYE2E0eXle/yIY1jVpVfaUs=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  cargoHash = "sha256-emVHGAsWD56xVGWg1vYDo4Aeuhj+PAxvCVG3yca15Nc=";
+  cargoHash = "sha256-OeRxL6Aj3ikP8k9tCqB0k8uLxRWKtRAtEgheRRuCV6U=";
 
   postPatch = ''
     sed -i -E 's/^version = ".*"/version = "${finalAttrs.version}"/' Cargo.toml

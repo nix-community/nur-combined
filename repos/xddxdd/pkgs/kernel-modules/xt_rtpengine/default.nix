@@ -7,12 +7,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "xt_rtpengine";
-  version = "0-unstable-2026-12-30";
+  version = "0-unstable-2026-12-31";
   src = fetchFromGitHub {
     owner = "sipwise";
     repo = "rtpengine";
-    rev = "a7638414e89ace8bf57dfdee821d8bfb7fbb00b5";
-    hash = "sha256-KbkBPFwClN2PWCOXEl1WBm/Pw73jqUrqgeMJc08vezI=";
+    rev = "2c2dc7f9d521c0a3da5433d3769d89ede9d20255";
+    hash = "sha256-M/gOU3tFqOu7SQUcDX+wsTyWu7kR0pQShuF6VI1RUCg=";
   };
   __structuredAttrs = true;
   strictDeps = true;
