@@ -5,11 +5,11 @@
  static constexpr uintptr_t LOW_MEM_START = 64 * KB;
  
 +#if ART_USE_RELATIVE_REFS
-+// With relative heap references the allocator hands out memory from a 4 GiB
-+// window whose base is chosen at RUNTIME so it lands in actually-free memory
-+// (macOS reserves/occupies much of the address space, so no fixed 4 GiB base is
-+// safe).  Must match runtime_globals.h g_reference_base.
-+extern "C" uintptr_t g_reference_base = 0x300000000ULL;  // must match runtime_globals.h kReferenceBase
++// With relative heap references the allocator hands out memory from the fixed
++// 4 GiB window at kReferenceBase. macOS relocates lower hints, so this window
++// is deliberately placed at a high, 4 GiB-aligned address. Must match
++// runtime_globals.h g_reference_base.
++extern "C" uintptr_t g_reference_base = 0x10000000000ULL;  // must match runtime_globals.h kReferenceBase
 +extern "C" uintptr_t art_get_reference_base() { return g_reference_base; }
 +
 +void ReserveReferenceWindow() {
@@ -17,7 +17,7 @@
 +  // The boot image is linked at kReferenceBase. Prefer that base so loaded
 +  // image references match the runtime window. A hint is enough when the range
 +  // is free; MAP_FIXED would clobber an existing mapping.
-+  constexpr uintptr_t kPreferred = 0x300000000ULL;
++  constexpr uintptr_t kPreferred = 0x10000000000ULL;
 +  void* preferred = mmap(reinterpret_cast<void*>(kPreferred),
 +                          kWindow,
 +                          PROT_NONE,

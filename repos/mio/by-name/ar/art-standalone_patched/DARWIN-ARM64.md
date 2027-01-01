@@ -305,7 +305,7 @@ and running ART (a long build), so converging them needs a build loop.
 - **Before**: `dex2oat`/the ATL spun forever in `msync` inside
   `MapInternalArtLow4GBAllocator` (1540/1550 samples) and produced nothing.
 - **Now**: `dex2oat` gets past `Runtime::Init`, maps the heap in the reference
-  window (e.g. `[0x300000000, 0x400000000)`), and produces `boot.oat` +
+  window (e.g. `[0x10000000000, 0x10100000000)`), and produces `boot.oat` +
   `boot.vdex`. The `msync` hang is gone.
 
 **Fixed**: `dex2oat` now runs to completion — `rc=0`, writing `boot.art`,
@@ -317,7 +317,8 @@ and running ART (a long build), so converging them needs a build loop.
   (the previous `darwin-arm64-relative-refs-base.patch`, which pinned a fixed
   `LIBART_IMG_HOST_BASE_ADDRESS`, is superseded and was removed);
 - the GC card table, which was hard-sized to cover `[4 KB, 4 GB)`
-  (`darwin-arm64-relative-refs-heap.patch`) — with a heap at 12 GiB every
+  (`darwin-arm64-relative-refs-heap.patch`) — with a heap at the reference
+  window every
   `CardFromAddr` was out of bounds;
 - the interpreter's `UnstartedRuntime` JNI shims read an object argument slot
   with `reinterpret_cast32<mirror::Object*>(args[n])`, treating a compressed
@@ -326,16 +327,12 @@ and running ART (a long build), so converging them needs a build loop.
   `darwin-arm64-relative-refs-unstarted.patch` adds an `UnstartedArgObject()`
   accessor that adds `g_reference_base`, used at all 11 such sites.
 
-### Known open issue: base reconciliation across processes
+The build and runtime use the same fixed `g_reference_base`, so cached boot
+images keep the same reference encoding across processes. The selected address
+is 4 GiB aligned and is accepted exactly by the current Apple Silicon macOS
+kernel.
 
-`g_reference_base` is chosen per process by the `mmap(NULL)` probe, but the boot
-image stores references as *offsets from the build-time base*. The `dex2oat` that
-writes the image and the process that later loads it generally pick different
-bases, so a cached image will decode wrong unless the loader adopts the build
-base (nothing currently sets `g_reference_base` from the image header). That must
-be resolved before an end-to-end (ATL) run that reuses a boot image.
-
-### Localized crash point (via unbuffered file tracing)
+### Historical failure before the fixed reference window
 
 `lldb`/core dumps are unavailable, so a temporary trace was added with
 `fopen`/`fputs`-to-a-fixed-file markers (writing to fd 2 is redirected by ART
@@ -357,12 +354,9 @@ allocation. Root cause confirmed by testing:
   (`darwin-arm64-relative-refs-alloc.patch` now passes `use_fixed`) turns the
   segfault into a **hang**: the free-check then finds the fixed window already
   occupied and the allocator falls back to the original slow page-scan.
-- The real blocker is the window address: no *fixed* 4 GiB-aligned base is
-  reliably free on macOS. `0x200000000` (8 GiB) is occupied (hang), and
-  `0x1000000000` (64 GiB) is also occupied (segfault). A reliable fix needs a
-  **dynamically reserved** window (or a base verified free at startup), with the
-  base plumbed through `PtrCompression` and mterp instead of a compile-time
-  constant.
+- The blocker was the 12 GiB window. macOS relocated that hint to a different
+  address, while ART continued to encode references relative to 12 GiB. Moving
+  the fixed window to 1 TiB gives `mmap` an address that macOS accepts exactly.
 
 (Tracing tools unavailable in this sandbox: `lldb` (task_for_pid denied), core
 dumps (`/cores` stays empty), macOS crash reports, and a `DYLD_INSERT_LIBRARIES`
@@ -391,14 +385,11 @@ Also, the unpinned nixpkgs channel now marks `vixl` broken, which blocked
 evaluation; `art-standalone_patched` clears the flag in `vixl_patched`
 (`meta.broken = false`) so the build evaluates. It compiles and links fine.
 
-### Resolved (dynamic window + page size), current state
+### Current state
 
-The fixed-window approach could not work, so `g_reference_base` is now chosen at
-RUNTIME (`ReserveReferenceWindow()` in `mem_map.cc`): probe an 8 GiB free region
-with `mmap(NULL, …)`, take the 4 GiB-aligned half, release the probe, and map the
-heap there. `PtrCompression` and mterp read the base from a global
-(`art::g_reference_base` / `art_get_reference_base()`). This got `Heap::Heap` past
-the main-space mapping.
+`g_reference_base` is fixed at 1 TiB and `PtrCompression` and mterp read that
+global (`art::g_reference_base` / `art_get_reference_base()`). `dex2oat` now
+maps the heap in that window and completes boot-image generation.
 
 Two more darwin fixes were needed to finish the heap and boot the runtime:
 
@@ -439,19 +430,13 @@ compressed argument slot as an absolute pointer. Localized with a temporary
 dumps are unavailable here) and fixed by
 `darwin-arm64-relative-refs-unstarted.patch`.
 
-## Plan
+## Validation status
 
-1. **Reproduce / lock the diagnosis** — done (this file).
-2. **Spike D1 end-to-end on arm64**: introduce the base, wire it into
-   `PtrCompression`, and get `dex2oat` to build a boot image + ART to boot the
-   framework with the interpreter, forcing the heap high. Start with
-   interpreter-only (`-Xint`) to avoid the code-generator work, then extend to
-   the JIT.
-3. **Land behind a flag** so the existing Linux build is unaffected.
-4. **Re-enable the ATL `newpipe` run** and confirm a window appears.
-
-Open question to settle in step 2: whether the arm64 quick entrypoints can be
-left alone initially (interpreter-only) or must change immediately.
+`nix build .#art-standalone_patched`,
+`nix build .#android-translation-layer_patched`, and
+`nix build .#newpipe` succeed on aarch64-darwin. The ATL help command exits
+successfully. A full NewPipe window and playback session still need an Aqua
+smoke test.
 
 ## Monitor deadlock at startup
 

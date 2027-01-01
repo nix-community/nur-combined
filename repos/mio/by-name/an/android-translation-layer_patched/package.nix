@@ -149,7 +149,7 @@
           --oat-file=$out/framework/boot.oat \
           --instruction-set=${if stdenv.hostPlatform.isAarch64 then "arm64" else "x86_64"} \
           ${lib.optionalString stdenv.hostPlatform.isAarch64 "--instruction-set-features=-a53,crc,-lse,fp16,dotprod"} \
-          --base=${if stdenv.hostPlatform.isAarch64 then "0x300000000" else "0x70000000"} --host
+          --base=${if stdenv.hostPlatform.isAarch64 then "0x10000000000" else "0x70000000"} --host
       '';
     doCheck = stdenv.hostPlatform.isDarwin || (old.doCheck or false);
     checkPhase =

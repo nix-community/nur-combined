@@ -104,7 +104,7 @@
 +#if ART_USE_RELATIVE_REFS
 +  uintptr_t exc_raw = reinterpret_cast<uintptr_t>(exception.Ptr());
 +  if (exc_raw == g_reference_base) {
-+    LOG(ERROR) << "QuickExceptionHandler::FindCatch called with g_reference_base (0x300000000)!";
++    LOG(ERROR) << "QuickExceptionHandler::FindCatch called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), self_->GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    exception = nullptr;
 +  } else if (exc_raw != 0 && exc_raw < g_reference_base) {
@@ -199,7 +199,7 @@
 +#if ART_USE_RELATIVE_REFS
 +  uintptr_t exc_addr = reinterpret_cast<uintptr_t>(exception);
 +  if (exc_addr == g_reference_base) {
-+    LOG(ERROR) << "artDeliverExceptionFromCode called with g_reference_base (0x300000000)!";
++    LOG(ERROR) << "artDeliverExceptionFromCode called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), self->GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    exception = nullptr;
 +  } else if (exc_addr != 0 && exc_addr < g_reference_base) {
@@ -218,7 +218,7 @@
 +#if ART_USE_RELATIVE_REFS
 +  uintptr_t ptr_val = reinterpret_cast<uintptr_t>(exception.Ptr());
 +  if (ptr_val == g_reference_base) {
-+    LOG(ERROR) << "Thread::QuickDeliverException called with g_reference_base (0x300000000)!";
++    LOG(ERROR) << "Thread::QuickDeliverException called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    tlsPtr_.exception = nullptr;
 +    return;
@@ -237,7 +237,7 @@
 +#if ART_USE_RELATIVE_REFS
 +  uintptr_t ptr_val = reinterpret_cast<uintptr_t>(new_exception.Ptr());
 +  if (ptr_val == g_reference_base) {
-+    LOG(ERROR) << "Thread::SetException called with g_reference_base (0x300000000)!";
++    LOG(ERROR) << "Thread::SetException called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    tlsPtr_.exception = nullptr;
 +    return;
