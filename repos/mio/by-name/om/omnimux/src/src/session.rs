@@ -66,7 +66,7 @@ impl TerminalSession {
         // Under C, zsh counts emoji by byte length (🌐 → 4) while the terminal
         // uses width 2, so Tab redraw leaves ghost text ("rm" → "rmrm"). Runs
         // inside remote `sh -c` too — client LANG is not SendEnv'd by default.
-        let tmux_cmd = r#"case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+        let tmux_cmd = r##"case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
   *[Uu][Tt][Ff]*) ;;
   *)
     case "${LANG:-}" in
@@ -84,7 +84,11 @@ for d in /opt/homebrew/bin /usr/local/bin /opt/local/bin; do
   [ -d "$d" ] && PATH="$d:$PATH"
 done
 if command -v tmux >/dev/null 2>&1; then
-  tmux -u has-session 2>/dev/null && exec tmux -u attach \; set -g mouse on || exec tmux -u new-session \; set -g mouse on
+  session=$(tmux -u list-sessions -F "#{session_id}" 2>/dev/null | head -n 1)
+  if [ -n "$session" ]; then
+    exec tmux -u attach-session -t "$session" \; set -g mouse on
+  fi
+  exec tmux -u new-session \; set -g mouse on
 elif [ -n "${SHELL:-}" ] && [ -x "$SHELL" ]; then
   exec "$SHELL" -l
 elif [ -x /bin/zsh ]; then
@@ -93,7 +97,7 @@ elif [ -x /bin/bash ]; then
   exec /bin/bash -l
 else
   exec /bin/sh
-fi"#;
+fi"##;
 
         let mut cmd = if let Some(ref h) = host {
             if !crate::hosts::is_safe_ssh_destination(h) {
