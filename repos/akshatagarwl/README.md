@@ -20,6 +20,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `ekacache` | Compile cache for C, C++, Rust and Go (`ec`), with its per-machine daemon (`ecd`) |
 | `pi-env-daemon` | Pi Roam's daemon for Linux SSH hosts, static; point `PI_ROAM_PI_ENV_DAEMONS` at it to add them from a Mac (Linux only) |
 | `pi-roam` | Pi Roam, Earendil's agentic workspace (local server, browser UI), built from source on Node 26.15.1+ |
+| `pi-roam-tailnet` | Pi Roam plugin: tailnet machines and port forwards through its own Tailscale node (from source; log upload and Tailscale sign-in off by default) |
 | `rexboard` | Attention board for coding agents running in Rex panes |
 | `snaptune` | Real-time vocal pitch correction plugin (VST3, AU, LV2, standalone), built without usage pings |
 | `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |

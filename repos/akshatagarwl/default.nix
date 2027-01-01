@@ -46,6 +46,7 @@ in {
   ekacache = callPackage ./pkgs/ekacache;
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
+  pi-roam-tailnet = callPackage ./pkgs/pi-roam-tailnet;
   rexboard = callPackage ./pkgs/rexboard;
   snaptune = callPackage ./pkgs/snaptune;
   telemetrygen = callPackage ./pkgs/telemetrygen;
