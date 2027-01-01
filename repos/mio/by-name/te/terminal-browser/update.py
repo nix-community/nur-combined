@@ -49,6 +49,17 @@ def run(cmd, *, check=True, capture=True):
     )
 
 
+def run_stdout(cmd):
+    # Some tools print progress or the command they run to stderr; keep stdout
+    # clean for JSON and hash parsing.
+    return subprocess.run(
+        cmd,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout
+
+
 def github_archive(owner: str, repo: str, tag: str) -> tuple[str, Path]:
     url = f"https://github.com/{owner}/{repo}/archive/refs/tags/{tag}.tar.gz"
     proc = run(["nix", "store", "prefetch-file", "--json", "--unpack", url])
@@ -102,22 +113,33 @@ def set_block_hash(lines: list[str], start_marker: str, value: str, *, indent: s
     raise SystemExit(f"could not find {start_marker}")
 
 
+def yarn_berry_fetcher(*args: str) -> str:
+    # Keep stderr separate: yarn-berry-fetcher writes progress there, while the
+    # JSON output and final hash go to stdout.
+    return subprocess.run(
+        ["yarn-berry-fetcher", *args],
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout
+
+
 def get_electron_yarn_data(tag: str) -> dict:
     with tempfile.TemporaryDirectory() as tmp_dir:
         lock = fetch_text(f"https://raw.githubusercontent.com/electron/electron/{tag}/yarn.lock")
         lock_path = Path(tmp_dir) / "yarn.lock"
         lock_path.write_text(lock)
         missing = json.loads(
-            run(["yarn-berry-fetcher", "missing-hashes", str(lock_path)]).stdout
+            yarn_berry_fetcher("missing-hashes", str(lock_path))
         )
-        cmd = ["yarn-berry-fetcher", "prefetch", str(lock_path)]
+        cmd = ["prefetch", str(lock_path)]
         data: dict = {}
         if missing:
             missing_path = Path(tmp_dir) / "missing-hashes.json"
-            missing_path.write_text(json.dumps(missing))
+            missing_path.write_text(json.dumps(missing, indent=2) + "\n")
             cmd.append(str(missing_path))
             data["missing_hashes"] = missing
-        data["hash"] = run(cmd).stdout.strip()
+        data["hash"] = yarn_berry_fetcher(*cmd).strip()
         return data
 
 
@@ -162,9 +184,9 @@ def get_electron_info(electron_version: str, *, force: bool) -> dict:
                 "third_party/node/package-lock.json",
             )
         )
-        chromium_npm_hash = run(
+        chromium_npm_hash = run_stdout(
             ["prefetch-npm-deps", str(lock_path)]
-        ).stdout.strip()
+        ).strip()
 
     electron_yarn_data = get_electron_yarn_data(f"v{electron_version}")
 
@@ -183,14 +205,14 @@ def get_electron_info(electron_version: str, *, force: bool) -> dict:
         gn_data["committer"]["time"], "%a %b %d %H:%M:%S %Y %z"
     )
     gn_version = f"0-unstable-{gn_time.astimezone(UTC).date().isoformat()}"
-    gn_hash = run(
+    gn_hash = run_stdout(
         [
             "nurl",
             "--hash",
             "--expr",
             f'(import <nixpkgs> {{}}).gn.override {{ version = "{gn_version}"; rev = "{gn_commit}"; hash = ""; }}',
         ]
-    ).stdout.strip()
+    ).strip()
 
     return {
         "version": record["version"],

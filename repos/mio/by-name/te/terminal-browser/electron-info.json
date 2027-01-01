@@ -1,22 +1,14 @@
 {
-  "chrome": "156.0.8078.109",
-  "chromium": {
-    "deps": {
-      "gn": {
-        "hash": "sha256-hmbaR9MfMh5Wn9dARc+QeHmEdkG6WDtvT11IFD5vzJo=",
-        "rev": "510ec7992c30f172205792f190e96111a896ba8f",
-        "version": "0-unstable-2026-09-28"
-      }
-    },
-    "version": "156.0.8078.109"
-  },
-  "chromium_npm_hash": "sha256-pF0JtwFpPC4/fodbhSJnQKkczA9WlDg4VqEAy9aDVLg=",
+  "version": "45.8.2",
+  "modules": "150",
+  "chrome": "156.0.8078.159",
+  "node": "24.24.0",
   "deps": {
     "src": {
       "args": {
-        "hash": "sha256-2+sQpkspazSSCj3fvRxRgrrfOy2bZm9P5tNaH2jkGxM=",
-        "postFetch": "rm -rf $(find $out/third_party/blink/web_tests ! -name BUILD.gn -mindepth 1 -maxdepth 1); rm -r $out/content/test/data; rm -rf $out/courgette/testdata; rm -r $out/extensions/test/data; rm -r $out/media/test/data; ",
-        "tag": "156.0.8078.109",
+        "hash": "sha256-cGzPimnJWP5AB0Vp6RABIdGsycXKWJBoFHuk/32HOXQ=",
+        "postFetch": "rm -rf $(find $out/third_party/blink/web_tests ! -name BUILD.gn -mindepth 1 -maxdepth 1); rm -r $out/content/test/data; rm -rf $out/courgette/testdata; rm -r $out/extensions/test/data; rm -r $(find $out/media/test/data -mindepth 1 -maxdepth 1 ! -name README.md ! -name trun_overflow.mp4); ",
+        "tag": "156.0.8078.159",
         "url": "https://chromium.googlesource.com/chromium/src.git"
       },
       "fetcher": "fetchFromGitiles"
@@ -63,10 +55,10 @@
     },
     "src/electron": {
       "args": {
-        "hash": "sha256-wotKGcyJrE86jpQSnjtW7fIyHBqaGifafETgIXjSDXk=",
+        "hash": "sha256-czoktXqyfSFzxnTUc2MzjHWd8ABUzkDZpmJm3GhzBLk=",
         "owner": "electron",
         "repo": "electron",
-        "tag": "v45.5.0"
+        "tag": "v45.8.2"
       },
       "fetcher": "fetchFromGitHub"
     },
@@ -96,8 +88,8 @@
     },
     "src/third_party/angle": {
       "args": {
-        "hash": "sha256-mWKjy1RieKifL87/ld1Zj+MAxg1KBN7WtL3N7BfZnt0=",
-        "rev": "44d1e22b80a3cbbd866442fe41457711b702a6b9",
+        "hash": "sha256-I702fjeCujxpc7yqPHnKq/fY8yxwonObYaVmg1eQLTY=",
+        "rev": "2a315502958c6e7ec3027e57f3d9b395ffa37f2a",
         "url": "https://chromium.googlesource.com/angle/angle.git"
       },
       "fetcher": "fetchFromGitiles"
@@ -288,8 +280,8 @@
     },
     "src/third_party/dawn": {
       "args": {
-        "hash": "sha256-Jgtifp9mD1O6GhggZU4EHL0Z3e+cmTg+9N9HXyTq1VM=",
-        "rev": "d2c1eac2db6cc83aa0a38c99239af77a14abf7e7",
+        "hash": "sha256-S4JHkkXuUHctQxo5+I9HFd8Tt2N/sGWMqPss+pD3mfE=",
+        "rev": "6987b361e971a3bb1af25b2c6580192ad5944204",
         "url": "https://dawn.googlesource.com/dawn.git"
       },
       "fetcher": "fetchFromGitiles"
@@ -320,8 +312,8 @@
     },
     "src/third_party/dawn/third_party/directx-shader-compiler/src": {
       "args": {
-        "hash": "sha256-KZE9Kl5hDRPOwj6wW14EDx4wPcJy12w3l+s/7I2PhfY=",
-        "rev": "9757d44faa47de7e8d1bb731c30551ec608624f9",
+        "hash": "sha256-+ACzdoeHEC2Th1niEpDvq4U/B3t5GlV6ZDgTdlc+Np8=",
+        "rev": "f869e9f3ec345874890bd724d6ecb518a8a522cb",
         "url": "https://chromium.googlesource.com/external/github.com/microsoft/DirectXShaderCompiler"
       },
       "fetcher": "fetchFromGitiles"
@@ -416,10 +408,10 @@
     },
     "src/third_party/electron_node": {
       "args": {
-        "hash": "sha256-+UMKDBSfUVFo1pn/Twf6Q7POeC+nEGmuTmeIS2DWj7E=",
+        "hash": "sha256-4lFl/xQThH/O0PclUaBKoUAkAh5d+n6PAzpk0A1LImc=",
         "owner": "nodejs",
         "repo": "node",
-        "tag": "v24.22.3"
+        "tag": "v24.24.0"
       },
       "fetcher": "fetchFromGitHub"
     },
@@ -793,8 +785,8 @@
     },
     "src/third_party/libvpx/source/libvpx": {
       "args": {
-        "hash": "sha256-L9Wjsr67RgZ1bj686Y7N5nweg2fmUzuR6IkezoMGHiU=",
-        "rev": "de61454cf81594d5927899da122fc53dcc4a846e",
+        "hash": "sha256-NZK/hjynGk+PtlHABVP89Ty5h+Y1b33damqisa7oNV4=",
+        "rev": "2eb729d98183338521ff0d5d63227f4f6bd6d97b",
         "url": "https://chromium.googlesource.com/webm/libvpx.git"
       },
       "fetcher": "fetchFromGitiles"
@@ -1074,8 +1066,8 @@
     },
     "src/third_party/skia": {
       "args": {
-        "hash": "sha256-zM60kwBed40NB3Qq6VCopSVUqC0hrnrMmnAItk3XYH0=",
-        "rev": "27c31ca4152b5b5790d54ce1c8273f139f051a8d",
+        "hash": "sha256-9PcNWOy8pTv25RVv/NgWEra40X6xcrMm9fvAkjpCBLU=",
+        "rev": "964be38291b5e4b795b8e1f8c6dbefc3b6705117",
         "url": "https://skia.googlesource.com/skia.git"
       },
       "fetcher": "fetchFromGitiles"
@@ -1406,15 +1398,25 @@
     },
     "src/v8": {
       "args": {
-        "hash": "sha256-i1gxFX5V7VnNdo8REstBuqDGlOrxql+3EEuUsgkRV7g=",
-        "rev": "0c5649e53a4c48bb6e2f4c901404e4d5842f2fc4",
+        "hash": "sha256-7EcW1pcNuri67rS3PV+NTnF4H7W3DUiOwjO3TFbXzS8=",
+        "rev": "4d0da82b9233131707db95a3a965a30e653f2688",
         "url": "https://chromium.googlesource.com/v8/v8.git"
       },
       "fetcher": "fetchFromGitiles"
     }
   },
+  "chromium": {
+    "version": "156.0.8078.159",
+    "deps": {
+      "gn": {
+        "version": "0-unstable-2026-09-28",
+        "rev": "510ec7992c30f172205792f190e96111a896ba8f",
+        "hash": "sha256-hmbaR9MfMh5Wn9dARc+QeHmEdkG6WDtvT11IFD5vzJo="
+      }
+    }
+  },
+  "chromium_npm_hash": "sha256-pF0JtwFpPC4/fodbhSJnQKkczA9WlDg4VqEAy9aDVLg=",
   "electron_yarn_data": {
-    "hash": "sha256-5iPN4a4IdGVhebiW5Z33OlbNA9auRPTKVUB8OjEqfy8=",
     "missing_hashes": {
       "@napi-rs/canvas-android-arm64@npm:0.1.100": "6f6f512ab503625ec24466fe12d71f621629a0fe905d0f5e7732a566305d08b34f1e8eee00a5f0da52782c9bafed8a791d79f4c486e9aba4e6c4d83525827681",
       "@napi-rs/canvas-darwin-arm64@npm:0.1.100": "4e0b54bc7f01970de7f41063d219a9e72da96ab7974975e0e80a914593794417e85f83499cd0d3459ab417483df47931696274d5dafcd6299e3d1a569d2af192",
@@ -1526,9 +1528,7 @@
       "lightningcss-linux-x64-musl@npm:1.33.0": "4b0cad846f8fbe4ec321a45ef9c0d02cf4277980ac34dcfc7b422b34381e7cb11512819401b01bf029d10aa0fb8a35906ce850ba38d9f43605917ccc9b0b5d4a",
       "lightningcss-win32-arm64-msvc@npm:1.33.0": "5e4b58d7a41fe3c37ce2af7b1a95c3722a6064a84fb6286ba2cf1106651223403b5a5863ecd3eb8fb9732480e612e30d786b859329391b0197dffc88ca18c953",
       "lightningcss-win32-x64-msvc@npm:1.33.0": "7beb4c8580f9ea45fea6d92a8de42f706c4935b2ca68f4f5163a2bd9f6ed1574f7e53686e4927883078b07a4063a9fffdc4b41968568354259066c7a70c156a4"
-    }
-  },
-  "modules": "150",
-  "node": "24.22.3",
-  "version": "45.5.0"
+    },
+    "hash": "sha256-5iPN4a4IdGVhebiW5Z33OlbNA9auRPTKVUB8OjEqfy8="
+  }
 }

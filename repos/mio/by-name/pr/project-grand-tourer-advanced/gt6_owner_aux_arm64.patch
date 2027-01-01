@@ -1,0 +1,25 @@
+--- a/src/gt6_owner_aux_0192.h
++++ b/src/gt6_owner_aux_0192.h
+@@ -72,14 +72,22 @@ static bool same_projection192(const uint8_t* a, const uint8_t* b, bool world)
+ {
+     /* Only x, y and w of each column feed this projection. Depth coefficient
+      * and user metadata cannot waive any ownership, pass or edge check. */
+     if (std::memcmp(a + 64, b + 64, 12)) return false;
+     if (!world) return true;
++#if defined(__SSE2__)
+     __m128i diff = _mm_setzero_si128();
+     for (unsigned i = 0; i < 64; i += 16) {
+         const auto x = _mm_loadu_si128(reinterpret_cast<const __m128i*>(a + i));
+         const auto y = _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + i));
+         diff = _mm_or_si128(diff, _mm_xor_si128(x, y));
+     }
+     return (_mm_movemask_epi8(_mm_cmpeq_epi8(diff, _mm_setzero_si128())) & 0xf0ff) == 0xf0ff;
++#else
++    for (unsigned i = 0; i < 64; ++i) {
++        const unsigned pos = i & 15u;
++        if ((pos < 8u || pos >= 12u) && a[i] != b[i]) return false;
++    }
++    return true;
++#endif
+ }
+ #endif

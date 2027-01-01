@@ -1,0 +1,16 @@
+--- a/runtime/spu/spu_helpers.h
++++ b/runtime/spu/spu_helpers.h
+@@ -461,6 +461,13 @@
+  *   sel & 0xC0 == 0xC0 -> 0xFF
+  *   sel & 0xC0 == 0x80 -> 0x00
+  *   otherwise           -> concat{a,b}[sel & 0x1F] */
++#ifndef SPU_SHUFB_INLINE
++#if defined(__clang__) || defined(__GNUC__)
++#  define SPU_SHUFB_INLINE static inline __attribute__((always_inline))
++#else
++#  define SPU_SHUFB_INLINE static inline
++#endif
++#endif
+ #if defined(__SSE4_1__)
+ #include <smmintrin.h>
+ /* pshufb version: one of the hottest SPU ops (~11% of GH3's FMOD mixer task

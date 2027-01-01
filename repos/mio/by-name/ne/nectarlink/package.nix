@@ -34,16 +34,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nectarlink";
-  version = "0.1.7";
+  version = "0.1.8";
 
   src = fetchFromGitHub {
     owner = "thtbee";
     repo = "nectarlink";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-BYSZc0yi/Y40btxmbasreTKGgRM6AV4aT4p0noFeyv4=";
+    hash = "sha256-BDy4l0XwljA5tzwf+UK/ZsO9cghIJ61JD5eoi4ENYao=";
   };
 
-  cargoHash = "sha256-LqyHucoy3lgOoQTanr5000KuxWG0RXwZL3XSSijseoQ=";
+  cargoHash = "sha256-hZ3zIUefQyIpp+WySgV21OtUpIGfwgKdY8O10t9a9fw=";
 
   nativeBuildInputs = [
     pkg-config

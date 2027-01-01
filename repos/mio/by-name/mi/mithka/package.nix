@@ -275,13 +275,13 @@ lib.overrideDerivation
     in
     {
       pname = "mithka";
-      version = "1.18.1";
+      version = "1.18.2";
 
       src = fetchFromGitHub {
         owner = "iebb";
         repo = "mithka";
         tag = "v${finalAttrs.version}";
-        hash = "sha256-7yTpZkya+lslkZQSfFWiWADFy/kBnjPfNmVR1MqxL6A=";
+        hash = "sha256-KZnCaZOwmVEjvHLGVSyJFN0fMHtfzPIaq+V1vnpfngg=";
       };
 
       patches = [

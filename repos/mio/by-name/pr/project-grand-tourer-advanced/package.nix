@@ -39,12 +39,12 @@ let
   isDarwin = stdenvNoCC.hostPlatform.isDarwin;
   isx86_64 = stdenvNoCC.hostPlatform.isx86_64;
 
-  version = "0.1.0-unstable-2026-12-30";
+  version = "0.1.0-unstable-2026-12-31";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
-    tag = "v20261231-0516";
+    tag = "v20261231-1329";
     fetchSubmodules = true;
-    hash = "sha256-Kp9ZC0RzUAIvlc7Yce6N+ntFq+RzfEqwS5IwZOhvoC8=";
+    hash = "sha256-cFBVl0yeMyufxW5Yqfb16gtTK71pkNwirCS8UwNhDDc=";
   };
 
   # Python with ps3recomp tool dependencies for the lift pipeline.
@@ -61,7 +61,7 @@ let
   rpcs3PatchYml = fetchurl {
     name = "rpcs3-gt6-patch.yml";
     url = "https://raw.githubusercontent.com/illusionyy/rpcs3-game-patch/main/patch.yml";
-    hash = "sha256-IBiK8TLxVO1PqMA9AhuP3r5MOr/wEglWozrHr/+UaKs=";
+    hash = "sha256-R15ejOdCRniH4XTCzJkqQmhIuiobRXai2QpjArfhom8=";
   };
 
   # Official 1.22 PKG: PDIPFS patch tree for /dev_hdd0/game/BCES01893/USRDIR.
@@ -249,6 +249,61 @@ let
         cat ${./gt6-posix-stubs.inc} >> src/gt6_posix_compat.h
       ''}
 
+      ${lib.optionalString isDarwin ''
+        # Darwin uses the same POSIX source tree as Linux; provide the same inert
+        # Win32 stubs (mouse/upscaler/SHDS helpers, CPU-set queries, etc.).
+        cat ${./gt6-posix-stubs.inc} >> src/gt6_posix_compat.h
+      ''}
+
+      ${lib.optionalString isDarwin ''
+        # Upstream now declares the D3D12-named RSX backend unconditionally;
+        # on macOS alias those names to ps3recomp's Metal backend.
+        ${python3}/bin/python3 - <<'PY'
+        import textwrap
+        from pathlib import Path
+        p = Path("src/main.cpp")
+        s = p.read_text()
+        old = "\n".join([
+        '#ifdef _WIN32',
+        'extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);',
+        'extern "C" void rsx_d3d12_backend_present(void);',
+        'extern "C" int  rsx_d3d12_backend_pump_messages(void);',
+        ]) + "\n"
+        new = "\n".join([
+        '#if defined(_WIN32) || defined(__APPLE__)',
+        '#ifndef __APPLE__',
+        'extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);',
+        'extern "C" void rsx_d3d12_backend_present(void);',
+        'extern "C" int  rsx_d3d12_backend_pump_messages(void);',
+        '#else',
+        'extern "C" int  rsx_metal_backend_init(uint32_t w, uint32_t h, const char* title);',
+        'extern "C" void rsx_metal_backend_present(void);',
+        'extern "C" int  rsx_metal_backend_pump_messages(void);',
+        '#  define rsx_d3d12_backend_init          rsx_metal_backend_init',
+        '#  define rsx_d3d12_backend_present       rsx_metal_backend_present',
+        '#  define rsx_d3d12_backend_pump_messages rsx_metal_backend_pump_messages',
+        '#endif',
+        ]) + "\n"
+        assert old in s, "backend declaration block not found"
+        p.write_text(s.replace(old, new, 1))
+        PY
+      ''}
+      ${lib.optionalString isDarwin ''
+        # gt6_vspu_executor.cpp uses x86 SSE intrinsics only in the AVX2/FMA
+        # path, but includes immintrin.h and defines SavedFP unconditionally.
+        ${python3}/bin/python3 - <<'PY'
+        from pathlib import Path
+        p = Path("src/gt6_vspu_executor.cpp")
+        s = p.read_text()
+        s = s.replace("#include <immintrin.h>", "#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64)\n#include <immintrin.h>\n#endif", 1)
+        s = s.replace("                    _mm_pause();", "                    #if defined(__x86_64__) || defined(_M_X64)\n                    _mm_pause();\n                    #else\n                    __builtin_arm_yield();\n                    #endif", 1)
+        old = "struct SavedFP {\n    const unsigned original=_mm_getcsr();\n    ~SavedFP() { _mm_setcsr(original); }\n};"
+        new = "#if defined(__FMA__) && defined(__AVX2__)\nstruct SavedFP {\n    const unsigned original=_mm_getcsr();\n    ~SavedFP() { _mm_setcsr(original); }\n};\n#else\nstruct SavedFP {\n    SavedFP() {}\n    ~SavedFP() {}\n};\n#endif"
+        assert old in s, "SavedFP block not found"
+        p.write_text(s.replace(old, new, 1))
+        PY
+      ''}
+
       # patches/*.patch in the release were generated on a Windows checkout
       # (CRLF). Normalise each patch and the files it touches to LF first, or
       # GNU patch rejects the hunks on a POSIX tree.
@@ -278,6 +333,17 @@ let
         # need them outside the per-arch branch too.
         patch -d ps3recomp -p1 --forward --silent \
           < ${./ps3recomp-arm64-spu-globals.patch}
+
+        # Upstream defines SPU_SHUFB_INLINE only inside the SSE4.1/scalar
+        # branches; the NEON branch also uses it, so define it before the
+        # architecture branches on arm64.
+        patch -d ps3recomp -p1 --forward --silent \
+          < ${./ps3recomp-arm64-spu-shufb-inline.patch}
+      ''}
+      ${lib.optionalString isDarwin ''
+        # The generated owner-aux projection check uses x86 SSE intrinsics;
+        # use an equivalent scalar test on arm64.
+        patch -p1 --forward --silent < ${./gt6_owner_aux_arm64.patch}
       ''}
 
       # The runner builds its folder paths with the Windows separator; a POSIX
@@ -595,6 +661,50 @@ let
 
         echo "=== Pipeline complete ==="
       ''}
+      ${lib.optionalString isDarwin ''
+        # Guard every remaining immintrin.h include so the x86-only header is
+        # not pulled into arm64 translation units (many are added by upstream
+        # patches after the earlier Darwin edits).
+        ${python3}/bin/python3 - <<'PY'
+        from pathlib import Path
+        for root in ("src", "ps3recomp", "third_party"):
+            base = Path(root)
+            if not base.exists():
+                continue
+            for path in base.rglob("*"):
+                if not path.is_file():
+                    continue
+                if path.suffix not in {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hh"}:
+                    continue
+                try:
+                    text = path.read_text()
+                except UnicodeDecodeError:
+                    continue
+                replacement = "#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)\n#include <immintrin.h>\n#endif"
+                updated = text.replace("#include <immintrin.h>", replacement)
+                if updated != text:
+                    path.write_text(updated)
+
+        # gt6_native_cull.c has an SSE fallback in its #else branch. On arm64
+        # that branch must keep only the no-op dummy functions.
+        path = Path("src/gt6_native_cull.c")
+        text = path.read_text()
+        text = text.replace("#else\nstatic inline void nc_decode_group", "#else\n#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)\nstatic inline void nc_decode_group", 1)
+        marker = "int gt6_native_cull_13d20(spu_context* ctx) { (void)ctx; return 0; }"
+        text = text.replace(marker, "#endif\n" + marker, 1)
+        path.write_text(text)
+
+        # Darwin does not support weak aliases; provide an equivalent weak
+        # function instead.
+        path = Path("src/gt6_native_smoothmesh.c")
+        text = path.read_text()
+        old_alias = 'extern int rsx_live_draw_get_auto_smooth_lod_cap_0242(void) __attribute__((weak, alias("gt6_sm_auto_lod_cap_stub_0242")));'
+        new_alias = '__attribute__((weak)) int rsx_live_draw_get_auto_smooth_lod_cap_0242(void) { return gt6_sm_auto_lod_cap_stub_0242(); }'
+        assert old_alias in text
+        path.write_text(text.replace(old_alias, new_alias, 1))
+        PY
+      ''}
+
     '';
 
     nativeBuildInputs = [
@@ -628,6 +738,10 @@ let
     ++ lib.optionals isx86_64 [
       "-DGT6_PPU_ARCH=V3"
       "-DGT6_SPU_SIMD=AVX2"
+    ]
+    ++ lib.optionals isDarwin [
+      "-DGT6_PPU_ARCH=OFF"
+      "-DGT6_SPU_SIMD=OFF"
     ];
 
     preConfigure = lib.optionalString (generatedGameData == null) ''

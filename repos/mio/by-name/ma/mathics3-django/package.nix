@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   fetchFromGitHub,
   python3Packages,
   callPackage,
@@ -11,7 +12,7 @@ let
 in
 python3Packages.buildPythonApplication rec {
   pname = "Mathics3-Frontend-django";
-  version = "10.0.0-unstable-2026-12-29";
+  version = "10.0.0-unstable-2026-12-31";
   pyproject = true;
 
   # setuptools rejects Nix's "-unstable-" version suffix; use a PEP 440 local version.
@@ -20,8 +21,8 @@ python3Packages.buildPythonApplication rec {
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "Mathics3-Frontend-django";
-    rev = "0e805a6b3d7040dba0e939cb8ab0a3ccc8dae192";
-    hash = "sha256-gbOtP4QFIrI2JNZRjdtJBP5NY/l1SBawPo37CVeQl6E=";
+    rev = "42b1a6b1bf2d6dad745b9840139a32aa30a9a209";
+    hash = "sha256-4AGafLPzvtRyklD4QK0SpltvN2N/67pFRxsDXwajLRk=";
   };
 
   postPatch = ''
@@ -29,13 +30,16 @@ python3Packages.buildPythonApplication rec {
   '';
 
   build-system = [ python3Packages.setuptools ];
-  dependencies = with python3Packages; [
-    mathicsCore
-    mathicsCore.passthru.mathics3Scanner
-    django
-    pygments
-    requests
-  ];
+  dependencies =
+    with python3Packages;
+    [
+      mathicsCore
+      mathicsCore.passthru.mathics3Scanner
+      django
+      pygments
+      requests
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [ scikit-image ];
   postInstall = ''
     install -Dm644 ${threejs}/share/mathics-threejs-backend/build.js \
       "$out/${python3Packages.python.sitePackages}/mathics_django/web/media/js/mathics-threejs-backend/build.js"

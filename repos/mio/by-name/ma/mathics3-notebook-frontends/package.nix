@@ -9,15 +9,15 @@ let
   mathicsCore = callPackage ../mathics-core/package.nix { };
 in
 python3Packages.buildPythonPackage {
-  pname = "mathics3-notebook-frontends";
-  version = "1.0.0-unstable-2026-07-12";
+  pname = "mathics3-frontend-notebooks";
+  version = "1.0.0-unstable-2026-12-30";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "Mathics3-Frontend-notebooks";
-    rev = "99e79c2cee48db35baf62804cfeab663e2fdd606";
-    hash = "sha256-1D5w5Yz5YdYKwN61j7UoQqROJvYUQ2xePCMs974hN1w=";
+    rev = "4db029c6fbfb58a8ea7d3e244b1b6428bda0e750";
+    hash = "sha256-yYhvE6qNkxQZemKf17F6REr9OLcM6Qb8ZIxfxfMV8RQ=";
   };
 
   build-system = with python3Packages; [

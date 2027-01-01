@@ -131,5 +131,19 @@ static inline BOOL GetLogicalProcessorInformationEx(int relationship, PSYSTEM_LO
 { (void)relationship; (void)info; (void)size; return FALSE; }
 static inline BOOL GetSystemTimes(FILETIME* idle, FILETIME* kernel, FILETIME* user)
 { (void)idle; (void)kernel; (void)user; return FALSE; }
+#ifndef GT6_POSIX_STUBS_ARM64_INTRINSICS
+#define GT6_POSIX_STUBS_ARM64_INTRINSICS
+#if !defined(__x86_64__) && !defined(__i386__) && !defined(__amd64__)
+#include <time.h>
+static inline unsigned long long __rdtsc(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+static inline unsigned _mm_getcsr(void) { return 0; }
+#endif
+#endif /* GT6_POSIX_STUBS_ARM64_INTRINSICS */
+
 #endif /* GT6_POSIX_STUBS_20261223 */
 #endif /* !_WIN32 */

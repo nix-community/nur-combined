@@ -22,13 +22,13 @@
 }:
 
 let
-  version = "0.19.0";
+  version = "0.20.1";
 
   src = fetchFromGitHub {
     owner = "zenbu-labs";
     repo = "terminal-browser";
     rev = "v${version}";
-    hash = "sha256-RBMQCo9hG7rdXdw9byTPr/wPo9E+FQ0Q4U/Ype5IaWE=";
+    hash = "sha256-YHyCMJc3d4w9+9kUPtfhKXpbwi4Nytpi45ArlRCt/c0=";
   };
 
   # Build terminal-browser's patched Electron runtime from source.  The
@@ -87,7 +87,7 @@ in
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 4;
-    hash = "sha256-hrvEZjI515ULFMvqNTpxjUa9a0x0/RwEcWjC2DUYvIw=";
+    hash = "sha256-nTuPuWYkZBFWpVQ3X8tXrLoJX7nnRsNbF1zw+WpYqG0=";
   };
 
   patches = [ ./skip-nix-scroll-helper.patch ];
@@ -95,7 +95,7 @@ in
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
     cargoRoot = "pixel/engine";
-    hash = "sha256-V9RUnnE5SBjjrIYR1wDqTE0jcrY+1PCndFuDmMlPRDE=";
+    hash = "sha256-eXIwkBBelpi9+rkWXyXhDZ8M5F2S83eV+JaecuPlfK8=";
   };
   cargoRoot = "pixel/engine";
 
@@ -119,7 +119,7 @@ in
   # Avoid fetch-electron.sh
   postPatch = ''
     sed -i '/fetch-electron.sh/d' browser/package.json
-    sed -i 's/"tsc -p tsconfig.json"/"tsc -p tsconfig.json || true"/' pixel/packages/pixel/package.json
+    sed -i 's/tsc -p tsconfig.json \&\&/tsc -p tsconfig.json || true \&\&/' pixel/packages/pixel/package.json
     patchShebangs scripts
   '';
 

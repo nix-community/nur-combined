@@ -3,20 +3,21 @@
   fetchFromGitHub,
   python3Packages,
   callPackage,
+  nix-update-script,
 }:
 let
   mathicsCore = callPackage ../mathics-core/package.nix { };
 in
 python3Packages.buildPythonPackage {
   pname = "Mathics3_pygments";
-  version = "0-unstable-2026-12-11";
+  version = "10.0.0-unstable-2026-12-31";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "Mathics3-pygments";
-    rev = "feae008d6b576edc9785dc2b2984bfba86236a85";
-    hash = "sha256-zua8OMU4fKJX0axpB0NW+Y9AVz8bvO6j0z2Xx1exoCk=";
+    rev = "26e234a14a001b57714d2aef7e60a83bf91a7095";
+    hash = "sha256-tiWaO0ExGpvszZpahOcEWRLYm18RDPJQU8kgUK5bcq4=";
   };
 
   build-system = with python3Packages; [
@@ -31,6 +32,10 @@ python3Packages.buildPythonPackage {
     click
   ];
   pythonImportsCheck = [ "mathics_pygments" ];
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "Pygments lexer for Mathematica and Wolfram Language";
