@@ -332,9 +332,20 @@ in
     };
   };
 
-  # Set authentik DB user password from the secretspec secret at activation time
+  # Set authentik DB user password from the secretspec secret at postStart.
+  # Guarded: if secretspec has not provisioned the secret yet (boot
+  # race — postgresql has no ordering against secretspec by default),
+  # `cat` yields empty and ALTER ROLE ... PASSWORD '' CLEARS the role
+  # password (seen 2026-12-29 + every boot since: authentik pods
+  # crashloop on "User authentik has no password assigned"). The
+  # secret also declares units = [ "postgresql.service" ] below so
+  # secretspec is ordered Before postgresql.
   systemd.services.postgresql.postStart = lib.mkAfter ''
-    ${config.services.postgresql.package}/bin/psql -tAc "ALTER ROLE authentik PASSWORD '$(cat ${config.services.secretspec.secrets.AUTHENTIK_DB_PASSWORD.path})';"
+    if [ -s ${config.services.secretspec.secrets.AUTHENTIK_DB_PASSWORD.path} ]; then
+      ${config.services.postgresql.package}/bin/psql -tAc "ALTER ROLE authentik PASSWORD '$(cat ${config.services.secretspec.secrets.AUTHENTIK_DB_PASSWORD.path})';"
+    else
+      echo "postgresql-post-start: AUTHENTIK_DB_PASSWORD missing/empty, keeping existing authentik role password" >&2
+    fi
   '';
 
   catppuccin = {
@@ -435,6 +446,9 @@ in
       AUTHENTIK_DB_PASSWORD = {
         mode = "0444";
         owner = "postgres";
+        # Order secretspec before postgresql (its postStart reads this
+        # secret) and restart postgresql when the secret rotates.
+        units = [ "postgresql.service" ];
       };
       AUTHENTIK_LDAP_TOKEN.mode = "0444";
       AUTHENTIK_SECRET_KEY.mode = "0444";
