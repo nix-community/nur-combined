@@ -158,9 +158,16 @@ in
             -v email=${lib.escapeShellArg cfg.initialEmail} \
             -v hash="$(< "$CREDENTIALS_DIRECTORY/admin-password-hash")" \
           <<'EOF'
-            INSERT INTO users (email, password_hash, role)
-            SELECT :'email', :'hash', 'admin'
-            WHERE NOT EXISTS (SELECT 1 FROM users);
+            WITH created AS (
+              INSERT INTO users (email, password_hash)
+              SELECT :'email', :'hash'
+              WHERE NOT EXISTS (SELECT 1 FROM users)
+              RETURNING id
+            )
+            INSERT INTO user_admin_roles (user_id, role_id)
+            SELECT created.id, admin_roles.id
+            FROM created CROSS JOIN admin_roles
+            WHERE admin_roles.builtin = 'admin';
           EOF
         '';
 

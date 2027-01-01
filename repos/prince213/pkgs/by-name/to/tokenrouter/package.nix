@@ -17,7 +17,7 @@ let
 in
 buildGo127Module (finalAttrs: {
   pname = "tokenrouter";
-  version = "0.10.5";
+  version = "0.11.0";
 
   __structuredAttrs = true;
 
@@ -25,7 +25,7 @@ buildGo127Module (finalAttrs: {
     owner = "TokenFlux";
     repo = "TokenRouter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-E+7yW3qEpSlvy0YgcWQVzGOrhKDkuCOqqCbUQ/KI3Tw=";
+    hash = "sha256-RTBgqGr+ZUHbjZI0uZb9khtFz99SdqBazIwEZm9i1uM=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/backend";
@@ -82,7 +82,7 @@ buildGo127Module (finalAttrs: {
           ;
         inherit pnpm;
         fetcherVersion = 5;
-        hash = "sha256-1a2RnFhfe/q60gHvZ8RSj+TVNMUUWh419gfPoEUnMG4=";
+        hash = "sha256-mTdfw5qsnztbBcERm4/cDa1aDvQ034nuHdq/OAM30nw=";
       };
 
       patches = [ ./redis-unix-socket-ui.patch ];
