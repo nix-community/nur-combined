@@ -8,6 +8,7 @@
 
   cpuinfo,
   gupnp-igd,
+  kvazaar,
   libdatachannel,
   libnice,
   openssl,
@@ -27,6 +28,12 @@
     ];
   });
 
+  kvazaar' = kvazaar.overrideAttrs (prevAttrs: {
+    patches = prevAttrs.patches or [ ] ++ [
+      "${finalAttrs.src}/deps/submodules/minirtc/thirdparty/kvazaar/kvazaar_dispatch_once.patch"
+    ];
+  });
+
   libnice' =
     (libnice.override {
       gupnp-igd = finalAttrs.passthru."gupnp-igd'";
@@ -39,24 +46,29 @@
           ++
             map
               (name: "${finalAttrs.src}/deps/submodules/minirtc/thirdparty/libnice/patches/${name}_0.1.24.patch")
-              [
-                "relay_upgrade"
-                "turn_close_receive"
-                "multi_stun"
-                "udp_punch"
-                "direct_peer"
-                "relay_ready"
-                "relay_diagnostics"
-                "turn_udp_route"
-                "relay_protocol"
-                "turn_channel_bind"
-                "proxy_turn"
-                "direct_recheck"
-                "reconnect_path"
-                "ice_startup"
-                "relay_retry"
-                "desktop_wired_preference"
-              ];
+              (
+                [
+                  "relay_upgrade"
+                  "turn_close_receive"
+                  "multi_stun"
+                  "udp_punch"
+                  "direct_peer"
+                  "relay_ready"
+                  "relay_diagnostics"
+                  "turn_udp_route"
+                  "relay_protocol"
+                  "turn_channel_bind"
+                  "proxy_turn"
+                  "direct_recheck"
+                  "reconnect_path"
+                  "ice_startup"
+                  "relay_retry"
+                  "desktop_wired_preference"
+                ]
+                ++ lib.optionals stdenv.hostPlatform.isDarwin [
+                  "macos_stun_dns"
+                ]
+              );
         # proxy_turn_0.1.24.patch adds socket/turn-tls.c, which needs OpenSSL as upstream builds it
         buildInputs = lib.filter (input: lib.getName input != "gnutls") prevAttrs.buildInputs ++ [
           openssl

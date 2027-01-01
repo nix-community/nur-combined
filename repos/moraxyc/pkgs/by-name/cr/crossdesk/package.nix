@@ -143,6 +143,7 @@ stdenv.mkDerivation (finalAttrs: {
     cudaPackages.cuda_cudart
   ]
   ++ map (name: finalAttrs.passthru.${name}) [
+    "kvazaar'"
     "libdatachannel'"
     "libnice'"
     "slint-cpp"
