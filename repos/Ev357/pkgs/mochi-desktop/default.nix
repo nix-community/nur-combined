@@ -11,7 +11,7 @@
 }:
 python3Packages.buildPythonApplication rec {
   pname = "mochi-desktop";
-  version = "archive/2026-09-08/prebaseline-main";
+  version = "0.4.1";
 
   pyproject = true;
   __structuredAttrs = true;

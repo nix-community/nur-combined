@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "obsidian-git";
-  version = "2.44.0";
+  version = "2.45.0";
 
   src = fetchFromGitHub {
     owner = "Vinzent03";
     repo = "obsidian-git";
     rev = version;
-    sha256 = "sha256-laNg+FVA80lYchBpSlPj1R0Se6xr0BoZKPKsDENenuA=";
+    sha256 = "sha256-IieBSBFbaP3VesCQfz5sv8SRzs4mUCTXBDsdBk+wQiw=";
   };
 
   nativeBuildInputs = [
@@ -52,7 +52,7 @@ stdenv.mkDerivation rec {
   pnpmDeps = fetchPnpmDeps {
     fetcherVersion = 4;
     inherit pname version src patches;
-    hash = "sha256-gmcQSfGPqo8rukHfTwb5znwcRbXpNi8QSR/LpMpWzt4=";
+    hash = "sha256-BeVJE6vulQO6mMPE6zD7hZfaUQtIteINbJ1XShPjV+M=";
   };
 
   meta = {

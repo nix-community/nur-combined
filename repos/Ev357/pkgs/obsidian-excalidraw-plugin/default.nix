@@ -9,12 +9,12 @@
 in
   pkgs.buildNpmPackage rec {
     pname = "obsidian-excalidraw-plugin";
-    version = "2.30.1";
+    version = "2.30.2";
 
     src = pkgs.fetchFromGitHub {
       inherit owner repo;
       rev = version;
-      sha256 = "sha256-qqdCBvoFiZMgaFr3yM1usnPdQFHa0TL0sRX86qwNdqg=";
+      sha256 = "sha256-rku4oCfd8mANvhQTlJBSAp2VjdQX4BKYTXi2R4Ou8OE=";
     };
 
     passthru.updateScript =
@@ -43,7 +43,7 @@ in
       '';
 
     npmDepsFetcherVersion = 2;
-    npmDepsHash = "sha256-aCs3/JDUWriRTDTJF4/aX8bTT4JEcCBM8Pr/2cXnRb0=";
+    npmDepsHash = "sha256-tR8pf0cfN0v/sW6JeJ+eYDYxaBmTS+FNRv/T56aYYio=";
 
     patches =
       []

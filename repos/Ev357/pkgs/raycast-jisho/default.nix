@@ -10,8 +10,8 @@ buildNpmPackage rec {
 
   src = fetchgit {
     url = "https://github.com/raycast/extensions";
-    rev = "1c8b3075dce9d3234a455e1127b5d1ea5a841739";
-    sha256 = "sha256-DPPCNZI8B7BooD00qD1AJ6sdhum6XfybOsjbHw22fxg=";
+    rev = "27f6de4ba59c6c061ca24c142e2ed2e07b98f82b";
+    sha256 = "sha256-8l7+UR3j5Fpgnj8Vanxusd6QtXZVZe7k6XQSywcN+iY=";
     sparseCheckout = ["/extensions/${pname}"];
     rootDir = "/extensions/${pname}";
   };

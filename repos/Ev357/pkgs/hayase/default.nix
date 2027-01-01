@@ -5,13 +5,13 @@
 }:
 pkgs.appimageTools.wrapAppImage rec {
   pname = "hayase";
-  version = "6.5.11";
+  version = "6.5.12";
 
   src = pkgs.appimageTools.extract {
     inherit pname version;
     src = pkgs.fetchurl {
       url = "https://api.hayase.watch/files/linux-hayase-${version}-linux.AppImage";
-      hash = "sha256-X+g1NR09jMEIeKp8OIcU92q8Z5sWkKa0kFRnRbw7RY0=";
+      hash = "sha256-fL9XoPwcb76/tJXhyU48eRnC0fzLhUkK/aX3+oiFWWE=";
     };
   };
 

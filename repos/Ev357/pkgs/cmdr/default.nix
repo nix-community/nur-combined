@@ -5,16 +5,16 @@
 }:
 pkgs.buildNpmPackage rec {
   pname = "cmdr";
-  version = "0.7.3";
+  version = "0.7.4";
 
   src = pkgs.fetchFromGitHub {
     owner = "jsmorabito";
     repo = "obsidian-commander";
     rev = version;
-    sha256 = "sha256-uXhW8fWjyf0pTOYvSBdzu0SZIVNKI8+l4zzKJoGTyx8=";
+    sha256 = "sha256-4Bs4XLBBLetGnLR49gs+61/SzqGyQNvufh6sRHrQHZQ=";
   };
 
-  npmDepsHash = "sha256-IdnWRw6OM2FrsVyYAkv4yAe+q6ePsZlCNo1Krl/W7fo=";
+  npmDepsHash = "sha256-ACmi62AvJCfU9XG527BR+EbjqH/m+lZjvI7t73Gr7eM=";
   forceGitDeps = true;
   makeCacheWritable = true;
   npmFlags = ["--legacy-peer-deps"];
