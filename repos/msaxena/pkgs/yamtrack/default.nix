@@ -29,23 +29,32 @@ let
       django-select2
       django-simple-history
       django-widget-tweaks
+      # REST API added in v0.27.0: settings.py now lists both
+      # "rest_framework" and "drf_spectacular" in INSTALLED_APPS, so
+      # collectstatic at build time fails with ModuleNotFoundError
+      # without them.
+      djangorestframework
+      drf-spectacular
       gunicorn
       hiredis
       icalendar
       pillow
       psycopg
       psycopg-pool
+      # Imported directly by app/providers/services.py (RedisBucket) and
+      # pinned explicitly as of v0.27.0; previously it only arrived as
+      # requests-ratelimiter's dependency.
+      pyrate-limiter
       python-decouple
-      # nixpkgs' redis-py is currently ahead of both Yamtrack's own pin
-      # (pyproject.toml: redis[hiredis]~=7.4.0) and, more importantly,
-      # kombu's declared hard ceiling (kombu[redis]'s own extras require
-      # "redis<6.5"; Celery's broker transport goes through kombu, not
-      # Yamtrack's own redis pin). The existing VM test's celery-ping health
-      # check already round-trips a real task through this exact path and
-      # passes, but redis-py 8's changed connection-timeout defaults could
-      # still surface as spurious broker timeouts under real load that a
-      # smoke test wouldn't catch. If Celery task delivery ever misbehaves,
-      # check here first.
+      # Yamtrack pins redis[hiredis]~=8.1.0 as of v0.27.0; nixpkgs' redis-py
+      # is the 8.0 series, a minor behind that pin but on the same major.
+      # kombu's own extras still declare a "redis<6.5" ceiling, and Celery's
+      # broker transport goes through kombu rather than Yamtrack's own pin.
+      # The VM test's celery-ping health check round-trips a real task
+      # through this exact path and passes, but redis-py 8's changed
+      # connection-timeout defaults could still surface as spurious broker
+      # timeouts under real load that a smoke test wouldn't catch. If Celery
+      # task delivery ever misbehaves, check here first.
       redis
       requests
       requests-ratelimiter
