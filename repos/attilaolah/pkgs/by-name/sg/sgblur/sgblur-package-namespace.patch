@@ -1,0 +1,40 @@
+Install the Python modules under the sgblur package namespace rather than a
+generic top-level src package in site-packages.
+
+--- a/src/blur/blur.py
++++ b/src/blur/blur.py
+@@ -221,7 +221,7 @@ def detect(picture, keep, config: Config):
+         r.raise_for_status()
+         return r.json()
+     else:
+-        from src.detect import detect
++        from sgblur.detect import detect
+         # call directly the detection code
+         with open(picture, 'rb') as f:
+             return detect.detector(f, **params)
+--- a/tests/test_blur.py
++++ b/tests/test_blur.py
+@@ -9,8 +9,8 @@ import pytest
+ # we force the use of a nano model in tests
+ os.environ["MODEL_NAME"] = "yolo11n"
+ 
+-from src.blur.blur_api import app, get_config
+-from src.blur.config import Config
++from sgblur.blur.blur_api import app, get_config
++from sgblur.blur.config import Config
+ from .conftest import FIXTURE_DIR
+ 
+ client = TestClient(app)
+--- a/tests/test_blur_split.py
++++ b/tests/test_blur_split.py
+@@ -8,8 +8,8 @@ import multipart
+ import pytest
+ 
+ 
+-from src.blur.blur_api import app, get_config
+-from src.blur.config import Config
++from sgblur.blur.blur_api import app, get_config
++from sgblur.blur.config import Config
+ from .conftest import FIXTURE_DIR
+ 
+ MOCK_DETECT_URI = "https://detect.panoramax.com"

@@ -1,0 +1,14 @@
+CPU-only PyTorch raises AssertionError ("Torch not compiled with CUDA enabled")
+when calling torch.cuda.mem_get_info(), rather than RuntimeError.
+
+--- a/src/detect/detect.py
++++ b/src/detect/detect.py
+@@ -20,7 +20,7 @@ jpeg = TurboJPEG()
+ try:
+     torch.cuda.mem_get_info()
+     has_nvidia_driver = True
+-except RuntimeError:
++except (AssertionError, RuntimeError):
+     has_nvidia_driver = False
+ 
+ def empty_gpu_cache():

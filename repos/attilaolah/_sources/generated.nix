@@ -223,6 +223,20 @@
       sha256 = "sha256-dOudAY0Pe1QweSansQgRAUEcTDXAg32NPW0q+MVWQiI=";
     };
   };
+  sgblur = {
+    pname = "sgblur";
+    version = "483f269fd4be5eac9440cca58d081af6913fa525";
+    src = fetchgit {
+      url = "https://gitlab.com/panoramax/server/sgblur";
+      rev = "483f269fd4be5eac9440cca58d081af6913fa525";
+      fetchSubmodules = false;
+      deepClone = false;
+      leaveDotGit = false;
+      sparseCheckout = [ ];
+      sha256 = "sha256-DARcZR1zAM5hCrYPcAJev8BE8lBsDqIs1ryLY6Yd/hU=";
+    };
+    date = "2026-12-28";
+  };
   sonarqube-mcp-server = {
     pname = "sonarqube-mcp-server";
     version = "1.35.0.6306";

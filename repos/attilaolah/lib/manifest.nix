@@ -47,6 +47,7 @@
     libraries = [
       # keep-sorted start
       "pypac"
+      "sgblur"
       "types-pexpect"
       # keep-sorted end
     ];

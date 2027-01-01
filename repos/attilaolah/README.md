@@ -25,9 +25,17 @@
 | `python3Packages.pyobjc-framework-SystemConfiguration` | [ronaldoussoren/pyobjc](https://github.com/ronaldoussoren/pyobjc/releases) | [python:pyobjc-framework-systemconfiguration](https://repology.org/project/python:pyobjc-framework-systemconfiguration) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
 | `python3Packages.pypac` | [carsonyl/pypac](https://github.com/carsonyl/pypac/releases) | [python:pypac](https://repology.org/project/python:pypac) | [#567590](https://github.com/NixOS/nixpkgs/pull/567590) |
 | `python3Packages.qrcode` | [lincolnloop/python-qrcode](https://github.com/lincolnloop/python-qrcode/releases) | [python:qrcode](https://repology.org/project/python:qrcode) | [#6789](https://github.com/NixOS/nixpkgs/pull/6789) |
+| `python3Packages.sgblur` | [panoramax/server/sgblur (commits)](https://gitlab.com/panoramax/server/sgblur/-/commits/master) | | |
 | `python3Packages.types-pexpect` | [types-pexpect (PyPI)](https://pypi.org/project/types-pexpect/) | | |
 | `sonarqube-mcp-server` | [SonarSource/sonarqube-mcp-server](https://github.com/SonarSource/sonarqube-mcp-server/releases) | | |
 | `teamcity-mcp` | [Daghis/teamcity-mcp](https://github.com/Daghis/teamcity-mcp/releases) | | |
+
+## Pending `nixpkgs` patches
+
+Some packages in this repository rely on pending `nixpkgs` pull requests that are applied locally in `flake.nix` via [`nixpkgs-patcher`](https://github.com/gepbird/nixpkgs-patcher) instead of duplicating those packages here.
+Consumers using `overlays.default` or `default.nix` should either apply the same `nixpkgs-patch-pr-*` inputs from `flake.nix` (for example with `nixpkgs-patcher`) or use a `nixpkgs` revision that already includes those pull requests:
+
+- [NixOS/nixpkgs#609992](https://github.com/NixOS/nixpkgs/pull/609992) (`python3Packages.ultralytics`, `python3Packages.ultralytics-thop`, `python3Packages.ultralytics-platform`): required by `python3Packages.sgblur`.
 
 ## Upstreamed packages
 

@@ -1,0 +1,98 @@
+Use absolute store paths for runtime JPEG tools so sgblur works as a
+self-contained Python library without requiring extra binaries on PATH.
+
+--- a/src/blur/blur.py
++++ b/src/blur/blur.py
+@@ -71,7 +71,7 @@ def save_jpeg_get_details(picture, tmp, tmp_tmp):
+     if trailer != b'\xFF\xD9':
+         try:
+             # call jpegoptim to cleanup the JPEG file (and lossless optimize it)
+-            subprocess.run(f'jpegoptim --strip-none "{tmp}"', shell=True)
++            subprocess.run(f'@jpegoptim@ --strip-none "{tmp}"', shell=True)
+         except:
+             print('premature end of JPEG data')
+             returnError('premature end of JPEG data, missing 0xFFD9 at end of file')
+@@ -93,7 +93,7 @@ def save_jpeg_get_details(picture, tmp, tmp_tmp):
+     if tags and 'Image Orientation' in tags:
+         if ('normal' not in str(tags['Image Orientation'])
+                 and str(tags['Image Orientation'])!='0'):
+-            subprocess.run(f'exiftran -a {tmp} -o {tmp_tmp}', shell=True)
++            subprocess.run(f'@exiftran@ -a {tmp} -o {tmp_tmp}', shell=True)
+             if DEBUG:
+                 print("after exiftran", os.path.getsize(tmp_tmp))
+             os.replace(tmp_tmp, tmp)
+@@ -166,7 +166,7 @@ def drop_blur(tmp, tmpcrop, tmp_tmp, optimize, crop_rect, sample, img_width, img
+     if DEBUG:
+         timing()
+         print( 'crop size', os.path.getsize(tmpcrop))
+-    p = subprocess.run('jpegtran %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp), shell=True)
++    p = subprocess.run('@jpegtran@ %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp), shell=True)
+     if DEBUG:
+         timing()
+         print( 'after drop', os.path.getsize(tmp_tmp))
+@@ -174,14 +174,14 @@ def drop_blur(tmp, tmpcrop, tmp_tmp, optimize, crop_rect, sample, img_width, img
+         if DEBUG:
+             print('sampling', sample)
+             print('crop %sx%s -> recrop %sx%s' % (img_width, img_height, crop_rect[2], crop_rect[3]))
+-        subprocess.run('jpegtran -crop %sx%s+0+0 %s > %s' % (img_width, img_height, tmpcrop, tmpcrop+'_tmp'), shell=True)
+-        p = subprocess.run('jpegtran %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, crop_rect[0], crop_rect[1], tmpcrop+'_tmp', tmp, tmp_tmp), shell=True)
++        subprocess.run('@jpegtran@ -crop %sx%s+0+0 %s > %s' % (img_width, img_height, tmpcrop, tmpcrop+'_tmp'), shell=True)
++        p = subprocess.run('@jpegtran@ %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, crop_rect[0], crop_rect[1], tmpcrop+'_tmp', tmp, tmp_tmp), shell=True)
+         if p.returncode != 0 :
+             print('recompress original')
+-            subprocess.run('djpeg %s | cjpeg -sample %s -quality 80 -dct float -baseline -outfile %s' % (tmp, sample, tmp_tmp), shell=True)
++            subprocess.run('@djpeg@ %s | @cjpeg@ -sample %s -quality 80 -dct float -baseline -outfile %s' % (tmp, sample, tmp_tmp), shell=True)
+             copytags(tmp, tmp_tmp)
+             os.replace(tmp_tmp, tmp)
+-            p = subprocess.run('jpegtran %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, crop_rect[0], crop_rect[1], tmpcrop+'_tmp', tmp, tmp_tmp), shell=True)
++            p = subprocess.run('@jpegtran@ %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, crop_rect[0], crop_rect[1], tmpcrop+'_tmp', tmp, tmp_tmp), shell=True)
+             if p.returncode != 0 :
+                 returnError('JPEG recompression failed')
+ 
+@@ -190,7 +190,7 @@ def drop_blur(tmp, tmpcrop, tmp_tmp, optimize, crop_rect, sample, img_width, img
+             timing()
+             print('>>>>>> crop info: ',info)
+         # problem with original JPEG... we try to recompress it
+-        subprocess.run('djpeg %s | cjpeg -dct float -baseline -outfile %s' % (tmp, tmp_tmp), shell=True)
++        subprocess.run('@djpeg@ %s | @cjpeg@ -dct float -baseline -outfile %s' % (tmp, tmp_tmp), shell=True)
+         # copy EXIF tags
+         copytags(tmp, tmp_tmp)
+         if DEBUG:
+@@ -199,8 +199,8 @@ def drop_blur(tmp, tmpcrop, tmp_tmp, optimize, crop_rect, sample, img_width, img
+         os.replace(tmp_tmp, tmp)
+         if DEBUG:
+             timing()
+-            print('jpegtran %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp))
+-        subprocess.run('jpegtran %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp), shell=True)
++            print('@jpegtran@ %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp))
++        subprocess.run('@jpegtran@ %s %s -trim -drop +%s+%s %s %s > %s' % (JPEGTRAN_OPTS, optimize, crop_rect[0], crop_rect[1], tmpcrop, tmp, tmp_tmp), shell=True)
+     os.replace(tmp_tmp, tmp)
+ 
+ 
+@@ -389,7 +389,7 @@ def blurPicture(picture, keep, debug, config: Config = Config()):
+         if False:
+             # regenerate EXIF thumbnail
+             before_thumb = os.path.getsize(tmp)
+-            subprocess.run('exiftran -g -o %s %s' % (tmp+'_tmp', tmp), shell=True)
++            subprocess.run('@exiftran@ -g -o %s %s' % (tmp+'_tmp', tmp), shell=True)
+             os.replace(tmp+'_tmp', tmp)
+             if DEBUG:
+                 timing()
+@@ -439,7 +439,7 @@ def deblurPicture(picture, idx, salt, config):
+             jpg.write(picture.file.read())
+ 
+         # get JPEG comment to retrieve detected objects
+-        com = subprocess.run('rdjpgcom %s' % tmp, shell=True, capture_output=True)
++        com = subprocess.run('@rdjpgcom@ %s' % tmp, shell=True, capture_output=True)
+         i = json.loads(com.stdout.decode().replace('\'','"'))
+ 
+         # do not allow deblur with high confidence detected objects
+@@ -454,7 +454,7 @@ def deblurPicture(picture, idx, salt, config):
+ 
+         # "drop" original picture part into provided picture
+         crop_rect = i[idx]['xywh']
+-        subprocess.run('jpegtran -optimize -copy all -drop +%s+%s %s %s > %s' % (crop_rect[0], crop_rect[1], cropdir+cropname, tmp, tmp+'_tmp'), shell=True, capture_output=True)
++        subprocess.run('@jpegtran@ -optimize -copy all -drop +%s+%s %s %s > %s' % (crop_rect[0], crop_rect[1], cropdir+cropname, tmp, tmp+'_tmp'), shell=True, capture_output=True)
+         os.replace(tmp+'_tmp', tmp)
+ 
+         with open(tmp, 'rb') as jpg:

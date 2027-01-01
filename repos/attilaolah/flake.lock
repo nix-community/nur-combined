@@ -35,10 +35,65 @@
         "type": "indirect"
       }
     },
+    "nixpkgs-patch-pr-609992-1": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-IApXRb4gFafbsfznhT8R44YdMKB8mCLrwSRP1gL1+ow=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/5d2b7aac54b1fa95f69cf0e4914afbb7496c0cf0.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/5d2b7aac54b1fa95f69cf0e4914afbb7496c0cf0.patch?full_index=1"
+      }
+    },
+    "nixpkgs-patch-pr-609992-2": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-dF0wprfPBKkVHe5C+kP1YMabk9ipCNBbW6R/U5xQYik=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/c4db69b28e74f58c4430739aaa205d497350a0d0.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/c4db69b28e74f58c4430739aaa205d497350a0d0.patch?full_index=1"
+      }
+    },
+    "nixpkgs-patch-pr-609992-3": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-76E6451nLGr69NI7SCcl8ZhHsmQV0TqXapPYLSt/1y0=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/7152ace1e46a39a531888ae5664600f7cc763923.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/7152ace1e46a39a531888ae5664600f7cc763923.patch?full_index=1"
+      }
+    },
+    "nixpkgs-patcher": {
+      "locked": {
+        "lastModified": 1793529490,
+        "narHash": "sha256-AfocpOlYMgrEgE9j0OumoQGe1Uwke4k7vtzfffUl+tE=",
+        "owner": "gepbird",
+        "repo": "nixpkgs-patcher",
+        "rev": "e5f4b45fb4f0fc81dae025c173648cccbefca569",
+        "type": "github"
+      },
+      "original": {
+        "owner": "gepbird",
+        "repo": "nixpkgs-patcher",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "flake-parts": "flake-parts",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-patch-pr-609992-1": "nixpkgs-patch-pr-609992-1",
+        "nixpkgs-patch-pr-609992-2": "nixpkgs-patch-pr-609992-2",
+        "nixpkgs-patch-pr-609992-3": "nixpkgs-patch-pr-609992-3",
+        "nixpkgs-patcher": "nixpkgs-patcher"
       }
     }
   },

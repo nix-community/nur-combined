@@ -4,6 +4,11 @@
   fixtureRoot ? "",
 }: let
   flake = builtins.getFlake ("path:" + root);
+  patchedNixpkgs = flake.inputs.nixpkgs-patcher.lib.patchNixpkgs {
+    system = builtins.currentSystem;
+    inherit (flake) inputs;
+    inherit (flake.inputs) nixpkgs;
+  };
   systems = builtins.attrNames flake.devShells;
   names = builtins.fromJSON namesJson;
 
@@ -12,7 +17,7 @@
       map (system: {
         name = system;
         value = let
-          pkgs = import flake.inputs.nixpkgs {inherit system;};
+          pkgs = import patchedNixpkgs {inherit system;};
           packages = import (root + "/default.nix") {inherit pkgs;};
           inspect = makeInspector pkgs;
           inspectName = name:
@@ -40,11 +45,11 @@ in {
       map (system: {
         name = system;
         value = let
-          basePkgs = import flake.inputs.nixpkgs {
+          basePkgs = import patchedNixpkgs {
             inherit system;
             config.allowUnfree = true;
           };
-          overlaidPkgs = import flake.inputs.nixpkgs {
+          overlaidPkgs = import patchedNixpkgs {
             inherit system;
             config.allowUnfree = true;
             overlays = [flake.overlays.default];
@@ -74,12 +79,12 @@ in {
   nurNoPkgsOverlay = let
     nurNoPkgs = import (root + "/default.nix") {pkgs = null;};
     system = builtins.head systems;
-    overlaidPkgs = import flake.inputs.nixpkgs {
+    overlaidPkgs = import patchedNixpkgs {
       inherit system;
       config.allowUnfree = true;
       overlays = [nurNoPkgs.overlays.default];
     };
-    flakeOverlaidPkgs = import flake.inputs.nixpkgs {
+    flakeOverlaidPkgs = import patchedNixpkgs {
       inherit system;
       config.allowUnfree = true;
       overlays = [flake.overlays.default];
@@ -130,11 +135,11 @@ in {
       map (system: {
         name = system;
         value = let
-          basePkgs = import flake.inputs.nixpkgs {
+          basePkgs = import patchedNixpkgs {
             inherit system;
             config.allowUnfree = true;
           };
-          overlaidPkgs = import flake.inputs.nixpkgs {
+          overlaidPkgs = import patchedNixpkgs {
             inherit system;
             config.allowUnfree = true;
             overlays = [flake.overlays.default];
@@ -176,7 +181,7 @@ in {
 
   upstreamOverrideBehaviour = let
     system = builtins.head systems;
-    realPkgs = import flake.inputs.nixpkgs {inherit system;};
+    realPkgs = import patchedNixpkgs {inherit system;};
     inherit (realPkgs) lib;
     pkgSet = (import (root + "/lib/packages.nix")).mkPackageSet {
       byNameDir = fixtureRoot + "/pkgs/by-name";

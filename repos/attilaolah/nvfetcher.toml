@@ -99,6 +99,12 @@ src.github_tag = "lincolnloop/python-qrcode"
 src.include_regex = '^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
 fetch.github = "lincolnloop/python-qrcode"
 
+[sgblur]
+src.git = "https://gitlab.com/panoramax/server/sgblur"
+fetch.git = "https://gitlab.com/panoramax/server/sgblur"
+git.date_format = "%Y-%m-%d"
+git.date_tz = "UTC"
+
 [sonarqube-mcp-server]
 src.github_tag = "SonarSource/sonarqube-mcp-server"
 src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'

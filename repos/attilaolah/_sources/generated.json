@@ -407,6 +407,26 @@
         },
         "version": "v8.3.1"
     },
+    "sgblur": {
+        "cargoLock": null,
+        "date": "2026-12-28",
+        "extract": null,
+        "name": "sgblur",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "deepClone": false,
+            "fetchSubmodules": false,
+            "leaveDotGit": false,
+            "name": null,
+            "rev": "483f269fd4be5eac9440cca58d081af6913fa525",
+            "sha256": "sha256-DARcZR1zAM5hCrYPcAJev8BE8lBsDqIs1ryLY6Yd/hU=",
+            "sparseCheckout": [],
+            "type": "git",
+            "url": "https://gitlab.com/panoramax/server/sgblur"
+        },
+        "version": "483f269fd4be5eac9440cca58d081af6913fa525"
+    },
     "sonarqube-mcp-server": {
         "cargoLock": null,
         "date": null,

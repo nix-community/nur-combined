@@ -1,0 +1,44 @@
+Resolve bundled YOLO model weights and demo.html relative to the installed
+sgblur package directory rather than the current working directory.
+
+--- a/src/blur/blur_api.py
++++ b/src/blur/blur_api.py
+@@ -1,4 +1,5 @@
+ from functools import lru_cache
++from pathlib import Path
+ from typing import Annotated, Optional
+ from fastapi import Depends, FastAPI, Header, UploadFile, Response, HTTPException
+ import urllib3
+@@ -70,7 +71,7 @@ async def blur_picture(picture: UploadFile, config: Annotated[Config, Depends(ge
+ 	response_class=Response
+ )
+ async def blur_form():
+-	return Response(content=open('demo.html', 'rb').read(), media_type="text/html")
++	return Response(content=(Path(__file__).resolve().parents[1] / 'demo.html').read_bytes(), media_type="text/html")
+ 
+ 
+ @app.head(
+--- a/src/detect/detect.py
++++ b/src/detect/detect.py
+@@ -1,4 +1,5 @@
+ import os
++from pathlib import Path
+ 
+ if 'SGBLUR_DEVICES' in os.environ:
+     os.environ['CUDA_VISIBLE_DEVICES'] = str(os.getpid() % int(os.environ['SGBLUR_DEVICES']))
+@@ -37,10 +38,12 @@ class Model(BaseModel):
+     version: str
+     path: str
+ 
++MODELS_DIR = Path(os.environ.get("SGBLUR_MODELS_DIR", Path(__file__).resolve().parents[1] / "models"))
++
+ MODELS = [
+-    Model(name="yolo11s", path="./models/yolo11s_panoramax.pt", version="0.1.0"),
+-    Model(name="yolo11m", path="./models/yolo11m_panoramax.pt", version="0.1.0"),
+-    Model(name="yolo11n", path="./models/yolo11n_panoramax.pt", version="0.1.0"),
++    Model(name="yolo11s", path=str(MODELS_DIR / "yolo11s_panoramax.pt"), version="0.1.0"),
++    Model(name="yolo11m", path=str(MODELS_DIR / "yolo11m_panoramax.pt"), version="0.1.0"),
++    Model(name="yolo11n", path=str(MODELS_DIR / "yolo11n_panoramax.pt"), version="0.1.0"),
+ ]
+ 
+ if "MODEL_NAME" in os.environ:
