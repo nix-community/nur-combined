@@ -6,21 +6,21 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.1.0",
+  "version": "2.2.0",
   "platforms": {
     "x86_64-linux": {
       "file": "AlterSend-x86_64.AppImage",
-      "hash": "sha256-aXhjsgtBwnBRmlm7CZR7XOauCgudWDaBIGzJp1WVbYo=",
+      "hash": "sha256-WqCPjf9a6HLonekf3W5xt+51uzs4NTaLUmLqo9/VDSE=",
       "unpack": false
     },
     "aarch64-linux": {
       "file": "AlterSend-arm64.AppImage",
-      "hash": "sha256-Yfot58ANcwXeklNTFkjoeLhQ9O39u42hXTpjyj8Z5ww=",
+      "hash": "sha256-9t5NSQccaf/hOwpsv2BbCs+bVmFTUTCVKbb0Pp2aryo=",
       "unpack": false
     },
     "aarch64-darwin": {
       "file": "AlterSend-{version}-arm64.dmg",
-      "hash": "sha256-LgDVUqPeg046XHoakppspBQj8WRgjvAIXsyLQzxULHc=",
+      "hash": "sha256-7w6qMDlvJwXoKt3S1K8GPFOZltrljeya4a+6wehrq68=",
       "unpack": false
     }
   }
