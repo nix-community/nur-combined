@@ -73,10 +73,8 @@ in
               more_clear_headers Access-Control-Allow-Origin;
               more_clear_headers Access-Control-Allow-Credentials;
               more_set_headers 'Access-Control-Allow-Origin: *';
-              more_set_headers 'Access-Control-Allow-Credentials: true';
-              more_set_headers 'Cache-Control: max-age=315360000';
-              more_set_headers 'Expires: Thu, 31 Dec 2037 23:55:55 GMT';
-              more_set_headers 'Vary: Origin';
+              more_set_headers -s '200 304' 'Cache-Control: max-age=315360000';
+              more_set_headers -s '200 304' 'Expires: Thu, 31 Dec 2037 23:55:55 GMT';
             '';
           };
         };

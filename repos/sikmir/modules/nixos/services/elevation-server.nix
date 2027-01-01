@@ -83,9 +83,7 @@ in
               more_clear_headers Access-Control-Allow-Origin;
               more_clear_headers Access-Control-Allow-Credentials;
               more_set_headers 'Access-Control-Allow-Origin: *';
-              more_set_headers 'Access-Control-Allow-Credentials: true';
-              more_set_headers 'Cache-Control: max-age=86400';
-              more_set_headers 'Vary: Origin';
+              more_set_headers -s '200 304' 'Cache-Control: max-age=86400';
             '';
           };
         };

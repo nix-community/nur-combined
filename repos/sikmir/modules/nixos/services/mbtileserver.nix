@@ -92,7 +92,7 @@ in
               #proxy_set_header Host ''$host;
               #proxy_set_header X-Forwarded-Host ''$server_name;
               #proxy_set_header X-Real-IP ''$remote_addr;
-              add_header Cache-Control 'public, max-age=3600, must-revalidate';
+              more_set_headers -s '200 201 204 206 301 302 303 304 307 308' 'Cache-Control: public, max-age=3600, must-revalidate';
             '';
           };
         };
