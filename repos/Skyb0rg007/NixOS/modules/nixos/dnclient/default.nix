@@ -16,6 +16,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [
+      cfg.package
+    ];
     systemd.services.dnclient = {
       description = "Defined Networking Client";
       documentation = [ "https://docs.defined.net" ];
