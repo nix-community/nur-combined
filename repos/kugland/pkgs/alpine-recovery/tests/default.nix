@@ -120,7 +120,17 @@ import ./options.nix { inherit pkgs image; }
 // {
   alpine-recovery-boot = vmCheck "alpine-recovery-boot" ./boot.py {
     # Compressed like the image that is installed.
-    IMAGE = "${testImage.override { inherit (image) compressionLevel; }}/alpine-recovery.efi";
+    IMAGE = "${
+      testImage.override {
+        inherit (image) compressionLevel;
+        # A dead key and a character that the kernel's own table does not have.
+        keymap = pkgs.writeText "dead-breve.map" ''
+          include "${pkgs.kbd}/share/keymaps/i386/qwerty/us.map.gz"
+          keycode 26 = dead_kbreve
+          compose 'U' 'a' to U+0103
+        '';
+      }
+    }/alpine-recovery.efi";
   };
   alpine-recovery-init-syntax = vmCheck "alpine-recovery-init-syntax" ./init-syntax.py {
     IMAGE = "${

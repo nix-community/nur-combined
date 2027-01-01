@@ -37,6 +37,7 @@ Here `inputs.kugland` is this repository added as a flake input
 | `pkgs/alpine-recovery/rootfs.nix`         | Root tree: core packages, kernel modules, firmware                  |
 | `pkgs/alpine-recovery/default.nix`        | Arguments of the image, initramfs and UKI                           |
 | `pkgs/alpine-recovery/stub.nix`           | systemd-stub, patched to accept only signed contents                |
+| `pkgs/alpine-recovery/compose.nix`        | Loads the characters that the keymap's dead keys make               |
 | `pkgs/alpine-recovery/disks.nix`          | Generates the crypttab and fstab                                    |
 | `pkgs/alpine-recovery/install.nix`        | Copies the image to the ESP, signed if there is a key               |
 | `pkgs/alpine-recovery/files/`             | Init, helper commands and shell config of the image                 |

@@ -12,6 +12,12 @@ assert "/dev/vd" not in vm.run("cat /proc/mounts")
 vm.run("mountpoint /sys/firmware/efi/efivars")
 vm.run("test -e /run/keymap-loaded")
 vm.run("test -e /run/font-loaded")
+# The keymap's compose table is loaded too, so its dead keys work.
+vm.run("chvt 3; (timeout 10 head -n 1 </dev/tty3 >/tmp/typed) & sleep 1")
+for key in ["bracket_left", "a", "ret"]:
+    vm.monitor(f"sendkey {key}")
+typed = vm.run("wait; sleep 1; cat /tmp/typed").strip()
+assert typed == "ă", f"typed {typed!r}"
 vm.run("echo ok | grep -q ok /dev/stdin && test -d /dev/fd")
 vm.run('test -n "$BASH_VERSION"')
 # A failure in the extra commands does not stop the boot.

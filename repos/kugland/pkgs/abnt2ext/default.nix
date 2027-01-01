@@ -8,13 +8,13 @@
 # The layout and the console maps. The modules of the same name set them up.
 stdenvNoCC.mkDerivation {
   pname = "abnt2ext";
-  version = "3.2.0";
+  version = "3.3.0";
 
   src = fetchFromGitHub {
     owner = "kugland";
     repo = "abnt2ext";
-    rev = "03d1b14892000fbb44bbf97b7217e28f906d44d8";
-    hash = "sha256-y1bndCl3uvZ8ym9rCFxNDFLN1BE82p+pFmsn7sAkAcM=";
+    rev = "955581ea7a0ee42afa2eb53005a79714e2e90508";
+    hash = "sha256-oyrwjLIgNZoihuCKktU/iet8NfBArmrhpdW0H1BEVKo=";
   };
 
   dontConfigure = true;

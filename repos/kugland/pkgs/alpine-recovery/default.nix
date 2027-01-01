@@ -130,6 +130,8 @@ let
 
   stub = callPackage ./stub.nix { };
 
+  loadCompose = callPackage ./compose.nix { inherit consoleEnv keymap; };
+
   initExtra = writeText "init-extra" extraInitCommands;
 
   initrd =
@@ -220,6 +222,7 @@ let
         install -m 644 ${./files/bashrc} etc/bash/recovery.sh
         sed -i '/^root:/s|/bin/sh$|/bin/bash|' etc/passwd
         install -m 644 ../keymap.bmap etc/keymap.bmap
+        install -m 755 ${loadCompose} usr/bin/load-compose
         if [ -s ../keyboard.conf ]; then
           install -D -m 644 ../keyboard.conf etc/X11/xorg.conf.d/00-keyboard.conf
         fi

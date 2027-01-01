@@ -41,6 +41,8 @@ if loadkmap </etc/keymap.bmap; then
 else
   warn "cannot load the keymap"
 fi
+# The binary keymap does not have the characters that dead keys make.
+load-compose || warn "cannot load the compose table"
 
 # After the drivers, because a new framebuffer resets the font. Without a font,
 # the kernel's own stays. Serial consoles have none.
