@@ -23,7 +23,14 @@ let
       etc.sslCertificates.enable = true;
 
       bubblewrap = {
-        bind.rw = [ sloth.homeDir ];
+        bind.rw = [
+          (sloth.mkdir sloth.appConfigDir)
+          (sloth.mkdir sloth.appCacheDir)
+          (sloth.mkdir sloth.appDataDir)
+          (sloth.mkdir (sloth.concat' sloth.xdgConfigHome "/115Browser"))
+          (sloth.mkdir (sloth.concat' sloth.xdgCacheHome "/115Browser"))
+          (sloth.mkdir sloth.xdgDownloadDir)
+        ];
         sockets = {
           x11 = true;
           wayland = true;
@@ -48,14 +55,27 @@ let
     };
   };
 in
-nixpak.config.env.overrideAttrs (old: {
-  pname = "browser-115-bin-nixpak";
-  meta = (old.meta or { }) // {
-    description = "115 Browser (NixPak sandbox)";
-    homepage = "https://115.com/product_browser";
-    license = lib.licenses.unfree;
-    platforms = [ "x86_64-linux" ];
-    mainProgram = "115-browser";
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-  };
-})
+let
+  pkg = nixpak.config.env.overrideAttrs (old: {
+    pname = "browser-115-bin-nixpak";
+    name = "browser-115-bin-nixpak-${browser-115-bin.version}";
+    version = browser-115-bin.version;
+    passthru = (old.passthru or { }) // {
+      tests.nixos = nixpkgs_pkgs.testers.runNixOSTest (
+        import ./test.nix {
+          browser-115-bin-nixpak = pkg;
+          nixpkgsPath = nixpkgs_pkgs.path;
+        }
+      );
+    };
+    meta = (old.meta or { }) // {
+      description = "115 Browser (NixPak sandbox)";
+      homepage = "https://115.com/product_browser";
+      license = lib.licenses.unfree;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "115-browser";
+      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    };
+  });
+in
+pkg

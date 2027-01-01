@@ -5,7 +5,6 @@
   dpkg,
   fetchurl,
   makeBinaryWrapper,
-  patchelf,
   addDriverRunpath,
   dbus,
   expat,
@@ -37,8 +36,9 @@
   pango,
   libglvnd,
   mesa,
-  vivaldi-ffmpeg-codecs,
   zlib,
+  testers,
+  path,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -64,7 +64,6 @@ stdenv.mkDerivation (finalAttrs: {
     autoPatchelfHook
     dpkg
     makeBinaryWrapper
-    patchelf
   ];
 
   buildInputs = [
@@ -87,7 +86,6 @@ stdenv.mkDerivation (finalAttrs: {
     pango
     libglvnd
     mesa
-    vivaldi-ffmpeg-codecs
     libx11
     libxcomposite
     libxdamage
@@ -136,9 +134,11 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail "Exec=/usr/local/115Browser/115.sh" "Exec=$out/bin/115-browser" \
       --replace-fail "Icon=/usr/local/115Browser/res/115Browser.png" "Icon=$out/opt/115/115Browser/res/115Browser.png"
 
-    substituteInPlace "$out/opt/115/115Browser/115.sh" \
-      --replace-fail "/usr/local" "/opt/115" \
-      --replace-fail "/opt/115" "$out/opt/115"
+    cat > "$out/opt/115/115Browser/115.sh" <<EOF
+    #!/bin/sh
+    exec "$out/bin/115-browser" "\$@"
+    EOF
+    chmod +x "$out/opt/115/115Browser/115.sh"
 
     rm -f "$out/opt/115/115Browser/libEGL.so" "$out/opt/115/115Browser/libGLESv2.so"
     rm -f "$out/opt/115/115Browser/libvk_swiftshader.so" "$out/opt/115/115Browser/libvulkan.so.1"
@@ -147,25 +147,13 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$out/bin"
     makeWrapper "$out/opt/115/115Browser/115Browser" "$out/bin/115-browser" \
       --chdir "$out/opt/115/115Browser" \
-      --prefix LD_LIBRARY_PATH : "$out/opt/115/115Browser" \
-      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath finalAttrs.buildInputs}${
-        lib.optionalString (stdenv.hostPlatform.is64bit) (
-          ":" + lib.makeSearchPathOutput "lib" "lib64" finalAttrs.buildInputs
-        )
-      }" \
       --prefix XDG_DATA_DIRS : "${addDriverRunpath.driverLink}/share" \
       --add-flags "--disable-breakpad" \
       --add-flags "--disable-crashpad" \
       --add-flags "--disable-crash-reporter" \
       --add-flags "--disable-features=Crashpad" \
       --add-flags "--no-sandbox" \
-      --add-flags "--disable-setuid-sandbox" \
-      --add-flags "--disable-seccomp-filter-sandbox" \
-      --add-flags "--use-gl=desktop" \
-      --add-flags "--ozone-platform=x11" \
-      --add-flags "--no-zygote" \
-      --add-flags "--disable-gpu" \
-      --add-flags "--disable-software-rasterizer"
+      --add-flags "--ozone-platform-hint=auto"
 
     install -Dm644 "$privacy" "$out/share/licenses/${finalAttrs.pname}/privacy.html"
     install -Dm644 "$copyright" "$out/share/licenses/${finalAttrs.pname}/copyright.html"
@@ -184,21 +172,23 @@ stdenv.mkDerivation (finalAttrs: {
     "libQt6Widgets.so.6"
   ];
 
+  appendRunpaths = [
+    "${placeholder "out"}/opt/115/115Browser"
+    "${addDriverRunpath.driverLink}/lib"
+    "${lib.getLib libglvnd}/lib"
+  ];
+
   dontStrip = true;
-
-  postFixup = ''
-    rpath="${lib.makeLibraryPath finalAttrs.buildInputs}${
-      lib.optionalString (stdenv.hostPlatform.is64bit) (
-        ":" + lib.makeSearchPathOutput "lib" "lib64" finalAttrs.buildInputs
-      )
-    }:${addDriverRunpath.driverLink}/lib"
-
-    patchelf --set-rpath "$rpath" "$out/opt/115/115Browser/115Browser"
-    patchelf --set-rpath "$rpath" "$out/opt/115/115Browser/chrome_crashpad_handler"
-  '';
 
   # Package layout, desktop entry and dependency notes follow the AUR
   # package 115-browser-bin (https://aur.archlinux.org/packages/115-browser-bin).
+  passthru.tests.nixos = testers.runNixOSTest (
+    import ./test.nix {
+      browser-115-bin = finalAttrs.finalPackage;
+      nixpkgsPath = path;
+    }
+  );
+
   meta = {
     description = "115 Browser";
     homepage = "https://115.com/product_browser";

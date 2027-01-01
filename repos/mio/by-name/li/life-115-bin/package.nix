@@ -5,7 +5,6 @@
   dpkg,
   fetchurl,
   makeShellWrapper,
-  patchelf,
   wrapGAppsHook3,
   gtk3,
   webkitgtk_4_1,
@@ -16,7 +15,6 @@
   fontconfig,
   zlib,
   openssl,
-  desktop-file-utils,
   libx11,
   libxext,
   libxrandr,
@@ -36,6 +34,8 @@
   atk,
   at-spi2-atk,
   at-spi2-core,
+  testers,
+  path,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -62,7 +62,6 @@ stdenv.mkDerivation (finalAttrs: {
     autoPatchelfHook
     dpkg
     makeShellWrapper
-    patchelf
     wrapGAppsHook3
   ];
 
@@ -76,7 +75,6 @@ stdenv.mkDerivation (finalAttrs: {
     fontconfig
     zlib
     openssl
-    desktop-file-utils
     libx11
     libxext
     libxrandr
@@ -128,9 +126,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     mkdir -p "$out/bin"
     makeShellWrapper "$out/opt/115life/Life115" "$out/bin/115-life" \
-      --run 'cd "''${HOME:-/}"' \
-      --prefix LD_LIBRARY_PATH : "$out/opt/115life" \
-      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath finalAttrs.buildInputs}"
+      --prefix LD_LIBRARY_PATH : "$out/opt/115life"
 
     install -Dm644 "$privacy" "$out/share/licenses/${finalAttrs.pname}/privacy.html"
     install -Dm644 "$copyright" "$out/share/licenses/${finalAttrs.pname}/copyright.html"
@@ -138,7 +134,19 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
+  appendRunpaths = [
+    "${placeholder "out"}/opt/115life"
+    "${lib.makeLibraryPath finalAttrs.buildInputs}"
+  ];
+
   dontStrip = true;
+
+  passthru.tests.nixos = testers.runNixOSTest (
+    import ./test.nix {
+      life-115-bin = finalAttrs.finalPackage;
+      nixpkgsPath = path;
+    }
+  );
 
   meta = {
     description = "115 Life desktop cloud client";

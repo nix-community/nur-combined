@@ -23,7 +23,18 @@ let
       etc.sslCertificates.enable = true;
 
       bubblewrap = {
-        bind.rw = [ sloth.homeDir ];
+        bind.rw = [
+          (sloth.mkdir sloth.appConfigDir)
+          (sloth.mkdir sloth.appCacheDir)
+          (sloth.mkdir sloth.appDataDir)
+          (sloth.mkdir (sloth.concat' sloth.xdgConfigHome "/115Life"))
+          (sloth.mkdir (sloth.concat' sloth.xdgCacheHome "/115Life"))
+          (sloth.mkdir (sloth.concat' sloth.xdgDataHome "/115Life"))
+          (sloth.mkdir (sloth.concat' sloth.xdgConfigHome "/Life115"))
+          (sloth.mkdir (sloth.concat' sloth.xdgCacheHome "/Life115"))
+          (sloth.mkdir (sloth.concat' sloth.xdgDataHome "/Life115"))
+          (sloth.mkdir sloth.xdgDownloadDir)
+        ];
         sockets = {
           x11 = true;
           wayland = true;
@@ -48,14 +59,31 @@ let
     };
   };
 in
-nixpak.config.env.overrideAttrs (old: {
-  pname = "life-115-bin-nixpak";
-  meta = (old.meta or { }) // {
-    description = "115 Life desktop cloud client (NixPak sandbox)";
-    homepage = "https://115.com";
-    license = lib.licenses.unfree;
-    platforms = [ "x86_64-linux" ];
-    mainProgram = "115-life";
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-  };
-})
+let
+  pkg = nixpak.config.env.overrideAttrs (old: {
+    pname = "life-115-bin-nixpak";
+    name = "life-115-bin-nixpak-${life-115-bin.version}";
+    version = life-115-bin.version;
+    # Hide wrapGAppsHook3's unsandboxed dot-wrapper from the NixPak output.
+    postBuild = (old.postBuild or "") + ''
+      rm -f "$out/bin/.115-life-wrapped"
+    '';
+    passthru = (old.passthru or { }) // {
+      tests.nixos = nixpkgs_pkgs.testers.runNixOSTest (
+        import ./test.nix {
+          life-115-bin-nixpak = pkg;
+          nixpkgsPath = nixpkgs_pkgs.path;
+        }
+      );
+    };
+    meta = (old.meta or { }) // {
+      description = "115 Life desktop cloud client (NixPak sandbox)";
+      homepage = "https://115.com";
+      license = lib.licenses.unfree;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "115-life";
+      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    };
+  });
+in
+pkg
