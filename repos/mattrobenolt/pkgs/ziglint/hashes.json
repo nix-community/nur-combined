@@ -1,8 +1,8 @@
 {
   "hashes": {
-    "linux-arm64": "sha256-icqOQo/9oE+fBMvbygre1DD2QYEoVK7P3lfitbZEG6c=",
-    "linux-x64": "sha256-h9nwmUJMnbRi514C8I2ke1Qp64zTzIWnn5ywV2LZwdE=",
-    "macos-arm64": "sha256-ET7zrAMq19v+JFSQzJ/tYw7j5N1DS5hpSb+KrIXveeI="
+    "linux-arm64": "sha256-DKFm/vEURv6SNMsXw6jV7vGsWaQM7L5ne34TAJWIhHI=",
+    "linux-x64": "sha256-AFOnEut4XWDwQnRdC32yCRMay/90iY6008yTGAM6TGQ=",
+    "macos-arm64": "sha256-n3yd6Bmyz/qWGukGubeGRHzdOi1+A5FDzTHQPeFQZZU="
   },
-  "version": "0.14.0"
+  "version": "0.15.0"
 }
