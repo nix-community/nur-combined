@@ -1,0 +1,222 @@
+[
+  {
+    "pname": "AsyncImageLoader.Avalonia",
+    "version": "3.3.0",
+    "hash": "sha256-blhfKI+vX+ojT2cOvSHu3Kp2CuxvhW/l+as88Dia4bA="
+  },
+  {
+    "pname": "Avalonia",
+    "version": "11.1.5",
+    "hash": "sha256-2wgJepxpJfO26gCgqnf4NZjj7j+OIyka9BKd3p44tR8="
+  },
+  {
+    "pname": "Avalonia.Angle.Windows.Natives",
+    "version": "2.1.22045.20230930",
+    "hash": "sha256-RxPcWUT3b/+R3Tu5E5ftpr5ppCLZrhm+OTsi0SwW3pc="
+  },
+  {
+    "pname": "Avalonia.BuildServices",
+    "version": "0.0.29",
+    "hash": "sha256-WPHRMNowRnYSCh88DWNBCltWsLPyOfzXGzBqLYE7tRY="
+  },
+  {
+    "pname": "Avalonia.Controls.ColorPicker",
+    "version": "11.1.5",
+    "hash": "sha256-S43Fq9dX2kYyDMh8megITD6kuzkyhsCR+Kyp/pqJPBc="
+  },
+  {
+    "pname": "Avalonia.Controls.DataGrid",
+    "version": "11.1.5",
+    "hash": "sha256-OR9Ql65cdf8VzdhX+5DA5MoiYI97vZtKfQJWoGO7O2M="
+  },
+  {
+    "pname": "Avalonia.Desktop",
+    "version": "11.1.5",
+    "hash": "sha256-8I10RLEXm9BpuW++OhKq7nLf/U+sjuD2RI3vpvJ5nXQ="
+  },
+  {
+    "pname": "Avalonia.Diagnostics",
+    "version": "11.1.5",
+    "hash": "sha256-GxVENAs+7fDCOc9EZQZCwRt6E1teyuQd7cjpeuxgqec="
+  },
+  {
+    "pname": "Avalonia.Fonts.Inter",
+    "version": "11.1.5",
+    "hash": "sha256-x4sL1Ha2LaR7r8+Uq2xqTA9eFSQGyPQKvt2EypzscIg="
+  },
+  {
+    "pname": "Avalonia.FreeDesktop",
+    "version": "11.1.5",
+    "hash": "sha256-Q00f4GmGNxklDyklgVi7PjQs1fB3bdsT4cSXMdgANx4="
+  },
+  {
+    "pname": "Avalonia.Native",
+    "version": "11.1.5",
+    "hash": "sha256-BmezGIGfTIjKhjMvxQhoRF1FwYXsHNqZVf3jAk4b3SQ="
+  },
+  {
+    "pname": "Avalonia.Remote.Protocol",
+    "version": "11.1.5",
+    "hash": "sha256-yahGv3P65/QLSsYpnbV7/zu1zPtB0v2LS5dWPqLrd+8="
+  },
+  {
+    "pname": "Avalonia.Skia",
+    "version": "11.1.5",
+    "hash": "sha256-9BUuatGXp9FAEgO1QEKwQPh5KNrtFA0DUxwKgjcTWlY="
+  },
+  {
+    "pname": "Avalonia.Themes.Fluent",
+    "version": "11.1.5",
+    "hash": "sha256-a6maU21Wn7u1q+n6+7M+Kj3huZiqEYCtb5Tg4bq+FOI="
+  },
+  {
+    "pname": "Avalonia.Themes.Simple",
+    "version": "11.1.5",
+    "hash": "sha256-0db7JxaPGcxWhRhzFBVfVuU6e59AoZcvoVcW4c1WDE4="
+  },
+  {
+    "pname": "Avalonia.Win32",
+    "version": "11.1.5",
+    "hash": "sha256-vR2J5m1+uocz/ZYvkni9r/ldm9TT25t3BlYPdWuSBX8="
+  },
+  {
+    "pname": "Avalonia.X11",
+    "version": "11.1.5",
+    "hash": "sha256-/j5gM+C+8WdkQJGGeyFJuplMKPXUPQeNjM0nQzQeybE="
+  },
+  {
+    "pname": "DialogHost.Avalonia",
+    "version": "0.8.1",
+    "hash": "sha256-5gMb8Ap53YFIyFYfpceAd53RzlK0OF5PbiQtyCT5hew="
+  },
+  {
+    "pname": "DiscordRichPresence",
+    "version": "1.6.1.70",
+    "hash": "sha256-uXTNIWfZU7Gf/JpXQ5ufKA3SQdXYSkg3yLm5yCrBDd8="
+  },
+  {
+    "pname": "HarfBuzzSharp",
+    "version": "7.3.0.2",
+    "hash": "sha256-ibgoqzT1NV7Qo5e7X2W6Vt7989TKrkd2M2pu+lhSDg8="
+  },
+  {
+    "pname": "HarfBuzzSharp.NativeAssets.Linux",
+    "version": "7.3.0.2",
+    "hash": "sha256-SSfyuyBaduGobJW+reqyioWHhFWsQ+FXa2Gn7TiWxrU="
+  },
+  {
+    "pname": "HarfBuzzSharp.NativeAssets.macOS",
+    "version": "7.3.0.2",
+    "hash": "sha256-dmEqR9MmpCwK8AuscfC7xUlnKIY7+Nvi06V0u5Jff08="
+  },
+  {
+    "pname": "HarfBuzzSharp.NativeAssets.WebAssembly",
+    "version": "7.3.0.2",
+    "hash": "sha256-aEZr9uKAlCTeeHoYNR1Rs6L3P54765CemyrgJF8x09c="
+  },
+  {
+    "pname": "HarfBuzzSharp.NativeAssets.Win32",
+    "version": "7.3.0.2",
+    "hash": "sha256-x4iM3NHs9VyweG57xA74yd4uLuXly147ooe0mvNQ8zo="
+  },
+  {
+    "pname": "Material.Icons",
+    "version": "2.1.0",
+    "hash": "sha256-o8xoXJgh5HmNH7i6h5XWUtL7yXJOcFvHToCrmPIpq84="
+  },
+  {
+    "pname": "Material.Icons.Avalonia",
+    "version": "2.1.0",
+    "hash": "sha256-m4FAIOCglBGsVJFa0bI/QriuzOBcLOY74dfGVRtX/wk="
+  },
+  {
+    "pname": "MessageBox.Avalonia",
+    "version": "3.3.1.1",
+    "hash": "sha256-UvWCbuMuCxFpHvuUqJIfcOS/Vw57+ZdrZfSKRgPiNm0="
+  },
+  {
+    "pname": "MicroCom.Runtime",
+    "version": "0.11.0",
+    "hash": "sha256-VdwpP5fsclvNqJuppaOvwEwv2ofnAI5ZSz2V+UEdLF0="
+  },
+  {
+    "pname": "Microsoft.NETCore.Platforms",
+    "version": "2.0.0",
+    "hash": "sha256-IEvBk6wUXSdyCnkj6tHahOJv290tVVT8tyemYcR0Yro="
+  },
+  {
+    "pname": "Microsoft.Win32.Registry",
+    "version": "4.5.0",
+    "hash": "sha256-WMBXsIb0DgPFPaFkNVxY9b9vcMxPqtgFgijKYMJfV/0="
+  },
+  {
+    "pname": "Newtonsoft.Json",
+    "version": "13.0.1",
+    "hash": "sha256-K2tSVW4n4beRPzPu3rlVaBEMdGvWSv/3Q1fxaDh4Mjo="
+  },
+  {
+    "pname": "Onova",
+    "version": "2.6.2",
+    "hash": "sha256-uaEn9QtMiQ7VVhFZRIrAqG6hj4yKaY46Ku3rcJHDDe0="
+  },
+  {
+    "pname": "SharpCompress",
+    "version": "0.48.0",
+    "hash": "sha256-2MXainbTJeuBwRA6eJU+AlUT8ireNrWxHYNCMkFG8Lc="
+  },
+  {
+    "pname": "SkiaSharp",
+    "version": "2.88.8",
+    "hash": "sha256-rD5gc4SnlRTXwz367uHm8XG5eAIQpZloGqLRGnvNu0A="
+  },
+  {
+    "pname": "SkiaSharp.NativeAssets.Linux",
+    "version": "2.88.8",
+    "hash": "sha256-fOmNbbjuTazIasOvPkd2NPmuQHVCWPnow7AxllRGl7Y="
+  },
+  {
+    "pname": "SkiaSharp.NativeAssets.macOS",
+    "version": "2.88.8",
+    "hash": "sha256-CdcrzQHwCcmOCPtS8EGtwsKsgdljnH41sFytW7N9PmI="
+  },
+  {
+    "pname": "SkiaSharp.NativeAssets.WebAssembly",
+    "version": "2.88.8",
+    "hash": "sha256-GWWsE98f869LiOlqZuXMc9+yuuIhey2LeftGNk3/z3w="
+  },
+  {
+    "pname": "SkiaSharp.NativeAssets.Win32",
+    "version": "2.88.8",
+    "hash": "sha256-b8Vb94rNjwPKSJDQgZ0Xv2dWV7gMVFl5GwTK/QiZPPM="
+  },
+  {
+    "pname": "SoundFlow",
+    "version": "1.4.2",
+    "hash": "sha256-RRaPS620as5r00aDmXJiuVw7hnejwR2yrGHMXgqm5PA="
+  },
+  {
+    "pname": "System.IO.Pipelines",
+    "version": "6.0.0",
+    "hash": "sha256-xfjF4UqTMJpf8KsBWUyJlJkzPTOO/H5MW023yTYNQSA="
+  },
+  {
+    "pname": "System.Numerics.Vectors",
+    "version": "4.5.0",
+    "hash": "sha256-qdSTIFgf2htPS+YhLGjAGiLN8igCYJnCCo6r78+Q+c8="
+  },
+  {
+    "pname": "System.Security.AccessControl",
+    "version": "4.5.0",
+    "hash": "sha256-AFsKPb/nTk2/mqH/PYpaoI8PLsiKKimaXf+7Mb5VfPM="
+  },
+  {
+    "pname": "System.Security.Principal.Windows",
+    "version": "4.5.0",
+    "hash": "sha256-BkUYNguz0e4NJp1kkW7aJBn3dyH9STwB5N8XqnlCsmY="
+  },
+  {
+    "pname": "Tmds.DBus.Protocol",
+    "version": "0.16.0",
+    "hash": "sha256-vKYEaa1EszR7alHj48R8G3uYArhI+zh2ZgiBv955E98="
+  }
+]
