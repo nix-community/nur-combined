@@ -8,7 +8,7 @@
   root,
 
   # Space-separated attribute names. Empty for every package that has an update
-  # script and has not been upstreamed.
+  # script.
   attrs,
 }:
 
@@ -17,18 +17,14 @@ let
   inherit (pkgs.lib)
     getName
     getVersion
-    importTOML
     splitString
     toList
     ;
 
   packages = import (root + "/packages.nix") { inherit pkgs; };
-  upstreamStatus = importTOML (root + "/upstream-status.toml");
   names =
     if attrs == "" then
-      builtins.filter (
-        name: !(upstreamStatus.${name}.merged or false) && packages.${name} ? updateScript
-      ) (builtins.attrNames packages)
+      builtins.filter (name: packages.${name} ? updateScript) (builtins.attrNames packages)
     else
       splitString " " attrs;
 

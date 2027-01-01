@@ -34,8 +34,6 @@ rustPlatform.buildRustPackage (_finalAttrs: {
     zlib
   ];
 
-  env.LIBGIT2_NO_VENDOR = "1";
-
   passthru.updateScript = nix-update-script {
     extraArgs = [
       "--version"

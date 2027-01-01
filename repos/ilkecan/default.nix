@@ -26,4 +26,5 @@ in
   homeModules = modules.homeManager;
   nixosModules = modules.nixos;
 }
+// import ./removed-packages.nix
 // import ./packages.nix { inherit pkgs; }

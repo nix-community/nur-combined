@@ -1,4 +1,12 @@
 {
+  "archi": {
+    "available": [
+      "x86_64-linux"
+    ],
+    "build": [
+      "x86_64-linux"
+    ]
+  },
   "bitburner": {
     "available": [
       "aarch64-linux",
@@ -94,46 +102,6 @@
     ]
   },
   "pokeclicker-desktop": {
-    "available": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ],
-    "build": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ]
-  },
-  "scopebuddy": {
-    "available": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ],
-    "build": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ]
-  },
-  "wl-find-cursor": {
-    "available": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ],
-    "build": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ]
-  },
-  "zellij-autolock": {
-    "available": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ],
-    "build": [
-      "aarch64-linux",
-      "x86_64-linux"
-    ]
-  },
-  "zellij-workspace": {
     "available": [
       "aarch64-linux",
       "x86_64-linux"

@@ -8,6 +8,7 @@
   makeDesktopItem,
   makeWrapper,
   nix-update-script,
+  nodejs_24,
 }:
 
 buildNpmPackage (finalAttrs: {
@@ -26,6 +27,8 @@ buildNpmPackage (finalAttrs: {
   npmDepsHash = "sha256-HC3fmGclhvjA3tSTVndWN5z1K6nG7KX29tRwnC1DGyw=";
 
   __structuredAttrs = true;
+
+  nodejs = nodejs_24;
 
   nativeBuildInputs = [
     copyDesktopItems

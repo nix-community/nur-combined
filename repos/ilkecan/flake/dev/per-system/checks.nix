@@ -6,7 +6,6 @@
 {
   imports = [
     ./checks/pre-commit.nix
-    ./checks/upstream-status.nix
   ];
 
   perSystem =

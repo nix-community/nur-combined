@@ -2,6 +2,17 @@
 
 Backwards-incompatible changes, by commit date. Later changes that make an entry outdated are listed too.
 
+## 2027-01-01
+
+- `archi` has been added back.
+
+## 2026-12-31
+
+- `scopebuddy` has been removed because Nixpkgs has included it since version 26.11. Replace `pkgs.nur.repos.ilkecan.scopebuddy` with `pkgs.scopebuddy`.
+- `wl-find-cursor` has been removed because Nixpkgs has included it since version 26.11. Replace `pkgs.nur.repos.ilkecan.wl-find-cursor` with `pkgs.wl-find-cursor`.
+- `zellij-autolock` has been removed because Nixpkgs has included it since version 26.11. Replace `${pkgs.nur.repos.ilkecan.zellij-autolock}/share/zellij/plugins/zellij-autolock.wasm` with `${pkgs.zellijPlugins.autolock}`.
+- `zellij-workspace` has been removed because Nixpkgs has included it since version 26.11. Replace `${pkgs.nur.repos.ilkecan.zellij-workspace}/share/zellij/plugins/zellij-workspace.wasm` with `${pkgs.zellijPlugins.workspace}`.
+
 ## 2026-12-16
 
 - The Home Manager option `programs.scopebuddy.commandPrefix` and its counterparts in `profiles` and `apps` have been removed because ScopeBuddy has no such setting. Prepend the command to `$command` in `extraConfig` instead. For example, replace `commandPrefix = [ "gamemoderun" ];` with `extraConfig = ''command="gamemoderun $command"'';`.

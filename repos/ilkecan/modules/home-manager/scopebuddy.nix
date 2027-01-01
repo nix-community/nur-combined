@@ -8,8 +8,6 @@
 let
   cfg = config.programs.scopebuddy;
 
-  lib' = import ../../lib.nix { inherit lib; };
-
   configOptions = {
     environment = lib.mkOption {
       type =
@@ -131,14 +129,7 @@ in
   options.programs.scopebuddy = configOptions // {
     enable = lib.mkEnableOption "ScopeBuddy, a manager script for running games in gamescope";
 
-    package = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = pkgs.scopebuddy or (lib'.repo.nurPackage pkgs "scopebuddy");
-      defaultText = lib.literalMD "Use `pkgs.scopebuddy` if available. Otherwise, use `pkgs.nur.repos.ilkecan.scopebuddy` if available. If neither is available, use this repository's `scopebuddy` package, built with `pkgs`.";
-      description = ''
-        The ScopeBuddy package to install, or `null` to not install it.
-      '';
-    };
+    package = lib.mkPackageOption pkgs "scopebuddy" { nullable = true; };
 
     profiles = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule { options = configOptions; });
