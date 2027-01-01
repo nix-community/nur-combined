@@ -7,6 +7,7 @@
     "tag_prefix": "v"
   },
   "version": "1.6.1",
+  "locked": true,
   "asset": {
     "file": "LCE.Emerald.Launcher_{version}_aarch64.dmg",
     "hash": "sha256-4ubFClsLhH7XyFerikrkIfqGZglvPJ+ouyFvIWOdz9I="
