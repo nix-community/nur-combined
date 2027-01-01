@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.64.0";
+    version = "v1.64.1";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.64.0";
-      hash = "sha256-U4yQMsMGs8xAA8NkAWHQgBVpBjNZbmAbVqgfApPA1IA=";
+      tag = "v1.64.1";
+      hash = "sha256-D821Dhg7dz6Ex9Gik3tJgbeLd0d5vg10LW8QjwPtn24=";
     };
   };
   aioshutil = {
@@ -142,22 +142,22 @@
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v5.15.6";
+    version = "v6.0.2";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v5.15.6";
-      hash = "sha256-s1v3F9LNGKY1so8rZsBgjAaK8ThuWb6HGPWs9W2zT7k=";
+      tag = "v6.0.2";
+      hash = "sha256-Pzu7nztoApjzy35Eq7Gzwhx/nYOr0G69zwzVzHYe20E=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v5.15.6";
+    version = "v6.0.2";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v5.15.6";
-      hash = "sha256-SyH8ntjuOy3naPdXsC66maxUPRSC7Ycl9a9KZ0mlVok=";
+      tag = "v6.0.2";
+      hash = "sha256-GVlNNxGlSIdfvyvoMYmr4OERIKju1s9uxDbvN2y+T4w=";
     };
   };
   pinyin2hanzi = {
@@ -250,18 +250,18 @@
   };
   vaults3-linux-amd64 = {
     pname = "vaults3-linux-amd64";
-    version = "5.0.23";
+    version = "5.0.24";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.23/vaults3-linux-amd64.tar.gz";
-      hash = "sha256-6O3XQwbSVf+zGffDwiVOPRxjaCXc+O0f5qHhU/DHJuw=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.24/vaults3-linux-amd64.tar.gz";
+      hash = "sha256-Lu4B/kv6kKtRlhP23/VQOSsJ82izRb+hmZtKf0lQ6Uc=";
     };
   };
   vaults3-linux-arm64 = {
     pname = "vaults3-linux-arm64";
-    version = "5.0.23";
+    version = "5.0.24";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.23/vaults3-linux-arm64.tar.gz";
-      hash = "sha256-PkKu3L3D/ClCPuOlefQKuRVYX8VQLSuGvRRlOPcJfxY=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.24/vaults3-linux-arm64.tar.gz";
+      hash = "sha256-/sRGvtN+zZwbO01bUSMkHdwA85J+TeqRQE+LzxhgP10=";
     };
   };
   vertex = {
