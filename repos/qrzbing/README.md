@@ -52,7 +52,7 @@ nix.settings = {
 | `Unfree` | `sam-toki-mouse-cursors` | [sam-toki-mouse-cursors](https://github.com/SamToki/Sam-Toki-Mouse-Cursors) | 10.01 | Sam Toki's mouse cursor themes for XCursor and Hyprcursor |
 |  | `star-rail-grub-theme-firefly-cn` | [star-rail-grub-theme-firefly-cn](https://github.com/voidlhf/StarRailGrubThemes) | 20261121-044459 | Honkai: Star Rail Firefly (CN) GRUB2 theme |
 |  | `tiny-dlna` | [tiny-dlna](https://github.com/mitnk/tiny-dlna) | 0-unstable-2026-11-30 | Tiny DLNA sender and receiver |
-|  | `winc` | [winc](https://github.com/DEEIX-AI/Winc) | 0.4.0 | Desktop code and text editor built with Rust and its own rendering engine |
+|  | `winc` | [winc](https://github.com/DEEIX-AI/Winc) | 0.4.408 | Desktop code and text editor built with Rust and its own rendering engine |
 | `Unfree` | `wpsoffice-365` | [wpsoffice-365](https://365.wps.cn) | 12.1.2.30327 | WPS 365 Office Suite (Writer, Presentation, Spreadsheets, and PDF) |
 </details>
 
@@ -77,7 +77,7 @@ nix.settings = {
 | ----- | ---- | ---- | ------- | ----------- |
 | `aarch64-linux` | `qrzCustomized.fex` | [fex](https://fex-emu.com/) | 2612.1 | FEX x86/x86-64 emulator for ARM64 Linux with DroidDeck Android/39-bit/thunk patches |
 |  | `qrzCustomized.musescore` | [musescore](https://musescore.org/) | 4.7.8 | Music notation and composition software |
-| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.23.2 | Paseo CLI and daemon from the official npm release |
+| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.23.3 | Paseo CLI and daemon from the official npm release |
 </details>
 
 <!-- PACKAGES_TABLE_END -->

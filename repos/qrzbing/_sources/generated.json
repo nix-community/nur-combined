@@ -53,11 +53,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-pHc2+IxczN3l6TTmQ6ZYYp3kpY89IHJiKy8sBNI9f2Q=",
+            "sha256": "sha256-rsQPLivZHdkgDAyuPCucVu/UC/nJepi0vMD+9w9/Esw=",
             "type": "url",
-            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.4.0/Winc-0.4.0-linux-arm64.deb"
+            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.4.408/Winc-0.4.408-linux-arm64.deb"
         },
-        "version": "0.4.0"
+        "version": "0.4.408"
     },
     "winc-x86_64-linux": {
         "cargoLock": null,
@@ -68,10 +68,10 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-tB8vnRW3zwkChfindV8O4wkXcW4KDrfNOKapNwaKSDQ=",
+            "sha256": "sha256-tKpVkBZYhQlzEa31PHWWFpDLCXgRJcL1y4gQcVDGxZk=",
             "type": "url",
-            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.4.0/Winc-0.4.0-linux-x64.deb"
+            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.4.408/Winc-0.4.408-linux-x64.deb"
         },
-        "version": "0.4.0"
+        "version": "0.4.408"
     }
 }
