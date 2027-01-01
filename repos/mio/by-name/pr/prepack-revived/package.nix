@@ -9,11 +9,15 @@
   fixup-yarn-lock,
   makeWrapper,
   writableTmpDirAsHomeHook,
+  nix,
+  nix-update,
+  python3,
+  writeShellApplication,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "prepack-revived";
-  version = "0.2.55-alpha.0-unstable-2026-12-04";
+  version = "0.2.55-alpha.0-unstable-2026-11-05";
 
   src = fetchFromGitHub {
     owner = "jlongster";
@@ -35,7 +39,7 @@ stdenv.mkDerivation (finalAttrs: {
         ]
         (builtins.readFile "${finalAttrs.src}/yarn.lock")
     );
-    hash = "sha256-m1LeTq3ELfHXMqziQB6ZGO/6VKAgUjMKQCbWzWe9Rfg=";
+    hash = "sha256-dn9c4a8UEy+cbUTXL3inmXHQlxObLm5lP4L6tPCu9D4=";
   };
 
   postPatch = ''
@@ -95,6 +99,43 @@ stdenv.mkDerivation (finalAttrs: {
   dontFixup = stdenv.hostPlatform.isDarwin;
 
   doCheck = false;
+
+  passthru = {
+    inherit (finalAttrs) offlineCache;
+    updateScript = writeShellApplication {
+      name = "update-prepack-revived";
+      runtimeInputs = [
+        nix-update
+        nix
+        python3
+      ];
+      text = ''
+        set -eu
+        export UPDATE_NIX_ATTR_PATH="prepack-revived"
+        nix-update --flake --version=branch prepack-revived "$@"
+
+        # Upstream has no tags, so nix-update falls back to a 0 base version.
+        # Restore the base version from package.json instead.
+        src=$(nix build .#prepack-revived.src --no-link --print-out-paths)
+        python3 - "$src" by-name/pr/prepack-revived/package.nix <<'PY'
+        import json, pathlib, re, sys
+        src = pathlib.Path(sys.argv[1])
+        pkg = pathlib.Path(sys.argv[2])
+        base = json.loads((src / "package.json").read_text())["version"]
+        text = pkg.read_text()
+        text, count = re.subn(
+            r'(?m)^  version = "[^"]*-unstable-([0-9-]+)";',
+            rf'  version = "{base}-unstable-\1";',
+            text,
+            count=1,
+        )
+        if count != 1:
+            raise SystemExit("could not restore base version")
+        pkg.write_text(text)
+        PY
+      '';
+    };
+  };
 
   meta = {
     description = "Execute JavaScript bundles and serialize their state for fast restoration";
