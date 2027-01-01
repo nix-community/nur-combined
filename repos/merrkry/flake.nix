@@ -9,10 +9,6 @@
   };
 
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
-  inputs.flake-compat = {
-    url = "github:NixOS/flake-compat";
-    flake = false;
-  };
 
   outputs =
     { self, nixpkgs, ... }:
@@ -33,6 +29,9 @@
             }
           )
         );
+      buildablePackages = lib.mapAttrs (
+        _: repo: lib.filterAttrs (_: repo.lib.isBuildable) (repo.lib.getPackages repo)
+      ) self.legacyPackages;
     in
     {
       legacyPackages = forAllSystems (pkgs: import ./default.nix { inherit pkgs; });
@@ -40,8 +39,6 @@
       packages = forAllSystems (
         pkgs:
         let
-          nurLib = import ./lib { inherit pkgs; };
-          repository = self.legacyPackages.${pkgs.stdenv.hostPlatform.system};
           formatNix = pkgs.writeShellApplication {
             name = "format-nix";
             runtimeInputs = [
@@ -54,7 +51,7 @@
             '';
           };
         in
-        lib.filterAttrs (_: nurLib.isBuildable) (nurLib.getPackages repository)
+        buildablePackages.${pkgs.stdenv.hostPlatform.system}
         // {
           format-nix = formatNix;
           check-nix = pkgs.writeShellApplication {
@@ -85,7 +82,7 @@
         }
       );
 
-      buildJobs = forAllSystems (pkgs: import ./build-jobs.nix { inherit pkgs; });
+      buildJobs = lib.mapAttrs (_: lib.recurseIntoAttrs) buildablePackages;
 
       checks = forAllSystems (pkgs: {
         github-release-updater = pkgs.callPackage ./lib/github-release-updater.nix { };

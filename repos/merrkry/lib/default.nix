@@ -29,5 +29,4 @@ let
 in
 {
   inherit getPackages isBuildable isUpdatable;
-  importFlake = import ./import-flake.nix;
 }
