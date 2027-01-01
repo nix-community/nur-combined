@@ -1,3 +1,4 @@
+{ packagesFor }:
 {
   pkgs,
   lib,
@@ -6,18 +7,26 @@
 }:
 let
   cfg = config.services.anemoi;
+  skyenet = packagesFor pkgs;
 in
 {
   options.services.anemoi = {
-    enable = lib.mkEnableOption "anemoi";
-    package = lib.mkPackageOption pkgs "anemoi";
+    enable = lib.mkEnableOption "anemoi, a dynamic DNS server";
+    package = lib.mkPackageOption skyenet "anemoi" { pkgsText = "skyenet"; };
     configFile = lib.mkOption {
-      type = lib.types.path;
+      type = lib.types.externalPath;
+      example = "/etc/anemoi/config.yml";
+      description = ''
+        The configuration file. It is read by the service manager, so it can be
+        readable by root only. Relative paths in it are relative to
+        `/var/lib/anemoi`.
+      '';
     };
     verbose = lib.mkOption {
       type = lib.types.bool;
       default = false;
       example = true;
+      description = "Whether to enable verbose logging.";
     };
   };
 
@@ -29,9 +38,10 @@ in
 
       serviceConfig = {
         DynamicUser = true;
-        WorkingDirectory = "\${STATE_DIRECTORY}";
+        WorkingDirectory = "%S/anemoi";
         StateDirectory = "anemoi";
-        ExecStart = "${lib.getExe cfg.package}${lib.optionalString cfg.verbose " -v"} --config ${cfg.configFile}";
+        LoadCredential = "config.yml:${cfg.configFile}";
+        ExecStart = "${lib.getExe cfg.package}${lib.optionalString cfg.verbose " -v"} --config %d/config.yml server";
         Restart = "always";
       };
     };

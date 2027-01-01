@@ -77,6 +77,7 @@
             # sandbox does not have
             excludedTests = [
               "choom/choom"
+              "coresched/coresched"
               "enosys/enosys"
               "findmnt/df-options"
               "lsblk/lsblk"
@@ -88,10 +89,13 @@
               "lsfd/mkfds-tcp6"
               "lsfd/mkfds-udp"
               "lsfd/mkfds-udp6"
+              "lsfd/mkfds-udp6-lite"
+              "lsfd/mkfds-udp-lite"
               "lsfd/mkfds-unix-dgram"
               "lsfd/mkfds-unix-stream"
               "lsfd/mkfds-unix-stream-requiring-sockdiag"
               "lsfd/option-inet"
+              "lsfd/option-inet-udplite"
               "unshare/env"
             ];
           in

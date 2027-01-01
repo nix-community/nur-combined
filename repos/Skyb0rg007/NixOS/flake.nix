@@ -49,6 +49,16 @@
             inherit value;
           }
         );
+      isBuildable =
+        system: v:
+        let
+          licenseFromMeta = v.meta.license or [ ];
+          licenseList = if builtins.isList licenseFromMeta then licenseFromMeta else [ licenseFromMeta ];
+        in
+        lib.isDerivation v
+        && !(v.meta.broken or false)
+        && builtins.all lib.licenses.isRedistributable licenseList
+        && lib.meta.availableOn pkgsFor.${system}.stdenv.hostPlatform v;
     in
     {
       lib = import ./lib.nix { inherit lib; };
@@ -96,21 +106,30 @@
         }
       );
       packages = forAllSystems (
+        system: lib.filterAttrs (_: isBuildable system) self.legacyPackages.${system}
+      );
+      # Every package's passthru.tests, as <package>-<test>. Not part of `checks`,
+      # since the dev shell would then evaluate all of the NixOS tests.
+      packageTests = forDefaultSystems (
         system:
         let
-          hostPlatform = pkgsFor.${system}.stdenv.hostPlatform;
-          isBuildable =
-            v:
-            let
-              licenseFromMeta = v.meta.license or [ ];
-              licenseList = if builtins.isList licenseFromMeta then licenseFromMeta else [ licenseFromMeta ];
-            in
-            lib.isDerivation v
-            && !(v.meta.broken or false)
-            && builtins.all lib.licenses.isRedistributable licenseList
-            && lib.meta.availableOn hostPlatform v;
+          testsOf =
+            prefix: pkgs:
+            lib.concatMapAttrs (
+              name: pkg:
+              lib.optionalAttrs
+                (isBuildable system pkg && builtins.elem system (pkg.meta.hydraPlatforms or [ system ]))
+                (
+                  prefixAttrKeys "${prefix}${name}" (
+                    lib.filterAttrs (_: isBuildable system) (pkg.passthru.tests or { })
+                  )
+                )
+            ) pkgs;
+          legacyPackages = self.legacyPackages.${system};
         in
-        lib.filterAttrs (_: isBuildable) self.legacyPackages.${system}
+        testsOf "" legacyPackages
+        // testsOf "python3Packages-" legacyPackages.python3Packages
+        // testsOf "tcl9Packages-" legacyPackages.tcl9Packages
       );
       hydraJobs = {
         inherit (self.packages) "x86_64-linux";

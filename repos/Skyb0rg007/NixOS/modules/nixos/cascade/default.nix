@@ -43,12 +43,13 @@ in
   config = lib.mkIf cfg.enable {
     services.cascade.settings = {
       version = lib.mkDefault "v1";
+      state-file = lib.mkDefault "/var/lib/cascade/state.db";
       policy-dir = lib.mkDefault "/etc/cascade/policies";
       zone-state-dir = lib.mkDefault "/var/lib/cascade/zone-state";
       tsig-store-path = lib.mkDefault "/var/lib/cascade/tsig-keys.db";
-      kmip-credentials-store-path = lib.mkDefault "/var/lib/cascade/kmip/credentials.db";
+      kmip-credentials-store-path = lib.mkDefault "/var/lib/cascade/kmip-credentials.db";
       keys-dir = lib.mkDefault "/var/lib/cascade/keys";
-      kmip-server-state-dir = lib.mkDefault "/var/lib/cascade/kmip";
+      attic-dir = lib.mkDefault "/var/lib/cascade/attic";
       dnst-binary-path = lib.mkDefault (lib.getExe' cfg.dnstPackage "dnst");
 
       daemon = lib.mkDefault {
@@ -65,27 +66,23 @@ in
       };
 
       loader = lib.mkDefault {
-        notify-listeners = [
+        review.servers = [
           "127.0.0.1:4540"
           "[::1]:4540"
         ];
+      };
+
+      signer = lib.mkDefault {
         review.servers = [
           "127.0.0.1:4541"
           "[::1]:4541"
         ];
       };
 
-      signer = lib.mkDefault {
-        review.servers = [
-          "127.0.0.1:4542"
-          "[::1]:4542"
-        ];
-      };
-
       server = lib.mkDefault {
         servers = [
-          "127.0.0.1:4543"
-          "[::1]:4543"
+          "127.0.0.1:4542"
+          "[::1]:4542"
         ];
       };
     };
@@ -99,6 +96,8 @@ in
       };
     };
 
+    environment.systemPackages = [ cfg.package ];
+
     systemd.services.cascade = {
       description = "Cascade DNSSEC Signer";
       documentation = [
@@ -109,11 +108,15 @@ in
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "exec";
-        ExecStart = "${lib.getExe' cfg.package "cascaded"} --state=\${STATE_DIRECTORY}/state.db --config=${configFile}";
+        ExecStart = "${lib.getExe' cfg.package "cascaded"} --config=${configFile}";
         ConfigurationDirectory = "cascade";
         StateDirectory = "cascade";
         Restart = "on-failure";
         DynamicUser = true;
+
+        # For serving zones on port 53
+        AmbientCapabilities = "CAP_NET_BIND_SERVICE";
+        CapabilityBoundingSet = "CAP_NET_BIND_SERVICE";
 
         # Hardening
         LockPersonality = true;

@@ -7,11 +7,13 @@ on:
     paths:
       - 'NixOS/**.nix'
       - 'NixOS/flake.lock'
+      - 'NixOS/scripts/changed-tests.sh'
       - '.github/workflows/build-nix.yml'
   pull_request:
     paths:
       - 'NixOS/**.nix'
       - 'NixOS/flake.lock'
+      - 'NixOS/scripts/changed-tests.sh'
       - '.github/workflows/build-nix.yml'
 
 permissions: {}
@@ -32,6 +34,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # The pull request's merge commit and its parents, to find changed tests
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
@@ -63,15 +67,28 @@ jobs:
             --no-nom \
             --no-link
 
-      - name: Run tests
+      # Only x86_64-linux, since the arm runners have no KVM for the NixOS tests
+      - name: Find changed tests
+        id: tests
+        if: github.event_name == 'pull_request' && matrix.system == 'x86_64-linux'
+        run: |
+          set -euo pipefail
+          # HEAD is the merge of the pull request into its base, HEAD^1
+          names=$(bash ./NixOS/scripts/changed-tests.sh HEAD^1 x86_64-linux)
+          echo "Tests to run: $names"
+          echo "names=$names" >>"$GITHUB_OUTPUT"
+
+      - name: Run changed tests
+        if: steps.tests.outputs.names != '' && steps.tests.outputs.names != '[]'
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          NAMES: ${{ steps.tests.outputs.names }}
         run: |
           nix develop ./NixOS \
             --command nix-fast-build \
-            --flake ./NixOS#checks.${{ matrix.system }} \
-            --systems ${{ matrix.system }} \
-            --select 'checks: builtins.listToAttrs (map (name: { inherit name; value = checks.${name}; }) (builtins.filter (name: builtins.substring 0 5 name == "test-" && builtins.elem "${{ matrix.system }}" (checks.${name}.meta.hydraPlatforms or [ "${{ matrix.system }}" ])) (builtins.attrNames checks)))' \
+            --flake ./NixOS#packageTests.x86_64-linux \
+            --systems x86_64-linux \
+            --select "tests: builtins.intersectAttrs (builtins.listToAttrs (map (name: { inherit name; value = null; }) (builtins.fromJSON ''$NAMES''))) tests" \
             --skip-cached \
             --cachix-cache=skyenet \
             --no-nom \

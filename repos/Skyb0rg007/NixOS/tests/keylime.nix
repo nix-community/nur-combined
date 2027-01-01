@@ -139,6 +139,12 @@ in
       machine.wait_for_open_port(8891)
       machine.succeed("keylime_tenant -c cvlist")
 
+    with subtest("restarting the registrar keeps the verifier's runtime directory"):
+      machine.succeed("touch /run/keylime/marker")
+      machine.succeed("systemctl restart keylime_registrar.service")
+      machine.succeed("test -e /run/keylime/marker")
+      machine.wait_for_open_port(8891)
+
     with subtest("agent registers with the registrar"):
       machine.wait_for_unit("keylime_agent.service")
       machine.wait_for_open_port(9002)

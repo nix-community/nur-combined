@@ -26,7 +26,7 @@ let
       "read_dir"
     ];
     baseConfig = {
-      ruleset = [ { handledAccessFs = [ "abi.all" ]; } ];
+      ruleset = [ { unhandledAccessFs = [ "ioctl_dev" ]; } ];
       pathBeneath = [
         {
           allowedAccess = [ "abi.read_write" ];
@@ -36,12 +36,7 @@ let
     };
   } [ hello ];
 
-  # Handle every filesystem access right, so that anything outside of the
-  # closure is denied rather than merely ungranted.
-  enforcedConfig = landlockPolicyFromClosure {
-    name = "enforced";
-    baseConfig.ruleset = [ { handledAccessFs = [ "abi.all" ]; } ];
-  } [ coreutils ];
+  enforcedConfig = landlockPolicyFromClosure { name = "enforced"; } [ coreutils ];
 
   helloClosure = closureInfo { rootPaths = [ hello ]; };
 in
@@ -110,7 +105,7 @@ runCommand "landlock-config-from-closure-test"
     check "allowedAccess is overridable" \
       '.pathBeneath[1].allowedAccess == ["read_file", "read_dir"]' ${customConfig}
     check "baseConfig.ruleset is preserved" \
-      '.ruleset == [{"handledAccessFs": ["abi.all"]}]' ${customConfig}
+      '.ruleset == [{"unhandledAccessFs": ["ioctl_dev"]}]' ${customConfig}
     check "baseConfig.pathBeneath is preserved, closure rule appended" \
       '(.pathBeneath | length) == 2
        and .pathBeneath[0] == {"allowedAccess": ["abi.read_write"], "parent": ["/tmp"]}' \

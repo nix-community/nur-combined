@@ -9,6 +9,7 @@
   validatePkgConfig,
   udevCheckHook,
   versionCheckHook,
+  bashNonInteractive,
   coreutils,
   libnfs,
   libiscsi,
@@ -35,6 +36,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
+    bashNonInteractive # for the scripts in libexec
     liburing
     libnfs
     libiscsi

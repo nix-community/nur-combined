@@ -253,20 +253,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
         mkdir -p src/target/release
         ln -s ${lib.getExe finalAttrs.finalPackage} src/target/release/lxc-exec
 
+        # The network test's probe expects bash on the sandbox's default PATH
+        substituteInPlace tests/configs/bubblewrap_network_block.json \
+          --replace-fail "bash -c" "${lib.getExe bash} -c"
+
         bash ./tests/scripts/run_bwrap_basic_test.sh
         # The network test needs a host endpoint with a global IPv4 address,
         # but the build sandbox only has loopback. Give it a private network
-        # namespace with a dummy interface to listen on. Its probe also runs
-        # `bash` from the sandbox's default PATH, so stand in a NixOS system
-        # profile at /run/current-system/sw. Root in that user namespace is
-        # only for the setup: lxc-exec rejects root launches from a shifted
-        # user namespace, so the test runs as the build user again.
+        # namespace with a dummy interface to listen on. Root in that user
+        # namespace is only for the setup: lxc-exec rejects root launches from a
+        # shifted user namespace, so the test runs as the build user again.
         export BUILD_UID=$(id -u) BUILD_GID=$(id -g)
-        unshare --user --map-root-user --net --mount bash -euo pipefail -c '
-          mkdir -p /run
-          mount -t tmpfs tmpfs /run
-          mkdir -p /run/current-system/sw/bin
-          ln -s ${lib.getExe bash} /run/current-system/sw/bin/bash
+        unshare --user --map-root-user --net bash -euo pipefail -c '
           ip link set lo up
           ip link add dummy0 type dummy
           ip addr add 192.0.2.1/24 dev dummy0

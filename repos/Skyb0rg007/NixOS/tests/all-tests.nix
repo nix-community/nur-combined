@@ -4,6 +4,10 @@
   packages,
 }:
 {
+  anemoi = pkgs.testers.runNixOSTest {
+    imports = [ ./anemoi.nix ];
+    nodes.machine.imports = [ nixosModules.anemoi ];
+  };
   cascade = pkgs.testers.runNixOSTest {
     imports = [ ./cascade.nix ];
     nodes.machine = {
@@ -73,6 +77,7 @@
   };
   debspawn = pkgs.testers.runNixOSTest {
     imports = [ ./debspawn.nix ];
+    nodes.machine.imports = [ nixosModules.debspawn ];
     _module.args = {
       inherit (packages) debspawn;
     };

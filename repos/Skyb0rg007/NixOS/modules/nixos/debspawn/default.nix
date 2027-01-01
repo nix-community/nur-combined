@@ -1,3 +1,4 @@
+{ packagesFor }:
 {
   pkgs,
   lib,
@@ -6,10 +7,12 @@
 }:
 let
   cfg = config.services.debspawn;
+  skyenet = packagesFor pkgs;
 in
 {
   options.services.debspawn = {
-    enable = lib.mkEnableOption "debspawn";
+    enable = lib.mkEnableOption "regular clearing of debspawn's caches";
+    package = lib.mkPackageOption skyenet "debspawn" { pkgsText = "skyenet"; };
   };
   config = lib.mkIf cfg.enable {
     systemd.services.debspawn-clear-caches = {

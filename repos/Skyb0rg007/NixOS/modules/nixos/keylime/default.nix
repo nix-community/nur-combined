@@ -33,6 +33,8 @@ in
         RestartSec = "120s";
         StateDirectory = "keylime";
         RuntimeDirectory = "keylime";
+        # Shared, so stopping one service must not remove it from the other
+        RuntimeDirectoryPreserve = true;
         ConfigurationDirectory = "keylime";
       };
     };
@@ -51,6 +53,8 @@ in
         RestartSec = "120s";
         StateDirectory = "keylime";
         RuntimeDirectory = "keylime";
+        # Shared, so stopping one service must not remove it from the other
+        RuntimeDirectoryPreserve = true;
         ConfigurationDirectory = "keylime";
       };
     };

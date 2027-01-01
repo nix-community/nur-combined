@@ -6,9 +6,9 @@
 # `landlock-policy schema`, so it can be passed straight to `landlock-policy run --json`.
 #
 # Landlock configurations compose (`landlock-policy run --json a.json --json b.json`),
-# and a ruleset only denies the access rights it handles. The generated file
-# therefore only grants access; declare `ruleset.handledAccessFs` here through
-# `baseConfig`, or in a configuration composed alongside this one.
+# and a ruleset denies every access right of its ABI that it does not grant. To
+# leave rights unrestricted, declare `ruleset.unhandledAccessFs` and the like
+# here through `baseConfig`, or in a configuration composed alongside this one.
 {
   lib,
   closureInfo,

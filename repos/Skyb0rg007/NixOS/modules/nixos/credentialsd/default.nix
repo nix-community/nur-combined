@@ -133,6 +133,8 @@ in
 
         services.dbus.packages = [ cfg.package ];
         systemd.packages = [ cfg.package ];
+        # Has to exist for UiControl's ReadWritePaths
+        systemd.user.tmpfiles.rules = [ "d %t/dconf 0700" ];
         systemd.user.services = {
           xdg-desktop-portal = {
             environment.XDG_DESKTOP_PORTAL_ENABLE_EXPERIMENTAL = "Credential";
@@ -156,7 +158,7 @@ in
               ProtectKernelModules = true;
               ProtectKernelTunables = true;
               RestrictSUIDSGID = true;
-              SystemCallArchitecture = "native";
+              SystemCallArchitectures = "native";
               SystemCallErrorNumber = "EPERM";
               ProtectHostname = true;
               PrivateMounts = true;
@@ -190,7 +192,7 @@ in
               ProtectKernelModules = true;
               ProtectKernelTunables = true;
               RestrictSUIDSGID = true;
-              SystemCallArchitecture = "native";
+              SystemCallArchitectures = "native";
               SystemCallErrorNumber = "EPERM";
               ProtectHostname = true;
               PrivateMounts = true;
@@ -201,7 +203,7 @@ in
               RestrictRealtime = true;
               UMask = "0077";
               ProtectHome = "read-only";
-              BindWritePaths = [ "%t/dconf" ];
+              ReadWritePaths = [ "%t/dconf" ];
               PrivateIPC = true;
               PrivateNetwork = true;
               RestrictAddressFamilies = [

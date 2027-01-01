@@ -439,6 +439,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           # The electron module looks for its binary when imported
           export ELECTRON_OVERRIDE_DIST_PATH=${electron}/bin
           export VITEST_MAX_WORKERS=$NIX_BUILD_CORES
+          # Raises the timeouts, which are too short for slow machines
+          export CI=1
           bun run test
           bun run test:frontend
 

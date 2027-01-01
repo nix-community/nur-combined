@@ -2,6 +2,7 @@
   lib,
   fetchFromGitHub,
   python3,
+  nixosTests,
   nix-update-script,
   versionCheckHook,
 }:
@@ -42,7 +43,10 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
 
   doInstallCheck = true;
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    tests.nixos = nixosTests.anemoi;
+    updateScript = nix-update-script { };
+  };
 
   meta = {
     description = "Anemoi is a least privilege dynamic DNS server";

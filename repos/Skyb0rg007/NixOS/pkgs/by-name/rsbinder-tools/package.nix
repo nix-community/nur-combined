@@ -98,21 +98,23 @@ rustPlatform.buildRustPackage (finalAttrs: {
     package = finalAttrs.finalPackage;
     command = "rsb_device --version";
   };
-  passthru.tests.rsb_service-version = testers.testVersion {
+  passthru.tests.rsb-version = testers.testVersion {
     package = finalAttrs.finalPackage;
-    command = "rsb_service --version";
+    command = "rsb --version";
   };
 
   meta = {
     description = "CLI tools for Binder IPC on Linux";
     longDescription = ''
-      rsbinder-tools provides two tools:
+      rsbinder-tools provides three tools:
 
       rsb_device is a utility for initializing the Linux binder
       environment and creating binder device files.
 
       rsb_hub is a comprehensive service manager for Linux that replaces
       Android's service_manager functionality.
+
+      rsb queries a running rsb_hub, like Android's service and dumpsys.
     '';
     homepage = "https://github.com/hiking90/rsbinder";
     changelog = "https://github.com/hiking90/rsbinder/releases/tag/${finalAttrs.src.tag}";
