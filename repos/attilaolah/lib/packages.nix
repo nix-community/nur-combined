@@ -13,6 +13,7 @@ let
     upstreamPackages = upstream.packages or [];
     upstreamPython = upstream.python or {};
     upstreamPythonLibraryNames = upstreamPython.libraries or [];
+    upstreamDarwinPythonLibraryNames = upstreamPython.darwinLibraries or [];
 
     mkHelpers = pkgs: let
       inherit (pkgs) lib;
@@ -60,7 +61,7 @@ let
 
       mkUpstreamPassthroughs =
         mkUpstreamAttrs (_path: prevSet: name:
-          prevSet ? ${name});
+          prevSet ? ${name} && (builtins.tryEval prevSet.${name}).success);
 
       pythonPackageOverrides = pyFinal: pyPrev:
         lib.genAttrs pythonModuleNames (callByNameWithSource pyFinal.callPackage)
@@ -118,15 +119,9 @@ let
         lib.getAttrs darwinNixpkgsPythonLibraryNames pythonPackages
       );
 
-      upstreamPythonPackages = builtins.listToAttrs (
-        lib.concatMap (
-          name:
-            lib.optional (pythonPackages ? ${name}) {
-              inherit name;
-              value = pythonPackages.${name};
-            }
-        )
+      upstreamPythonPackages = helpers.mkUpstreamPassthroughs pythonPackages.callPackage pythonPackages (
         upstreamPythonLibraryNames
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin upstreamDarwinPythonLibraryNames
       );
     in
       helpers.mkTopLevel pkgs.callPackage pythonPackages

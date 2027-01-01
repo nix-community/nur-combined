@@ -62,3 +62,33 @@ def test_nur_no_pkgs_exposes_default_overlay(nix: str) -> None:
     payload = json.loads(result.output)
     assert payload["onlyOverlays"] is True
     assert payload["matchesFlakeOverlay"] is True
+
+
+def test_unpatched_nur_and_platform_exports(nix: str) -> None:
+    """Missing packages and throwing aliases are omitted without changing the overlay."""
+
+    def evaluate(attribute: str) -> dict[str, dict[str, bool]]:
+        result = run(
+            ROOT,
+            nix,
+            "eval",
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "--impure",
+            "--json",
+            "--file",
+            str(NIX_EVAL),
+            attribute,
+            "--argstr",
+            "root",
+            str(ROOT),
+            separate_stderr=True,
+        )
+        return json.loads(result.output)
+
+    for system, checks in evaluate("unpatchedNUR").items():
+        assert all(checks.values()), f"{system}: {checks}"
+
+    patched = evaluate("patchedDarwinExport")
+    assert patched["aarch64-darwin"] == {"exported": True, "matchesBase": True}
+    assert patched["x86_64-linux"] == {"exported": False, "matchesBase": True}

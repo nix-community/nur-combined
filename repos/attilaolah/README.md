@@ -33,9 +33,10 @@
 ## Pending `nixpkgs` patches
 
 Some packages in this repository rely on pending `nixpkgs` pull requests that are applied locally in `flake.nix` via [`nixpkgs-patcher`](https://github.com/gepbird/nixpkgs-patcher) instead of duplicating those packages here.
-Consumers using `overlays.default` or `default.nix` should either apply the same `nixpkgs-patch-pr-*` inputs from `flake.nix` (for example with `nixpkgs-patcher`) or use a `nixpkgs` revision that already includes those pull requests:
-
-- [NixOS/nixpkgs#609992](https://github.com/NixOS/nixpkgs/pull/609992) (`python3Packages.ultralytics`, `python3Packages.ultralytics-thop`, `python3Packages.ultralytics-platform`): required by `python3Packages.sgblur`.
+Consumers using `overlays.default` or `default.nix` should either apply the same `nixpkgs-patch-pr-*` inputs from `flake.nix` (for example with `nixpkgs-patcher`) or use a `nixpkgs` revision that already includes those pull requests.
+Without the patches, packages unavailable in the consumer's `nixpkgs` are omitted from the NUR exports; the overlay does not install them.
+`python3Packages.pyobjc-framework-SystemConfiguration` is exported only on Darwin.
+The upstream `markdown-to-confluence` expression enables its timing-sensitive benchmark test, which is disabled in the former local expression.
 
 ## Upstreamed packages
 

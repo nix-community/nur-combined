@@ -97,6 +97,65 @@ in {
       && overlaidPkgs.python3Packages.pypac.drvPath == flakeOverlaidPkgs.python3Packages.pypac.drvPath;
   };
 
+  unpatchedNUR = builtins.listToAttrs (
+    map (system: let
+      base = import flake.inputs.nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+      overlaid = import flake.inputs.nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+        overlays = [flake.overlays.default];
+      };
+      nur = import (root + "/default.nix") {pkgs = base;};
+      names = ["dukpy" "markdown-to-confluence" "mcp-atlassian"];
+      pythonNames = ["dukpy" "markdown-to-confluence" "pypac"];
+      available = set: name: set ? ${name} && (builtins.tryEval set.${name}).success;
+    in {
+      name = system;
+      value = {
+        topExportsMatch = builtins.all (name: (nur ? ${name}) == available base name) names;
+        pythonExportsMatch = builtins.all (name: (nur.python3Packages ? ${name}) == available base.python3Packages name) pythonNames;
+        topOverlayPreserved =
+          builtins.all (name:
+            if available base name
+            then overlaid.${name}.drvPath == base.${name}.drvPath
+            else !(available overlaid name))
+          names;
+        pythonOverlayPreserved =
+          builtins.all (name:
+            if available base.python3Packages name
+            then overlaid.python3Packages.${name}.drvPath == base.python3Packages.${name}.drvPath
+            else !(available overlaid.python3Packages name))
+          pythonNames;
+        darwinExportMatches =
+          (nur.python3Packages ? pyobjc-framework-SystemConfiguration)
+          == (base.stdenv.hostPlatform.isDarwin && available base.python3Packages "pyobjc-framework-SystemConfiguration");
+        unrelatedExportWorks = base.lib.isDerivation nur.python3Packages.sgblur;
+      };
+    })
+    systems
+  );
+
+  patchedDarwinExport = builtins.listToAttrs (
+    map (system: let
+      pkgs = import patchedNixpkgs {inherit system;};
+      nur = import (root + "/default.nix") {inherit pkgs;};
+      name = "pyobjc-framework-SystemConfiguration";
+    in {
+      name = system;
+      value = {
+        exported = nur.python3Packages ? ${name};
+        matchesBase =
+          if pkgs.stdenv.hostPlatform.isDarwin
+          then nur.python3Packages.${name}.drvPath == pkgs.python3Packages.${name}.drvPath
+          else true;
+      };
+    })
+    systems
+  );
+
   packageMaintainers = inspectExports (pkgs: attribute: package: {
     inherit attribute;
     isDerivation = pkgs.lib.isDerivation package;

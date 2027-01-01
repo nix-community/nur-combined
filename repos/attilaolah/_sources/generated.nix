@@ -148,13 +148,13 @@
   };
   headroom = {
     pname = "headroom";
-    version = "v0.46.0";
+    version = "v0.47.0";
     src = fetchFromGitHub {
       owner = "headroomlabs-ai";
       repo = "headroom";
-      rev = "v0.46.0";
+      rev = "v0.47.0";
       fetchSubmodules = false;
-      sha256 = "sha256-qECM4aUQc9BS2hzwt5oXf9nyNccXfd9y3UmNSD64Z2g=";
+      sha256 = "sha256-XQp3Fm7uNpjTBsPSejGJJHmUbCFWV5aL1yfe71gXILo=";
     };
   };
   kubernetes-mcp-server = {

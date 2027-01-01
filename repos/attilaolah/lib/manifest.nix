@@ -28,25 +28,8 @@
   ];
 
   python = {
-    applicationModules = [
-      # keep-sorted start
-      "dukpy"
-      "markdown-to-confluence"
-      # keep-sorted end
-    ];
-    applications = [
-      # keep-sorted start
-      "mcp-atlassian"
-      # keep-sorted end
-    ];
-    darwinNixpkgsLibraries = [
-      # keep-sorted start
-      "pyobjc-framework-SystemConfiguration"
-      # keep-sorted end
-    ];
     libraries = [
       # keep-sorted start
-      "pypac"
       "sgblur"
       "types-pexpect"
       # keep-sorted end
@@ -57,11 +40,18 @@
     packages = [
       # keep-sorted start
       "bitbucket-cli" # PR #343292
+      "dukpy" # PR #567590
       "headroom" # PR #569784
+      "markdown-to-confluence" # PR #567590
+      "mcp-atlassian" # PR #567590
       # keep-sorted end
     ];
+    python.darwinLibraries = ["pyobjc-framework-SystemConfiguration"]; # PR #567590
     python.libraries = [
       # keep-sorted start
+      "dukpy" # PR #567590
+      "markdown-to-confluence" # PR #567590
+      "pypac" # PR #567590
       "qrcode" # PR #6789
       # keep-sorted end
     ];

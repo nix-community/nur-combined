@@ -9,10 +9,10 @@ import tomllib
 from pathlib import Path
 from typing import TypeIs
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
-EXCEPTIONS = {
-    "by-name/py/pyobjc-framework-SystemConfiguration/package.nix": "Shares nixpkgs pyobjc-core's version and source.",
-}
+EXCEPTIONS: dict[str, str] = {}
 
 
 def _is_object_dict(value: object) -> TypeIs[dict[object, object]]:
@@ -100,7 +100,7 @@ def test_repository_source_coverage() -> None:
     assert not errors, "\n".join(errors)
 
 
-def test_coverage_failures_and_local_mappings(tmp_path: Path) -> None:
+def test_coverage_failures_and_local_mappings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Report missing packages, mismatched inventories and invalid exceptions."""
     packages = tmp_path / "pkgs"
     packages.mkdir()
@@ -112,6 +112,7 @@ def test_coverage_failures_and_local_mappings(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     exception = packages / "by-name/py/pyobjc-framework-SystemConfiguration/package.nix"
+    monkeypatch.setitem(EXCEPTIONS, "by-name/py/pyobjc-framework-SystemConfiguration/package.nix", "test exception")
     exception.parent.mkdir(parents=True)
     exception.touch()
     by_name = packages / "by-name/sh/shared/package.nix"
