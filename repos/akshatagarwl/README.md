@@ -7,6 +7,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | Package | What it does |
 | --- | --- |
 | `agent-vault` | Credential proxy for AI agents: agents hold placeholders, the vault adds the secrets (built from source, telemetry off) |
+| `ardia` | Chromium browser and matching CLI (Apple Silicon, signed upstream releases) |
 | `backplane` | Agentic hardware workspace: agents edit KiCad and CAD files while you watch (macOS; from source, no telemetry, no self-update) |
 | `benchstat` | Statistical summaries and A/B comparisons of Go benchmarks |
 | `cargo-dylint` | Run Rust lints from dynamic libraries |
@@ -15,6 +16,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
 | `pmat` | Code quality and AI context toolkit |
 | `casita` | Cachix's content-addressed store for source code and build artifacts (pre-release) |
+| `cua-driver` | Desktop automation CLI and MCP server (Apple Silicon, signed upstream release) |
 | `ekacache` | Compile cache for C, C++, Rust and Go (`ec`), with its per-machine daemon (`ecd`) |
 | `pi-env-daemon` | Pi Roam's daemon for Linux SSH hosts, static; point `PI_ROAM_PI_ENV_DAEMONS` at it to add them from a Mac (Linux only) |
 | `pi-roam` | Pi Roam, Earendil's agentic workspace (local server, browser UI), built from source on Node 26.15.1+ |

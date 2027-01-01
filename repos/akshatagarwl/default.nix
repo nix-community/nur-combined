@@ -22,6 +22,7 @@ in {
   overlays = import ./overlays;
 
   agent-vault = callPackage ./pkgs/agent-vault;
+  ardia = callPackage ./pkgs/ardia;
   backplane = callPackage ./pkgs/backplane;
   benchstat = callPackage ./pkgs/benchstat;
   cargo-dylint = callPackage ./pkgs/cargo-dylint;
@@ -41,6 +42,7 @@ in {
     };
   };
   casita = callPackage ./pkgs/casita;
+  cua-driver = callPackage ./pkgs/cua-driver;
   ekacache = callPackage ./pkgs/ekacache;
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
