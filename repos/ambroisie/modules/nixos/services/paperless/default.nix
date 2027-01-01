@@ -99,6 +99,10 @@ in
         inherit (cfg) port;
         sso = {
           enable = true;
+          excludedPathRegexes = [
+            # Share links (and share link bundles) should be publicly accessible
+            "^/share/\\w+/?$"
+          ];
         };
         websocketsLocations = [ "/" ];
       };

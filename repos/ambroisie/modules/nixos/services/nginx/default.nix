@@ -6,6 +6,13 @@ let
   domain = config.networking.domain;
   tinyauthSocket = "/run/tinyauth/tinyauth.sock";
 
+  mkTinyauthAppKey = subdomain:
+    lib.toUpper (lib.replaceStrings [ "-" "." "_" ] [ "" "" "" ] subdomain);
+
+  ssoExcludedVHosts = lib.filterAttrs
+    (_: v: v.sso.enable && v.sso.excludedPathRegexes != [ ])
+    cfg.virtualHosts;
+
   virtualHostOption = with lib; types.submodule ({ name, ... }: {
     options = {
       subdomain = mkOption {
@@ -66,6 +73,17 @@ let
 
       sso = {
         enable = mkEnableOption "SSO authentication";
+
+        excludedPathRegexes = mkOption {
+          type = with types; listOf nonEmptyStr;
+          default = [ ];
+          example = [ "^/share/\\w+/?$" ];
+          description = ''
+            Regular expressions matching request paths to exclude from SSO
+            authentication. Matched against Tinyauth's cleaned request path
+            (trailing slashes and query strings stripped).
+          '';
+        };
       };
 
       extraConfig = mkOption {
@@ -173,6 +191,30 @@ in
           }.
         '';
       }))
+      ++ (lib.flip lib.mapAttrsToList cfg.virtualHosts (_: { subdomain, sso, ... }:
+      {
+        assertion = sso.excludedPathRegexes != [ ] -> sso.enable;
+        message = ''
+          Subdomain '${subdomain}' can only use 'sso.excludedPathRegexes' when SSO is enabled.
+        '';
+      }))
+      ++ (
+      let
+        appKeys = lib.mapAttrsToList
+          (_: { subdomain, ... }: mkTinyauthAppKey subdomain)
+          ssoExcludedVHosts;
+        appKeyCounts = lib.my.countValues appKeys;
+        nonUniquesCounts = lib.filterAttrs (_: v: v != 1) appKeyCounts;
+        nonUniques = builtins.attrNames nonUniquesCounts;
+        mkAssertion = v: {
+          assertion = false;
+          message = ''
+            Tinyauth app key '${v}' cannot appear in multiple virtual hosts.
+          '';
+        };
+      in
+      map mkAssertion nonUniques
+    )
       ++ (
       let
         ports = lib.my.mapFilter
@@ -294,21 +336,43 @@ in
         lib.my.genAttrs' (lib.attrValues cfg.virtualHosts) mkVHost;
     };
 
-    services.tinyauth = {
-      enable = true;
-      enableUnixSocket = true;
+    services.tinyauth =
+      let
+        # Escape a value for systemd EnvironmentFile= (see systemd.exec(5)).
+        escapeEnvFileValue = v:
+          ''"${lib.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] v}"'';
 
-      inherit (cfg.sso) environmentFile;
+        mkAppExcludedSettings = _: { subdomain, sso, ... }:
+          let
+            appKey = mkTinyauthAppKey subdomain;
+            pathAllow =
+              if builtins.length sso.excludedPathRegexes == 1 then
+                builtins.head sso.excludedPathRegexes
+              else
+                lib.concatMapStringsSep "|" (p: "(?:${p})") sso.excludedPathRegexes;
+          in
+          {
+            "APPS_${appKey}_CONFIG_DOMAIN" = "${subdomain}.${domain}";
+            "APPS_${appKey}_PATH_ALLOW" = escapeEnvFileValue pathAllow;
+          };
 
-      settings = {
-        APPURL = "https://${cfg.sso.subdomain}.${domain}";
-        AUTH_SECURECOOKIE = true;
-        AUTH_TRUSTEDPROXIES = "127.0.0.1,::1";
-        UI_TITLE = "Ambroisie's SSO";
-        # Log auth-related events for fail2ban
-        LOG_STREAMS_AUDIT_ENABLED = true;
+        appExcludedSettings = lib.concatMapAttrs mkAppExcludedSettings ssoExcludedVHosts;
+      in
+      {
+        enable = true;
+        enableUnixSocket = true;
+
+        inherit (cfg.sso) environmentFile;
+
+        settings = {
+          APPURL = "https://${cfg.sso.subdomain}.${domain}";
+          AUTH_SECURECOOKIE = true;
+          AUTH_TRUSTEDPROXIES = "127.0.0.1,::1";
+          UI_TITLE = "Ambroisie's SSO";
+          # Log auth-related events for fail2ban
+          LOG_STREAMS_AUDIT_ENABLED = true;
+        } // appExcludedSettings;
       };
-    };
 
     services.fail2ban.jails = {
       tinyauth = {
