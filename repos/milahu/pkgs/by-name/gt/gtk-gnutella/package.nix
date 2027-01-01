@@ -12,18 +12,22 @@
   libbfd,
   zlib,
   gnutls,
+  # revert: gtk-gnutella: disable gui to avoid gtk2
+  # https://github.com/NixOS/nixpkgs/pull/544900
   enableGui ? true,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "gtk-gnutella";
-  version = "1.2.3";
+  version = "1.3.2";
+  strictDeps = true;
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "gtk-gnutella";
     repo = "gtk-gnutella";
-    rev = "v${finalAttrs.version}";
-    sha256 = "sha256-bm+SLFES2BxhTLh7sflQFP3FioPpQ2y60lvqaL+RcKg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-b+3dN6YsToObe74tob/S4dbUqFQ8y8M08QYz3tVtAco=";
   };
 
   nativeBuildInputs = [
@@ -48,12 +52,13 @@ stdenv.mkDerivation (finalAttrs: {
   configureFlags =
     [
       "--configure-only"
-      # See https://sourceforge.net/p/gtk-gnutella/bugs/555/
-      "--disable-malloc"
     ]
     ++ lib.optionals (!enableGui) [
       "--topless"
     ];
+
+  # Classic 'incompatible pointer type'
+  env.NIX_CFLAGS_COMPILE = "-std=gnu17";
 
   enableParallelBuilding = true;
 
@@ -61,13 +66,15 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm0444 src/gtk-gnutella.man $out/share/man/man1/gtk-gnutella.1
   '';
 
-  meta = with lib; {
+  meta = {
     description = "GTK Gnutella client, optimized for speed and scalability";
     mainProgram = "gtk-gnutella";
     homepage = "https://gtk-gnutella.sourceforge.net/"; # Code: https://github.com/gtk-gnutella/gtk-gnutella
     changelog = "https://raw.githubusercontent.com/gtk-gnutella/gtk-gnutella/v${finalAttrs.version}/ChangeLog";
-    maintainers = [ maintainers.doronbehar ];
-    license = licenses.gpl2Plus;
-    platforms = platforms.unix;
+    maintainers = [ lib.maintainers.doronbehar ];
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.unix;
+    # The last successful Darwin Hydra build was in 2023
+    broken = stdenv.hostPlatform.isDarwin;
   };
 })
