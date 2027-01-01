@@ -16,21 +16,21 @@
   };
   fast-nix-gc = {
     pname = "fast-nix-gc";
-    version = "5d552a66cc7bf355a5381696c133248cb2d6a24e";
+    version = "16fdb8e0970035ef610def352ff8e23a4e265c49";
     src = fetchFromGitHub {
       owner = "Mic92";
       repo = "fast-nix-gc";
-      rev = "5d552a66cc7bf355a5381696c133248cb2d6a24e";
+      rev = "16fdb8e0970035ef610def352ff8e23a4e265c49";
       fetchSubmodules = false;
-      sha256 = "sha256-WAp8aaPEaaFMOWQHl/Z52kaxgN6hGRp6KniGzMKQmjE=";
+      sha256 = "sha256-wZjGXb2tfRKtExm30lKqximKGcRYCM42ZDhTIuw0Jcs=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-WAp8aaPEaaFMOWQHl_Z52kaxgN6hGRp6KniGzMKQmjE=/Cargo.lock";
+      lockFile = ./. + "/sha256-wZjGXb2tfRKtExm30lKqximKGcRYCM42ZDhTIuw0Jcs=/Cargo.lock";
       outputHashes = {
         "harmonia-file-core-3.1.0" = "sha256-YklzRujFo5lvFsdLoedE6OL6OvSwNk/nfwlGxulyTS4=";
       };
     };
-    date = "2026-12-17";
+    date = "2026-12-31";
   };
   flake-linter = {
     pname = "flake-linter";
@@ -159,23 +159,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "8b79c41bc0764a45ad3a8c7632feee3c24759216";
+    version = "d9f279514da24137d158dead5ef9685f42f4c25c";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "8b79c41bc0764a45ad3a8c7632feee3c24759216";
+      rev = "d9f279514da24137d158dead5ef9685f42f4c25c";
       fetchSubmodules = true;
-      sha256 = "sha256-dvc0ilvOOirJDGq5b/U9Cyad7XM/GQzdbW2XsnFeFdY=";
+      sha256 = "sha256-3LdD/T9vvClaRXR6oGzcXqeTHgqFt7ajPB5a9qV5jDg=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-dvc0ilvOOirJDGq5b_U9Cyad7XM_GQzdbW2XsnFeFdY=/Cargo.lock";
+      lockFile = ./. + "/sha256-3LdD_T9vvClaRXR6oGzcXqeTHgqFt7ajPB5a9qV5jDg=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-29";
+    date = "2026-12-31";
   };
   pilinara = {
     pname = "pilinara";
@@ -207,17 +207,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "3181412573359289be7f18a160dc1e702095608a";
+    version = "8ccd870b341be2ab02fb406b311f8d7f22d6a82d";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "3181412573359289be7f18a160dc1e702095608a";
+      rev = "8ccd870b341be2ab02fb406b311f8d7f22d6a82d";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-F/uz7R/OWsp36k0ySTk7pWHv5wLLOTcwUzRDKz9IV2s=";
+      sha256 = "sha256-pNFUjxmZQ35JjvtjZGwKI5WRRWb0SVvbK1HiuXS/FQo=";
     };
-    date = "2026-12-22";
+    date = "2026-12-31";
   };
   pwasio = {
     pname = "pwasio";
@@ -300,15 +300,15 @@
   };
   uosc-danmaku-git = {
     pname = "uosc-danmaku-git";
-    version = "bba21943a34927982af8c6def08c10fb507d9c1a";
+    version = "a7dafdb9fb67e2b35f782e637167c8e82cb26419";
     src = fetchFromGitHub {
       owner = "Tony15246";
       repo = "uosc_danmaku";
-      rev = "bba21943a34927982af8c6def08c10fb507d9c1a";
+      rev = "a7dafdb9fb67e2b35f782e637167c8e82cb26419";
       fetchSubmodules = false;
-      sha256 = "sha256-VyMcU3hbgvs8Jjq2OehDTVJyuaGPafWvOUvcdfUPY3I=";
+      sha256 = "sha256-+6DZkFbVr7sNKCUtfgmXL7vtlvN10wFAikulEciQFQg=";
     };
-    date = "2026-12-29";
+    date = "2027-01-01";
   };
   waywallen-bin = {
     pname = "waywallen-bin";

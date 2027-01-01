@@ -13,13 +13,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "svt-av1-5fish";
-  version = "4.3.270103";
+  version = "4.3.270105";
 
   src = fetchFromGitHub {
     owner = "5fish";
     repo = "SVT-AV1";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-p3brId+g+MZI+z6mMqUZ6B/i7CqVtRSkKynpK+XX+nY=";
+    hash = "sha256-GhHjD++qMycAbsCwlHKL23Pgz/uF8IC42XpDLkxDeDc=";
   };
 
   outputs = [
