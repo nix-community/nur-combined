@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "0.7.0";
-  rev = "v0.7.0";
+  version = "0.7.1";
+  rev = "v0.7.1";
   src = fetchzip {
-    url = "https://codeload.github.com/oh-my-webbridge/oh-my-webbridge/tar.gz/v0.7.0";
-    hash = "sha256-lfaet/wxR3mwUhwpDvOd/sKYvxEZ/ZyhzZbT+7z9Pj4=";
+    url = "https://codeload.github.com/oh-my-webbridge/oh-my-webbridge/tar.gz/v0.7.1";
+    hash = "sha256-O8Uik00r1fOtBkPSxqmJF05wKi5YtFzHwIQn+q/sOVI=";
     extension = "tar.gz";
   };
 in
