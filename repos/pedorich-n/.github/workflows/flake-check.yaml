@@ -6,4 +6,4 @@ permissions:
 
 jobs:
   nix-flake-check:
-    uses: pedorich-n/github-workflows/.github/workflows/flake-check.yaml@b4823bebbaa5d8441b2272e4628e1544fc3bc710 # main
+    uses: pedorich-n/github-workflows/.github/workflows/flake-check.yaml@c1052eb166cba1aa922bd3e55aa88cdb3549ac0f # main

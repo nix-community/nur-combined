@@ -11,14 +11,14 @@ jobs:
     steps:
       - name: Get Github App info
         id: app_auth
-        uses: pedorich-n/github-workflows/.github/actions/app-token@b4823bebbaa5d8441b2272e4628e1544fc3bc710 # main
+        uses: pedorich-n/github-workflows/.github/actions/app-token@c1052eb166cba1aa922bd3e55aa88cdb3549ac0f # main
         with:
           client_id: ${{ vars.APP_CLIENT_ID }}
           private_key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
 
       - name: Setup job
-        uses: pedorich-n/github-workflows/.github/actions/setup-nix-job@b4823bebbaa5d8441b2272e4628e1544fc3bc710 # main
+        uses: pedorich-n/github-workflows/.github/actions/setup-nix-job@c1052eb166cba1aa922bd3e55aa88cdb3549ac0f # main
         with:
           git_https_token: ${{ steps.app_auth.outputs.token }}
 
@@ -39,7 +39,7 @@ jobs:
 
       - name: Run nix-update
         id: nix_update
-        uses: pedorich-n/github-workflows/.github/actions/nix-update@b4823bebbaa5d8441b2272e4628e1544fc3bc710 # main
+        uses: pedorich-n/github-workflows/.github/actions/nix-update@c1052eb166cba1aa922bd3e55aa88cdb3549ac0f # main
         with:
           args: "--use-update-script --flake"
           packages: ${{ steps.get_packages.outputs.packages }}
