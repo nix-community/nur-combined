@@ -2658,3 +2658,129 @@ index 3d0bae7d8..b6d1a92cb 100644
 -- 
 2.56.1
 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 15:35:19 +0800
+Subject: [PATCH] :new: Say a SATD of each picture High Performance Screen
+ Sharing plans
+
+The sender picks each picture's QP itself. It takes the bits of a picture times
+its quantizer step to go with the root of the SATD that the encoder says of it,
+by a factor from its last ten pictures, and so finds the QP at which the next
+has the size it wants. Our samples said no SATD. It then expected each picture
+to be all but empty at any QP, and had the QP go down by 1 with each until they
+were far too large, then jump up. One to four times a second a moving scene went
+from sharp to coarse at the client, and its fine parts stood still meanwhile.
+
+Each sample now says a SATD, as a Mac's does. It is the same for every picture:
+a Mac's encoder says 150 to 1150 for each 8x8 block that it codes, in pictures
+of 106 bytes to 470,000, so the factor holds what the pictures differ in.
+
+Tried with macOS 27.3.1 on a CIX P1, sharing a display of 3840x2160 on which the
+lock screen's sea moves. Its far part was 33 ms or more behind its near one in
+15 to 21 % of the pictures with the display whole, now in 0.2 %, and in 26 to
+28 % with it in strips, now in 5 to 6 %.
+---
+ .../reims-vgpu-video/src/paravirt/encoder.rs  |  2 +-
+ .../src/paravirt/encoder/strips.rs            | 24 +++++++++++++++++++
+ .../src/paravirt/encoder/tests.rs             |  4 ++++
+ docs/video/devices.md                         |  5 ++++
+ 4 files changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder.rs b/crates/reims-vgpu-video/src/paravirt/encoder.rs
+index 36fe91b8b..a49840e61 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder.rs
+@@ -1044,7 +1044,7 @@ impl Worker {
+             attachments.push(("IsDependedOnByOthers".to_owned(), flag(false)));
+         }
+         if let Some(Running::Strips(strips)) = &self.running {
+-            attachments.push(strips.dpb());
++            attachments.extend([strips.dpb(), strips.satd()]);
+         }
+         let data = [&sample.data, self.properties.trailing_bytes()].concat();
+         Ok(SampleBuffer {
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
+index f04174a7b..e23fe8dd5 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder/strips.rs
+@@ -19,6 +19,8 @@
+ //! - **The DPB** goes back with each sample ([`Strips::dpb`]): the guest picks the later frames'
+ //!   references from the numbers its pictures have there, and fails a frame whose sample does not
+ //!   say. A frame that fails is in none, and its encoder starts its strip again.
++//! - **The SATD** goes back with each sample too ([`Strips::satd`]): the guest picks the later
++//!   frames' QPs by it.
+ 
+ use std::collections::VecDeque;
+ use std::sync::Arc;
+@@ -40,6 +42,9 @@ use super::{BackendEncoder, EncoderBackend, EncoderConfig, SourceFrame};
+ /// past which no strip's last picture is there to predict from.
+ const MOST_STRIPS: usize = 16;
+ 
++/// The SATD said of each 8x8 block of a picture ([`Strips::satd`]).
++const BLOCK_SATD: i64 = 400;
++
+ /// The thread a frame is coded on.
+ const THREAD_NAME: &str = "reims-vgpu-video.vt-strip";
+ 
+@@ -350,6 +355,25 @@ impl Strips {
+         ]);
+         ("DecodedPictureBuffer".to_owned(), dpb)
+     }
++
++    /// The attachment that says a frame's SATD
++    /// (`kVTSampleAttachmentQualityMetricsKey_FrameInterSumSATD`), the same for each.
++    ///
++    /// The guest picks the QP at which the next picture should have the size it wants. It takes a
++    /// picture's bits times its quantizer step to go with the root of its SATD, by a factor from
++    /// its last ten. Where none is said, it expects each picture to be empty at any QP: the QP
++    /// goes down with each until they are far too large, then jumps up, and a moving scene all but
++    /// stops there, again and again (**measured**, macOS 27.3.1).
++    ///
++    /// VA-API says none, and NVENC's own (`frameSatd`) is not needed: one figure is enough, as the
++    /// factor takes up what the pictures differ in. A Mac's encoder says 150 to 1150 for a block
++    /// that it codes, in pictures of 106 bytes to 470,000 (**measured**, an M2 Max, 2027-01-01).
++    pub(super) fn satd(&self) -> (String, SerializedValue) {
++        let settings = &self.config.settings;
++        let blocks = i64::from(settings.width.div_ceil(8)) * i64::from(settings.height.div_ceil(8));
++        let satd = SerializedValue::PropertyList(Value::Integer(BLOCK_SATD * blocks));
++        ("FrameInterSumSATD".to_owned(), satd)
++    }
+ }
+ 
+ impl Drop for Strips {
+diff --git a/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs b/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
+index 5743c2359..61cb3cdc6 100644
+--- a/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
++++ b/crates/reims-vgpu-video/src/paravirt/encoder/tests.rs
+@@ -1041,6 +1041,10 @@ impl Sender {
+         let Some(SerializedValue::Array(pictures)) = within(&dpb, "DPBReferenceFrames") else {
+             panic!("no pictures in {dpb:?}");
+         };
++        // Of a strip of 480 by 68 blocks
++        let satd = within(&attachments[0], "FrameInterSumSATD");
++        let said = SerializedValue::PropertyList(Value::Integer(400 * 480 * 68));
++        assert_eq!(satd, Some(said));
+         let number = |picture| match within(picture, "FrameNumber") {
+             Some(SerializedValue::PropertyList(Value::Integer(number))) => number,
+             number => panic!("a picture of number {number:?}"),
+diff --git a/docs/video/devices.md b/docs/video/devices.md
+index b6d1a92cb..ee69b75d6 100644
+--- a/docs/video/devices.md
++++ b/docs/video/devices.md
+@@ -388,6 +388,11 @@ predict from and its QP. The encoder session codes such a stream on an encoder o
+ strip (`paravirt/encoder/strips.rs`), and places their pictures in the one stream, whose slice
+ headers it writes again (`codec::hevc::place`).
+ 
++The sender picks each QP by the sizes, QPs and SATDs of the pictures before, and a Mac's encoder
++says the SATD of each with its sample. So do we, one figure for every picture, which is enough
++(`Strips::satd`). Where none is said, the QP goes down with each picture and then jumps up, and a
++moving scene all but stops at the client there, again and again.
++
+ The properties that the sender sets for that are listed only where the arm's HEVC encoder takes a
+ plan (`Encoder::takes_plans`): it codes at a constant QP that may change with each picture, and
+ predicts each picture from the last alone, with no temporal motion vectors. VA-API's does on a Linux
+-- 
+2.56.1
+
