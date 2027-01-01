@@ -79,8 +79,14 @@ for host in "${hosts[@]}"; do
 	targets+=(".#nixosConfigurations.$host.config.system.build.toplevel")
 done
 
-# One invocation builds all selected hosts in parallel.
-if ! output="$(nix build --no-link --print-out-paths "${targets[@]}")"; then
+# One invocation builds all selected hosts in parallel, showing nom's build
+# monitor when available (nh uses nom for the apply step too).
+if command -v nom >/dev/null 2>&1; then
+	build_cmd=(nom build)
+else
+	build_cmd=(nix build)
+fi
+if ! output="$("${build_cmd[@]}" --no-link --print-out-paths "${targets[@]}")"; then
 	echo "build failed; nothing was applied" >&2
 	exit 1
 fi

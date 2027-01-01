@@ -1,9 +1,11 @@
 keys:
   - &riverwood age19r9rjvtnqmgn0f6ttp3gv6jph5zkk7gwyxe4uxq6zug4kgm6r9wqdp28jp
   - &whiterun age1l78qhr9hq4gr00sj7d4z58qm7e8chj705t8022y0gdqnf3pce45qdxpzva
+  - &ravenrock age1vev2syxskgrjh5mm5nw3nrjlw4aj4rj5vfjfhfphsc2d0mrvhs7s25xkf2
 creation_rules:
   - path_regex: .*
     key_groups:
       - age:
         - *riverwood
         - *whiterun
+        - *ravenrock
