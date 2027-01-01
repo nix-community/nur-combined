@@ -15,8 +15,21 @@ The readable JavaScript is available as `passthru.deobfuscated`:
 nix build .#claude-code.deobfuscated --no-link --print-out-paths
 ```
 
-A Prepack (`prepack-revived`) pass was tried instead of Prettier, but Prepack
-cannot process this bundle. Prepack parses input as a browser script, so it
-rejects the ESM `import` syntax. It has no model for Node globals such as
-`process` and `require`. It also executes top-level code, while `cli.js`
-starts its async CLI entry point there.
+A Prepack (`prepack-revived`) pass is also available:
+
+```sh
+nix build .#claude-code.prepacked --no-link --print-out-paths
+```
+
+The `prepack-revived` package carries local patches that let Prepack:
+- parse modern syntax and ESM modules, lowering `import` bindings to
+  `require()` calls;
+- keep calls to async functions residual, so the top-level CLI entry point
+  is not run while evaluating the bundle;
+- raise Node's stack limit for the large bundle.
+
+Prepack leaves placeholder calls for `import.meta`, dynamic `import()`, and
+private-in brand checks (`__prepack_import_meta`, `__prepack_dynamic_import`,
+`__prepack_private_in`). These are for reading the deobfuscated output, not
+for running it as-is. Mangled names remain in both the Prettier and Prepack
+outputs.

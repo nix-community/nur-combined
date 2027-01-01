@@ -1,0 +1,15 @@
+diff --git a/yarn.lock b/yarn.lock
+index 4e74b03..aaebf4e 100644
+--- a/yarn.lock
++++ b/yarn.lock
+@@ -478,8 +478,8 @@
+   resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.0.0-beta.51.tgz#27cec2df409df60af58270ed8f6aa55409ea86f6"
+ 
+ "@babel/parser@^7.0.0":
+-  version "7.0.0"
+-  resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.0.0.tgz#697655183394facffb063437ddf52c0277698775"
++  version "7.28.5"
++  resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.28.5.tgz#0b0225ee90362f030efd644e8034c99468893b08"
+ 
+ "@babel/plugin-external-helpers@^7.0.0-beta":
+   version "7.0.0-beta.51"

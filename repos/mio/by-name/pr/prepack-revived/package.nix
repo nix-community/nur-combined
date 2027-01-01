@@ -13,6 +13,7 @@
   nix-update,
   python3,
   writeShellApplication,
+  runCommand,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -32,15 +33,31 @@ stdenv.mkDerivation (finalAttrs: {
         [
           "http://registry.npmjs.org/"
           "https://codeload.github.com/bocoup/test262-stream/tar.gz/5435de672d20cd66789a5f57e5bb8bd60d001b44#1377e9a56faa1e70aaa6341e96daa8078f2244e3"
+          ''
+            "@babel/parser@^7.0.0":
+              version "7.0.0"
+              resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.0.0.tgz#697655183394facffb063437ddf52c0277698775"
+          ''
         ]
         [
           "https://registry.npmjs.org/"
           "https://codeload.github.com/bocoup/test262-stream/tar.gz/5435de672d20cd66789a5f57e5bb8bd60d001b44"
+          ''
+            "@babel/parser@^7.0.0":
+              version "7.28.5"
+              resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.28.5.tgz#0b0225ee90362f030efd644e8034c99468893b08"
+          ''
         ]
         (builtins.readFile "${finalAttrs.src}/yarn.lock")
     );
-    hash = "sha256-dn9c4a8UEy+cbUTXL3inmXHQlxObLm5lP4L6tPCu9D4=";
+    hash = "sha256-FBJgk7P2NCVAM4MkLhIpezDePgjKkAqQCP6p1rX7qwM=";
   };
+
+  patches = [
+    ./patches/update-babel-parser.patch
+    ./patches/parse-modern-modules.patch
+    ./patches/residualize-async-calls.patch
+  ];
 
   postPatch = ''
     # Normalize legacy registry URLs for offline dependency fetching.
@@ -88,6 +105,7 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$out/libexec/prepack-revived" "$out/bin"
     cp -R bin lib node_modules package.json "$out/libexec/prepack-revived/"
     makeWrapper ${nodejs}/bin/node "$out/bin/prepack" \
+      --add-flags "--stack_size=10000" \
       --add-flags "$out/libexec/prepack-revived/bin/prepack.js"
     makeWrapper ${nodejs}/bin/node "$out/bin/prepack-repl" \
       --add-flags "$out/libexec/prepack-revived/bin/prepack-repl.js"
@@ -102,6 +120,34 @@ stdenv.mkDerivation (finalAttrs: {
 
   passthru = {
     inherit (finalAttrs) offlineCache;
+    tests.prepack-modern-syntax =
+      runCommand "prepack-revived-test-modern-syntax"
+        {
+          nativeBuildInputs = [
+            nodejs
+            finalAttrs.finalPackage
+          ];
+        }
+        ''
+          cat > input.mjs <<'EOF'
+          import { join as j } from "path";
+          class C { #x = 1; has(o) { return #x in o; } }
+          async function entry() { return await Promise.resolve(1); }
+          const meta = import.meta.url;
+          const dyn = () => import("node:os");
+          entry();
+          console.log(j, C, meta, dyn);
+          EOF
+
+          prepack input.mjs --out out.js
+          node --check out.js
+          grep -F 'require("path")' out.js
+          grep -F '__prepack_private_in' out.js
+          grep -F '__prepack_import_meta' out.js
+          grep -F '__prepack_dynamic_import' out.js
+          grep -F 'await Promise.resolve(1)' out.js
+          touch $out
+        '';
     updateScript = writeShellApplication {
       name = "update-prepack-revived";
       runtimeInputs = [

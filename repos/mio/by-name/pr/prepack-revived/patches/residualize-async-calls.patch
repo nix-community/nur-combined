@@ -1,0 +1,21 @@
+diff --git a/src/methods/call.js b/src/methods/call.js
+index ab52ae1..e3ed039 100644
+--- a/src/methods/call.js
++++ b/src/methods/call.js
+@@ -566,6 +566,16 @@ export function EvaluateDirectCallWithArgList(
+       createOperationDescriptor("DIRECT_CALL_WITH_ARG_LIST")
+     );
+   }
++  // Leave calls to source async functions residual instead of trying to run
++  // their bodies synchronously, since await is not evaluated during init.
++  if (func instanceof ECMAScriptSourceFunctionValue && func.$FunctionKind === "async") {
++    return AbstractValue.createTemporalFromBuildFunction(
++      realm,
++      Value,
++      [func].concat(argList),
++      createOperationDescriptor("DIRECT_CALL_WITH_ARG_LIST")
++    );
++  }
+   func = func.throwIfNotConcrete();
+ 
+   // 2. If Type(func) is not Object, throw a TypeError exception.

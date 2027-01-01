@@ -1,0 +1,151 @@
+diff --git a/src/utils/parse.js b/src/utils/parse.js
+index 3cbadf1..6d8515f 100644
+--- a/src/utils/parse.js
++++ b/src/utils/parse.js
+@@ -20,6 +20,121 @@ import { parse } from "@babel/parser";
+ import * as t from "@babel/types";
+ import type { BabelNodeFile } from "@babel/types";
+ 
++
++// Keep source locations on nodes introduced by the syntax lowering below.
++function setLocDeep(node: any, loc: any): any {
++  if (!node || typeof node !== "object") return node;
++  if (Array.isArray(node)) {
++    for (let x of node) setLocDeep(x, loc);
++    return node;
++  }
++  if (!node.type) return node;
++  if (!node.loc) node.loc = loc;
++  for (let key of Object.keys(node)) {
++    if (
++      key === "loc" ||
++      key === "start" ||
++      key === "end" ||
++      key === "leadingComments" ||
++      key === "trailingComments" ||
++      key === "innerComments" ||
++      key === "extra"
++    ) {
++      continue;
++    }
++    let val = node[key];
++    if (val && typeof val === "object") setLocDeep(val, loc);
++  }
++  return node;
++}
++
++// Prepack evaluates scripts, not modules. Lower module-only syntax into
++// equivalent script syntax while keeping Node's require() calls residual.
++function transformModuleSyntax(ast: BabelNodeFile): BabelNodeFile {
++  let body = [];
++  for (let node of ast.program.body) {
++    if (node.type !== "ImportDeclaration") {
++      body.push(node);
++      continue;
++    }
++    let spec = node.source.value;
++    let loc = node.loc;
++    function req(): any {
++      return setLocDeep(t.callExpression(t.identifier("require"), [t.stringLiteral(spec)]), loc);
++    }
++    let decls = [];
++    for (let specifier of node.specifiers) {
++      let init;
++      if (specifier.type === "ImportDefaultSpecifier" || specifier.type === "ImportNamespaceSpecifier") {
++        init = req();
++      } else {
++        let imported =
++          specifier.imported.type === "Identifier"
++            ? t.identifier(specifier.imported.name)
++            : t.stringLiteral(specifier.imported.value);
++        init = setLocDeep(
++          t.memberExpression(req(), imported, specifier.imported.type !== "Identifier"),
++          loc
++        );
++      }
++      decls.push(setLocDeep(t.variableDeclarator(t.identifier(specifier.local.name), ((init: any): any)), loc));
++    }
++    if (decls.length === 0) {
++      body.push(setLocDeep(t.expressionStatement(req()), loc));
++    } else {
++      body.push(setLocDeep(t.variableDeclaration("var", decls), loc));
++    }
++  }
++  ast.program.body = body;
++
++  function walk(node: any): any {
++    if (!node || typeof node !== "object") return node;
++    if (Array.isArray(node)) {
++      for (let i = 0; i < node.length; i++) node[i] = walk(node[i]);
++      return node;
++    }
++    if (!node.type) return node;
++    for (let key of Object.keys(node)) {
++      if (
++        key === "loc" ||
++        key === "start" ||
++        key === "end" ||
++        key === "leadingComments" ||
++        key === "trailingComments" ||
++        key === "innerComments" ||
++        key === "extra"
++      ) {
++        continue;
++      }
++      let val = node[key];
++      if (val && typeof val === "object") node[key] = walk(val);
++    }
++    if (node.type === "MetaProperty" && node.meta && node.meta.name === "import") {
++      return setLocDeep(t.identifier("__prepack_import_meta"), node.loc);
++    }
++    if (node.type === "CallExpression" && node.callee && node.callee.type === "Import") {
++      node.callee = setLocDeep(t.identifier("__prepack_dynamic_import"), node.loc);
++    }
++    if (
++      node.type === "BinaryExpression" &&
++      node.operator === "in" &&
++      node.left &&
++      node.left.type === "PrivateName"
++    ) {
++      let right = node.right;
++      let name = node.left.id && node.left.id.name ? "#" + node.left.id.name : "#private";
++      return setLocDeep(
++        t.callExpression(t.identifier("__prepack_private_in"), [right, t.stringLiteral(name)]),
++        node.loc
++      );
++    }
++    return node;
++  }
++  walk(ast.program);
++  if ((ast.program: any).sourceType === "module") (ast.program: any).sourceType = "script";
++  return ast;
++}
++
+ export default function(
+   realm: Realm,
+   code: string,
+@@ -40,6 +155,12 @@ export default function(
+       "classProperties",
+       "classPrivateProperties",
+       "classPrivateMethods",
++      "classStaticBlock",
++      "importMeta",
++      "dynamicImport",
++      "importAttributes",
++      "explicitResourceManagement",
++      "topLevelAwait",
+     ];
+     if (realm.react.enabled) {
+       plugins.push("jsx");
+@@ -50,7 +171,10 @@ export default function(
+     if (!(t.VISITOR_KEYS: any).ClassPrivateMethod) {
+       (t.VISITOR_KEYS: any).ClassPrivateMethod = t.VISITOR_KEYS.ClassMethod;
+     }
+-    let ast = parse(code, { filename, sourceType, startLine, plugins });
++    // Let Babel detect whether the input is a module or a script.
++    let parseSourceType = sourceType === "script" ? "unambiguous" : sourceType;
++    let ast = parse(code, { filename, sourceType: parseSourceType, startLine, plugins });
++    ast = transformModuleSyntax(ast);
+     traverseFast(ast, node => {
+       invariant(node.loc);
+       node.loc.source = filename;

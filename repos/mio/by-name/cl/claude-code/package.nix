@@ -4,6 +4,7 @@
   fetchurl,
   bun,
   prettier,
+  prepack-revived,
   ripgrep,
   alsa-lib,
   patchelf,
@@ -47,6 +48,28 @@ let
     installPhase = ''
       runHook preInstall
       install -Dm644 cli.js.unminified $out/cli.js
+      runHook postInstall
+    '';
+  };
+
+  # Run Prepack over the bundle as an analysis/deobfuscation pass.
+  # Prepack evaluates top-level code, folds constants, and formats the
+  # remaining residual functions. Module-only syntax (import.meta, dynamic
+  # import, private-in checks) is kept as readable placeholder calls.
+  prepacked = stdenv.mkDerivation {
+    pname = "claude-code-prepacked";
+    inherit version src;
+    nativeBuildInputs = [ prepack-revived ];
+
+    buildPhase = ''
+      runHook preBuild
+      prepack cli.js --out prepacked.js
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      install -Dm644 prepacked.js $out/cli.js
       runHook postInstall
     '';
   };
@@ -118,7 +141,7 @@ stdenv.mkDerivation (finalAttrs: {
   doCheck = false;
 
   passthru = {
-    inherit deobfuscated;
+    inherit deobfuscated prepacked;
     inherit updateScript;
   };
 
