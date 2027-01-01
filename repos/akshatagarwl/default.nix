@@ -41,6 +41,7 @@ in {
     };
   };
   casita = callPackage ./pkgs/casita;
+  ekacache = callPackage ./pkgs/ekacache;
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
   rexboard = callPackage ./pkgs/rexboard;

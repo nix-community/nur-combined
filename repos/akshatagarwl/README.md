@@ -15,6 +15,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
 | `pmat` | Code quality and AI context toolkit |
 | `casita` | Cachix's content-addressed store for source code and build artifacts (pre-release) |
+| `ekacache` | Compile cache for C, C++, Rust and Go (`ec`), with its per-machine daemon (`ecd`) |
 | `pi-env-daemon` | Pi Roam's daemon for Linux SSH hosts, static; point `PI_ROAM_PI_ENV_DAEMONS` at it to add them from a Mac (Linux only) |
 | `pi-roam` | Pi Roam, Earendil's agentic workspace (local server, browser UI), built from source on Node 26.15.1+ |
 | `rexboard` | Attention board for coding agents running in Rex panes |
