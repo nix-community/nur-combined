@@ -41,7 +41,7 @@ New to Spotlight? Follow these three steps to get up and running.
 Pick your Linux distribution (or skip straight to **Nix**):
 
 <details open>
-<summary><b>Ubuntu / Kubuntu / Linux Mint / Pop!_OS (24.04+) & Debian (13+)</b></summary>
+<summary><img src="https://cdn.simpleicons.org/ubuntu/E95420" width="16" height="16" alt="" valign="middle" /> <b>Ubuntu / Kubuntu / Linux Mint / Pop!_OS (24.04+) & Debian (13+)</b></summary>
 
 ```sh
 sudo apt update
@@ -50,7 +50,7 @@ sudo apt install build-essential git curl ca-certificates pkg-config libgtk-4-de
 </details>
 
 <details>
-<summary><b>Arch Linux / EndeavourOS / Manjaro / CachyOS</b></summary>
+<summary><img src="https://cdn.simpleicons.org/archlinux/1793D1" width="16" height="16" alt="" valign="middle" /> <b>Arch Linux / EndeavourOS / Manjaro / CachyOS</b></summary>
 
 ```sh
 sudo pacman -Syu --needed base-devel git curl ca-certificates pkgconf gtk4 sqlite
@@ -58,7 +58,7 @@ sudo pacman -Syu --needed base-devel git curl ca-certificates pkgconf gtk4 sqlit
 </details>
 
 <details>
-<summary><b>Fedora Workstation / Fedora KDE</b></summary>
+<summary><img src="https://cdn.simpleicons.org/fedora/51A2DA" width="16" height="16" alt="" valign="middle" /> <b>Fedora Workstation / Fedora KDE</b></summary>
 
 ```sh
 sudo dnf install gcc git curl ca-certificates pkgconf-pkg-config gtk4-devel sqlite-devel
@@ -66,7 +66,7 @@ sudo dnf install gcc git curl ca-certificates pkgconf-pkg-config gtk4-devel sqli
 </details>
 
 <details>
-<summary><b>openSUSE Tumbleweed / Slowroll</b></summary>
+<summary><img src="https://cdn.simpleicons.org/opensuse/73BA25" width="16" height="16" alt="" valign="middle" /> <b>openSUSE Tumbleweed / Slowroll</b></summary>
 
 ```sh
 sudo zypper refresh
@@ -75,7 +75,7 @@ sudo zypper install gcc git curl ca-certificates pkgconf-pkg-config gtk4-devel s
 </details>
 
 <details>
-<summary><b>Nix / NixOS (1-Command Install)</b></summary>
+<summary><img src="https://cdn.simpleicons.org/nixos/7EBAE4" width="16" height="16" alt="" valign="middle" /> <b>Nix / NixOS (1-Command Install)</b></summary>
 
 ```sh
 nix profile install github:danny19862025/spotlight
