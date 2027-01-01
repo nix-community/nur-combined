@@ -488,6 +488,24 @@
       },
       "fingerprint": "sha256-lfnqX4vQRPUUGtM14mp5JyUBdZNe4OIxfsfNY6Q8c3E="
     },
+    "github-issue-sync-bot": {
+      "version": "0-unstable-2027-01-01",
+      "rawVersion": "3e85ce0cb2fa29b43366b16ce488e856a62c775e",
+      "date": "2027-01-01",
+      "src": {
+        "fetcher": "github",
+        "owner": "Lhcfl",
+        "repo": "github-issue-sync-bot",
+        "rev": "3e85ce0cb2fa29b43366b16ce488e856a62c775e",
+        "hash": "sha256-YhOjXqHMxVvTUtfIhGWsKgWWbcyPzq8x213IXn+A7xo="
+      },
+      "derived": {
+        "pnpmDepsHash": {
+          "hash": "sha256-QLLz2vxCsYiHvhS479e1wcI5eUaWtLdX6tTVrEquN60="
+        }
+      },
+      "fingerprint": "sha256-p5XVrY2byEX5WPCaxKKBcBzNZV1jmorsAZ9R7RJ6N3I="
+    },
     "happydeliver": {
       "version": "1.4.0",
       "rawVersion": "v1.4.0",

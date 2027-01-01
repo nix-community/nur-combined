@@ -6,6 +6,7 @@
   ./programs/deepseek-harness.nix
   ./security/ensure-pcr.nix
   ./services/hardware/dell-idrac-fan-controller.nix
+  ./services/misc/github-issue-sync-bot.nix
   ./services/misc/hentai-at-home.nix
   ./services/misc/mautrix-telegram.nix
   ./services/networking/crossdesk-server.nix

@@ -1,0 +1,24 @@
+--- a/src/plugins/github-issue-sync.ts
++++ b/src/plugins/github-issue-sync.ts
+@@ -51,12 +51,15 @@
+ }
+ 
+ export const Config: Schema<Config> = Schema.object({
+-  llm: Schema.object({
+-    baseUrl: Schema.string().required().description("OpenAI 兼容接口地址（到 /v1 为止）"),
+-    apiKey: Schema.string().required().description("API Key"),
+-    model: Schema.string().required().description("模型名"),
+-    maxMessages: Schema.number().min(1).max(MAX_HISTORY_MESSAGES).default(MAX_HISTORY_MESSAGES).description("最多总结多少条消息"),
+-  }),
++  llm: Schema.union([
++    Schema.object({
++      baseUrl: Schema.string().required().description("OpenAI 兼容接口地址（到 /v1 为止）"),
++      apiKey: Schema.string().required().description("API Key"),
++      model: Schema.string().required().description("模型名"),
++      maxMessages: Schema.number().min(1).max(MAX_HISTORY_MESSAGES).default(MAX_HISTORY_MESSAGES).description("最多总结多少条消息"),
++    }),
++    Schema.const(undefined),
++  ]),
+   sync: Schema.object({
+     intervalSeconds: Schema.number().min(0).default(30).description("评论轮询间隔（秒），0 表示关闭"),
+   }).default({ intervalSeconds: 30 }),

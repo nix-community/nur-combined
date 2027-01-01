@@ -266,6 +266,15 @@ version = { source = "github-tag", repo = "cyanheads/git-mcp-server", strip_pref
 transform = ["strip-v"]
 fetch = { type = "github", repo = "cyanheads/git-mcp-server", rev = "v{version}" }
 
+[packages.github-issue-sync-bot]
+version = { source = "git", url = "https://github.com/Lhcfl/github-issue-sync-bot.git", unstable = {} }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "Lhcfl/github-issue-sync-bot", rev = "{version}" }
+
+[packages.github-issue-sync-bot.derive.pnpmDepsHash]
+strategy = "fod"
+attr = ".#github-issue-sync-bot.pnpmDeps"
+
 [packages.happydeliver]
 version = { source = "github-release", repo = "happyDomain/happydeliver" }
 transform = ["strip-v"]
