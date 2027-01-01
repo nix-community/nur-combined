@@ -1,3 +1,4 @@
+{ packagesFor }:
 {
   config,
   lib,
@@ -6,17 +7,18 @@
 }:
 let
   cfg = config.services.dnclient;
+  skyenet = packagesFor pkgs;
 in
 {
   options.services.dnclient = {
     enable = lib.mkEnableOption "Defined Networking Client";
-    package = lib.mkPackageOption pkgs "dnclient";
+    package = lib.mkPackageOption skyenet "dnclient" { pkgsText = "skyenet"; };
   };
 
   config = lib.mkIf cfg.enable {
     systemd.services.dnclient = {
       description = "Defined Networking Client";
-      documentation = "https://docs.defined.net";
+      documentation = [ "https://docs.defined.net" ];
       after = [ "network.target" ];
       wants = [ "network.target" ];
       before = [ "network-online.target" ];

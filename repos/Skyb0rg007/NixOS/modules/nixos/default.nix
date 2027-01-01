@@ -1,7 +1,7 @@
 { lib, packagesFor }:
 {
   blueferry = ./blueferry;
-  dnclient = ./dnclient;
+  dnclient = lib.modules.importApply ./dnclient { inherit packagesFor; };
   credentialsd = lib.modules.importApply ./credentialsd { inherit packagesFor; };
   cascade = ./cascade;
   debspawn = ./debspawn;

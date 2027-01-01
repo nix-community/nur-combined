@@ -1,0 +1,22 @@
+{
+  "version": "1.1.0",
+  "hashes": {
+    "freebsd/amd64": "sha256-j5GjN6Osd1wxV8HcaTGySfxXgPioSNxieJXk3ZjTXE8=",
+    "freebsd/arm64": "sha256-OJcyKodTySfNm+4mUzTMGntPkptEKdsENfU9dKEzpdc=",
+    "linux/386": "sha256-PYp5o/1GOdK9bELMEMUs1YducFk4X3O1YlHq5DwzVYg=",
+    "linux/amd64": "sha256-GrQcrkmjtChU7z4hPIFt3RkaG8Mh7iJNAGDCoK9rqHg=",
+    "linux/arm-5": "sha256-a7uKP7civF3Y+TnCWVfgRAV2hCGjc+m2hiL1pWYgE3k=",
+    "linux/arm-6": "sha256-mSud6kgJS4vPrBlvRtNzm75ApLVbzFL9Kmn10QJ4G5s=",
+    "linux/arm-7": "sha256-iKWM/9VEkAKLW46jVz4Pv2/plWd5+K6cuEirb0IYvm4=",
+    "linux/arm64": "sha256-c0gxlWMX0EtU+87wNWlwdgiHIjWaD+gZldYoG4CIjh0=",
+    "linux/mips": "sha256-8GooHXWgJqKuzDbarqDJ3jdAeDN68zr1OXFozHGdm98=",
+    "linux/mips-softfloat": "sha256-f08UBDfuEX3OjCUjm4vWOQb4fcReWs+RMRTQf3gYDWw=",
+    "linux/mips64": "sha256-CaY1WnnrMSfJl95aJgb0bZstPdX6H3WSfQJozTS615k=",
+    "linux/mips64le": "sha256-TpeA2jTBR0vgqxnmRfmvoD2MqzFCwEoiuc927hWgNjY=",
+    "linux/mipsle": "sha256-fBaeAEPrRrYAr0HqiXWZ1iDc0n43xL2ch9o9sdmBg8c=",
+    "linux/mipsle-softfloat": "sha256-GWnLQPoOBnFE85TQgDrrlWFjAjtQEIDg7IZ8rMlsRw0=",
+    "linux/ppc64le": "sha256-EGnClCEzhlnrnKnTpOka4XcbgEy/Ct7UYSikNc3K184=",
+    "linux/riscv64": "sha256-2O26PkRssnHo+Sv8u+RWDcF8tns40vxEaHSFcIjwgpg=",
+    "macos": "sha256-e2CjenlFvRtLSl1uEi2dy9SXUZ0eWYEPjjiyRlm4Gb4="
+  }
+}
