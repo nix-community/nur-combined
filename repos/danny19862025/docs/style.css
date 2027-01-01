@@ -349,6 +349,14 @@ kbd {
 .tab:hover, .stage-tab:hover { color: var(--ink); border-color: var(--line-strong); }
 .tab.active, .stage-tab.active { background: var(--surface-2); border-color: var(--line-strong); color: var(--ink); }
 .tab-count { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-3); }
+.distro-icon { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; opacity: 0.88; transition: opacity var(--t-fast) var(--ease); }
+.tab:hover .distro-icon, .tab.active .distro-icon { opacity: 1; }
+.tab[data-distro="ubuntu"] .distro-icon { color: #e95420; }
+.tab[data-distro="arch"] .distro-icon { color: #1793d1; }
+.tab[data-distro="fedora"] .distro-icon { color: #51a2da; }
+.tab[data-distro="opensuse"] .distro-icon { color: #73ba25; }
+.tab[data-distro="gentoo"] .distro-icon { color: #9f92e8; }
+.tab[data-distro="nix"] .distro-icon { color: #7ebae4; }
 
 /* Screenshot stage */
 .stage {
