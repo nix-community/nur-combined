@@ -16,9 +16,9 @@
   "netease": {
     "id": "netease",
     "version": "1.3.3",
-    "rev": "cdd4d58c619ce9fc03d556fed502418b562c0613",
-    "url": "https://codeload.github.com/lymzzyh/ypm-plugin-netease/tar.gz/cdd4d58c619ce9fc03d556fed502418b562c0613",
-    "hash": "sha256-/EWjmr/W5l5zBcnNeJbTZmo2lNd0Sxwixse4T1wj+kg="
+    "rev": "f592e57b41ccdeef496f9022c16aa21dbc44794e",
+    "url": "https://codeload.github.com/lymzzyh/ypm-plugin-netease/tar.gz/f592e57b41ccdeef496f9022c16aa21dbc44794e",
+    "hash": "sha256-M+Czgv/LMNDHVsHFbRyzM+OrVjCJliKjfO3x+AqmXZc="
   },
   "plex": {
     "id": "plex",

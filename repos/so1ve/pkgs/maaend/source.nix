@@ -3,11 +3,11 @@
 { fetchurl, stdenv }:
 
 let
-  version = "3.7.1";
+  version = "3.8.0";
   sources = {
     "x86_64-linux" = {
-      url = "https://github.com/MaaEnd/MaaEnd/releases/download/v3.7.1/MaaEnd-linux-x86_64-v3.7.1.tar.gz";
-      hash = "sha256-/rov7DR9+aauB9NFTuby2BXnhyZpRfpZ5Sfm0E+fmDI=";
+      url = "https://github.com/MaaEnd/MaaEnd/releases/download/v3.8.0/MaaEnd-linux-x86_64-v3.8.0.tar.gz";
+      hash = "sha256-H3ANyZQV8MVFj9QpEzyUTIawR/wHSzcA4Y1TQplmVwg=";
     };
   };
   source =
