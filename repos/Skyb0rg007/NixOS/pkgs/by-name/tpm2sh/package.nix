@@ -7,6 +7,7 @@
   curl,
   openssl,
   nix-update-script,
+  nixosTests,
   versionCheckHook,
   installShellFiles,
 }:
@@ -63,7 +64,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
       -- selftest --seed 0x1234
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    tests.nixos = nixosTests.tpm2cd;
+    updateScript = nix-update-script { };
+  };
 
   meta = {
     description = "CLI for accessing TPM 2.0 chips on Linux.";

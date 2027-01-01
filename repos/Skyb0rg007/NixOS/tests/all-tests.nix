@@ -46,6 +46,12 @@
       imports = [ nixosModules.credentialsd ];
     };
   };
+  tpm2cd = pkgs.testers.runNixOSTest {
+    imports = [ ./tpm2cd.nix ];
+    nodes.machine = {
+      imports = [ nixosModules.tpm2cd ];
+    };
+  };
   ublksrv = pkgs.testers.runNixOSTest {
     imports = [ ./ublksrv.nix ];
     nodes = {
