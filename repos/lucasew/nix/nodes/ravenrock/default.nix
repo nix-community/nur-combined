@@ -78,6 +78,9 @@ in
       # 59356
     ];
   };
+  # Let Docker handle hairpin traffic to published ports with NAT instead of
+  # docker-proxy, so local containers don't hit the host input firewall.
+  virtualisation.docker.daemon.settings.userland-proxy = false;
   users.users = {
     ${username} = {
       description = "Ademir";
