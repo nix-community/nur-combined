@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+
+# Builds NixOS configurations together, then applies them with nh.
+#
+# Usage: sd nix deploy <op> [host...] [-- nh flags...]
+#
+# Hosts: ravenrock, whiterun, riverwood (default: all three)
+#
+#   switch        Activate and set as boot default
+#   boot          Set as boot default for the next boot
+#   test          Activate without changing the boot default
+#   dry-activate  Preview activation without applying it
+#   build         Only build the selected configurations
+#
+# Arguments after -- are passed to every nh invocation, for example:
+#   sd nix deploy boot ravenrock riverwood -- --ask
+
+set -euo pipefail
+
+usage() {
+	echo 'Usage: sd nix deploy <switch|boot|test|dry-activate|build> [ravenrock|whiterun|riverwood...] [-- nh flags...]' >&2
+	exit 1
+}
+
+op="${1:-}"
+case "$op" in
+	switch | boot | test | dry-activate | build) ;;
+	*)
+		if [ -n "$op" ]; then
+			echo "unknown operation: $op" >&2
+		fi
+		usage
+		;;
+esac
+shift
+
+hosts=()
+nh_args=()
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	ravenrock | whiterun | riverwood)
+		case " ${hosts[*]-} " in
+		*" $1 "*) ;;
+		*) hosts+=("$1") ;;
+		esac
+		;;
+	--)
+		shift
+		nh_args=("$@")
+		break
+		;;
+	-*)
+		echo "unknown flag: $1 (pass extra nh flags after --)" >&2
+		exit 1
+		;;
+	*)
+		echo "unknown host: $1 (expected ravenrock, whiterun or riverwood)" >&2
+		exit 1
+		;;
+	esac
+	shift
+done
+
+if [ "${#hosts[@]}" -eq 0 ]; then
+	hosts=(ravenrock whiterun riverwood)
+fi
+
+repo="$(sd d root)"
+cd "$repo"
+
+if [ "$op" != build ] && ! command -v nh >/dev/null 2>&1; then
+	echo "nh not found in PATH" >&2
+	exit 1
+fi
+
+targets=()
+for host in "${hosts[@]}"; do
+	targets+=(".#nixosConfigurations.$host.config.system.build.toplevel")
+done
+
+# One invocation builds all selected hosts in parallel.
+if ! output="$(nix build --no-link --print-out-paths "${targets[@]}")"; then
+	echo "build failed; nothing was applied" >&2
+	exit 1
+fi
+
+mapfile -t paths <<<"$output"
+if [ "${#paths[@]}" -ne "${#hosts[@]}" ]; then
+	echo "unexpected build output; nothing was applied" >&2
+	exit 1
+fi
+
+# Nix prints the output paths in the same order as the requested installables.
+for i in "${!hosts[@]}"; do
+	path="${paths[$i]}"
+	case "$path" in
+	/nix/store/*-nixos-system-"${hosts[$i]}"-*) ;;
+	*)
+		echo "unexpected build output for ${hosts[$i]}: $path; nothing was applied" >&2
+		exit 1
+		;;
+	esac
+done
+
+for i in "${!hosts[@]}"; do
+	echo "${hosts[$i]}: ${paths[$i]}" >&2
+done
+
+if [ "$op" = build ]; then
+	printf '%s\n' "${paths[@]}"
+	exit 0
+fi
+
+for host in "${hosts[@]}"; do
+	echo "==> $host: $op" >&2
+	cmd=(nh os "$op" "$repo" -H "$host" --target-host "lucasew@$host")
+	cmd+=(${nh_args[@]+"${nh_args[@]}"})
+	if ! "${cmd[@]}"; then
+		echo "deployment to $host failed; stopping" >&2
+		exit 1
+	fi
+done
