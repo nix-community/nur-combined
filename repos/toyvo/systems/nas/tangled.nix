@@ -114,7 +114,7 @@ in
       # served by our harmonia (and spindle's own imported paths) was
       # ignored as unsigned and rebuilt from source in every VM.
       pipelines.nixCache.trustedPublicKeys = [
-        "cache.toyvo.dev:6bv4Qc2/SVaWnWzDOUcoB4pT3i3l4wcM+WrhRBFb7E4="
+        "cache.toyvo.dev:6SR8Ud9HdCiSHgpHSMYP87SQHaT8VkvhNXqS9kj9LqU="
       ];
     };
   };
