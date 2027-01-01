@@ -15,6 +15,7 @@ lib.optionalAttrs (vacuModuleType == "nixos") {
     }
   ];
   programs = {
+    fuse.enable = true;
     mosh.enable = true;
     nix-ld.enable = true;
     screen = {

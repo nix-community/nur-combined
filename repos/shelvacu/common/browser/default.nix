@@ -89,12 +89,12 @@ lib.optionalAttrs (vacuModuleType == "nixos") {
         }
         {
           Name = "NixOS Options";
-          URLTemplate = "https://search.nixos.org/options?channel=26.05&query={searchTerms}";
+          URLTemplate = "https://search.nixos.org/options?channel=26.11&query={searchTerms}";
           Alias = "!no";
         }
         {
           Name = "NixOS Packages";
-          URLTemplate = "https://search.nixos.org/packages?channel=26.05&query={searchTerms}";
+          URLTemplate = "https://search.nixos.org/packages?channel=26.11&query={searchTerms}";
           Alias = "!np";
         }
         {

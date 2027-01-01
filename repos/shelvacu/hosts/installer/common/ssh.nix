@@ -38,7 +38,6 @@
       ssh-keygen -l -E sha256 -f "$key.pub"
     '';
   };
-  boot.initrd.systemd.enable = true;
   boot.initrd.systemd.storePaths = [ pkgs.coreutils ];
   boot.initrd.systemd.services.installer-ssh-ca = {
     description = "Load the installer SSH signing key";

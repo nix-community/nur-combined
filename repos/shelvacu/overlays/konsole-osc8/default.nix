@@ -2,7 +2,7 @@ final: prev: {
   kdePackages = prev.kdePackages.overrideScope (
     kfinal: kprev: {
       konsole =
-        if kprev.konsole.version == "26.04.3" then
+        if kprev.konsole.version == "26.08.3" then
           kprev.konsole.overrideAttrs (oldAttrs: {
             patches = (oldAttrs.patches or [ ]) ++ [
               # 962f359cf, MRs !1329 !1330 !1331 (which include !1325) and fc6badcfb

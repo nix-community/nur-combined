@@ -1,7 +1,7 @@
-diff --git a/src/Emulation.cpp b/src/Emulation.cpp
-index c45d24ff2..3710ad301 100644
---- a/src/Emulation.cpp
-+++ b/src/Emulation.cpp
+diff --git c/src/Emulation.cpp i/src/Emulation.cpp
+index c45d24f..3710ad3 100644
+--- c/src/Emulation.cpp
++++ i/src/Emulation.cpp
 @@ -13,6 +13,7 @@
  #include <QKeyEvent>
  
@@ -27,10 +27,10 @@ index c45d24ff2..3710ad301 100644
  const HistoryType &Emulation::history() const
  {
      return _screen[0]->getScroll();
-diff --git a/src/Emulation.h b/src/Emulation.h
-index 99230dea3..711a8d41c 100644
---- a/src/Emulation.h
-+++ b/src/Emulation.h
+diff --git c/src/Emulation.h i/src/Emulation.h
+index 99230de..711a8d4 100644
+--- c/src/Emulation.h
++++ i/src/Emulation.h
 @@ -118,6 +118,12 @@ public:
       * type of store.
       */
@@ -53,10 +53,10 @@ index 99230dea3..711a8d41c 100644
      /**
       * Emitted when an OSC 777 (notification/extension) escape sequence is received.
       * The params list contains the semicolon-separated values after "777;".
-diff --git a/src/EscapeSequenceUrlExtractor.cpp b/src/EscapeSequenceUrlExtractor.cpp
-index 57d8d297d..8f4e5e6c8 100644
---- a/src/EscapeSequenceUrlExtractor.cpp
-+++ b/src/EscapeSequenceUrlExtractor.cpp
+diff --git c/src/EscapeSequenceUrlExtractor.cpp i/src/EscapeSequenceUrlExtractor.cpp
+index 57d8d29..8f4e5e6 100644
+--- c/src/EscapeSequenceUrlExtractor.cpp
++++ i/src/EscapeSequenceUrlExtractor.cpp
 @@ -7,12 +7,33 @@
  
  #include "EscapeSequenceUrlExtractor.h"
@@ -529,10 +529,10 @@ index 57d8d297d..8f4e5e6c8 100644
  }
  
  #include "moc_EscapeSequenceUrlExtractor.cpp"
-diff --git a/src/EscapeSequenceUrlExtractor.h b/src/EscapeSequenceUrlExtractor.h
-index 55203c001..652f765c4 100644
---- a/src/EscapeSequenceUrlExtractor.h
-+++ b/src/EscapeSequenceUrlExtractor.h
+diff --git c/src/EscapeSequenceUrlExtractor.h i/src/EscapeSequenceUrlExtractor.h
+index 55203c0..652f765 100644
+--- c/src/EscapeSequenceUrlExtractor.h
++++ i/src/EscapeSequenceUrlExtractor.h
 @@ -8,10 +8,17 @@
      SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -727,10 +727,10 @@ index 55203c001..652f765c4 100644
  }
  
  #endif
-diff --git a/src/Screen.cpp b/src/Screen.cpp
-index 1b59c6151..f0ef819a4 100644
---- a/src/Screen.cpp
-+++ b/src/Screen.cpp
+diff --git c/src/Screen.cpp i/src/Screen.cpp
+index 8c937a6..c706758 100644
+--- c/src/Screen.cpp
++++ i/src/Screen.cpp
 @@ -408,6 +408,10 @@ void Screen::deleteChars(int n)
  
      _screenLines[_cuY].remove(_cuX, n);
@@ -761,7 +761,7 @@ index 1b59c6151..f0ef819a4 100644
  
      // check if selection is still valid.
      checkSelection(_lastPos, _lastPos);
-@@ -1332,7 +1341,8 @@ notcombine:
+@@ -1357,7 +1366,8 @@ notcombine:
      }
  
      if (_escapeSequenceUrlExtractor) {
@@ -771,7 +771,7 @@ index 1b59c6151..f0ef819a4 100644
      }
  }
  
-@@ -1364,10 +1374,11 @@ void Screen::scrollUp(int n)
+@@ -1389,10 +1399,11 @@ void Screen::scrollUp(int n)
          n = 1; // Default
      }
      for (int i = 0; i < n; i++) {
@@ -784,7 +784,7 @@ index 1b59c6151..f0ef819a4 100644
      }
  }
  
-@@ -1376,7 +1387,7 @@ QRect Screen::lastScrolledRegion() const
+@@ -1401,7 +1412,7 @@ QRect Screen::lastScrolledRegion() const
      return _lastScrolledRegion;
  }
  
@@ -793,17 +793,17 @@ index 1b59c6151..f0ef819a4 100644
  {
      if (n <= 0) {
          return;
-@@ -1393,6 +1404,9 @@ void Screen::scrollUp(int from, int n)
+@@ -1418,6 +1429,9 @@ void Screen::scrollUp(int from, int n)
  
      // FIXME: make sure `topMargin', `bottomMargin', `from', `n' is in bounds.
      moveImage(loc(0, from), loc(0, from + n), loc(_columns, _bottomMargin));
 +    if (_escapeSequenceUrlExtractor) {
 +        _escapeSequenceUrlExtractor->linesScrolled(from, _bottomMargin, -n, topLineIntoHistory);
 +    }
-     clearImage(loc(0, _bottomMargin - n + 1), loc(_columns - 1, _bottomMargin), ' ');
+     clearImage(loc(0, _bottomMargin - n + 1), loc(_columns - 1, _bottomMargin), ' ', true, false);
      if (_hasGraphics) {
          scrollPlacements(n);
-@@ -1433,6 +1447,9 @@ void Screen::scrollDown(int from, int n)
+@@ -1458,6 +1472,9 @@ void Screen::scrollDown(int from, int n)
          n = _bottomMargin + 1 - from;
      } else {
          moveImage(loc(0, from + n), loc(0, from), loc(_columns - 1, _bottomMargin - n));
@@ -813,24 +813,10 @@ index 1b59c6151..f0ef819a4 100644
      }
      clearImage(loc(0, from), loc(_columns - 1, from + n - 1), ' ');
  }
-@@ -2368,7 +2385,12 @@ void Screen::addHistLine()
-         if (newHistLines <= oldHistLines) {
-             _droppedLines += oldHistLines - newHistLines + 1;
- 
--            currentTerminalDisplay()->removeLines(oldHistLines - newHistLines + 1);
-+            // we could arrive here with already destructed currentTerminalDisplay()
-+            // see bug 519274
-+            if (currentTerminalDisplay()) {
-+                currentTerminalDisplay()->removeLines(oldHistLines - newHistLines + 1);
-+            }
-+
-             // We removed some lines, we need to verify if we need to remove a URL.
-             if (_escapeSequenceUrlExtractor) {
-                 _escapeSequenceUrlExtractor->historyLinesRemoved(oldHistLines - newHistLines + 1);
-diff --git a/src/Screen.h b/src/Screen.h
-index ab00f775d..588567959 100644
---- a/src/Screen.h
-+++ b/src/Screen.h
+diff --git c/src/Screen.h i/src/Screen.h
+index 306775e..56b3960 100644
+--- c/src/Screen.h
++++ i/src/Screen.h
 @@ -744,7 +744,8 @@ private:
      // NOTE: moveImage() can only move whole lines
      void moveImage(int dest, int sourceBegin, int sourceEnd);
@@ -849,11 +835,11 @@ index ab00f775d..588567959 100644
  
      // Vt102Emulation defined max argument value that can be passed to a Screen function
      const int MAX_SCREEN_ARGUMENT = 40960;
-diff --git a/src/Vt102Emulation.cpp b/src/Vt102Emulation.cpp
-index 39cef2190..1e6b99067 100644
---- a/src/Vt102Emulation.cpp
-+++ b/src/Vt102Emulation.cpp
-@@ -67,10 +67,6 @@ static const quint16 vt100_graphics[32] = {
+diff --git c/src/Vt102Emulation.cpp i/src/Vt102Emulation.cpp
+index 18c1505..e11f648 100644
+--- c/src/Vt102Emulation.cpp
++++ i/src/Vt102Emulation.cpp
+@@ -72,10 +72,6 @@ static const quint16 vt100_graphics[32] = {
  };
  /* clang-format on */
  
@@ -864,7 +850,7 @@ index 39cef2190..1e6b99067 100644
  Vt102Emulation::Vt102Emulation()
      : Emulation()
      , tokenBuffer(256)
-@@ -645,17 +641,6 @@ void Vt102Emulation::osc_put(const uint cc)
+@@ -668,20 +664,6 @@ void Vt102Emulation::osc_put(const uint cc)
  
  void Vt102Emulation::osc_end(const uint cc)
  {
@@ -876,13 +862,16 @@ index 39cef2190..1e6b99067 100644
 -    // do not.
 -    if (tokenBuffer[0] == XTERM_EXTENDED::URL_LINK) {
 -        // printf '\e]8;;https://example.com\e\\This is a link\e]8;;\e\\\n'
--        Q_EMIT toggleUrlExtractionRequest();
+-        if (auto extractor = _currentScreen->urlExtractor()) {
+-            // OSC 8 is per-screen; do not broadcast to all screens.
+-            extractor->toggleUrlInput();
+-        }
 -    }
 -
      processSessionAttributeRequest(tokenBufferPos, cc);
  }
  
-@@ -1144,13 +1129,24 @@ void Vt102Emulation::processSessionAttributeRequest(const int tokenSize, const u
+@@ -1169,13 +1151,24 @@ void Vt102Emulation::processSessionAttributeRequest(const int tokenSize, const u
      ++i;
  
      QString value = QString::fromUcs4(&tokenBuffer[i], tokenSize - i);
@@ -914,11 +903,11 @@ index 39cef2190..1e6b99067 100644
          return;
      }
  
-diff --git a/src/Vt102Emulation.h b/src/Vt102Emulation.h
-index 3f9e2f9a1..e0635c18e 100644
---- a/src/Vt102Emulation.h
-+++ b/src/Vt102Emulation.h
-@@ -188,6 +188,8 @@ private:
+diff --git c/src/Vt102Emulation.h i/src/Vt102Emulation.h
+index 9f99d5e..93a4a78 100644
+--- c/src/Vt102Emulation.h
++++ i/src/Vt102Emulation.h
+@@ -189,6 +189,8 @@ private:
      enum osc {
          // https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Operating-System-Commands
          ReportColors = 4,
@@ -927,12 +916,12 @@ index 3f9e2f9a1..e0635c18e 100644
          CursorColor = 12,
          PointerShape = 22,
          Clipboard = 52,
-diff --git a/src/autotests/CMakeLists.txt b/src/autotests/CMakeLists.txt
-index ccf388d01..aef9b7e00 100644
---- a/src/autotests/CMakeLists.txt
-+++ b/src/autotests/CMakeLists.txt
-@@ -41,6 +41,11 @@ ecm_add_tests(
-     LINK_LIBRARIES ${KONSOLE_TEST_LIBS}
+diff --git c/src/autotests/CMakeLists.txt i/src/autotests/CMakeLists.txt
+index 0250521..9909246 100644
+--- c/src/autotests/CMakeLists.txt
++++ i/src/autotests/CMakeLists.txt
+@@ -42,6 +42,11 @@ ecm_add_tests(
+     LINK_LIBRARIES ${KONSOLE_TEST_LIBS} konsolecontainers
  )
  
 +ecm_add_test(
@@ -943,11 +932,11 @@ index ccf388d01..aef9b7e00 100644
  if(NOT WIN32)
      ecm_add_tests(
          PtyTest.cpp
-diff --git a/src/autotests/EscapeSequences.h b/src/autotests/EscapeSequences.h
+diff --git c/src/autotests/EscapeSequences.h i/src/autotests/EscapeSequences.h
 new file mode 100644
-index 000000000..f93e1fa8c
+index 0000000..f93e1fa
 --- /dev/null
-+++ b/src/autotests/EscapeSequences.h
++++ i/src/autotests/EscapeSequences.h
 @@ -0,0 +1,95 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Florian Hänel <heeen.de@gmail.com>
@@ -1044,10 +1033,10 @@ index 000000000..f93e1fa8c
 +}
 +
 +#endif
-diff --git a/src/autotests/HotSpotFilterTest.cpp b/src/autotests/HotSpotFilterTest.cpp
-index 417c351f0..5c5d663b6 100644
---- a/src/autotests/HotSpotFilterTest.cpp
-+++ b/src/autotests/HotSpotFilterTest.cpp
+diff --git c/src/autotests/HotSpotFilterTest.cpp i/src/autotests/HotSpotFilterTest.cpp
+index 417c351..5c5d663 100644
+--- c/src/autotests/HotSpotFilterTest.cpp
++++ i/src/autotests/HotSpotFilterTest.cpp
 @@ -199,4 +199,25 @@ void HotSpotFilterTest::testUrlFilter()
      }
  }
@@ -1074,10 +1063,10 @@ index 417c351f0..5c5d663b6 100644
 +}
 +
  #include "moc_HotSpotFilterTest.cpp"
-diff --git a/src/autotests/HotSpotFilterTest.h b/src/autotests/HotSpotFilterTest.h
-index a207b0d54..4a1fd80c1 100644
---- a/src/autotests/HotSpotFilterTest.h
-+++ b/src/autotests/HotSpotFilterTest.h
+diff --git c/src/autotests/HotSpotFilterTest.h i/src/autotests/HotSpotFilterTest.h
+index a207b0d..4a1fd80 100644
+--- c/src/autotests/HotSpotFilterTest.h
++++ i/src/autotests/HotSpotFilterTest.h
 @@ -19,6 +19,7 @@ private Q_SLOTS:
  
      void testUrlFilter_data();
@@ -1086,11 +1075,11 @@ index a207b0d54..4a1fd80c1 100644
  };
  
  #endif // HOTSPOTFILTERTEST_H
-diff --git a/src/autotests/Osc8StreamTest.cpp b/src/autotests/Osc8StreamTest.cpp
+diff --git c/src/autotests/Osc8StreamTest.cpp i/src/autotests/Osc8StreamTest.cpp
 new file mode 100644
-index 000000000..80d8ef635
+index 0000000..80d8ef6
 --- /dev/null
-+++ b/src/autotests/Osc8StreamTest.cpp
++++ i/src/autotests/Osc8StreamTest.cpp
 @@ -0,0 +1,540 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Florian Hänel <heeen.de@gmail.com>
@@ -1632,10 +1621,10 @@ index 000000000..80d8ef635
 +QTEST_GUILESS_MAIN(Osc8StreamTest)
 +
 +#include "Osc8StreamTest.moc"
-diff --git a/src/filterHotSpots/EscapeSequenceUrlFilter.cpp b/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
-index 01a195a8e..6fe4aa254 100644
---- a/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
-+++ b/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
+diff --git c/src/filterHotSpots/EscapeSequenceUrlFilter.cpp i/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
+index 01a195a..6fe4aa2 100644
+--- c/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
++++ i/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
 @@ -9,25 +9,19 @@
  
  #include "EscapeSequenceUrlExtractor.h"
@@ -1676,10 +1665,10 @@ index 01a195a8e..6fe4aa254 100644
  
          addHotSpot(spot);
      }
-diff --git a/src/filterHotSpots/EscapeSequenceUrlFilter.h b/src/filterHotSpots/EscapeSequenceUrlFilter.h
-index 0badce849..3e15342b1 100644
---- a/src/filterHotSpots/EscapeSequenceUrlFilter.h
-+++ b/src/filterHotSpots/EscapeSequenceUrlFilter.h
+diff --git c/src/filterHotSpots/EscapeSequenceUrlFilter.h i/src/filterHotSpots/EscapeSequenceUrlFilter.h
+index 0badce8..3e15342 100644
+--- c/src/filterHotSpots/EscapeSequenceUrlFilter.h
++++ i/src/filterHotSpots/EscapeSequenceUrlFilter.h
 @@ -10,12 +10,11 @@
  
  #include "Filter.h"
@@ -1713,11 +1702,11 @@ index 0badce849..3e15342b1 100644
  };
  }
  #endif
-diff --git a/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp b/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
-index 8d51900c3..e93a373bf 100644
---- a/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
-+++ b/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
-@@ -18,10 +18,9 @@
+diff --git c/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp i/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
+index b12341d..0c9cf51 100644
+--- c/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
++++ i/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.cpp
+@@ -22,10 +22,9 @@
  
  using namespace Konsole;
  
@@ -1730,16 +1719,27 @@ index 8d51900c3..e93a373bf 100644
  {
      setType(EscapedUrl);
  }
-@@ -30,7 +29,7 @@ void EscapeSequenceUrlHotSpot::activate(QObject *obj)
+@@ -33,8 +32,8 @@ EscapeSequenceUrlHotSpot::EscapeSequenceUrlHotSpot(int startLine, int startColum
+ QMimeData *EscapeSequenceUrlHotSpot::createMimeData() const
  {
-     Q_UNUSED(obj)
- 
--    auto *job = new KIO::OpenUrlJob(QUrl(_url));
-+    auto *job = new KIO::OpenUrlJob(QUrl(_link.url));
-     job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, QApplication::activeWindow()));
-     job->start();
+     auto *mimeData = new QMimeData();
+-    mimeData->setText(_url);
+-    mimeData->setUrls({QUrl(_url)});
++    mimeData->setText(_link.url);
++    mimeData->setUrls({QUrl(_link.url)});
+     return mimeData;
  }
-@@ -39,7 +38,7 @@ void EscapeSequenceUrlHotSpot::mouseEnterEvent(TerminalDisplay *td, QMouseEvent
+ 
+@@ -49,7 +48,7 @@ void EscapeSequenceUrlHotSpot::activate(QObject *object)
+     }
+ 
+     if ((object == nullptr) || actionName == QLatin1String("open-action")) {
+-        auto *job = new KIO::OpenUrlJob(QUrl(_url));
++        auto *job = new KIO::OpenUrlJob(QUrl(_link.url));
+         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, QApplication::activeWindow()));
+         job->start();
+     }
+@@ -100,7 +99,7 @@ void EscapeSequenceUrlHotSpot::mouseEnterEvent(TerminalDisplay *td, QMouseEvent
  {
      HotSpot::mouseEnterEvent(td, ev);
  
@@ -1748,10 +1748,10 @@ index 8d51900c3..e93a373bf 100644
  }
  
  void EscapeSequenceUrlHotSpot::mouseLeaveEvent(TerminalDisplay *td, QMouseEvent *ev)
-diff --git a/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h b/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
-index 71e798e18..86656a118 100644
---- a/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
-+++ b/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
+diff --git c/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h i/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
+index 3700351..f1a7aac 100644
+--- c/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
++++ i/src/filterHotSpots/EscapeSequenceUrlFilterHotSpot.h
 @@ -8,6 +8,7 @@
  #ifndef ESCAPE_SEQUENCE_URL_HOTSPOT
  #define ESCAPE_SEQUENCE_URL_HOTSPOT
@@ -1759,28 +1759,30 @@ index 71e798e18..86656a118 100644
 +#include "EscapeSequenceUrlExtractor.h"
  #include "HotSpot.h"
  
- namespace Konsole
-@@ -15,14 +16,25 @@ namespace Konsole
+ class QMimeData;
+@@ -17,10 +18,19 @@ namespace Konsole
  class KONSOLEPRIVATE_EXPORT EscapeSequenceUrlHotSpot : public HotSpot
  {
  public:
 -    EscapeSequenceUrlHotSpot(int startLine, int startColumn, int endLine, int endColumn, const QString &text, const QString &url);
 +    EscapeSequenceUrlHotSpot(int startLine, int startColumn, int endLine, int endColumn, const ExtractedUrl &link);
-     void activate(QObject *obj) override;
-+
+ 
+     QList<QAction *> actions() override;
+     void activate(QObject *obj = nullptr) override;
 +    QString url() const
 +    {
 +        return _link.url;
 +    }
 +
-+    /* The segment of the link this hotspot covers; see sameLink(). */
 +    const ExtractedUrl &link() const
 +    {
 +        return _link;
 +    }
-+
-     void mouseEnterEvent(TerminalDisplay *td, QMouseEvent *ev) override;
-     void mouseLeaveEvent(TerminalDisplay *td, QMouseEvent *ev) override;
+ 
+     bool hasDragOperation() const override;
+     void startDrag() override;
+@@ -32,8 +42,7 @@ private:
+     QMimeData *createMimeData() const;
  
  private:
 -    QString _text;
@@ -1789,10 +1791,10 @@ index 71e798e18..86656a118 100644
  };
  
  }
-diff --git a/src/filterHotSpots/Filter.cpp b/src/filterHotSpots/Filter.cpp
-index fcf3ecaae..ad294b813 100644
---- a/src/filterHotSpots/Filter.cpp
-+++ b/src/filterHotSpots/Filter.cpp
+diff --git c/src/filterHotSpots/Filter.cpp i/src/filterHotSpots/Filter.cpp
+index fcf3eca..ad294b8 100644
+--- c/src/filterHotSpots/Filter.cpp
++++ i/src/filterHotSpots/Filter.cpp
 @@ -54,6 +54,18 @@ const QString *Filter::buffer()
      return _buffer;
  }
@@ -1822,10 +1824,10 @@ index fcf3ecaae..ad294b813 100644
              continue;
          }
  
-diff --git a/src/filterHotSpots/Filter.h b/src/filterHotSpots/Filter.h
-index 09c4ca879..983b9b5e1 100644
---- a/src/filterHotSpots/Filter.h
-+++ b/src/filterHotSpots/Filter.h
+diff --git c/src/filterHotSpots/Filter.h i/src/filterHotSpots/Filter.h
+index 09c4ca8..983b9b5 100644
+--- c/src/filterHotSpots/Filter.h
++++ i/src/filterHotSpots/Filter.h
 @@ -16,6 +16,7 @@
  // KDE
  #include <KFileItem>
@@ -1844,10 +1846,10 @@ index 09c4ca879..983b9b5e1 100644
  protected:
      /** Adds a new hotspot to the list */
      void addHotSpot(QSharedPointer<HotSpot> spot);
-diff --git a/src/filterHotSpots/FilterChain.cpp b/src/filterHotSpots/FilterChain.cpp
-index e891b45ac..e209c0f69 100644
---- a/src/filterHotSpots/FilterChain.cpp
-+++ b/src/filterHotSpots/FilterChain.cpp
+diff --git c/src/filterHotSpots/FilterChain.cpp i/src/filterHotSpots/FilterChain.cpp
+index e891b45..e209c0f 100644
+--- c/src/filterHotSpots/FilterChain.cpp
++++ i/src/filterHotSpots/FilterChain.cpp
 @@ -6,7 +6,10 @@
  */
  
@@ -2039,10 +2041,10 @@ index e891b45ac..e209c0f69 100644
              if (((spot->type() == HotSpot::Link || spot->type() == HotSpot::File) && _showUrlHint) || hasMouse) {
                  QFontMetrics metrics(td->font());
  
-diff --git a/src/filterHotSpots/FilterChain.h b/src/filterHotSpots/FilterChain.h
-index 3f1922d0d..081921479 100644
---- a/src/filterHotSpots/FilterChain.h
-+++ b/src/filterHotSpots/FilterChain.h
+diff --git c/src/filterHotSpots/FilterChain.h i/src/filterHotSpots/FilterChain.h
+index 3f1922d..0819214 100644
+--- c/src/filterHotSpots/FilterChain.h
++++ i/src/filterHotSpots/FilterChain.h
 @@ -67,6 +67,9 @@ public:
  
      /** Returns the first hotspot which occurs at @p line, @p column or 0 if no hotspot was found */
@@ -2065,11 +2067,11 @@ index 3f1922d0d..081921479 100644
  };
  
  }
-diff --git a/src/session/SessionController.cpp b/src/session/SessionController.cpp
-index d8e4951f6..43a9c2a46 100644
---- a/src/session/SessionController.cpp
-+++ b/src/session/SessionController.cpp
-@@ -1512,7 +1512,9 @@ void SessionController::updateFilterList(const Profile::Ptr &profile)
+diff --git c/src/session/SessionController.cpp i/src/session/SessionController.cpp
+index 3668807..ac931f7 100644
+--- c/src/session/SessionController.cpp
++++ i/src/session/SessionController.cpp
+@@ -1513,7 +1513,9 @@ void SessionController::updateFilterList(const Profile::Ptr &profile)
  
      if (profile->allowEscapedLinks()) {
          if (_escapedUrlFilter == nullptr) { // Initialize
@@ -2080,10 +2082,10 @@ index d8e4951f6..43a9c2a46 100644
              filterChain->addFilter(_escapedUrlFilter);
          }
      } else if (_escapedUrlFilter != nullptr) { // It became disabled, clean up
-diff --git a/src/session/SessionManager.cpp b/src/session/SessionManager.cpp
-index f16302511..fc196fae8 100644
---- a/src/session/SessionManager.cpp
-+++ b/src/session/SessionManager.cpp
+diff --git c/src/session/SessionManager.cpp i/src/session/SessionManager.cpp
+index e122f92..9702b3e 100644
+--- c/src/session/SessionManager.cpp
++++ i/src/session/SessionManager.cpp
 @@ -17,9 +17,8 @@
  #include <KConfigGroup>
  
@@ -2095,7 +2097,7 @@ index f16302511..fc196fae8 100644
  #include "Screen.h"
  #include "ShouldApplyProperty.h"
  #include "konsoledebug.h"
-@@ -276,21 +275,13 @@ void SessionManager::applyProfile(Session *session, const Profile::Ptr &profile,
+@@ -303,21 +302,13 @@ void SessionManager::applyProfile(Session *session, const Profile::Ptr &profile,
          session->setMonitorSilenceSeconds(profile->silenceSeconds());
      }
      if (apply.shouldApply(Profile::AllowEscapedLinks) || apply.shouldApply(Profile::ReflowLines) || apply.shouldApply(Profile::IgnoreWcWidth)) {
@@ -2118,10 +2120,10 @@ index f16302511..fc196fae8 100644
          }
      }
  }
-diff --git a/src/terminalDisplay/TerminalDisplay.cpp b/src/terminalDisplay/TerminalDisplay.cpp
-index c28fefb4a..cf983da43 100644
---- a/src/terminalDisplay/TerminalDisplay.cpp
-+++ b/src/terminalDisplay/TerminalDisplay.cpp
+diff --git c/src/terminalDisplay/TerminalDisplay.cpp i/src/terminalDisplay/TerminalDisplay.cpp
+index 802235c..cca81eb 100644
+--- c/src/terminalDisplay/TerminalDisplay.cpp
++++ i/src/terminalDisplay/TerminalDisplay.cpp
 @@ -57,8 +57,7 @@
  #include "../decoders/PlainTextDecoder.h"
  #include "../widgets/KonsolePrintManager.h"
@@ -2132,7 +2134,7 @@ index c28fefb4a..cf983da43 100644
  #include "PrintOptions.h"
  #include "Screen.h"
  #include "ViewManager.h" // for colorSchemeForProfile. // TODO: Rewrite this.
-@@ -152,15 +151,7 @@ void TerminalDisplay::setScreenWindow(ScreenWindow *window)
+@@ -154,15 +153,7 @@ void TerminalDisplay::setScreenWindow(ScreenWindow *window)
          auto profile = SessionManager::instance()->sessionProfile(_sessionController->session());
          _screenWindow->screen()->setReflowLines(profile->property<bool>(Profile::ReflowLines));
          _screenWindow->screen()->setIgnoreWcWidth(profile->property<bool>(Profile::IgnoreWcWidth));

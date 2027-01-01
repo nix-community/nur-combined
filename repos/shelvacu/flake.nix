@@ -2,7 +2,7 @@
   description = "Configs for shelvacu's nix things";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-26.05-small";
+    nixpkgs.url = "nixpkgs/nixos-26.11-small";
     nixpkgs-lib.url = "github:nix-community/nixpkgs.lib";
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable-small";
 
@@ -47,7 +47,7 @@
       flake = false;
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager-unstable = {
@@ -86,7 +86,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixvim = {
-      url = "github:nix-community/nixvim/nixos-26.05";
+      url = "github:nix-community/nixvim/nixos-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixvim-unstable = {
@@ -240,6 +240,8 @@
           argAttr = lib.removeAttrs argAttrAll [ "unstable" ];
           config = {
             allowUnfree = true;
+            # XSane on ripper still requires GTK 2.
+            problems.handlers."gtk+".broken = "warn";
             android_sdk.accept_license = true;
             permittedInsecurePackages = [
               # the security warning might as well have said "its insecure maybe but there's nothing you can do about it"

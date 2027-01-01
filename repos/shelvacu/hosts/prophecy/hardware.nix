@@ -42,7 +42,6 @@ in
     allowDiscards = true;
     bypassWorkqueues = true;
   };
-  boot.initrd.systemd.enable = true;
   vacu.packages = ''
     tpm2-tss
     mdadm
