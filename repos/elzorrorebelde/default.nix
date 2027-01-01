@@ -47,9 +47,6 @@ in
     rustPlatform = rustelRustPlatform;
   };
 
-  # daslang SDK (LSP / DAP / MCP tooling)
-  daslang = pkgs.callPackage ./packages/daslang { };
-
   # Redot Engine
   redot-engine = pkgs.callPackage ./packages/redot-engine { };
   redot-engine-lts = pkgs.callPackage ./packages/redot-engine-lts { };
