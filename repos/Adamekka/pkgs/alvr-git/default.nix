@@ -106,6 +106,8 @@ in
   patches = [
     # Upstream dropped Linux direct mode when it replaced master with main.
     ./linux-direct-mode.patch
+    # SteamVR's old Qt crashes when it loads the system's OpenSSL 3.
+    ./link-legacy-openssl.patch
     (replaceVars ./fix-finding-libs.patch {
       ffmpeg = lib.getDev ffmpeg-alvr;
       vulkanHeaders = lib.getDev vulkan-headers;

@@ -4,6 +4,14 @@ This package builds ALVR from upstream's `main` branch and adds back Linux direc
 
 When the version changes, ALVR clears its saved devices the next time the dashboard opens. Write down any manual IP addresses before upgrading. Afterwards, trust the headset again or turn the wired connection back on.
 
+## SteamVR startup
+
+After a SteamVR update or file verification, click **Launch SteamVR** in ALVR Dashboard. The dashboard restores missing library links before SteamVR starts. Launching SteamVR from Steam skips this check.
+
+SteamVR's bundled Qt 5.5 can [crash `vrmonitor` during startup](https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1062) when it loads OpenSSL 3. For affected installations, the dashboard links `libcrypto` and `libssl` in SteamVR's `bin/linux64/qt/lib` to the OpenSSL 1.0 libraries shipped with Valve's Legacy Steam Runtime. This leaves the system libraries unchanged.
+
+Keep Legacy Steam Runtime in the same Steam library as SteamVR. If the dashboard reports missing libraries, install or verify the runtime there and launch SteamVR again. The repair preserves existing files and links.
+
 ## Linux direct mode
 
 In November 2026, upstream replaced its `master` branch with `main`. It [reviewed its AI-assisted code and dropped some of it](https://github.com/alvr-org/ALVR/pull/3450), including Linux direct mode. That brought back the older compositor wrapper, which renames SteamVR's `vrcompositor`. [SteamVR 2.16 and later can fail with error 303](https://github.com/alvr-org/ALVR/pull/3348) when it is renamed.

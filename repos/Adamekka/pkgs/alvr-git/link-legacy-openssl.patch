@@ -1,0 +1,269 @@
+Link Steam's OpenSSL 1.0 into SteamVR before launching it.
+
+SteamVR's Qt 5.5 crashes vrmonitor when it loads OpenSSL 3:
+https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1062
+
+Remove this patch when SteamVR no longer ships a Qt that needs OpenSSL 1.0.
+
+diff --git a/alvr/dashboard/src/steamvr_launcher/legacy_openssl.rs b/alvr/dashboard/src/steamvr_launcher/legacy_openssl.rs
+new file mode 100644
+--- /dev/null
++++ b/alvr/dashboard/src/steamvr_launcher/legacy_openssl.rs
+@@ -0,0 +1,232 @@
++use alvr_common::anyhow::{Context, Result, ensure};
++use std::{
++    fs,
++    io::ErrorKind,
++    os::unix::fs::symlink,
++    path::{Path, PathBuf},
++};
++
++// SteamVR's Qt 5.5 was built for OpenSSL 1.0, but loads whichever OpenSSL it finds at run time.
++// With OpenSSL 3, vrmonitor crashes. SteamVR puts Qt's directory ahead of the system's libraries,
++// so link the OpenSSL 1.0 from Steam's legacy runtime there. SteamVR updates can remove the links,
++// so this runs before every launch.
++// https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1062
++pub fn link_legacy_openssl(steamvr_root: &Path) -> Result<()> {
++    let qt_lib_dir = steamvr_root.join("bin/linux64/qt/lib");
++
++    let qt_network_path = qt_lib_dir.join("libQt5Network.so.5");
++    let qt_network = match fs::read(&qt_network_path) {
++        Ok(bytes) => bytes,
++        // Without this library there is no Qt that could load the wrong OpenSSL.
++        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
++        Err(e) => {
++            return Err(e).with_context(|| format!("Failed to read {}", qt_network_path.display()));
++        }
++    };
++    // Qt looks functions up by name. OpenSSL 1.1 removed both of these, so a Qt build that still
++    // uses them needs OpenSSL 1.0.
++    let needs_legacy_openssl = [&b"\0CRYPTO_num_locks\0"[..], b"\0SSLeay\0"]
++        .iter()
++        .all(|name| qt_network.windows(name.len()).any(|bytes| bytes == *name));
++    if !needs_legacy_openssl {
++        return Ok(());
++    }
++
++    // Relative to qt_lib_dir, so the links survive moving the Steam library.
++    let runtime_lib_dir =
++        Path::new("../../../../../LegacySteamRuntime/steam-runtime/lib/x86_64-linux-gnu");
++
++    // Check both libraries before writing anything. An update may have removed just the
++    // versioned target, leaving its unversioned link dangling until we restore it.
++    let mut links = Vec::new();
++    for name in ["libcrypto.so", "libssl.so"] {
++        let versioned = format!("{name}.1.0.0");
++        for (link, target) in [
++            (
++                qt_lib_dir.join(&versioned),
++                runtime_lib_dir.join(&versioned),
++            ),
++            (qt_lib_dir.join(name), PathBuf::from(&versioned)),
++        ] {
++            match fs::metadata(&link) {
++                Ok(metadata) => {
++                    ensure!(
++                        metadata.is_file(),
++                        "Expected a library at {}. Verify SteamVR files.",
++                        link.display()
++                    );
++                    continue;
++                }
++                Err(e) if e.kind() == ErrorKind::NotFound => (),
++                Err(e) => {
++                    return Err(e).with_context(|| format!("Cannot check {}", link.display()));
++                }
++            }
++
++            if link.ends_with(&versioned) {
++                let runtime_library = qt_lib_dir.join(&target);
++                let metadata = fs::metadata(&runtime_library).with_context(|| {
++                    format!(
++                        "Could not find {versioned}. Install or verify Legacy Steam Runtime in {}",
++                        steamvr_root.with_file_name("LegacySteamRuntime").display()
++                    )
++                })?;
++                ensure!(
++                    metadata.is_file(),
++                    "Verify the Legacy Steam Runtime file at {}",
++                    runtime_library.display()
++                );
++            }
++
++            match fs::read_link(&link) {
++                Ok(existing) => ensure!(
++                    existing == target,
++                    "Broken link at {}. Repair or remove it and relaunch SteamVR.",
++                    link.display()
++                ),
++                Err(e) if e.kind() == ErrorKind::NotFound => links.push((target, link)),
++                Err(e) => {
++                    return Err(e).with_context(|| format!("Cannot read link {}", link.display()));
++                }
++            }
++        }
++    }
++
++    for (target, link) in links {
++        // symlink never replaces a file Steam or the user put here during the check.
++        symlink(target, &link).with_context(|| {
++            format!(
++                "Cannot create {}. Check SteamVR folder permissions and try again",
++                link.display()
++            )
++        })?;
++    }
++
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::{env, process};
++
++    struct SteamLibrary {
++        root: PathBuf,
++        steamvr: PathBuf,
++        qt: PathBuf,
++        runtime: PathBuf,
++    }
++
++    impl SteamLibrary {
++        fn new(name: &str) -> Self {
++            let root = env::temp_dir().join(format!("alvr-{name}-{}", process::id()));
++            fs::create_dir(&root).unwrap();
++            let steamvr = root.join("SteamVR");
++            let qt = steamvr.join("bin/linux64/qt/lib");
++            let runtime = root.join("LegacySteamRuntime/steam-runtime/lib/x86_64-linux-gnu");
++            fs::create_dir_all(&qt).unwrap();
++            fs::create_dir_all(&runtime).unwrap();
++            fs::write(
++                qt.join("libQt5Network.so.5"),
++                b"\0CRYPTO_num_locks\0SSLeay\0",
++            )
++            .unwrap();
++            for lib in ["libcrypto.so.1.0.0", "libssl.so.1.0.0"] {
++                fs::write(runtime.join(lib), lib).unwrap();
++            }
++            Self {
++                root,
++                steamvr,
++                qt,
++                runtime,
++            }
++        }
++    }
++
++    impl Drop for SteamLibrary {
++        fn drop(&mut self) {
++            fs::remove_dir_all(&self.root).unwrap();
++        }
++    }
++
++    #[test]
++    fn creates_and_restores_links() {
++        let lib = SteamLibrary::new("restore");
++        let check = || {
++            link_legacy_openssl(&lib.steamvr).unwrap();
++            for name in ["libssl.so", "libcrypto.so"] {
++                let versioned = format!("{name}.1.0.0");
++                assert_eq!(
++                    fs::read_link(lib.qt.join(name)).unwrap(),
++                    Path::new(&versioned)
++                );
++                assert!(
++                    fs::read_link(lib.qt.join(&versioned))
++                        .unwrap()
++                        .is_relative()
++                );
++                assert_eq!(
++                    lib.qt.join(name).canonicalize().unwrap(),
++                    lib.runtime.join(versioned).canonicalize().unwrap()
++                );
++            }
++        };
++        check();
++        check();
++        fs::remove_file(lib.qt.join("libcrypto.so")).unwrap();
++        fs::remove_file(lib.qt.join("libssl.so.1.0.0")).unwrap();
++        check();
++    }
++
++    #[test]
++    fn keeps_existing_libraries() {
++        let lib = SteamLibrary::new("existing");
++        fs::remove_dir_all(&lib.runtime).unwrap();
++        for name in ["libcrypto.so.1.0.0", "libssl.so.1.0.0", "libssl.so"] {
++            fs::write(lib.qt.join(name), name).unwrap();
++        }
++        link_legacy_openssl(&lib.steamvr).unwrap();
++        assert_eq!(
++            fs::read_to_string(lib.qt.join("libcrypto.so")).unwrap(),
++            "libcrypto.so.1.0.0"
++        );
++        assert_eq!(
++            fs::read_to_string(lib.qt.join("libssl.so")).unwrap(),
++            "libssl.so"
++        );
++    }
++
++    #[test]
++    fn reports_foreign_broken_links_without_replacing_them() {
++        let lib = SteamLibrary::new("broken");
++        for name in ["libssl.so", "libssl.so.1.0.0"] {
++            let link = lib.qt.join(name);
++            symlink("missing", &link).unwrap();
++            let error = link_legacy_openssl(&lib.steamvr).unwrap_err();
++            assert!(error.to_string().contains(name));
++            assert_eq!(fs::read_link(&link).unwrap(), Path::new("missing"));
++            assert!(!lib.qt.join("libcrypto.so").is_symlink());
++            fs::remove_file(link).unwrap();
++        }
++    }
++
++    #[test]
++    fn incomplete_runtime_creates_nothing() {
++        let lib = SteamLibrary::new("incomplete");
++        fs::remove_file(lib.runtime.join("libssl.so.1.0.0")).unwrap();
++        let error = link_legacy_openssl(&lib.steamvr).unwrap_err();
++        assert!(error.to_string().contains("Legacy Steam Runtime"));
++        assert_eq!(fs::read_dir(&lib.qt).unwrap().count(), 1);
++    }
++
++    #[test]
++    fn ignores_unaffected_qt() {
++        let lib = SteamLibrary::new("unaffected");
++        let network = lib.qt.join("libQt5Network.so.5");
++        fs::write(&network, b"\0CRYPTO_num_locks\0SSLeay_version\0").unwrap();
++        link_legacy_openssl(&lib.steamvr).unwrap();
++        fs::remove_file(network).unwrap();
++        link_legacy_openssl(&lib.steamvr).unwrap();
++        assert_eq!(fs::read_dir(&lib.qt).unwrap().count(), 0);
++    }
++}
+diff --git a/alvr/dashboard/src/steamvr_launcher/mod.rs b/alvr/dashboard/src/steamvr_launcher/mod.rs
+--- a/alvr/dashboard/src/steamvr_launcher/mod.rs
++++ b/alvr/dashboard/src/steamvr_launcher/mod.rs
+@@ -1,4 +1,6 @@
+ #[cfg(target_os = "linux")]
++mod legacy_openssl;
++#[cfg(target_os = "linux")]
+ mod linux_steamvr;
+ #[cfg(windows)]
+ mod windows_steamvr;
+@@ -167,5 +169,13 @@ impl Launcher {
+         debug!("SteamVR is dead. Launching...");
+-
++
++        #[cfg(target_os = "linux")]
++        if let Err(e) = alvr_server_io::steamvr_root_dir()
++            .and_then(|steamvr_root| legacy_openssl::link_legacy_openssl(&steamvr_root))
++        {
++            // Some systems already supply compatible libraries, so still allow SteamVR to start.
++            error!("SteamVR may crash because its OpenSSL setup failed. {e:#}");
++        }
++
+         if data_sources::get_read_only_local_session()
+             .settings()
+             .extra
