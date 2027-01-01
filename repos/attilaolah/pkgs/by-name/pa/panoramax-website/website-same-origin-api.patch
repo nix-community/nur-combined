@@ -1,0 +1,12 @@
+--- a/shared/utils/env.ts
++++ b/shared/utils/env.ts
+@@ -9,6 +9,9 @@ export function getEnvString(envKey: string): string | null {
+   if (typeof envKey === 'string' && envKey.length > 0) {
+     const envVal = import.meta.env[envKey]
+     if (typeof envVal === 'string' && envVal.length > 0) {
++      if (envKey === 'VITE_API_URL' && envVal === '/') {
++        return new URL('/', window.location.origin).href
++      }
+       return envVal
+     } else {
+       return null

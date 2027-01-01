@@ -49,10 +49,30 @@ src.github_tag = "amol-/dukpy"
 src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+'
 fetch.github = "amol-/dukpy"
 
+[flask-executor]
+# Upstream Git tags do not cover the releases published on PyPI.
+src.pypi = "Flask-Executor"
+fetch.pypi = "Flask-Executor"
+
 [gcf-proxy]
 src.github_tag = "blackwell-systems/gcf-proxy"
 src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
 fetch.github = "blackwell-systems/gcf-proxy"
+
+[geojson-pydantic]
+src.github_tag = "developmentseed/geojson-pydantic"
+src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "developmentseed/geojson-pydantic"
+
+[geopic-tag-reader]
+src.webpage = "https://gitlab.com/api/v4/projects/panoramax%2Fserver%2Fgeo-picture-tag-reader/repository/tags?per_page=100"
+src.regex = '"name":"([0-9]+\.[0-9]+\.[0-9]+)"'
+fetch.url = "https://gitlab.com/panoramax/server/geo-picture-tag-reader/-/archive/$ver/geo-picture-tag-reader-$ver.tar.gz"
+
+[geovisio]
+src.webpage = "https://gitlab.com/api/v4/projects/panoramax%2Fserver%2Fapi/repository/tags?per_page=100"
+src.regex = '"name":"([0-9]+\.[0-9]+\.[0-9]+)"'
+fetch.url = "https://gitlab.com/panoramax/server/api/-/archive/$ver/api-$ver.tar.gz"
 
 [gnfinder]
 src.github_tag = "gnames/gnfinder"
@@ -89,6 +109,22 @@ src.github_tag = "marco-jardim/opencode-model-router"
 src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
 fetch.github = "marco-jardim/opencode-model-router"
 
+[panoramax-website]
+src.webpage = "https://gitlab.com/api/v4/projects/panoramax%2Fserver%2Fwebsite/repository/tags?per_page=100"
+src.regex = '"name":"([0-9]+\.[0-9]+\.[0-9]+)"'
+fetch.url = "https://gitlab.com/panoramax/server/website/-/archive/$ver/website-$ver.tar.gz"
+
+[pygeofilter]
+src.github_tag = "geopython/pygeofilter"
+src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
+src.prefix = "v"
+fetch.url = "https://github.com/geopython/pygeofilter/archive/refs/tags/v$ver.tar.gz"
+
+[pygeoif]
+src.github_tag = "cleder/pygeoif"
+src.include_regex = '[0-9]+\.[0-9]+\.[0-9]+'
+fetch.github = "cleder/pygeoif"
+
 [pypac]
 src.github_tag = "carsonyl/pypac"
 src.include_regex = 'v[0-9]+\.[0-9]+\.[0-9]+'
@@ -98,6 +134,11 @@ fetch.github = "carsonyl/pypac"
 src.github_tag = "lincolnloop/python-qrcode"
 src.include_regex = '^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
 fetch.github = "lincolnloop/python-qrcode"
+
+[rfeed]
+# Upstream Git tags do not cover the releases published on PyPI.
+src.pypi = "rfeed"
+fetch.pypi = "rfeed"
 
 [sgblur]
 src.git = "https://gitlab.com/panoramax/server/sgblur"

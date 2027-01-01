@@ -15,6 +15,7 @@
     "gnparser"
     "kubernetes-mcp-server"
     "opencode-model-router"
+    "panoramax-website"
     "sonarqube-mcp-server"
     "teamcity-mcp"
     # keep-sorted end
@@ -28,8 +29,19 @@
   ];
 
   python = {
+    applicationModules = [
+      # keep-sorted start
+      "geopic-tag-reader"
+      "geovisio"
+      # keep-sorted end
+    ];
     libraries = [
       # keep-sorted start
+      "flask-executor"
+      "geojson-pydantic"
+      "pygeofilter"
+      "pygeoif"
+      "rfeed"
       "sgblur"
       "types-pexpect"
       # keep-sorted end
