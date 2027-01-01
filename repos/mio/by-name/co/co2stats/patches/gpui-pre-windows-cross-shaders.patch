@@ -1,0 +1,92 @@
+--- a/build.rs
++++ b/build.rs
+@@ -9,6 +9,10 @@
+         #[cfg(not(debug_assertions))]
+         compile_shaders();
+     }
++    #[cfg(all(not(target_os = "windows"), not(debug_assertions)))]
++    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
++        compile_cross_shaders();
++    }
+ }
+
+ #[cfg(all(target_os = "windows", not(debug_assertions)))]
+@@ -30,24 +34,12 @@
+         // Check if fxc.exe is available
+         let fxc_path = find_fxc_compiler();
+
+-        // Define all modules
+-        let modules = [
+-            "quad",
+-            "opaque_quad",
+-            "shadow",
+-            "path_tile",
+-            "underline",
+-            "monochrome_sprite",
+-            "subpixel_sprite",
+-            "polychrome_sprite",
+-        ];
+-
+         let rust_binding_path = format!("{}/shaders_bytes.rs", out_dir);
+         if Path::new(&rust_binding_path).exists() {
+             fs::remove_file(&rust_binding_path)
+                 .expect("Failed to remove existing Rust binding file");
+         }
+-        for module in modules {
++        for module in super::SHADER_MODULES {
+             compile_shader_for_module(
+                 module,
+                 &out_dir,
+@@ -230,3 +222,52 @@
+
+ #[cfg(all(target_os = "windows", not(debug_assertions)))]
+ use shader_compilation::compile_shaders;
++
++#[cfg(not(debug_assertions))]
++const SHADER_MODULES: [&str; 8] = [
++    "quad",
++    "opaque_quad",
++    "shadow",
++    "path_tile",
++    "underline",
++    "monochrome_sprite",
++    "subpixel_sprite",
++    "polychrome_sprite",
++];
++
++// FXC runs on Windows. The cross-build uses vkd3d to emit the same DXBC format.
++#[cfg(all(not(target_os = "windows"), not(debug_assertions)))]
++fn compile_cross_shaders() {
++    use std::{env, fs::File, io::Write, path::PathBuf, process::Command};
++
++    println!("cargo:rerun-if-changed=src/shaders.hlsl");
++    println!("cargo:rerun-if-changed=src/alpha_correction.hlsl");
++    let source_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("src");
++    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
++    let mut bindings = File::create(out_dir.join("shaders_bytes.rs"))
++        .expect("Failed to create Rust shader bindings");
++
++    for module in SHADER_MODULES {
++        for (stage, profile) in [("vertex", "vs_4_1"), ("fragment", "ps_4_1")] {
++            let entry = format!("{module}_{stage}");
++            let filename = format!("{entry}.dxbc");
++            let output = Command::new("vkd3d-compiler")
++                .current_dir(&source_dir)
++                .args([
++                    "-x", "hlsl", "-b", "dxbc-tpf", "-e", &entry, "-p", profile, "--strip-debug", "-o",
++                ])
++                .arg(out_dir.join(&filename))
++                .arg("shaders.hlsl")
++                .output()
++                .expect("Failed to run vkd3d-compiler");
++            assert!(
++                output.status.success(),
++                "vkd3d-compiler failed for {entry}: {}",
++                String::from_utf8_lossy(&output.stderr)
++            );
++            let name = entry.to_uppercase();
++            writeln!(bindings, "const {name}_BYTES: &[u8] = include_bytes!({filename:?});")
++                .expect("Failed to write Rust shader bindings");
++        }
++    }
++}

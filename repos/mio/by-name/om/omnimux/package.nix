@@ -193,4 +193,5 @@ rustPlatform.buildRustPackage {
     mainProgram = "omnimux";
     platforms = platforms.unix;
   };
+  __noChroot = stdenv.hostPlatform.isDarwin;
 }

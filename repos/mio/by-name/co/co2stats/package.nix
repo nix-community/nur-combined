@@ -20,6 +20,7 @@
   libiconv,
   fetchzip,
   applyPatches,
+  vkd3d,
 }:
 
 let
@@ -34,6 +35,17 @@ let
     };
     patches = [ ./patches/gpui-pre-linux-touch.patch ];
   };
+  # GPUI's release build embeds Direct3D shaders. Use the build host's
+  # vkd3d-compiler to produce DXBC when targeting Windows from another OS.
+  patchedGpuiPreWindows = applyPatches {
+    name = "gpui-pre-windows-0.3.14-patched";
+    src = fetchzip {
+      url = "https://static.crates.io/crates/gpui-pre-windows/gpui-pre-windows-0.3.14.crate";
+      hash = "sha256-DNg1FaQFHYwjSJzhtiAlqOqjo5J3CA98f2fVcd3nOvE=";
+      extension = "tar.gz";
+    };
+    patches = [ ./patches/gpui-pre-windows-cross-shaders.patch ];
+  };
   # Window system and GPU libraries that gpui loads with dlopen at runtime.
   linuxRuntimeLibs = [
     libxcb
@@ -44,6 +56,7 @@ let
     fontconfig
     freetype
   ];
+  inherit (stdenv) buildPlatform hostPlatform;
 in
 rustPlatform.buildRustPackage {
   pname = "co2stats";
@@ -55,53 +68,62 @@ rustPlatform.buildRustPackage {
     lockFile = ./Cargo.lock;
   };
 
-  # Cargo.toml patches gpui-pre-linux to vendor/gpui-pre-linux.
+  # Cargo resolves both patched crates even when it only builds one of them.
   postUnpack = ''
     mkdir -p $sourceRoot/vendor
     cp -r ${patchedGpuiPreLinux} $sourceRoot/vendor/gpui-pre-linux
-    chmod -R u+w $sourceRoot/vendor/gpui-pre-linux
+    cp -r ${patchedGpuiPreWindows} $sourceRoot/vendor/gpui-pre-windows
+    chmod -R u+w $sourceRoot/vendor
   '';
 
   nativeBuildInputs = [
     pkg-config
+  ]
+  ++ lib.optionals (!hostPlatform.isWindows) [
     copyDesktopItems
   ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux [
+  ++ lib.optionals (hostPlatform.isWindows && !buildPlatform.isWindows) [
+    vkd3d
+  ]
+  ++ lib.optionals hostPlatform.isLinux [
     makeWrapper
   ]
-  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+  ++ lib.optionals hostPlatform.isDarwin [
     desktopToDarwinBundle
   ];
 
-  buildInputs = [
-    sqlite
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux ([ systemd ] ++ linuxRuntimeLibs)
-  ++ lib.optionals stdenv.hostPlatform.isDarwin [
-    apple-sdk_14
-    libiconv
-  ];
+  buildInputs =
+    lib.optionals (!hostPlatform.isWindows) [
+      sqlite
+    ]
+    ++ lib.optionals hostPlatform.isLinux ([ systemd ] ++ linuxRuntimeLibs)
+    ++ lib.optionals hostPlatform.isDarwin [
+      apple-sdk_14
+      libiconv
+    ];
 
-  buildFeatures = lib.optionals stdenv.hostPlatform.isDarwin [
+  buildFeatures = lib.optionals hostPlatform.isDarwin [
     "gpui-platform/runtime_shaders"
   ];
 
-  env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
+  doCheck = buildPlatform.canExecute hostPlatform;
+
+  env = lib.optionalAttrs hostPlatform.isLinux {
     LD_LIBRARY_PATH = lib.makeLibraryPath linuxRuntimeLibs;
   };
 
   # The libraries above are opened at runtime, so they are not in the binary's
   # RPATH and must be added to the loader path of the wrapper.
-  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+  postFixup = lib.optionalString hostPlatform.isLinux ''
     wrapProgram $out/bin/co2stats \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxRuntimeLibs}
   '';
 
-  postInstall = ''
+  postInstall = lib.optionalString (!hostPlatform.isWindows) ''
     install -Dm644 icon.svg "$out/share/icons/hicolor/scalable/apps/co2stats.svg"
   '';
 
-  desktopItems = [
+  desktopItems = lib.optionals (!hostPlatform.isWindows) [
     (makeDesktopItem {
       name = "co2stats";
       exec = "co2stats";
@@ -117,7 +139,7 @@ rustPlatform.buildRustPackage {
     description = "Desktop serial and keyboard reader for the CO2Card prototype (gpui/Rust)";
     homepage = "https://pcdoodle.com/co2";
     license = lib.licenses.unfree;
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
-    mainProgram = "co2stats";
+    platforms = lib.platforms.linux ++ lib.platforms.darwin ++ [ "x86_64-windows" ];
+    mainProgram = "co2stats${hostPlatform.extensions.executable}";
   };
 }

@@ -321,6 +321,14 @@ fn grid_step(r: &str) -> i64 {
     }
 }
 
+#[cfg(windows)]
+fn app_data_dir() -> std::path::PathBuf {
+    dirs::data_local_dir()
+        .expect("locate Windows local app data")
+        .join("co2stats")
+}
+
+#[cfg(not(windows))]
 fn app_data_dir() -> std::path::PathBuf {
     app_data_dir_from(
         std::env::var_os("XDG_DATA_HOME").as_deref(),
@@ -328,6 +336,7 @@ fn app_data_dir() -> std::path::PathBuf {
     )
 }
 
+#[cfg(not(windows))]
 fn app_data_dir_from(
     xdg_data_home: Option<&std::ffi::OsStr>,
     home: Option<&std::ffi::OsStr>,
@@ -1843,10 +1852,12 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(windows))]
+    use super::app_data_dir_from;
     use super::{
         CARD_LOG_WINDOW_SECS, Co2StatsView, LOG_DUMP_STEP_SECS, LogDumpTimes, ReadingStore,
-        SerialEvent, SerialFramer, app_data_dir_from, format_local_time, is_card_identity,
-        now_secs, readings_csv, run_serial, trim_readings,
+        SerialEvent, SerialFramer, format_local_time, is_card_identity, now_secs, readings_csv,
+        run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
@@ -2104,6 +2115,7 @@ mod tests {
             .unwrap();
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn app_data_dir_prefers_xdg_data_home() {
         assert_eq!(
