@@ -22,6 +22,23 @@ let
   # toString when handing it to the JSON-typed livekit settings.
   publicIp = toString config.vacu.hosts.prophecy.primaryIp;
   livekitCfg = config.services.livekit;
+  netIps = config.vacu.network.ips;
+  coturnCfg = config.services.coturn;
+  # Same as the module's, plus turn_servers for the runtime secret to fill in.
+  livekitJson = (pkgs.formats.json { }).generate "livekit.json" (
+    lib.filterAttrsRecursive (_: v: v != null) livekitCfg.settings
+  );
+  livekitStart = pkgs.writeShellApplication {
+    name = "livekit-start";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      LIVEKIT_CONFIG="$(jq --rawfile s "$CREDENTIALS_DIRECTORY/turn_secret" \
+        '.rtc.turn_servers[].secret = $s' ${livekitJson})"
+      export LIVEKIT_CONFIG
+      exec ${lib.getExe livekitCfg.package} \
+        --key-file="$CREDENTIALS_DIRECTORY/livekit-secrets"
+    '';
+  };
 in
 {
   services.livekit = {
@@ -37,7 +54,45 @@ in
     # only (caddy proxies to it). This does not affect the WebRTC media, which
     # binds the UDP range on all interfaces independently.
     settings.bind_addresses = [ "127.0.0.1" ];
+    # Without this pion gathers every local address (LAN, VM taps) and node_ip
+    # relabels all the v4 ones as the public IP, so most candidates are dead.
+    settings.rtc.ips.includes = [
+      "${netIps.doofStatic4}/32"
+      "${netIps.doofStatic6}/128"
+    ];
+    # Relay fallback via coturn for clients that can't reach the media range
+    # directly. Secret is filled in at start by livekitStart.
+    settings.rtc.turn_servers =
+      map
+        ({ port, protocol }: {
+          host = coturnCfg.realm;
+          inherit port protocol;
+        })
+        [
+          {
+            port = coturnCfg.tls-listening-port;
+            protocol = "tls";
+          }
+          {
+            port = coturnCfg.listening-port;
+            protocol = "udp";
+          }
+          {
+            port = coturnCfg.listening-port;
+            protocol = "tcp";
+          }
+        ];
   };
+
+  systemd.services.livekit = {
+    after = [ "turn-secret.service" ];
+    requires = [ "turn-secret.service" ];
+    serviceConfig = {
+      LoadCredential = [ "turn_secret:/run/turn-shared-secret" ];
+      ExecStart = lib.mkForce (lib.getExe livekitStart);
+    };
+  };
+  systemd.services.turn-secret.before = [ "livekit.service" ];
 
   services.lk-jwt-service = {
     enable = true;
