@@ -69,8 +69,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../../pkgs/lore { };
-      defaultText = lib.literalExpression "nur.repos.merrkry.lore";
+      default = pkgs.callPackage ../../pkgs/lore-bin { };
+      defaultText = lib.literalExpression "nur.repos.merrkry.lore-bin";
       description = "Lore package whose `server` output provides `loreserver`.";
     };
 

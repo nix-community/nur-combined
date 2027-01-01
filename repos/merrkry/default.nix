@@ -6,7 +6,7 @@ rec {
   fcitx5-vinput-lite = pkgs.callPackage ./pkgs/fcitx5-vinput-lite { };
   huacnlee-cargo-bin = pkgs.callPackage ./pkgs/huacnlee-cargo-bin { };
   kvlibadwaita-kvantum = pkgs.callPackage ./pkgs/kvlibadwaita-kvantum.nix { };
-  lore = pkgs.callPackage ./pkgs/lore { };
+  lore-bin = pkgs.callPackage ./pkgs/lore-bin { };
   nix-hash = pkgs.callPackage ./pkgs/nix-hash { };
   pi-roam = pkgs.callPackage ./pkgs/pi-roam.nix { };
   symseek = pkgs.callPackage ./pkgs/symseek.nix { };
