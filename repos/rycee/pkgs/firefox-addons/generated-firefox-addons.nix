@@ -4992,10 +4992,10 @@
     };
     "ghostery" = buildMozillaXpiAddon {
       pname = "ghostery";
-      version = "10.6.18";
+      version = "10.6.19";
       addonId = "firefox@ghostery.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5415930/ghostery-10.6.18.xpi";
-      sha256 = "cfa5d9d47156675385c444d0ccf9a6a4e619234e4cb40e80448e67247b049d45";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5503391/ghostery-10.6.19.xpi";
+      sha256 = "cbe470ca71a639e72c8b621464dd05af4a7a7b799cb2580fe998200af9ab2e3d";
       meta = with lib;
       {
         homepage = "http://www.ghostery.com/";
@@ -8948,10 +8948,10 @@
     };
     "localcdn" = buildMozillaXpiAddon {
       pname = "localcdn";
-      version = "2.6.87";
+      version = "2.6.88";
       addonId = "{b86e4813-687a-43e6-ab65-0bde4ab75758}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5189789/localcdn_fork_of_decentraleyes-2.6.87.xpi";
-      sha256 = "e5a1dd02166c487f0409cd09df8dddb04ab0e4aeb432eeae5330501c615e2dc8";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5503960/localcdn_fork_of_decentraleyes-2.6.88.xpi";
+      sha256 = "b4a901fc53087393f9a02608aa67a9f081560f7889763da24f35b93dbfedc83f";
       meta = with lib;
       {
         homepage = "https://www.localcdn.org";
@@ -16075,10 +16075,10 @@
     };
     "torrent-control" = buildMozillaXpiAddon {
       pname = "torrent-control";
-      version = "0.2.54";
+      version = "0.2.55";
       addonId = "{e6e36c9a-8323-446c-b720-a176017e38ff}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5469077/torrent_control-0.2.54.xpi";
-      sha256 = "e757491a94bd4fd2f479b2b8d96f27c41e8780cd322f517d1bcd4acbb39d2356";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5503839/torrent_control-0.2.55.xpi";
+      sha256 = "b3c17702fd273f5873b507f09a3e690bee48ae5d373282b9a341c8194cdfc11d";
       meta = with lib;
       {
         homepage = "https://github.com/mika-si/torrent-control";
@@ -18832,10 +18832,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.40";
+      version = "18.12.41";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5493568/youtube_subscription_groups-18.12.40.xpi";
-      sha256 = "ce8de03d80a210f219fcc6ee228b546e868606f26f397789f393999f0d374c86";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5502462/youtube_subscription_groups-18.12.41.xpi";
+      sha256 = "2a4f9680149b6ffbd560cacfe7d4896781fe43e9d84bb75d0e94bdc8ecb0fa8e";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
