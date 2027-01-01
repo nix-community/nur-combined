@@ -6,7 +6,37 @@
 }:
 let
   cfg = config.security.google-authenticator-singlesecret;
-  escapeCLang = str: lib.strings.escapeC [ ''"'' ''\'' "\n" "\t" "\r" ] str;
+  setupScript = pkgs.writeShellApplication {
+    name = "setup-google-authenticator-singlesecret.sh";
+    runtimeInputs = with pkgs; [
+      coreutils
+      google-authenticator
+      toilet
+    ];
+    text = ''
+      if [[ $(id -u) -ne 0 ]]; then
+        echo "This script must be run as root"
+        exit 1
+      fi
+
+      echo -e "\n\n\n\n\n"
+      toilet --termwidth -f smblock \
+        $'      Now create your secret\nMake sure no one is watching!'
+      echo -e "\n\n\n\n\n"
+      echo -e "\033[31mIf you leave this root shell, you might not be able to easily get back in!"
+      echo -e "\033[0m\n\n"
+      echo "Press any key to continue"
+      read -r -n 1 -s
+
+      # Setup Google Authenticator
+      google-authenticator -s "${cfg.secret-dir}/secret"
+
+      # Set permissions
+      chown -R ${cfg.user}:${cfg.user} "${cfg.secret-dir}"
+      chmod 0700 "${cfg.secret-dir}"
+      chmod 0400 "${cfg.secret-dir}/secret"
+    '';
+  };
 in
 {
   options = {
@@ -28,27 +58,26 @@ in
         description = "Echo the code when typing it";
       };
     };
+
+    # Merged with the option in nixpkgs, to reach every service that uses the module.
+    security.pam.services = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { config, ... }:
+          {
+            config = lib.mkIf (cfg.enable && config.googleAuthenticator.enable) {
+              rules.auth.google_authenticator.settings = {
+                inherit (cfg) user;
+                secret = "${cfg.secret-dir}/secret";
+                echo_verification_code = cfg.echo;
+              };
+            };
+          }
+        )
+      );
+    };
   };
   config = lib.mkIf cfg.enable {
-    nixpkgs.overlays = [
-      (_final: prev: {
-        google-authenticator = prev.google-authenticator.overrideAttrs (_attrs: {
-          patches = [ ./singlesecret.patch ];
-          preBuild =
-            let
-              user = escapeCLang cfg.user;
-              secret = escapeCLang (cfg.secret-dir + "/secret");
-              echo = if cfg.echo then "1" else "0";
-            in
-            ''
-              sed -i -e 's|@TOTP_AUTH_USER@|"${user}"|' \
-                     -e 's|@TOTP_AUTH_SECRET@|"${secret}"|' \
-                     -e 's|@TOTP_AUTH_ECHO@|${echo}|' \
-                     src/pam_google_authenticator.c
-            '';
-        });
-      })
-    ];
     users = {
       users.${cfg.user} = {
         isSystemUser = true;
@@ -62,35 +91,9 @@ in
       };
       groups.${cfg.user} = { };
     };
-    environment.systemPackages = with pkgs; [
-      google-authenticator
-      (writeScriptBin "setup-google-authenticator-singlesecret.sh" ''
-        #! /usr/bin/env bash
-
-        set -euo pipefail
-
-        if [[ $(id -u) -ne 0 ]]; then
-          echo "This script must be run as root"
-          exit 1
-        fi
-
-        echo -e "\n\n\n\n\n"
-        ${pkgs.toilet}/bin/toilet --termwidth -f smblock \
-          $'      Now create your secret\nMake sure no one is watching!'
-        echo -e "\n\n\n\n\n"
-        echo -e "\033[31mIf you leave this root shell, you might not be able to easily get back in!"
-        echo -e "\033[0m\n\n"
-        echo "Press any key to continue"
-        read -n 1 -s
-
-        # Setup Google Authenticator
-        ${pkgs.google-authenticator}/bin/google-authenticator -s "${cfg.secret-dir}/secret"
-
-        # Set permissions
-        chown -R ${cfg.user}:${cfg.user} "${cfg.secret-dir}"
-        chmod 0700 "${cfg.secret-dir}"
-        chmod 0400 "${cfg.secret-dir}/secret"
-      '')
+    environment.systemPackages = [
+      pkgs.google-authenticator
+      setupScript
     ];
   };
 }

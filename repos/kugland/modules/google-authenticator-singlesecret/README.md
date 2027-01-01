@@ -4,13 +4,14 @@
 
 Options: `security.google-authenticator-singlesecret`
 
-This module overlays a patched version of `google-authenticator-libpam` that hardcodes the options
-`secret`, `user` and `echo_verification_code`. It works around the inability of the NixOS
-`security.pam` module to pass arbitrary options to the Google Authenticator PAM module.
+This module sets the options `secret`, `user` and `echo_verification_code` of the Google
+Authenticator PAM module, for every PAM service that uses it. NixOS has no dedicated options for
+them, so they are set through `security.pam.services.<name>.rules`, which nixpkgs considers
+experimental: check that 2FA still works after updating nixpkgs.
 
-With the original configuration, you can only use secrets stored at your own home directory and
+With the default configuration, you can only use secrets stored at your own home directory and
 readable by your own user, making it useless for `sudo` (the secret is readable by your user
-*before* you acquire privileges). In this version, the secret is readable only by a single user
+*before* you acquire privileges). With this module, the secret is readable only by a single user
 (default: `totp-auth`), and resides at this user’s home directory (default: `/var/lib/totp-auth`).
 
 This setup only makes sense on a single-user system.
@@ -19,15 +20,14 @@ This setup only makes sense on a single-user system.
 
 | Option       | Default              | Description                                                   |
 | ------------ | -------------------- | ------------------------------------------------------------- |
-| `enable`     | `false`              | Enable the patched PAM module and create the secret's owner.  |
+| `enable`     | `false`              | Use the single secret for 2FA and create the secret's owner.  |
 | `user`       | `"totp-auth"`        | System user that owns the secret.                             |
 | `secret-dir` | `"/var/lib/totp-auth"` | Home directory of `user`; the secret is `<secret-dir>/secret`. |
 | `echo`       | `false`              | Echo the verification code to the terminal while typing it.   |
 
 ## What it does
 
-- Adds an overlay that patches `pkgs.google-authenticator`. Because the overlay goes through
-  `nixpkgs.overlays`, it has no effect if your system uses an externally supplied `nixpkgs.pkgs`.
+- Points every PAM service that has `googleAuthenticator.enable` set to the single secret.
 - Creates the system user and group `user`, with `secret-dir` as its home (mode `0700`), no login
   shell and a locked password.
 - Installs `google-authenticator` and the `setup-google-authenticator-singlesecret.sh` script.

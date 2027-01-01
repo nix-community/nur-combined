@@ -5,8 +5,6 @@
   google-authenticator-singlesecret = pkgs.testers.runNixOSTest {
     name = "google-authenticator-singlesecret";
     globalTimeout = 5 * 60;
-    # The module patches the package in an overlay.
-    node.pkgsReadOnly = false;
 
     nodes.machine =
       { pkgs, ... }:
@@ -67,7 +65,7 @@
           assert not sudo(f"{(int(code(secret)) + 1) % 1000000:06}")
 
       with subtest("A secret of alice's own is not used"):
-          # The unpatched module reads this file, which alice can write.
+          # By default the PAM module reads this file, which alice can write.
           machine.succeed(
               "runuser -u alice -- google-authenticator -t -d -f -C -u -w 3 -q"
               " -s /home/alice/.google_authenticator"
