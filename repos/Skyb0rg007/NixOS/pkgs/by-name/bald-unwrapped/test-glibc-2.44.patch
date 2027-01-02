@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Fri, 18 Dec 2026 23:55:28 -0600
+Subject: [PATCH] Accept glibc 2.44's loader message and tunables in tests
+
+glibc 2.44's loader appends errno's message when it cannot open a program,
+and no longer has the tcache_unsorted_limit tunable.
+---
+ crates/bald/tests/elf_glibc_rtld.rs | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/crates/bald/tests/elf_glibc_rtld.rs b/crates/bald/tests/elf_glibc_rtld.rs
+index 28ab67acaf..f3b1ab29c5 100644
+--- a/crates/bald/tests/elf_glibc_rtld.rs
++++ b/crates/bald/tests/elf_glibc_rtld.rs
+@@ -56,9 +56,11 @@ fn missing_executable(dash_dash: bool) {
+     let out = cmd.arg(name).output().unwrap();
+     assert_eq!(out.status.code(), Some(127));
+     assert!(out.stdout.is_empty());
++    // glibc 2.44 also reports errno's message.
++    let stderr = String::from_utf8(out.stderr).unwrap().replace(": No such file or directory\n", "\n");
+     assert_eq!(
+-        out.stderr,
+-        format!("{name}: error while loading shared libraries: {name}: cannot open shared object file\n").as_bytes()
++        stderr,
++        format!("{name}: error while loading shared libraries: {name}: cannot open shared object file\n")
+     );
+ }
+ 
+@@ -147,8 +149,13 @@ fn list_tunables() {
+         .filter(|line| line.starts_with("glibc.rtld.") || line.starts_with("glibc.malloc."))
+         .map(|line| line.replace("0xffffffffffffffff", "0x[f]+").replace("0xffffffff", "0x[f]+"))
+         .collect::<BTreeSet<_>>();
+-    let actual = entries.iter().map(String::as_str).collect::<Vec<_>>().join("\n");
+-    assert_eq!(actual, include_str!("fixtures/glibc/rtld_tunables.txt").trim_end());
++    let actual = entries.iter().map(String::as_str).collect::<Vec<_>>();
++    // glibc 2.44 has no tcache_unsorted_limit.
++    let expected = include_str!("fixtures/glibc/rtld_tunables.txt")
++        .lines()
++        .filter(|line| !line.starts_with("glibc.malloc.tcache_unsorted_limit:") || entries.contains(*line))
++        .collect::<Vec<_>>();
++    assert_eq!(actual, expected);
+ }
+ 
+ fn trace_libraries(visible: usize) {

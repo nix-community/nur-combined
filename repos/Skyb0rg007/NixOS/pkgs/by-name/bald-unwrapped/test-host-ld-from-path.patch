@@ -1,0 +1,313 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sun, 6 Dec 2026 19:28:35 -0600
+Subject: [PATCH] Find the host's GNU ld on PATH in tests instead of at
+ /usr/bin/ld
+
+Tests that compare against the system's own GNU ld (as distinct from the
+pinned 2.44 reference) named /usr/bin/ld, which systems such as Nix don't
+have. Add host_ld, the `ld` that PATH selects, falling back to /usr/bin/ld,
+and use it in the ELF tests. The Mach-O test keeps /usr/bin/ld, which is
+Apple's linker there.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/bald-layout-script-merge/tests/gnu_mixed.rs        | 2 +-
+ crates/bald-test-support-host-tools/src/lib.rs            | 8 ++++++++
+ .../tests/elf_arch_backends/access_kind_oracle_harness.rs | 8 ++++----
+ .../elf_default_layouts/early_header_provide_readiness.rs | 3 ++-
+ .../tests/elf_default_layouts/positional_insert_prefix.rs | 5 +++--
+ .../elf_gnu_resolution/resolution_lto_partial_sweep.rs    | 5 +++--
+ crates/bald/tests/elf_lto_links/common_plugin_controls.rs | 3 ++-
+ crates/bald/tests/elf_lto_links/gcc_native_ir_comdats.rs  | 3 ++-
+ crates/bald/tests/elf_lto_links/lto_section_retention.rs  | 3 ++-
+ crates/bald/tests/elf_options_output/textual_reports.rs   | 7 ++++---
+ .../elf_relocation_fields/relative_word_addresses.rs      | 3 ++-
+ .../gnu_testsuite_and_script_fuzzer_findings.rs           | 3 ++-
+ 12 files changed, 35 insertions(+), 18 deletions(-)
+
+diff --git a/crates/bald-layout-script-merge/tests/gnu_mixed.rs b/crates/bald-layout-script-merge/tests/gnu_mixed.rs
+index d8fcae8d77..e36b77867e 100644
+--- a/crates/bald-layout-script-merge/tests/gnu_mixed.rs
++++ b/crates/bald-layout-script-merge/tests/gnu_mixed.rs
+@@ -46,7 +46,7 @@ vector_table: .space 16
+         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+         bytes.push(fs::read(dir.join(format!("{index}.o"))).unwrap());
+     }
+-    let reference = Command::new("/usr/bin/ld")
++    let reference = Command::new("ld")
+         .current_dir(dir)
+         .args(["-m", "elf_x86_64", "0.o", "1.o", "2.o", "-o", "gnu.out"])
+         .output()
+diff --git a/crates/bald-test-support-host-tools/src/lib.rs b/crates/bald-test-support-host-tools/src/lib.rs
+index 1e18f9c625..b784fd5edb 100644
+--- a/crates/bald-test-support-host-tools/src/lib.rs
++++ b/crates/bald-test-support-host-tools/src/lib.rs
+@@ -64,6 +64,14 @@ pub fn gnu_ld() -> PathBuf {
+         .map_or_else(|| PathBuf::from("/opt/bald-test/binutils-2.44/bin/ld"), PathBuf::from)
+ }
+ 
++/// The host's own GNU ld, as distinct from the pinned [`gnu_ld`]: the `ld` that
++/// PATH selects, which most distributions install as `/usr/bin/ld`.
++pub fn host_ld() -> PathBuf {
++    std::env::var_os("PATH")
++        .and_then(|path| std::env::split_paths(&path).map(|dir| dir.join("ld")).find(|ld| ld.is_file()))
++        .unwrap_or_else(|| PathBuf::from("/usr/bin/ld"))
++}
++
+ /// The GNU ld for PPC64 that `BALD_REFERENCE_PPC64_LD` names, if any.
+ pub fn reference_ppc64_ld() -> Option<PathBuf> {
+     std::env::var_os("BALD_REFERENCE_PPC64_LD").filter(|path| !path.is_empty()).map(PathBuf::from)
+diff --git a/crates/bald/tests/elf_arch_backends/access_kind_oracle_harness.rs b/crates/bald/tests/elf_arch_backends/access_kind_oracle_harness.rs
+index b5ebecb1f6..365d201d67 100644
+--- a/crates/bald/tests/elf_arch_backends/access_kind_oracle_harness.rs
++++ b/crates/bald/tests/elf_arch_backends/access_kind_oracle_harness.rs
+@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
+ use std::process::Command;
+ 
+ use bald_test_support_base::bald_bfd_executable;
+-use bald_test_support_host_tools::works;
++use bald_test_support_host_tools::{host_ld, works};
+ 
+ struct Case {
+     dir: ScratchDir,
+@@ -183,7 +183,7 @@ fn named_dynamic_relocations(case: &Case, exe: &str, symbol: &str) -> Vec<String
+ #[test]
+ fn gnu_exported_object_got_binding_preserves_direct_words_pie_and_visibility() {
+     let reference =
+-        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(|| PathBuf::from("/usr/bin/ld"), PathBuf::from);
++        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(host_ld, PathBuf::from);
+     skip_unless!(
+         works("g++", &["--version"]) && works("readelf", &["--version"]) && reference.is_file(),
+         "skipping: g++, readelf or GNU ld unavailable"
+@@ -275,7 +275,7 @@ fn gnu_arm_exported_tls_index_respects_pie_and_visibility() {
+ #[test]
+ fn gnu_exported_common_and_absolute_object_got_slots_stay_symbolic() {
+     let reference =
+-        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(|| PathBuf::from("/usr/bin/ld"), PathBuf::from);
++        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(host_ld, PathBuf::from);
+     skip_unless!(
+         works("g++", &["--version"]) && works("readelf", &["--version"]) && reference.is_file(),
+         "skipping: g++, readelf or GNU ld unavailable"
+@@ -376,7 +376,7 @@ fn gnu_aarch64_object_got_relaxation_follows_final_export_selection() {
+ #[test]
+ fn gnu_exported_typed_object_alias_got_slots_stay_symbolic() {
+     let reference =
+-        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(|| PathBuf::from("/usr/bin/ld"), PathBuf::from);
++        std::env::var_os("BALD_REFERENCE_GNU_LD").map_or_else(host_ld, PathBuf::from);
+     skip_unless!(
+         works("g++", &["--version"]) && works("readelf", &["--version"]) && reference.is_file(),
+         "skipping: g++, readelf or GNU ld unavailable"
+diff --git a/crates/bald/tests/elf_default_layouts/early_header_provide_readiness.rs b/crates/bald/tests/elf_default_layouts/early_header_provide_readiness.rs
+index afeaaa8dc9..d97be487b4 100644
+--- a/crates/bald/tests/elf_default_layouts/early_header_provide_readiness.rs
++++ b/crates/bald/tests/elf_default_layouts/early_header_provide_readiness.rs
+@@ -3,6 +3,7 @@ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::sym_addr;
+ use bald_test_support_drivers::CheckedCommand;
++use bald_test_support_host_tools::host_ld;
+ use std::path::Path;
+ use std::process::Command;
+ 
+@@ -19,7 +20,7 @@ fn gnu_early_headers_preserve_ordered_provide_readiness() {
+     let Some(mut t) = TestDir::x86_64() else { return };
+     let object = t.object("input.s", ".section .note.GNU-stack,\"\",@progbits\n");
+     let native_reference = t.object("reference.s", ".section .refs,\"a\",@progbits\n.quad s2\n");
+-    let reference = std::env::var_os("BALD_REFERENCE_GNU_LD").unwrap_or_else(|| "/usr/bin/ld".into());
++    let reference = std::env::var_os("BALD_REFERENCE_GNU_LD").unwrap_or_else(|| host_ld().into_os_string());
+     let have_reference = Command::new(&reference).arg("--version").output().is_ok_and(|o| o.status.success());
+     let candidate = bald_bfd_executable();
+     let variants = [
+diff --git a/crates/bald/tests/elf_default_layouts/positional_insert_prefix.rs b/crates/bald/tests/elf_default_layouts/positional_insert_prefix.rs
+index eaf2d7f5af..d04d612ba8 100644
+--- a/crates/bald/tests/elf_default_layouts/positional_insert_prefix.rs
++++ b/crates/bald/tests/elf_default_layouts/positional_insert_prefix.rs
+@@ -1,6 +1,7 @@
+ #![cfg(target_os = "linux")]
+ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_drivers::{CheckedCommand, command_in, scratch_dir, uncached_in};
++use bald_test_support_host_tools::host_ld;
+ use std::collections::BTreeMap;
+ use std::path::Path;
+ use std::process::Command;
+@@ -34,7 +35,7 @@ fn symbol_addresses(path: &Path) -> BTreeMap<String, String> {
+ #[test]
+ fn positional_insert_prefixes_match_gnu_with_a_default_or_explicit_layout() {
+     bald_test_support_host_tools::skip_unless!(
+-        ["llvm-mc", "readelf", "/usr/bin/ld"]
++        ["llvm-mc", "readelf", "ld"]
+             .iter()
+             .all(|tool| Command::new(tool).arg("--version").output().is_ok_and(|o| o.status.success())),
+         "skipping: llvm-mc, readelf or GNU ld missing"
+@@ -68,7 +69,7 @@ fn positional_insert_prefixes_match_gnu_with_a_default_or_explicit_layout() {
+         &["first.ld", "middle.ld", "third.ld"][..],
+     ] {
+         let mut expected = None;
+-        for (arm, driver) in [("gnu", std::path::PathBuf::from("/usr/bin/ld")), ("bald", dir.join("ld"))] {
++        for (arm, driver) in [("gnu", host_ld()), ("bald", dir.join("ld"))] {
+             let out = uncached_in(driver, dir).args(args).args(["input.o", "-o", arm]).output().unwrap();
+             let result = if out.status.success() {
+                 Ok((allocated_sections(&dir.join(arm)), symbol_addresses(&dir.join(arm))))
+diff --git a/crates/bald/tests/elf_gnu_resolution/resolution_lto_partial_sweep.rs b/crates/bald/tests/elf_gnu_resolution/resolution_lto_partial_sweep.rs
+index 703e4a4d1b..48c78dc6d9 100644
+--- a/crates/bald/tests/elf_gnu_resolution/resolution_lto_partial_sweep.rs
++++ b/crates/bald/tests/elf_gnu_resolution/resolution_lto_partial_sweep.rs
+@@ -1,5 +1,6 @@
+ #![cfg(target_os = "linux")]
+ 
++use bald_test_support_host_tools::host_ld;
+ use crate::support::scratch;
+ use crate::support::{MAIN_CALLS_HOOK_ALIAS, cc, gcc_link_and_run, have_gcc_lto, run_ok};
+ use bald_test_support_base::bald_bfd_executable;
+@@ -20,12 +21,12 @@ fn gnu_ld() -> &'static Path {
+         }
+         let pinned = PathBuf::from("/opt/bald-test/binutils-2.44/bin/ld");
+         if !pinned.is_file()
+-            && Command::new("/usr/bin/ld").arg("--version").output().is_ok_and(|out| {
++            && Command::new(host_ld()).arg("--version").output().is_ok_and(|out| {
+                 out.status.success()
+                     && String::from_utf8_lossy(&out.stdout).lines().next().is_some_and(|line| line.ends_with(" 2.44"))
+             })
+         {
+-            PathBuf::from("/usr/bin/ld")
++            host_ld()
+         } else {
+             pinned
+         }
+diff --git a/crates/bald/tests/elf_lto_links/common_plugin_controls.rs b/crates/bald/tests/elf_lto_links/common_plugin_controls.rs
+index 2ba139ee6d..1a47574030 100644
+--- a/crates/bald/tests/elf_lto_links/common_plugin_controls.rs
++++ b/crates/bald/tests/elf_lto_links/common_plugin_controls.rs
+@@ -2,6 +2,7 @@
+ use bald_test_support_base::bald_as;
+ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_drivers::{CheckedCommand, command_in, uncached_in};
++use bald_test_support_host_tools::host_ld;
+ use std::{path::Path, process::Command};
+ 
+ fn link(t: &TestDir, ld: &Path, output: &str) -> String {
+@@ -48,7 +49,7 @@ fn native_and_llvm_common_controls_preserve_optional_references_including_opaque
+                 command_in(if compiler == "clang" { "llvm-ar" } else { "ar" }, t.dir.path())
+                     .args(["rcs", "lib.a", "member.o"])
+                     .checked_as("archive");
+-                let reference = link(&t, Path::new("/usr/bin/ld"), "ref");
++                let reference = link(&t, &host_ld(), "ref");
+                 assert_eq!(reference, "0 -1\n", "{compiler} weak={weak} missing={missing}");
+                 let ld = bald_as(t.dir.path(), "ld");
+                 assert_eq!(link(&t, &ld, "out"), reference, "{compiler} weak={weak} missing={missing}");
+diff --git a/crates/bald/tests/elf_lto_links/gcc_native_ir_comdats.rs b/crates/bald/tests/elf_lto_links/gcc_native_ir_comdats.rs
+index 9dfcb29991..2fecc8162b 100644
+--- a/crates/bald/tests/elf_lto_links/gcc_native_ir_comdats.rs
++++ b/crates/bald/tests/elf_lto_links/gcc_native_ir_comdats.rs
+@@ -1,4 +1,5 @@
+ #![cfg(target_os = "linux")]
++use bald_test_support_host_tools::host_ld;
+ use crate::support::{cc, paired_linkers, run_ok as ok};
+ use bald_test_support_base::bald_as;
+ use bald_test_support_drivers::{CheckedCommand, command_in, uncached_in};
+@@ -13,7 +14,7 @@ fn gnu_ld() -> PathBuf {
+     let fallback = PathBuf::from("/opt/bald-test/binutils-2.44/bin/ld");
+     configured
+         .into_iter()
+-        .chain([fallback.clone(), PathBuf::from("/usr/bin/ld")])
++        .chain([fallback.clone(), host_ld()])
+         .find(|program| {
+             Command::new(program).arg("--version").output().is_ok_and(|output| {
+                 output.status.success()
+diff --git a/crates/bald/tests/elf_lto_links/lto_section_retention.rs b/crates/bald/tests/elf_lto_links/lto_section_retention.rs
+index a1b7759c05..db22f6de05 100644
+--- a/crates/bald/tests/elf_lto_links/lto_section_retention.rs
++++ b/crates/bald/tests/elf_lto_links/lto_section_retention.rs
+@@ -2,6 +2,7 @@
+ use bald_test_support_base::bald_as;
+ use bald_test_support_base::elf_core::{TestDir, output_ok};
+ use bald_test_support_drivers::{CheckedCommand, command_in, uncached_in};
++use bald_test_support_host_tools::host_ld;
+ use bald_test_support_lld::{Flavor, reference_lld_path};
+ use std::{path::Path, process::Command};
+ 
+@@ -115,7 +116,7 @@ fn gnu_plugin_retention_is_unchanged() {
+         let t = TestDir::new();
+         compile(&t, mode, DEAD, "dead");
+         let options = [mode, "-Wl,--gc-sections"];
+-        let expected = link(&t, Path::new("/usr/bin/ld"), "ref", &["dead.o"], &options);
++        let expected = link(&t, &host_ld(), "ref", &["dead.o"], &options);
+         let actual = link(&t, &bald_as(t.dir.path(), "ld"), "out", &["dead.o"], &options);
+         assert_eq!(actual, expected);
+         assert_eq!(actual, "4 2\n");
+diff --git a/crates/bald/tests/elf_options_output/textual_reports.rs b/crates/bald/tests/elf_options_output/textual_reports.rs
+index 57b3c2d47f..624cca7fde 100644
+--- a/crates/bald/tests/elf_options_output/textual_reports.rs
++++ b/crates/bald/tests/elf_options_output/textual_reports.rs
+@@ -2,8 +2,9 @@
+ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_base::elf_tools::available;
+ use bald_test_support_drivers::{CheckedCommand, ScratchDir, command_in, scratch_dir, write_fixture};
++use bald_test_support_host_tools::host_ld;
+ use bald_test_support_host_tools::skip_unless;
+-use std::path::{Path, PathBuf};
++use std::path::PathBuf;
+ use std::process::{Command, Output};
+ 
+ struct Case {
+@@ -33,7 +34,7 @@ impl Case {
+     /// A shared library built by the system's GNU ld, so the library itself
+     /// does not depend on the linker under test.
+     fn shared(&self, name: &str, object: &str) {
+-        Command::new("/usr/bin/ld").args(["-shared", "-o", name, object]).current_dir(&self.dir).checked_output();
++        Command::new(host_ld()).args(["-shared", "-o", name, object]).current_dir(&self.dir).checked_output();
+     }
+ 
+     fn run(&self, linker: &str, args: &[&str]) -> Output {
+@@ -56,7 +57,7 @@ impl Case {
+ }
+ 
+ fn tools() -> bool {
+-    let present = available("as") && Path::new("/usr/bin/ld").exists();
++    let present = available("as") && host_ld().exists();
+     if !present {
+         eprintln!("skipping: needs GNU as and ld");
+     }
+diff --git a/crates/bald/tests/elf_relocation_fields/relative_word_addresses.rs b/crates/bald/tests/elf_relocation_fields/relative_word_addresses.rs
+index 21ce61ea41..1b83ea414d 100644
+--- a/crates/bald/tests/elf_relocation_fields/relative_word_addresses.rs
++++ b/crates/bald/tests/elf_relocation_fields/relative_word_addresses.rs
+@@ -5,6 +5,7 @@ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::{available, read_at_va, sym_addr};
+ use bald_test_support_drivers::CheckedCommand;
+ use bald_test_support_elf::elf_debug::relr_places;
++use bald_test_support_host_tools::host_ld;
+ use bald_test_support_lld::{Flavor, reference_lld_path};
+ use std::process::Command;
+ 
+@@ -42,7 +43,7 @@ fn relr_split_settles_after_odd_output_bases_and_input_alignment() {
+             format!("SECTIONS {{ .words {base:#x} : {subalign} {{ *(.data.words) }} }} INSERT AFTER .data;\n"),
+         )
+         .unwrap();
+-        for reference in [std::path::PathBuf::from("/usr/bin/ld"), reference_lld_path(Flavor::LdLld)] {
++        for reference in [host_ld(), reference_lld_path(Flavor::LdLld)] {
+             let expected = t.path("reference.so");
+             Command::new(&reference)
+                 .args(["-shared", "-z", "pack-relative-relocs", "-T"])
+diff --git a/crates/bald/tests/elf_script_layouts/gnu_testsuite_and_script_fuzzer_findings.rs b/crates/bald/tests/elf_script_layouts/gnu_testsuite_and_script_fuzzer_findings.rs
+index ee5bcf03e9..4e3c9e50da 100644
+--- a/crates/bald/tests/elf_script_layouts/gnu_testsuite_and_script_fuzzer_findings.rs
++++ b/crates/bald/tests/elf_script_layouts/gnu_testsuite_and_script_fuzzer_findings.rs
+@@ -3,6 +3,7 @@ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::{readelf_stdout, sym_addr};
+ use bald_test_support_drivers::CheckedCommand;
++use bald_test_support_host_tools::host_ld;
+ use bald_test_support_lld::{Flavor, reference_lld_path};
+ use std::path::{Path, PathBuf};
+ use std::process::Command;
+@@ -226,7 +227,7 @@ fn header_size_cycles_converge_without_losing_runtime_metadata() {
+       .got : {} .bss : { *(.bss .bss.*) *(COMMON) }\n\
+       .data ALIGN(128) : { *(.data .data.*) } }\n",
+     );
+-    for (label, linker) in [("gnu", PathBuf::from("/usr/bin/ld")), ("bald", bald_bfd_executable())] {
++    for (label, linker) in [("gnu", host_ld()), ("bald", bald_bfd_executable())] {
+         let driver = t.path(label);
+         std::fs::create_dir(&driver).unwrap();
+         bald_test_support_lld::stage_elf_linker(linker, driver.join("ld")).unwrap();

@@ -1,0 +1,260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sun, 6 Dec 2026 19:28:35 -0600
+Subject: [PATCH] Find GCC's LTO plugin with -print-prog-name as well as
+ -print-file-name
+
+GCC installs liblto_plugin.so among its programs
+(libexec/gcc/<target>/<version>), where `gcc -print-prog-name` finds it.
+`-print-file-name` searches only GCC's library directories, and finds the
+plugin there only because Debian and its derivatives link it into
+lib/gcc/<target>/<version>. With an upstream GCC layout, such as Nix's,
+`gcc -print-file-name=liblto_plugin.so` prints the bare name, so Bald found
+no default plugin and linked GCC IR without one only when the driver passed
+-plugin.
+
+Ask both ways in bald-gcc-lto-discovery, and give the tests one helper,
+gcc_lto_plugin_path, that does the same. Tests that passed the bare name to
+-plugin failed with "cannot dlopen LTO plugin liblto_plugin.so", and the
+others skipped themselves as if GCC had no plugin.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/bald-gcc-lto-discovery/src/lib.rs             | 10 +++++++++-
+ crates/bald-test-support-dynamic/src/elf_dynamic.rs  | 11 +++++++++++
+ .../assert_demand_provide_readiness.rs               |  8 ++------
+ crates/bald/tests/elf_gnu_resolution/support.rs      | 11 ++---------
+ .../tests/elf_lto_links/gcc_plugin_resolutions.rs    |  3 ++-
+ .../elf_lto_links/plugins_and_library_inputs.rs      | 12 ++++++------
+ .../tests/elf_options_output/library_search_state.rs |  4 ++--
+ .../native_search_and_report_paths.rs                | 10 +++++-----
+ 8 files changed, 39 insertions(+), 30 deletions(-)
+
+diff --git a/crates/bald-gcc-lto-discovery/src/lib.rs b/crates/bald-gcc-lto-discovery/src/lib.rs
+index 6586d1e449..029bfa6cde 100644
+--- a/crates/bald-gcc-lto-discovery/src/lib.rs
++++ b/crates/bald-gcc-lto-discovery/src/lib.rs
+@@ -8,6 +8,10 @@ use std::path::{Path, PathBuf};
+ /// Ask an installed compiler for one of its private runtime artifacts. GCC
+ /// may place `liblto_plugin.so` under `lib/gcc` and `lto-wrapper` under
+ /// `libexec/gcc`, so each path must be queried independently.
++///
++/// `argument` names the file with `-print-file-name=`, which searches GCC's
++/// library directories, or `-print-prog-name=`, which searches its program
++/// directories. GCC prints the bare name when it finds nothing.
+ fn compiler_artifact(argument: &str) -> Option<PathBuf> {
+     ["gcc", "cc"].into_iter().find_map(|driver| {
+         let output = bald_process_lifetime::child::output(std::process::Command::new(driver).arg(argument)).ok()?;
+@@ -24,7 +28,11 @@ fn compiler_artifact(argument: &str) -> Option<PathBuf> {
+ /// pass `-plugin`. This avoids baking a host architecture, multiarch tuple, or
+ /// GCC installation layout into the linker.
+ pub fn default_plugin() -> Option<String> {
+-    let plugin = compiler_artifact("-print-file-name=liblto_plugin.so");
++    // GCC installs the plugin among its programs (`libexec/gcc/<target>/<version>`),
++    // where only `-print-prog-name` looks; Debian and its derivatives also link
++    // it into the library directory that `-print-file-name` searches.
++    let plugin = compiler_artifact("-print-file-name=liblto_plugin.so")
++        .or_else(|| compiler_artifact("-print-prog-name=liblto_plugin.so"));
+     #[cfg(all(target_os = "linux", target_env = "musl"))]
+     let plugin = plugin.or_else(|| {
+         // Alpine installs the GCC plugin in the system binutils directory.
+diff --git a/crates/bald-test-support-dynamic/src/elf_dynamic.rs b/crates/bald-test-support-dynamic/src/elf_dynamic.rs
+index 99a21eb56c..11506e9a27 100644
+--- a/crates/bald-test-support-dynamic/src/elf_dynamic.rs
++++ b/crates/bald-test-support-dynamic/src/elf_dynamic.rs
+@@ -75,6 +75,17 @@ pub fn clang_file(name: &str) -> Option<PathBuf> {
+     beside.is_file().then_some(beside)
+ }
+ 
++/// GCC's LTO plugin, as `gcc -flto` hands it to the linker. GCC installs it
++/// among its programs, where `-print-prog-name` finds it; Debian also links it
++/// into the library directory that `-print-file-name` searches.
++pub fn gcc_lto_plugin_path() -> Option<PathBuf> {
++    ["-print-file-name=liblto_plugin.so", "-print-prog-name=liblto_plugin.so"].into_iter().find_map(|query| {
++        let output = Command::new("gcc").arg(query).output().ok()?;
++        let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
++        (output.status.success() && path.is_file()).then_some(path)
++    })
++}
++
+ /// The gold plugin belonging to the Clang selected by PATH.
+ pub fn clang_llvmgold_path() -> Option<PathBuf> {
+     clang_file("LLVMgold.so")
+diff --git a/crates/bald/tests/elf_gnu_resolution/assert_demand_provide_readiness.rs b/crates/bald/tests/elf_gnu_resolution/assert_demand_provide_readiness.rs
+index ae14846029..db9dd98820 100644
+--- a/crates/bald/tests/elf_gnu_resolution/assert_demand_provide_readiness.rs
++++ b/crates/bald/tests/elf_gnu_resolution/assert_demand_provide_readiness.rs
+@@ -2,6 +2,7 @@
+ 
+ use bald_test_support_base::elf_tools::tools_available;
+ use bald_test_support_drivers::{command_in, scratch_dir};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_host_tools::skip_unless;
+ use std::path::Path;
+ use std::process::Command;
+@@ -97,12 +98,7 @@ fn needed(object: &Path) -> Vec<String> {
+ #[test]
+ fn gnu_lto_rescan_does_not_revisit_an_as_needed_library_for_a_later_shared_library_reference() {
+     skip_unless!(tools_available(&["gcc", "readelf"]));
+-    skip_unless!(
+-        Command::new("gcc").arg("-print-file-name=liblto_plugin.so").output().is_ok_and(
+-            |out| out.status.success() && Path::new(String::from_utf8_lossy(&out.stdout).trim()).is_absolute()
+-        ),
+-        "skipping: no GCC LTO plugin"
+-    );
++    skip_unless!(gcc_lto_plugin_path().is_some(), "skipping: no GCC LTO plugin");
+     let Some(reference) = reference_gnu_ld() else {
+         eprintln!("skipping: GNU ld 2.44 is not available");
+         return;
+diff --git a/crates/bald/tests/elf_gnu_resolution/support.rs b/crates/bald/tests/elf_gnu_resolution/support.rs
+index 5cfd320810..b5c54c4871 100644
+--- a/crates/bald/tests/elf_gnu_resolution/support.rs
++++ b/crates/bald/tests/elf_gnu_resolution/support.rs
+@@ -6,6 +6,7 @@
+ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_base::elf_tools::tools_available;
+ use bald_test_support_drivers::{CheckedCommand, ScratchDir, command_in, scratch_dir, uncached_in};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_host_tools::{gnu_ld, ok, works};
+ use bald_test_support_lld::{Flavor, reference_lld_path};
+ use std::path::Path;
+@@ -143,15 +144,7 @@ pub(crate) fn gcc_link_and_run(dir: &Path, linker: &str, args: &[&str]) -> Resul
+ 
+ /// GCC's LTO plugin, which `gcc -flto` hands to the linker.
+ pub(crate) fn have_gcc_lto() -> bool {
+-    let output = Command::new("gcc").arg("-print-prog-name=liblto_plugin.so").output();
+-    let found = output.is_ok_and(|output| {
+-        let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+-        Path::new(&path).is_file()
+-            || Command::new("gcc")
+-                .arg("-print-file-name=liblto_plugin.so")
+-                .output()
+-                .is_ok_and(|o| Path::new(String::from_utf8_lossy(&o.stdout).trim()).is_file())
+-    });
++    let found = gcc_lto_plugin_path().is_some();
+     if !found {
+         eprintln!("skipping: GCC LTO plugin missing");
+     }
+diff --git a/crates/bald/tests/elf_lto_links/gcc_plugin_resolutions.rs b/crates/bald/tests/elf_lto_links/gcc_plugin_resolutions.rs
+index 0746a2be06..9ab8df0d1a 100644
+--- a/crates/bald/tests/elf_lto_links/gcc_plugin_resolutions.rs
++++ b/crates/bald/tests/elf_lto_links/gcc_plugin_resolutions.rs
+@@ -1,6 +1,7 @@
+ #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
+ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_drivers::{CheckedCommand, ScratchDir, scratch_dir, uncached_in};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use std::path::PathBuf;
+ use std::process::Command;
+ 
+@@ -19,7 +20,7 @@ fn gcc_lto_missing() -> Option<String> {
+     if !probe("-print-prog-name=lto1").is_some_and(|path| path.is_file()) {
+         return Some("gcc has no lto1".into());
+     }
+-    if !probe("-print-file-name=liblto_plugin.so").is_some_and(|path| path.is_file()) {
++    if gcc_lto_plugin_path().is_none() {
+         return Some("gcc has no liblto_plugin.so".into());
+     }
+     if !Command::new("ar").arg("--version").output().is_ok_and(|out| out.status.success()) {
+diff --git a/crates/bald/tests/elf_lto_links/plugins_and_library_inputs.rs b/crates/bald/tests/elf_lto_links/plugins_and_library_inputs.rs
+index 40685bec75..1eb47ca944 100644
+--- a/crates/bald/tests/elf_lto_links/plugins_and_library_inputs.rs
++++ b/crates/bald/tests/elf_lto_links/plugins_and_library_inputs.rs
+@@ -3,7 +3,7 @@
+ //! references.
+ 
+ use super::support::have_gcc_lto;
+-use bald_test_support_dynamic::elf_dynamic::clang_llvmgold_path;
++use bald_test_support_dynamic::elf_dynamic::{clang_llvmgold_path, gcc_lto_plugin_path};
+ use bald_test_support_host_tools::asm_links::AsmLinks;
+ use bald_test_support_host_tools::gnu_ld;
+ use bald_test_support_host_tools::skip_unless;
+@@ -21,8 +21,8 @@ fn llvmgold() -> Option<String> {
+     Some(path?.to_str()?.to_owned())
+ }
+ 
+-fn gcc_plugin(t: &AsmLinks) -> String {
+-    t.tool("gcc", &["-print-file-name=liblto_plugin.so"]).trim().to_owned()
++fn gcc_plugin() -> String {
++    gcc_lto_plugin_path().expect("GCC's LTO plugin").display().to_string()
+ }
+ 
+ /// `entry.s.o`, whose `_start` exits with the result of `callee`.
+@@ -35,7 +35,7 @@ fn entry(t: &AsmLinks, callee: &str) -> String {
+ fn multiple_plugins_keep_their_own_options_in_either_order() {
+     let Some(t) = gcc_links() else { return };
+     let Some(llvm) = llvmgold() else { return };
+-    let gcc = gcc_plugin(&t);
++    let gcc = gcc_plugin();
+     let entry = entry(&t, "gcc_func");
+     for flag in ["-flto=full", "-flto=thin"] {
+         let a = t.compile(
+@@ -63,7 +63,7 @@ fn multiple_plugins_keep_their_own_options_in_either_order() {
+ fn a_weak_definition_in_one_plugin_yields_to_the_other_plugins_strong_one() {
+     let Some(t) = gcc_links() else { return };
+     let Some(llvm) = llvmgold() else { return };
+-    let gcc = gcc_plugin(&t);
++    let gcc = gcc_plugin();
+     let entry = entry(&t, "gcc_func");
+     let a = t.compile(
+         "gcc",
+@@ -110,7 +110,7 @@ fn llvm_plugin_override_only_applies_to_automatic_bitcode_links() {
+ #[test]
+ fn ld_lld_ignores_a_collect2_plugin_and_its_options() {
+     let Some(t) = AsmLinks::ready(&[], false) else { return };
+-    let plugin = gcc_plugin(&t);
++    let plugin = gcc_plugin();
+     let entry = t.compile("clang", "entry.c", &["-flto"], "void _start(void){}\n");
+     let options = ["-plugin-opt=/not/a/lto-wrapper", "-plugin-opt=-fresolution=/not/a/resolution"];
+     t.link_ok(
+diff --git a/crates/bald/tests/elf_options_output/library_search_state.rs b/crates/bald/tests/elf_options_output/library_search_state.rs
+index 986d478572..c95aade27c 100644
+--- a/crates/bald/tests/elf_options_output/library_search_state.rs
++++ b/crates/bald/tests/elf_options_output/library_search_state.rs
+@@ -5,6 +5,7 @@
+ 
+ use bald_test_support_base::bald_as;
+ use bald_test_support_drivers::{CheckedCommand, command_in};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_host_tools::asm_links::AsmLinks;
+ use bald_test_support_host_tools::elf_image::Image;
+ use bald_test_support_host_tools::gnu_ld;
+@@ -160,9 +161,8 @@ fn nested_groups_rescan_the_outer_group() {
+ #[test]
+ fn plugin_libraries_inherit_the_final_bstatic() {
+     let Some(t) = AsmLinks::ready(&["gcc"], false) else { return };
+-    let plugin = t.tool("gcc", &["--print-file-name=liblto_plugin.so"]);
+     bald_test_support_host_tools::skip_unless!(
+-        Path::new(plugin.trim()).is_file(),
++        gcc_lto_plugin_path().is_some(),
+         "skipping: GCC has no linker plugin"
+     );
+     let source =
+diff --git a/crates/bald/tests/host_process_behaviour/native_search_and_report_paths.rs b/crates/bald/tests/host_process_behaviour/native_search_and_report_paths.rs
+index a38430f7cc..77a38fd508 100644
+--- a/crates/bald/tests/host_process_behaviour/native_search_and_report_paths.rs
++++ b/crates/bald/tests/host_process_behaviour/native_search_and_report_paths.rs
+@@ -5,6 +5,7 @@
+ use crate::native_links::{NativeLinks, bytes, contains, joined, ok, read};
+ use bald_binary_read::endian::{ByteOrder, Le};
+ use bald_test_support_base::bald_as;
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_host_tools::skip_unless;
+ use bald_test_support_host_tools::{gnu_ld, have};
+ use bald_test_support_lld::Flavor;
+@@ -79,11 +80,10 @@ fn gcc_lto_staging_under_a_native_tmpdir() {
+     gcc("chosen.c", &member);
+     ok(t.command("ar").args(["rcs", "chosen.a"]).arg(&member));
+     let ask = |query: &str| String::from_utf8(ok(t.command("gcc").arg(query)).stdout).unwrap().trim().to_owned();
+-    let (plugin, wrapper) = (ask("-print-file-name=liblto_plugin.so"), ask("-print-prog-name=lto-wrapper"));
+-    skip_unless!(
+-        Path::new(&plugin).is_file() && Path::new(&wrapper).is_file(),
+-        "skipping: GCC LTO plugin or wrapper unavailable"
+-    );
++    let wrapper = ask("-print-prog-name=lto-wrapper");
++    let plugin = gcc_lto_plugin_path().filter(|_| Path::new(&wrapper).is_file());
++    skip_unless!(plugin.is_some(), "skipping: GCC LTO plugin or wrapper unavailable");
++    let plugin = plugin.unwrap().display().to_string();
+     for (name, linker) in [("gnu", gnu_ld()), ("bald", bald_as(t.root(), "bald"))] {
+         ok(t.command(linker)
+             .env("TMPDIR", &native)

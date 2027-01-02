@@ -1,0 +1,235 @@
+From: Skye Soss <skye@soss.website>
+Subject: [PATCH] Accept what GCC 16, LLVM 23, glibc 2.44 and binutils 2.46 do in tests
+
+Comments beside the changes give the reasons.
+---
+diff --git a/crates/bald/tests/elf/icf_address.rs b/crates/bald/tests/elf/icf_address.rs
+index 00c76c7..c1765a4 100644
+--- a/crates/bald/tests/elf/icf_address.rs
++++ b/crates/bald/tests/elf/icf_address.rs
+@@ -405,7 +405,7 @@ fn icf_symbols_follow_the_kept_copy_through_a_script_body() {
+     let script = t.write(
+         "scripted.ld",
+         "SECTIONS { . = 0x400000; .first : { BYTE(1) . = . + 100; }\n\
+-         .text : { *(.text._start) *(.text.exit) . = ALIGN(4096); *(.text.f*) inside = f2; } outside = f2; }",
++         .text : { *(.text._start .text.unlikely._start) *(.text.exit .text.unlikely.exit) . = ALIGN(4096); *(.text.f*) inside = f2; } outside = f2; }",
+     );
+     let exe = link(&t, "scripted", &["-m", "elf_x86_64", "--icf=all", "-T", script.to_str().unwrap()], &[&object]);
+     let symbols = readelf_stdout(&["-sW"], &exe);
+diff --git a/crates/bald/tests/elf/linker_script_semantics.rs b/crates/bald/tests/elf/linker_script_semantics.rs
+index 469ff9e..e2b2897 100644
+--- a/crates/bald/tests/elf/linker_script_semantics.rs
++++ b/crates/bald/tests/elf/linker_script_semantics.rs
+@@ -6222,7 +6222,7 @@ fn loads_placed_on_one_page_are_mapped_together() {
+     for (linker, given, code) in linkers.iter().flat_map(|linker| {
+         [
+             (linker, &["-Ttext=0x400000", "-Tdata=0x400100"][..], true),
+-            (linker, &["-Ttext=0x10000", "-Tdata=0x10800"], true),
++            (linker, &["-Ttext=0x20000", "-Tdata=0x20800"], true),
+             (linker, &["-Tdata=0x500000", "-Ttext=0x500800"], true),
+             (linker, &["-Tdata=0x500000", "-Tbss=0x500100"], false),
+             (linker, &["-Tbss=0x500000", "-Tdata=0x500800"], false),
+diff --git a/crates/bald/tests/elf/relink_fuzz.rs b/crates/bald/tests/elf/relink_fuzz.rs
+index 1cdc827..0047452 100644
+--- a/crates/bald/tests/elf/relink_fuzz.rs
++++ b/crates/bald/tests/elf/relink_fuzz.rs
+@@ -343,6 +343,8 @@ impl Format for Elf {
+                 run.run(&mut command);
+                 let mut main = self.driver(spec, cache);
+                 main.arg(spec.aux.join("main.o")).arg(out.join("libfuzz.so")).arg("-Wl,-rpath,$ORIGIN");
++                // libm need not be on the linker's default path.
++                main.arg("-lm");
+                 output(main.arg("-o"), "prog");
+                 run.run(&mut main);
+                 run.outputs.extend(["libfuzz.so".into(), "prog".into()]);
+diff --git a/crates/bald/tests/elf/replace.rs b/crates/bald/tests/elf/replace.rs
+index 0f01d9d..01340dc 100644
+--- a/crates/bald/tests/elf/replace.rs
++++ b/crates/bald/tests/elf/replace.rs
+@@ -3206,6 +3206,8 @@ fn a_patch_imports_what_its_objects_newly_use() {
+             command.args(["-pie", "-rdynamic", "-Wl,--incremental", "-Wl,--stats", "-Wl,--no-fork"]);
+             // Without it the link drops the math library, which nothing uses yet.
+             command.args(needed.then_some("-Wl,--no-as-needed")).arg("-o").arg(t.path(image)).args(&inputs).arg("-lm");
++            // GCC 16 adds libraries through scripts with AS_NEEDED, after which a patch keeps every import.
++            command.args(["-nodefaultlibs", "-lc", "-lgcc"]);
+             let cached = image == "out";
+             checked_log(command.env("BALD_CACHE", if cached { t.path("cache") } else { "0".into() }))
+         };
+diff --git a/crates/bald/tests/elf/replace_tools.rs b/crates/bald/tests/elf/replace_tools.rs
+index 08fc111..b49e273 100644
+--- a/crates/bald/tests/elf/replace_tools.rs
++++ b/crates/bald/tests/elf/replace_tools.rs
+@@ -5,7 +5,17 @@ use bald_test_support_base::elf_core::TestDir;
+ use std::path::{Path, PathBuf};
+ use std::process::Command;
+ 
+-const COMPILE: &[&str] = &["-O1", "-g", "-fPIE", "-ffunction-sections", "-fdata-sections"];
++/// GCC 16 aligns the edited `grows` to 16 bytes, which its old place has to be for a jump. Ubuntu's defaults to
++/// `-fcf-protection`, which makes the jump 9 bytes long.
++const COMPILE: &[&str] = &[
++    "-O1",
++    "-g",
++    "-fPIE",
++    "-ffunction-sections",
++    "-fdata-sections",
++    "-falign-functions=16",
++    "-fcf-protection",
++];
+ const MAIN: &str = "#include <stdio.h>\nint grows(int), other(int);\n\
+     int main(int c, char **v) { printf(\"%d %d\\n\", grows(c), other(c)); return 0; }";
+ const OTHER: &str = "int grows(int); int other(int x) { return grows(x) + 1; }";
+diff --git a/crates/bald/tests/elf/sframe.rs b/crates/bald/tests/elf/sframe.rs
+index f067505..6953392 100644
+--- a/crates/bald/tests/elf/sframe.rs
++++ b/crates/bald/tests/elf/sframe.rs
+@@ -161,7 +161,9 @@ fn a_script_joins_the_tables_too() {
+         assert_eq!(starts, ["g", "_start", "f"].map(|function| sym_addr(&exe, function)), "{flavor}");
+         assert!(has_sframe_segment(&exe), "{flavor}: no PT_GNU_SFRAME");
+         // It stays with the other constants. LLD's empty `.data` comes behind them.
+-        assert_eq!(readelf_stdout(&["-lW"], &exe).matches(" LOAD ").count(), 3, "{flavor}");
++        // Newer compilers leave that `.data` out, and LLD its segment.
++        let loads = readelf_stdout(&["-lW"], &exe).matches(" LOAD ").count();
++        assert!(loads == 3 || (loads == 2 && flavor == "ld.lld"), "{flavor}: {loads}");
+         assert_eq!(sym_addr(&exe, "size"), sframe_section(&exe).unwrap().2 as u64, "{flavor}");
+     }
+ }
+diff --git a/crates/bald/tests/elf/shared/dyn_layout.rs b/crates/bald/tests/elf/shared/dyn_layout.rs
+index 7df31ee..097c3f5 100644
+--- a/crates/bald/tests/elf/shared/dyn_layout.rs
++++ b/crates/bald/tests/elf/shared/dyn_layout.rs
+@@ -195,7 +195,8 @@ fn scripted_dynstr_shares_symbol_suffixes_without_aliasing_the_functions() {
+         "clock.s",
+         ".text\n.globl time, clock_gettime, __vdso_clock_gettime\n\
+          .type time, @function\n.type clock_gettime, @function\n.type __vdso_clock_gettime, @function\n\
+-         time: mov $1, %eax\nret\nclock_gettime: mov $2, %eax\nret\n__vdso_clock_gettime: mov $3, %eax\nret\n",
++         time: mov $1, %eax\nret\nclock_gettime: mov $2, %eax\nret\n__vdso_clock_gettime: mov $3, %eax\nret\n\
++         .section .note.GNU-stack,\"\",@progbits\n",
+     );
+     let script = t.write(
+         "clock.ld",
+diff --git a/crates/bald/tests/elf_arch_backends/riscv_loongarch_relaxation.rs b/crates/bald/tests/elf_arch_backends/riscv_loongarch_relaxation.rs
+index 3fc77ef..2ff5062 100644
+--- a/crates/bald/tests/elf_arch_backends/riscv_loongarch_relaxation.rs
++++ b/crates/bald/tests/elf_arch_backends/riscv_loongarch_relaxation.rs
+@@ -90,14 +90,18 @@ fn a34_relax_01_align_padding_under_subalign() {
+ #[test]
+ fn align_padding_under_a_wide_subalign_below_the_input_alignment() {
+     let dir = &scratch_dir();
+-    for (arch, triple) in [("rv", "riscv64"), ("la", "loongarch64")] {
++    // From LLVM 23 on, an `ALIGN` takes something to relax ahead of it.
++    for (arch, triple, code) in [("rv", "riscv64", "call _start"), ("la", "loongarch64", "la.local $a0, _start")]
++    {
+         let object = assemble(
+             dir,
+             triple,
+             "+relax",
+             arch,
+-            ".section .text.a,\"ax\",@progbits\n.globl _start\n_start: nop\n.p2align 7\n.globl f\nf: nop\n\
+-             .p2align 7\n.section .text.b,\"ax\",@progbits\nnop\n.p2align 7\n.globl g\ng: ret\n",
++            &format!(
++                ".section .text.a,\"ax\",@progbits\n.globl _start\n_start: {code}\n.p2align 7\n.globl f\nf: nop\n\
++                 .p2align 7\n.section .text.b,\"ax\",@progbits\n{code}\n.p2align 7\n.globl g\ng: ret\n"
++            ),
+         );
+         for (start, subalign) in [(0x10140, "64"), (0x101c0, "64"), (0x10010, "16"), (0x10008, "8"), (0x10040, "wide")]
+         {
+@@ -650,7 +654,7 @@ fn riscv_gp_leaves_offsets_into_merged_sections_alone() {
+ #[test]
+ fn riscv_lld_relative_word_to_an_undefined_weak_function_is_null() {
+     let dir = &scratch_dir();
+-    let source = ".globl _start\n.weak w\n_start: ret\n.data\n.word w@plt - .\n.word w@plt - . + 8\n";
++    let source = ".globl _start\n.weak w\n_start: ret\n.data\n.word %pltpcrel(w)\n.word %pltpcrel(w + 8)\n";
+     let object = assemble(dir, "riscv64", "", "weak-word", source);
+     for data in ["0x20000", "0x100001000"] {
+         let text = if data == "0x20000" { "0x10000" } else { "0x100000000" };
+diff --git a/crates/bald/tests/elf_debug_unwind/eh_frame_output.rs b/crates/bald/tests/elf_debug_unwind/eh_frame_output.rs
+index 14c3911..bcf9fe4 100644
+--- a/crates/bald/tests/elf_debug_unwind/eh_frame_output.rs
++++ b/crates/bald/tests/elf_debug_unwind/eh_frame_output.rs
+@@ -230,7 +230,8 @@ fn an_unasked_header_refuses_no_unwind_records() {
+         for personality in ["ld", "ld.lld"] {
+             let out = linked(&dir, personality, &["--incremental", &object, "-o", "out"]);
+             assert!(out.stderr.is_empty(), "{personality} {name}: {}", String::from_utf8_lossy(&out.stderr));
+-            let frames = Command::new("readelf").arg("--debug-dump=frames").arg(dir.join("out")).checked_output();
++            let frames = Command::new("readelf").arg("--debug-dump=frames").arg(dir.join("out")).output().unwrap();
++            // readelf 2.46 fails after warning of the empty search table.
+             let found = String::from_utf8_lossy(&frames.stdout).matches(" FDE ").count();
+             assert_eq!(found, kept, "{personality} {name}");
+         }
+diff --git a/crates/bald/tests/elf_upstream_lto.rs b/crates/bald/tests/elf_upstream_lto.rs
+index 30cd41d..cfec3db 100644
+--- a/crates/bald/tests/elf_upstream_lto.rs
++++ b/crates/bald/tests/elf_upstream_lto.rs
+@@ -588,6 +588,8 @@ fn llvmgold_keeps_the_common_definition_when_a_lazy_module_is_unselected() {
+     // module: the common may gain `local_unnamed_addr`. Its size and
+     // alignment must still be the eager module's.
+     let common = ir.lines().find(|line| line.starts_with("@shared_value = common ")).unwrap_or_else(|| panic!("{ir}"));
++    // LLVM 23 adds the GUID as metadata.
++    let common = common.split(", !guid ").next().unwrap();
+     assert!(common.ends_with(" global i32 0, align 4"), "{ir}");
+     assert!(!ir.contains("@lazy_only"), "{ir}");
+ }
+diff --git a/crates/bald/tests/elf_wild_suite/known-failures.txt b/crates/bald/tests/elf_wild_suite/known-failures.txt
+index 01a97e9..872b51a 100644
+--- a/crates/bald/tests/elf_wild_suite/known-failures.txt
++++ b/crates/bald/tests/elf_wild_suite/known-failures.txt
+@@ -16,3 +16,8 @@ canonical-plt-abs32/default  Deliberate (compatibility.md, "R_X86_64_32 word in
+ copy-relocation-abs32/default  Deliberate (compatibility.md, "R_X86_64_32 word in writable data"): GNU ld rejects R_X86_64_32 in writable data against a shared library's object in a non-PIE executable ("can not be used when making a PDE object"); Bald and LLD 23 link it with a copy relocation and the program exits 42.
+ comdat-debug-gc/debug-reference  Deliberate (compatibility.md, "kept debug section that refers to a COMDAT group"): --gc-sections: GNU ld keeps the COMDAT group `dead` (code included) because a kept debug section refers to the group's debug member, and so fails on the group's undefined `missing`; Bald and LLD 23 collect the group and link. Without the debug reference GNU ld links it too.
+ comdat-undefined-shared/default  Deliberate (compatibility.md, "defined only in a discarded COMDAT group"): -shared, a call to a name defined only in a discarded COMDAT group: GNU ld treats it as a hidden undefined and resolves the call to 0 (a jump to the image's base) with no dynamic symbol; Bald and LLD 23 add an undefined dynamic `missing` with a JUMP_SLOT, which -z now fails to load unless another module defines it.
++
++# What nixpkgs' newer clang and glibc make of these.
++cpp-integration/clang-crel  GNU ld 2.44 cannot read the CREL relocations that clang emits; Bald can.
++partial-link-crel-unsupported/default  GNU ld 2.44 cannot read CREL relocations; Bald can.
++gotpcrelx-abs-no-relax-pic/default  glibc 2.44 refuses the executable stack that the object asks for, with GNU ld too.
+diff --git a/crates/bald/tests/gold_bugzilla_14/lto.rs b/crates/bald/tests/gold_bugzilla_14/lto.rs
+index 90a5400..5e75eab 100644
+--- a/crates/bald/tests/gold_bugzilla_14/lto.rs
++++ b/crates/bald/tests/gold_bugzilla_14/lto.rs
+@@ -121,14 +121,16 @@ fn pr_24123_incremental_relink_with_new_merge_strings() {
+ #[test]
+ fn an_llvm_bitcode_member_no_plugin_claims_is_refused_not_skipped() {
+     let Some(f) = lto_fixture() else { return };
+-    if !bald_test_support_gold::have(&["clang"]) {
+-        eprintln!("skipping: no clang");
++    if !bald_test_support_gold::have(&["clang", "llvm-ar"]) {
++        eprintln!("skipping: no clang or llvm-ar");
+         return;
+     }
+     let bitcode = f.cc("clang", "f.c", "int f(int x) { return x * 3; }\n", &["-O2", "-flto"]);
+     let native = f.gcc("g.c", "int f(int x) { return x * 100; }\n", &["-O2"]);
+     let main = f.gcc("m.c", "int f(int);\nint main(void) { return f(4) == 12 ? 0 : 1; }\n", &["-O2"]);
+-    let (libf, libg) = (f.archive("libf.a", &[&bitcode]), f.archive("libg.a", &[&native]));
++    let (libf, libg) = (f.path("libf.a"), f.archive("libg.a", &[&native]));
++    // GNU ar indexes bitcode only where LLVMgold.so is among its plugins.
++    f.run_ok("llvm-ar", &[std::ffi::OsStr::new("rcs"), libf.as_os_str(), bitcode.as_os_str()]);
+     let out =
+         f.driver_link_bfd("gcc", &[main.as_os_str(), libf.as_os_str(), libg.as_os_str(), "-o".as_ref(), "m".as_ref()]);
+     assert!(!out.status.success(), "linked without the bitcode member");
+diff --git a/crates/bald/tests/pe/fast_relink.rs b/crates/bald/tests/pe/fast_relink.rs
+index b0ea93f..8dd0948 100644
+--- a/crates/bald/tests/pe/fast_relink.rs
++++ b/crates/bald/tests/pe/fast_relink.rs
+@@ -4168,6 +4168,9 @@ fn a_patch_moves_thread_locals_beside_ones_that_nothing_uses() {
+         delete();
+         assert_patched(&link(&own(body)), body);
+         let template = pe_section_bytes(&t.path("app.exe"), b".tls");
++        // From LLVM 23 on, the MSVC targets align `b` to 8 rather than 16.
++        let aligned = body == three && template.get(8..12) == Some(&1u32.to_le_bytes()[..]);
++        let kept_at = if aligned { 0x2c } else { kept_at };
+         assert_eq!(template.get(kept_at..kept_at + 4), Some(&30u32.to_le_bytes()[..]), "{body}: {template:x?}");
+         assert_exit(&t, code);
+     }
+diff --git a/crates/bald/tests/pe/lld_link_options.rs b/crates/bald/tests/pe/lld_link_options.rs
+index 1bcbe7b..6de7b9d 100644
+--- a/crates/bald/tests/pe/lld_link_options.rs
++++ b/crates/bald/tests/pe/lld_link_options.rs
+@@ -1804,7 +1804,7 @@ fn wildcards_name_inputs() {
+     let part = |name: &str, text: &str| {
+         let bytes: Vec<String> = text.bytes().map(|byte| byte.to_string()).collect();
+         let source =
+-            format!("__attribute__((section(\".parts\"), used)) static const char part[] = {{{}}};\n", bytes.join(","));
++            format!("__attribute__((section(\".parts\"), used, aligned(1))) static const char part[] = {{{}}};\n", bytes.join(","));
+         fs::rename(t.cc(&format!("{name}.c"), &source), t.path(&format!("{name}.obj"))).unwrap();
+     };
+     part("lj_b", "<b>");

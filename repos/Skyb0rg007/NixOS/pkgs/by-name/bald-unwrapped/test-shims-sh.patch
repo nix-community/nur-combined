@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sun, 6 Dec 2026 19:28:35 -0600
+Subject: [PATCH] Run the mold and wild finding tests' linker shims with
+ /bin/sh
+
+The shims that run Bald as GCC's ld used `#!/bin/bash` for `exec -a`, which
+sets the name Bald takes its personality from. Not every system has
+/bin/bash; Nix's build sandbox has only /bin/sh. Run Bald through a link
+with the personality's name instead, from a POSIX sh script.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../elf_gc_icf_merging/mold_testsuite_findings.rs  | 14 +++++++++-----
+ .../elf_gc_icf_merging/wild_testsuite_findings.rs  | 10 +++++++++-
+ 2 files changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/crates/bald/tests/elf_gc_icf_merging/mold_testsuite_findings.rs b/crates/bald/tests/elf_gc_icf_merging/mold_testsuite_findings.rs
+index dba9d1c5f6..43b793d5d1 100644
+--- a/crates/bald/tests/elf_gc_icf_merging/mold_testsuite_findings.rs
++++ b/crates/bald/tests/elf_gc_icf_merging/mold_testsuite_findings.rs
+@@ -2,6 +2,7 @@
+ 
+ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::readelf_stdout;
++use bald_test_support_base::fs::make_file_link;
+ use bald_test_support_base::{bald_as, bald_bfd_executable};
+ use bald_test_support_drivers::{CheckedCommand, uncached, write_fixture};
+ use std::os::unix::fs::PermissionsExt as _;
+@@ -11,13 +12,16 @@ use std::process::Command;
+ fn driver(t: &TestDir, lld: bool) -> PathBuf {
+     let directory = t.path(if lld { "lld-driver" } else { "gnu-driver" });
+     std::fs::create_dir_all(&directory).unwrap();
++    // Bald takes its personality from the name it runs as, so the script runs
++    // it through a link with that name (POSIX sh has no `exec -a`).
++    let personality = directory.join("bald").join(if lld { "ld.lld" } else { "ld.bfd" });
++    std::fs::create_dir_all(personality.parent().unwrap()).unwrap();
++    if personality.symlink_metadata().is_err() {
++        make_file_link(bald_bfd_executable(), &personality).unwrap();
++    }
+     let script = write_fixture(
+         directory.join("ld"),
+-        format!(
+-            "#!/bin/bash\nexec -a {} \"{}\" --no-fork --threads=1 \"$@\"\n",
+-            if lld { "ld.lld" } else { "ld.bfd" },
+-            bald_bfd_executable().display()
+-        ),
++        format!("#!/bin/sh\nexec \"{}\" --no-fork --threads=1 \"$@\"\n", personality.display()),
+     );
+     std::fs::set_permissions(script, std::fs::Permissions::from_mode(0o755)).unwrap();
+     directory
+diff --git a/crates/bald/tests/elf_gc_icf_merging/wild_testsuite_findings.rs b/crates/bald/tests/elf_gc_icf_merging/wild_testsuite_findings.rs
+index 503bdc9144..b653d71e7c 100644
+--- a/crates/bald/tests/elf_gc_icf_merging/wild_testsuite_findings.rs
++++ b/crates/bald/tests/elf_gc_icf_merging/wild_testsuite_findings.rs
+@@ -2,6 +2,7 @@
+ use bald_test_support_base::bald_bfd_executable;
+ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::{bald_ok, read_at_va, readelf_stdout, sym_addr};
++use bald_test_support_base::fs::make_file_link;
+ use bald_test_support_drivers::{CheckedCommand, uncached, write_fixture};
+ use std::os::unix::fs::PermissionsExt as _;
+ use std::path::{Path, PathBuf};
+@@ -10,9 +11,16 @@ use std::process::Command;
+ fn cc_link(t: &TestDir, inputs: &[&Path], flags: &[&str]) -> PathBuf {
+     let directory = t.path("driver");
+     std::fs::create_dir_all(&directory).unwrap();
++    // Bald takes its personality from the name it runs as, so the script runs
++    // it through a link named `ld` (POSIX sh has no `exec -a`).
++    let personality = directory.join("bald").join("ld");
++    std::fs::create_dir_all(personality.parent().unwrap()).unwrap();
++    if personality.symlink_metadata().is_err() {
++        make_file_link(bald_bfd_executable(), &personality).unwrap();
++    }
+     let script = write_fixture(
+         directory.join("ld"),
+-        format!("#!/bin/bash\nexec -a ld \"{}\" --no-fork --threads=1 \"$@\"\n", bald_bfd_executable().display()),
++        format!("#!/bin/sh\nexec \"{}\" --no-fork --threads=1 \"$@\"\n", personality.display()),
+     );
+     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+     let image = t.path("cc-image");

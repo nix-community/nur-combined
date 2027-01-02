@@ -1,0 +1,159 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Wed, 30 Dec 2026 12:57:35 +0000
+Subject: [PATCH] Do not assume Debian's runtime library, archive and 32-bit
+ setup in tests
+
+Keep the inherited LD_LIBRARY_PATH when running linked programs, as
+libstdc++ need not be on the loader's default path. Index bitcode with
+llvm-ar, since GNU ar needs LLVMgold.so among its plugins. Probe -m32 by
+linking with it. Accept readelf 2.46's spelling of the base version.
+---
+ crates/bald-test-support-base/src/elf_core.rs       | 12 ++++++++++++
+ crates/bald-test-support-dynamic/src/driver.rs      |  4 ++--
+ crates/bald-test-support-gold/src/lib.rs            |  9 ++++++---
+ crates/bald/tests/elf/shared/gnu_ld_bugzilla/b33.rs |  5 +++--
+ crates/bald/tests/gold_bugzilla_02/dynamic.rs       |  9 ++-------
+ crates/bald/tests/gold_bugzilla_03/dynamic.rs       |  5 ++++-
+ 6 files changed, 29 insertions(+), 15 deletions(-)
+
+diff --git a/crates/bald-test-support-base/src/elf_core.rs b/crates/bald-test-support-base/src/elf_core.rs
+index 06612d64de..a4d78ea83d 100644
+--- a/crates/bald-test-support-base/src/elf_core.rs
++++ b/crates/bald-test-support-base/src/elf_core.rs
+@@ -1,3 +1,4 @@
++use std::ffi::{OsStr, OsString};
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Output};
+ 
+@@ -161,6 +162,17 @@ impl TestDir {
+     }
+ }
+ 
++/// `LD_LIBRARY_PATH` naming `dir` and then whatever the caller's names, which
++/// may be where the compiler's own runtime libraries are (libstdc++ in Nix).
++pub fn library_path(dir: impl AsRef<OsStr>) -> OsString {
++    let mut path = dir.as_ref().to_owned();
++    if let Some(inherited) = std::env::var_os("LD_LIBRARY_PATH").filter(|inherited| !inherited.is_empty()) {
++        path.push(":");
++        path.push(inherited);
++    }
++    path
++}
++
+ pub fn run(exe: &Path) -> Output {
+     Command::new(exe).output().expect("run linked executable")
+ }
+diff --git a/crates/bald-test-support-dynamic/src/driver.rs b/crates/bald-test-support-dynamic/src/driver.rs
+index 37ff65b4e4..643e859f01 100644
+--- a/crates/bald-test-support-dynamic/src/driver.rs
++++ b/crates/bald-test-support-dynamic/src/driver.rs
+@@ -2,7 +2,7 @@ use std::ffi::OsStr;
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Output};
+ 
+-use crate::elf_core::{TestDir, output_ok};
++use crate::elf_core::{TestDir, library_path, output_ok};
+ use crate::elf_libc::bald_as_ld;
+ use crate::elf_tools::readelf;
+ 
+@@ -41,7 +41,7 @@ pub fn compile_with(t: &TestDir, compiler: &str, flags: &[&str], name: &str, sou
+ }
+ 
+ pub fn run_with_library_path(exe: &Path, dir: impl AsRef<OsStr>) -> Output {
+-    Command::new(exe).env("LD_LIBRARY_PATH", dir).output().expect("run linked executable")
++    Command::new(exe).env("LD_LIBRARY_PATH", library_path(dir)).output().expect("run linked executable")
+ }
+ 
+ /// The standard output of `readelf <args> <image>`, asserting that readelf
+diff --git a/crates/bald-test-support-gold/src/lib.rs b/crates/bald-test-support-gold/src/lib.rs
+index 1bb32de824..f77f218208 100644
+--- a/crates/bald-test-support-gold/src/lib.rs
++++ b/crates/bald-test-support-gold/src/lib.rs
+@@ -9,7 +9,7 @@ use std::ffi::OsStr;
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Output, Stdio};
+ 
+-use bald_test_support_base::elf_core::TestDir;
++use bald_test_support_base::elf_core::{TestDir, library_path};
+ 
+ /// A test directory with Bald staged as `ld.gold`, `ld` and `ld.bfd` in
+ /// `bin/`, so a compiler driver given `-B bin/` links with Bald.
+@@ -299,10 +299,13 @@ impl Fixture {
+     }
+ 
+     /// Run a linked program (relative names are taken in the test
+-    /// directory), with `LD_LIBRARY_PATH` set to the test directory.
++    /// directory), with the test directory first in `LD_LIBRARY_PATH`.
+     pub fn exec(&self, exe: &str) -> Output {
+         let path = self.path(exe);
+-        self.command(&path).env("LD_LIBRARY_PATH", self.dir()).output().unwrap_or_else(|error| panic!("{exe}: {error}"))
++        self.command(&path)
++            .env("LD_LIBRARY_PATH", library_path(self.dir()))
++            .output()
++            .unwrap_or_else(|error| panic!("{exe}: {error}"))
+     }
+ 
+     /// Allow the standard i386 runner when the host cannot run a 32-bit fixture.
+diff --git a/crates/bald/tests/elf/shared/gnu_ld_bugzilla/b33.rs b/crates/bald/tests/elf/shared/gnu_ld_bugzilla/b33.rs
+index b5dc33f99e..c770071507 100644
+--- a/crates/bald/tests/elf/shared/gnu_ld_bugzilla/b33.rs
++++ b/crates/bald/tests/elf/shared/gnu_ld_bugzilla/b33.rs
+@@ -385,7 +385,8 @@ fn pr_27998_i386_gotoff_against_local_ifunc() {
+ /// Checks an archive of 48 bitcode members links under a 32-descriptor limit.
+ #[test]
+ fn pr_28040_llvmgold_archive_members_share_a_descriptor() {
+-    skip_unless!(elf_x86_64_host() && have(&["gcc", "ar"]));
++    // GNU ar indexes bitcode only where LLVMgold.so is among its plugins.
++    skip_unless!(elf_x86_64_host() && have(&["gcc", "llvm-ar"]));
+     let Some(plugin) = b33_llvmgold() else { return };
+     let t = TestDir::new();
+     let members = 48;
+@@ -403,7 +404,7 @@ fn pr_28040_llvmgold_archive_members_share_a_descriptor() {
+     main.push_str("  printf(\"%d\\n\", s);\n  return 0;\n}\n");
+     checked(Command::new("clang").args(["-O2", "-flto", "-c"]).args(&sources).current_dir(t.dir.path()));
+     let objects: Vec<String> = (1..=members).map(|i| format!("m{i}.o")).collect();
+-    checked(Command::new("ar").arg("rcs").arg("lib.a").args(&objects).current_dir(t.dir.path()));
++    checked(Command::new("llvm-ar").arg("rcs").arg("lib.a").args(&objects).current_dir(t.dir.path()));
+     let main_object = cc(&t, "clang", &["-O2", "-flto"], "main.c", &main);
+     let exe = t.path("a.out");
+     let mut link = driver(&t, "gcc");
+diff --git a/crates/bald/tests/gold_bugzilla_02/dynamic.rs b/crates/bald/tests/gold_bugzilla_02/dynamic.rs
+index b3538f5f1b..49684fba49 100644
+--- a/crates/bald/tests/gold_bugzilla_02/dynamic.rs
++++ b/crates/bald/tests/gold_bugzilla_02/dynamic.rs
+@@ -40,16 +40,11 @@ fn pr_10842_lto_plugin_whole_program_gc_sections_links() {
+         ("main.c", "extern int foo(int);\nint main(int argc, char **argv) { return foo(argc - 1); }\n"),
+     ];
+     let flags = ["-O3", "-flto", "-ffunction-sections", "-fdata-sections"];
+-    let has_m32 = f
+-        .command("gcc")
+-        .args(["-m32", "-print-file-name=crt1.o"])
+-        .output()
+-        .is_ok_and(|out| out.status.success() && stdout(&out).trim().starts_with('/'));
++    // A 64-bit crt1.o can be all that -print-file-name finds for -m32.
++    let has_m32 = f.have_m32();
+     let mut modes = vec![""];
+     if has_m32 {
+         modes.push("-m32");
+-    } else {
+-        eprintln!("skipping: -m32: no 32-bit crt1.o");
+     }
+     for mode in modes {
+         let suffix = if mode.is_empty() { "64" } else { "32" };
+diff --git a/crates/bald/tests/gold_bugzilla_03/dynamic.rs b/crates/bald/tests/gold_bugzilla_03/dynamic.rs
+index 1a4541d3ac..39715c08ea 100644
+--- a/crates/bald/tests/gold_bugzilla_03/dynamic.rs
++++ b/crates/bald/tests/gold_bugzilla_03/dynamic.rs
+@@ -247,7 +247,10 @@ fn pr_12261_symver_to_base_version() {
+     f.gold_ok(&["-shared", "--version-script=v.map", "v.o", "-o", "libv.so"]);
+     let dynsym = f.readelf(&["--dyn-syms"], "libv.so");
+     let value = |name: &str| -> u64 {
+-        let line = dynsym.lines().find(|line| line.split_whitespace().nth(7) == Some(name));
++        // readelf 2.46 prints the base version as a bare `@`.
++        let line = dynsym.lines().find(|line| {
++            line.split_whitespace().nth(7).is_some_and(|found| found == name || found.strip_suffix('@') == Some(name))
++        });
+         let line = line.unwrap_or_else(|| panic!("no {name} in .dynsym:\n{dynsym}"));
+         u64::from_str_radix(line.split_whitespace().nth(1).unwrap(), 16).unwrap()
+     };

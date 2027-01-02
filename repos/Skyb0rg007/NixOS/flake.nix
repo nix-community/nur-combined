@@ -108,22 +108,20 @@
       packages = forAllSystems (
         system: lib.filterAttrs (_: isBuildable system) self.legacyPackages.${system}
       );
-      # Every package's passthru.tests, as <package>-<test>. Not part of `checks`,
+      # Every package's passthru.tests, as <package>-<test>, except those
+      # whose own meta.hydraPlatforms leaves the system out. Not part of `checks`,
       # since the dev shell would then evaluate all of the NixOS tests.
       packageTests = forDefaultSystems (
         system:
         let
+          runsInCI = v: isBuildable system v && builtins.elem system (v.meta.hydraPlatforms or [ system ]);
           testsOf =
             prefix: pkgs:
             lib.concatMapAttrs (
               name: pkg:
-              lib.optionalAttrs
-                (isBuildable system pkg && builtins.elem system (pkg.meta.hydraPlatforms or [ system ]))
-                (
-                  prefixAttrKeys "${prefix}${name}" (
-                    lib.filterAttrs (_: isBuildable system) (pkg.passthru.tests or { })
-                  )
-                )
+              lib.optionalAttrs (runsInCI pkg) (
+                prefixAttrKeys "${prefix}${name}" (lib.filterAttrs (_: runsInCI) (pkg.passthru.tests or { }))
+              )
             ) pkgs;
           legacyPackages = self.legacyPackages.${system};
         in

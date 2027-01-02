@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Wed, 30 Dec 2026 12:57:17 +0000
+Subject: [PATCH] Find GCC's LTO plugin in the ported LTO suites wherever GCC
+ installs it
+
+The suites ported from binutils, GCC and mold looked for liblto_plugin.so
+only with -print-file-name, which finds it where Debian links it into GCC's
+library directory. Elsewhere, as in Nix, they skipped themselves as if GCC had
+no plugin. Use gcc_lto_plugin_path, which also asks -print-prog-name.
+---
+ crates/bald/tests/elf_binutils_lto/support.rs |  9 ++------
+ crates/bald/tests/elf_gcc_c_lto/support.rs    | 22 ++++++++++---------
+ crates/bald/tests/elf_mold_upstream.rs        |  4 ++--
+ crates/bald/tests/elf_upstream_lto.rs         |  4 ++--
+ 4 files changed, 18 insertions(+), 21 deletions(-)
+
+diff --git a/crates/bald/tests/elf_binutils_lto/support.rs b/crates/bald/tests/elf_binutils_lto/support.rs
+index 89f64a516a..9cca69945e 100644
+--- a/crates/bald/tests/elf_binutils_lto/support.rs
++++ b/crates/bald/tests/elf_binutils_lto/support.rs
+@@ -1,5 +1,6 @@
+ use bald_par::Once;
+ use bald_test_support_base::{bald_bfd_executable, stage_bfd_linker};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use regex_lite::Regex;
+ use std::collections::HashSet;
+ use std::fs;
+@@ -261,13 +262,7 @@ impl Case {
+ 
+ fn gcc_plugin() -> Option<PathBuf> {
+     Command::new("g++").arg("--version").output().ok()?.status.success().then_some(())?;
+-    let output = Command::new("gcc").arg("-print-file-name=liblto_plugin.so").output().ok()?;
+-    if !output.status.success() {
+-        return None;
+-    }
+-    let file = PathBuf::from(std::str::from_utf8(&output.stdout).ok()?.trim());
+-    file.is_absolute().then_some(())?;
+-    file.is_file().then_some(file)
++    gcc_lto_plugin_path()
+ }
+ 
+ pub(crate) fn messages(output: &Output) -> String {
+diff --git a/crates/bald/tests/elf_gcc_c_lto/support.rs b/crates/bald/tests/elf_gcc_c_lto/support.rs
+index 0415f17926..f193e6fcb4 100644
+--- a/crates/bald/tests/elf_gcc_c_lto/support.rs
++++ b/crates/bald/tests/elf_gcc_c_lto/support.rs
+@@ -283,16 +283,18 @@ fn suffix() -> &'static str {
+ 
+ fn gcc_version(suffix: &str) -> Option<u32> {
+     let gcc = format!("gcc{suffix}");
+-    let output = match Command::new(&gcc).arg("-print-file-name=liblto_plugin.so").output() {
+-        Ok(output) => output,
+-        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+-        Err(error) => panic!("query GCC's LTO plugin: {error}"),
+-    };
+-    assert!(output.status.success(), "gcc -print-file-name failed: {output:?}");
+-    let plugin = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
+-    if !plugin.is_absolute() || !plugin.is_file() {
+-        return None;
+-    }
++    // GCC installs the plugin in libexec, where only -print-prog-name finds
++    // it; Debian also links it into lib/gcc for -print-file-name.
++    ["-print-file-name=liblto_plugin.so", "-print-prog-name=liblto_plugin.so"].into_iter().find_map(|query| {
++        let output = match Command::new(&gcc).arg(query).output() {
++            Ok(output) => output,
++            Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
++            Err(error) => panic!("query GCC's LTO plugin: {error}"),
++        };
++        assert!(output.status.success(), "gcc {query} failed: {output:?}");
++        let plugin = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
++        (plugin.is_absolute() && plugin.is_file()).then_some(plugin)
++    })?;
+     let version = Command::new(&gcc).arg("-dumpversion").output().expect("query GCC version");
+     assert!(version.status.success(), "gcc -dumpversion failed: {version:?}");
+     Some(String::from_utf8(version.stdout).unwrap().trim().split('.').next().unwrap().parse().unwrap())
+diff --git a/crates/bald/tests/elf_mold_upstream.rs b/crates/bald/tests/elf_mold_upstream.rs
+index 38bb16422b..86b25e123f 100644
+--- a/crates/bald/tests/elf_mold_upstream.rs
++++ b/crates/bald/tests/elf_mold_upstream.rs
+@@ -7,6 +7,7 @@ use bald_test_support_base::elf_core::TestDir;
+ use bald_test_support_base::elf_tools::readelf_stdout;
+ use bald_test_support_drivers::CheckedCommand;
+ use bald_test_support_dynamic::driver::{compile_with, with_bald};
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_host_tools::elf_image::Image;
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Output};
+@@ -389,8 +390,7 @@ int main(void) {
+     let (partial, _) = link(&t, "partial.o", &[&defs, &refs], &["-nostdlib", "-r"]);
+     check(&[&partial], &[]);
+ 
+-    let plugin = Command::new("gcc").arg("-print-file-name=liblto_plugin.so").output();
+-    if plugin.is_ok_and(|o| o.status.success() && Path::new(String::from_utf8_lossy(&o.stdout).trim()).is_file()) {
++    if gcc_lto_plugin_path().is_some() {
+         let ir = compile_with(&t, "gcc", &["-fPIC", "-flto"], "ir.c", references);
+         check(&[&defs, &ir], &["-flto"]);
+     } else {
+diff --git a/crates/bald/tests/elf_upstream_lto.rs b/crates/bald/tests/elf_upstream_lto.rs
+index 9b9d9fde68..30cd41dd4a 100644
+--- a/crates/bald/tests/elf_upstream_lto.rs
++++ b/crates/bald/tests/elf_upstream_lto.rs
+@@ -8,13 +8,13 @@ use bald_test_support_base::elf_tools::readelf_stdout;
+ use bald_test_support_drivers::CheckedCommand;
+ use bald_test_support_dynamic::driver::{compile_with, with_bald};
+ use bald_test_support_dynamic::elf_dynamic::clang_llvmgold_path;
++use bald_test_support_dynamic::elf_dynamic::gcc_lto_plugin_path;
+ use bald_test_support_elf::elf_harness::bald_ld;
+ use std::path::{Path, PathBuf};
+ use std::process::Command;
+ 
+ fn gcc_lto_available() -> bool {
+-    let output = Command::new("gcc").arg("-print-file-name=liblto_plugin.so").output();
+-    if output.is_ok_and(|o| o.status.success() && Path::new(String::from_utf8_lossy(&o.stdout).trim()).is_file()) {
++    if gcc_lto_plugin_path().is_some() {
+         true
+     } else {
+         eprintln!("skipping: GCC's liblto_plugin.so is unavailable");

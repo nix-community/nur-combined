@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Mon, 7 Dec 2026 11:58:12 -0600
+Subject: [PATCH] Make the replaced-plugin test's copy of LLVMgold.so writable
+
+std::fs::copy keeps the original's mode, and a packaged plugin need not be
+writable by the user running the tests: Nix's store is read-only. The test
+then failed to open its copy to change its mtime.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/bald/tests/incremental_elf/lto_null_relinks.rs | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/crates/bald/tests/incremental_elf/lto_null_relinks.rs b/crates/bald/tests/incremental_elf/lto_null_relinks.rs
+index 76be807c67..878d6b5155 100644
+--- a/crates/bald/tests/incremental_elf/lto_null_relinks.rs
++++ b/crates/bald/tests/incremental_elf/lto_null_relinks.rs
+@@ -3,6 +3,7 @@
+ #![cfg(target_os = "linux")]
+ use bald_test_support_base::{bald_executable, elf_core::TestDir};
+ use bald_test_support_drivers::{CheckedCommand, command_in};
++use std::os::unix::fs::PermissionsExt as _;
+ use std::path::PathBuf;
+ use std::process::Command;
+ 
+@@ -86,6 +87,9 @@ fn a_replaced_plugin_links_in_full() {
+     let found = bald_test_support_dynamic::elf_dynamic::clang_llvmgold_path().expect("clang's LLVMgold.so");
+     let plugin = t.path("LLVMgold.so");
+     std::fs::copy(found, &plugin).unwrap();
++    // The copy keeps the original's mode, which a packaged plugin need not
++    // let its user write (Nix's store is read-only).
++    std::fs::set_permissions(&plugin, std::fs::Permissions::from_mode(0o644)).unwrap();
+     compile(&t, "a", "int entry(void){return 0;}\n", &["-flto"]);
+     let ld = t.path("ld.bfd");
+     std::os::unix::fs::symlink(bald_executable(), &ld).unwrap();

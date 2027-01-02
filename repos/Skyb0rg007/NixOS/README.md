@@ -1,6 +1,6 @@
 # Packages
 
-Generated from 96 packages.
+Generated from 98 packages.
 
 ## `ambient-build-vm`
 
@@ -49,6 +49,22 @@ Generated from 96 packages.
 - **Description:** Tool for converting email attachments' formats
 - **Homepage:** [https://dldc.lib.uchicago.edu/open/attachment-converter/](https://dldc.lib.uchicago.edu/open/attachment-converter/)
 - **License:** GPL-3.0-or-later
+
+## `bald`
+
+- **Package name:** bald-unwrapped-wrapper
+- **Version:** 1.1.0-unstable-2026-12-30
+- **Description:** Fast linker for ELF, Mach-O, PE/COFF, and WebAssembly (wrapper script)
+- **Homepage:** [https://github.com/kevinheavey/bald](https://github.com/kevinheavey/bald)
+- **License:** MIT
+
+## `bald-unwrapped`
+
+- **Package name:** bald-unwrapped
+- **Version:** 1.1.0-unstable-2026-12-30
+- **Description:** Fast linker for ELF, Mach-O, PE/COFF, and WebAssembly
+- **Homepage:** [https://github.com/kevinheavey/bald](https://github.com/kevinheavey/bald)
+- **License:** MIT
 
 ## `bgd-browser`
 

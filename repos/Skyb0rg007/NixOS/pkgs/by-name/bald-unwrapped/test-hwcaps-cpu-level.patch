@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sat, 19 Dec 2026 01:07:22 -0600
+Subject: [PATCH] Skip tst_glibc_hwcaps_2 without x86-64-v4
+
+Its library for x86-64-v3 is marked as needing v4, so glibc refuses it on a
+v3 CPU, whichever linker made it.
+---
+ crates/bald/tests/elf_glibc_x86_runtime.rs | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/crates/bald/tests/elf_glibc_x86_runtime.rs b/crates/bald/tests/elf_glibc_x86_runtime.rs
+index 047472da0f..fc67c3b6f0 100644
+--- a/crates/bald/tests/elf_glibc_x86_runtime.rs
++++ b/crates/bald/tests/elf_glibc_x86_runtime.rs
+@@ -354,6 +354,9 @@ fn tst_glibc_hwcaps() {
+ fn tst_glibc_hwcaps_2() {
+     // glibc 2.41 behaviour: a GNU ld 2.44 link fails it alike on glibc 2.39.
+     bald_test_support_host_tools::skip_unless!(bald_test_support_dynamic::loader_probe::glibc_at_least(2, 41));
++    // The v3 library needs v4, so a v3 CPU finds it and refuses to load it,
++    // also when GNU ld links it.
++    bald_test_support_host_tools::skip_unless!(std::is_x86_feature_detected!("avx512vl"));
+     let mut t = TestDir::new();
+     let dirs = hwcaps_dirs(&t);
+     let mut base = None;

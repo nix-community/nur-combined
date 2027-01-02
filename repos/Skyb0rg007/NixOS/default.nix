@@ -161,6 +161,7 @@ let
     }
     // {
       inherit (packages.landlock-policy.passthru) landlockPolicyFromClosure;
+      inherit (packages.bald.passthru) useBaldLinker;
 
       inherit
         tcl9Packages

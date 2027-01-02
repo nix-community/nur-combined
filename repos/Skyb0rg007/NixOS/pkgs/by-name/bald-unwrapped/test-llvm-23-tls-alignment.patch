@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sat, 19 Dec 2026 00:06:47 -0600
+Subject: [PATCH] Accept LLVM 23's alignment of MSVC TLS arrays in a test
+
+For MSVC targets LLVM 23 aligns an array of 8 bytes to 8, so padding now
+separates the test's two variables.
+---
+ crates/bald/tests/pe_upstream/zig/objects.rs | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/crates/bald/tests/pe_upstream/zig/objects.rs b/crates/bald/tests/pe_upstream/zig/objects.rs
+index eb5bdfee93..5cc9aecf69 100644
+--- a/crates/bald/tests/pe_upstream/zig/objects.rs
++++ b/crates/bald/tests/pe_upstream/zig/objects.rs
+@@ -177,7 +177,10 @@ void threadlocal_write(unsigned a, unsigned short b) {
+         assert_symbol(&dump, ".tls$", 0, ".tls$", "Static");
+         assert_symbol(&dump, "_tls_index", 0, "IMAGE_SYM_UNDEFINED", "External");
+         assert_symbol(&dump, "threadlocal_var", 0, ".tls$", "Static");
+-        assert_symbol(&dump, "threadlocal_arr", 4, ".tls$", "Static");
++        // From LLVM 23 on, the MSVC targets align an array of 8 bytes to 8.
++        let aligned = symbol(&dump, "threadlocal_arr").lines().any(|line| line.trim() == "Value: 8");
++        let array_at = if aligned { 8 } else { 4 };
++        assert_symbol(&dump, "threadlocal_arr", array_at, ".tls$", "Static");
+         for name in ["threadlocal_var", "threadlocal_arr"] {
+             assert_eq!(dump.matches(&format!("IMAGE_REL_AMD64_SECREL {name} (")).count(), 2, "{dump}");
+         }
+@@ -243,7 +246,9 @@ _tls_used:
+         let (start, end) = (va(0), va(8));
+         assert!(base <= start && start < end, "TLS template at {start:#x}..{end:#x}, image base {base:#x}");
+         let template = read_at_rva(&image, start - base, (end - start) as usize);
+-        let provider_values = [0xd2, 0x04, 0, 0, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44];
++        let mut provider_values = vec![0xd2, 0x04, 0, 0];
++        provider_values.resize(array_at as usize, 0);
++        provider_values.extend([0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44]);
+         assert!(template.windows(provider_values.len()).any(|bytes| bytes == provider_values), "{template:02x?}");
+         let local_value = 0xcafe_cafe_cafe_cafeu64.to_le_bytes();
+         assert!(template.windows(local_value.len()).any(|bytes| bytes == local_value), "{template:02x?}");

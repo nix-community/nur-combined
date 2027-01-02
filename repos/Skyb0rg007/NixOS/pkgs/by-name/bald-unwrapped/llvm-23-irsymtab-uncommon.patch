@@ -1,0 +1,244 @@
+From: Skye Soss <skye@soss.website>
+Subject: [PATCH] Read the longer uncommon rows of version 4 LLVM symbol tables
+
+LLVM 23 widened storage::Uncommon's CommonSize to 64 bits.
+---
+diff --git a/crates/bald-llvm-irsymtab-check/src/lib.rs b/crates/bald-llvm-irsymtab-check/src/lib.rs
+index 043d754..bae6c08 100644
+--- a/crates/bald-llvm-irsymtab-check/src/lib.rs
++++ b/crates/bald-llvm-irsymtab-check/src/lib.rs
+@@ -1,6 +1,6 @@
+ //! LLVM reads a table its own producer wrote without checking any of it.
+ use anyhow::{Result, ensure};
+-use bald_llvm_irsymtab::{bitstream, has_symbol_layout, range, word};
++use bald_llvm_irsymtab::{bitstream, has_symbol_layout, range, uncommon_names, uncommons, word};
+ 
+ /// Fail when LLVM could read outside the symbol table of bitcode `data`.
+ /// Run this before LLVM opens a file as an LTO input. A layout this
+@@ -24,7 +24,7 @@ pub fn is_sound(table: &[u8], strings: &[u8]) -> bool {
+         let modules = range::<12, 12>(table, table)?;
+         let comdats = range::<20, 12>(table, table)?;
+         let symbols = range::<28, 24>(table, table)?.as_chunks::<24>().0;
+-        let uncommons = range::<36, 24>(table, table)?.as_chunks::<24>().0;
++        let uncommons = uncommons(table)?;
+         // TargetTriple, SourceFileName and COFFLinkerOpts.
+         range::<44, 1>(table, strings)?;
+         range::<52, 1>(table, strings)?;
+@@ -57,8 +57,9 @@ pub fn is_sound(table: &[u8], strings: &[u8]) -> bool {
+         }
+         ensure!(used <= uncommons.len(), "too few uncommon records");
+         for uncommon in uncommons {
+-            range::<8, 1>(uncommon, strings)?;
+-            range::<16, 1>(uncommon, strings)?;
++            let names = uncommon_names(uncommon);
++            range::<0, 1>(names, strings)?;
++            range::<8, 1>(names, strings)?;
+         }
+         Ok(())
+     };
+diff --git a/crates/bald-llvm-irsymtab/src/lib.rs b/crates/bald-llvm-irsymtab/src/lib.rs
+index 1eafcf2..663c9aa 100644
+--- a/crates/bald-llvm-irsymtab/src/lib.rs
++++ b/crates/bald-llvm-irsymtab/src/lib.rs
+@@ -33,6 +33,22 @@ pub fn range<'a, const OFFSET: usize, const STRIDE: usize>(header: &[u8], data:
+     data.get(start..start.checked_add(size).context("symbol table range overflow")?)
+         .context("LLVM symbol table range out of bounds")
+ }
++/// The storage::Uncommon rows of `table`. Version 4 has a 64-bit CommonSize, and so longer rows.
++pub fn uncommons(table: &[u8]) -> Result<std::slice::ChunksExact<'_, u8>> {
++    Ok(match word(table, 0)? {
++        3 => range::<36, 24>(table, table)?.chunks_exact(24),
++        _ => range::<36, 28>(table, table)?.chunks_exact(28),
++    })
++}
++/// The CommonSize of a row of [`uncommons`].
++pub fn common_size(uncommon: &[u8]) -> Result<u64> {
++    let high = if uncommon.len() == 28 { word(uncommon, 4)? as u64 } else { 0 };
++    Ok(high << 32 | word(uncommon, 0)? as u64)
++}
++/// The COFFWeakExternFallbackName and SectionName that end a row of [`uncommons`].
++pub fn uncommon_names(uncommon: &[u8]) -> &[u8] {
++    &uncommon[uncommon.len() - 16..]
++}
+ /// One global name of a bitcode module, borrowed from the file.
+ pub type Symbol<'a> = (&'a [u8], SymbolKind);
+ /// A [`Symbol`] with its ELF visibility.
+diff --git a/crates/bald-llvm-irsymtab/src/sections.rs b/crates/bald-llvm-irsymtab/src/sections.rs
+index b66d974..977f3e8 100644
+--- a/crates/bald-llvm-irsymtab/src/sections.rs
++++ b/crates/bald-llvm-irsymtab/src/sections.rs
+@@ -1,21 +1,18 @@
+ //! Adapt linker-only section retention metadata without changing the module IR.
+-use crate::{bitstream, has_symbol_layout, range};
++use crate::{bitstream, has_symbol_layout, range, uncommon_names, uncommons};
+ use anyhow::{Context, Result};
+ 
+ pub(crate) fn identifier(section: &[u8]) -> bool {
+     section.first().is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+         && section.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+ }
+-fn entries(symbols: &[u8]) -> Result<&[u8]> {
+-    range::<36, 24>(symbols, symbols)
+-}
+ /// `None` requests reconstruction of unfamiliar or absent serialized metadata.
+ pub fn has_c_identifier(symbols: &[u8], strings: &[u8]) -> Result<Option<bool>> {
+     if !has_symbol_layout(symbols) {
+         return Ok(None);
+     }
+-    for entry in entries(symbols)?.as_chunks::<24>().0.iter() {
+-        if identifier(range::<16, 1>(entry, strings)?) {
++    for entry in uncommons(symbols)? {
++        if identifier(range::<8, 1>(uncommon_names(entry), strings)?) {
+             return Ok(Some(true));
+         }
+     }
+@@ -25,8 +22,8 @@ pub fn has_unreferenced(symbols: &[u8], strings: &[u8], mut used: impl FnMut(&[u
+     if !has_symbol_layout(symbols) {
+         return Ok(false);
+     }
+-    for entry in entries(symbols)?.as_chunks::<24>().0.iter() {
+-        let section = range::<16, 1>(entry, strings)?;
++    for entry in uncommons(symbols)? {
++        let section = range::<8, 1>(uncommon_names(entry), strings)?;
+         if identifier(section) && !used(section) {
+             return Ok(true);
+         }
+@@ -38,14 +35,12 @@ fn offsets(data: &[u8], mut used: impl FnMut(&[u8]) -> bool) -> Result<Vec<usize
+     if !has_symbol_layout(tables.symbols) {
+         return Ok(Vec::new());
+     }
+-    let uncommon = entries(tables.symbols)?;
+-    let base =
+-        (uncommon.as_ptr() as usize).checked_sub(data.as_ptr() as usize).context("invalid section metadata span")?;
+     let mut offsets = Vec::new();
+-    for (index, entry) in uncommon.as_chunks::<24>().0.iter().enumerate() {
+-        let section = range::<16, 1>(entry, tables.strings)?;
++    for entry in uncommons(tables.symbols)? {
++        let section = range::<8, 1>(uncommon_names(entry), tables.strings)?;
+         if identifier(section) && !used(section) {
+-            offsets.push(base + index * 24 + 20);
++            let size = uncommon_names(entry)[12..].as_ptr() as usize;
++            offsets.push(size.checked_sub(data.as_ptr() as usize).context("invalid section metadata span")?);
+         }
+     }
+     Ok(offsets)
+diff --git a/crates/bald-llvm-irsymtab/tests/sections.rs b/crates/bald-llvm-irsymtab/tests/sections.rs
+index b9b99f6..9c1eecd 100644
+--- a/crates/bald-llvm-irsymtab/tests/sections.rs
++++ b/crates/bald-llvm-irsymtab/tests/sections.rs
+@@ -2,16 +2,21 @@ use bald_binary_read::endian::{ByteOrder, Le};
+ use bald_llvm_irsymtab::{bitstream, sections};
+ use bald_test_support_bitcode::bitcode_with_symtab;
+ 
++/// The size of a storage::Uncommon.
++fn row(version: u32) -> usize {
++    if version == 3 { 24 } else { 28 }
++}
++
+ fn table(version: u32) -> (Vec<u8>, Vec<u8>) {
+     let names = ["entries", "unused_handlers", ".ordinary", "9not_identifier", "name-with-dash"];
+-    let mut table = vec![0; 76 + names.len() * 24];
++    let mut table = vec![0; 76 + names.len() * row(version)];
+     Le::put_at::<u32>(&mut table, 0, version);
+     Le::put_at(&mut table, 16, 1u32);
+     Le::put_at(&mut table, 36, 76u32);
+     Le::put_at(&mut table, 40, names.len() as u32);
+     let mut strings = Vec::new();
+     for (index, name) in names.iter().enumerate() {
+-        let at = 76 + index * 24 + 16;
++        let at = 76 + (index + 1) * row(version) - 8;
+         Le::put_at(&mut table, at, strings.len() as u32);
+         Le::put_at(&mut table, at + 4, name.len() as u32);
+         strings.extend_from_slice(name.as_bytes());
+@@ -36,7 +41,8 @@ fn masks_only_unused_identifier_metadata_and_preserves_other_bytes() {
+             let mut expected = data.clone();
+             let tables = bitstream::extract(&data).unwrap();
+             let offset = tables.symbols.as_ptr() as usize - data.as_ptr() as usize;
+-            expected[offset + 76 + 24 + 20..offset + 76 + 24 + 24].fill(0);
++            let end = offset + 76 + 2 * row(version);
++            expected[end - 4..end].fill(0);
+             assert_eq!(changed, expected);
+             assert!(sections::mask_unreferenced(&data, |_| true).unwrap().is_none());
+         }
+diff --git a/crates/bald-llvm-wasm-metadata/src/symtab/tests.rs b/crates/bald-llvm-wasm-metadata/src/symtab/tests.rs
+index c369692..39acd4d 100644
+--- a/crates/bald-llvm-wasm-metadata/src/symtab/tests.rs
++++ b/crates/bald-llvm-wasm-metadata/src/symtab/tests.rs
+@@ -125,6 +125,13 @@ fn strings_out_of_bounds_are_found() {
+     assert!(!is_sound(&table(0, 2, 1, 3), strings));
+     assert!(is_sound(&table(0, 2, u32::MAX, 3), strings));
+     assert!(!is_sound(&table(0, 2, 0, 4), strings));
++    // Version 4 has a 64-bit CommonSize.
++    for (section, sound) in [(3, true), (4, false)] {
++        let mut table = table(0, 2, 0, section);
++        put(&mut table, 0, 4);
++        table.splice(112..112, [0; 4]);
++        assert_eq!(is_sound(&table, strings), sound);
++    }
+     // A symbol's uncommon entry is missing.
+     let mut short = table(0, 2, 0, 3);
+     put(&mut short, 40, 0);
+diff --git a/crates/bald-lto-section-metadata/src/common.rs b/crates/bald-lto-section-metadata/src/common.rs
+index 545642e..3ffa9d5 100644
+--- a/crates/bald-lto-section-metadata/src/common.rs
++++ b/crates/bald-lto-section-metadata/src/common.rs
+@@ -2,7 +2,7 @@
+ 
+ use crate::{Policy, reader::Reader};
+ use anyhow::{Context, Result, ensure};
+-use bald_llvm_irsymtab::{bitstream, has_symbol_layout, range, word};
++use bald_llvm_irsymtab::{bitstream, common_size, has_symbol_layout, range, uncommons, word};
+ use bald_lto_abi::{LDPK_COMMON, PluginSym};
+ use rustc_hash::FxHashMap;
+ 
+@@ -11,7 +11,7 @@ fn sizes<'a>(table: &[u8], strings: &'a [u8]) -> Result<Option<FxHashMap<&'a [u8
+         return Ok(None);
+     }
+     let symbols = range::<28, 24>(table, table)?;
+-    let mut uncommon = range::<36, 24>(table, table)?.as_chunks::<24>().0.iter();
++    let mut uncommon = uncommons(table)?;
+     let mut sizes = FxHashMap::default();
+     for symbol in symbols.as_chunks::<24>().0.iter() {
+         let flags = word(symbol, 20)?;
+@@ -23,7 +23,7 @@ fn sizes<'a>(table: &[u8], strings: &'a [u8]) -> Result<Option<FxHashMap<&'a [u8
+         };
+         if flags & (1 << 5) != 0 && flags & (1 << 10) != 0 && flags & (1 << 11) == 0 {
+             let extra = extra.context("LLVM COMMON has no size metadata")?;
+-            sizes.insert(range::<0, 1>(symbol, strings)?, word(extra, 0)? as u64);
++            sizes.insert(range::<0, 1>(symbol, strings)?, common_size(extra)?);
+         }
+     }
+     Ok(Some(sizes))
+@@ -66,8 +66,8 @@ mod tests {
+     use bald_binary_read::endian::{ByteOrder, Le};
+     #[test]
+     fn uncommon_rows_include_locals_and_section_metadata_before_common_sizes() {
+-        for version in [3u32, 4] {
+-            let mut table = vec![0u8; 76 + 6 * 24];
++        for (version, row) in [(3u32, 24), (4, 28)] {
++            let mut table = vec![0u8; 76 + 3 * 24 + 3 * row];
+             let put = |table: &mut [u8], at, value: u32| Le::put_at::<u32>(table, at, value);
+             for (at, value) in [(0, version), (28, 76), (32, 3), (36, 148), (40, 3)] {
+                 put(&mut table, at, value);
+@@ -77,12 +77,17 @@ mod tests {
+             }
+             put(&mut table, 76 + 2 * 24 + 4, 5);
+             put(&mut table, 148, 123);
+-            put(&mut table, 148 + 24, 77);
+-            put(&mut table, 148 + 48, 256);
++            put(&mut table, 148 + row, 77);
++            put(&mut table, 148 + 2 * row, 256);
+             assert_eq!(sizes(&table, b"table").unwrap().unwrap()[b"table".as_slice()], 256);
+-            put(&mut table, 148 + 48, 0);
++            if version == 4 {
++                put(&mut table, 148 + 2 * row + 4, 1);
++                assert_eq!(sizes(&table, b"table").unwrap().unwrap()[b"table".as_slice()], (1 << 32) + 256);
++                put(&mut table, 148 + 2 * row + 4, 0);
++            }
++            put(&mut table, 148 + 2 * row, 0);
+             assert_eq!(sizes(&table, b"table").unwrap().unwrap()[b"table".as_slice()], 0);
+-            table.truncate(148 + 48);
++            table.truncate(148 + 2 * row);
+             assert!(sizes(&table, b"table").is_err());
+         }
+         assert!(sizes(&[], &[]).unwrap().is_none());

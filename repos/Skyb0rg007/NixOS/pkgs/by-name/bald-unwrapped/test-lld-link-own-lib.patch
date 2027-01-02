@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Mon, 7 Dec 2026 11:58:12 -0600
+Subject: [PATCH] Ignore the reference lld-link's own lib in
+ /print-search-paths
+
+lld-link lists the lib directory beside its own bin among its search paths.
+The test filtered that line only for the reference installs it knew (clang,
+rustup's rust-lld and the bald-reference-lld directory), so it failed with
+an LLD installed in its own prefix, as Nix installs it. Also filter the lib
+beside the real binary that the reference lld-link resolves to.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/bald/tests/pe/lld_link_options.rs | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/crates/bald/tests/pe/lld_link_options.rs b/crates/bald/tests/pe/lld_link_options.rs
+index b9a10514f5..1bcbe7b7bc 100644
+--- a/crates/bald/tests/pe/lld_link_options.rs
++++ b/crates/bald/tests/pe/lld_link_options.rs
+@@ -2237,6 +2237,11 @@ fn stub_replaces_the_dos_program() {
+ fn print_search_paths_lists_lld_links_order() {
+     let Some(t) = P::with_tools() else { return };
+     let object = t.cc("m.c", "int mainCRTStartup(void){ return 0; }\n");
++    // The `lib` beside the reference LLD's own `bin`, wherever it is installed.
++    let own_lib = reference_lld_path(Flavor::LldLink)
++        .canonicalize()
++        .ok()
++        .and_then(|lld| Some(lld.parent()?.parent()?.join("lib").display().to_string()));
+     let listing = |mut command: Command| {
+         let output = command
+             .args(["/nodefaultlib", "/subsystem:console", "/libpath:/first"])
+@@ -2252,6 +2257,7 @@ fn print_search_paths_lists_lld_links_order() {
+             // lld-link also lists its own toolchain's directories, such as
+             // the reference installation's `lib` (bald has none of its own).
+             .filter(|line| !line.contains("clang") && !line.contains("rustlib") && !line.contains("bald-reference-lld"))
++            .filter(|line| own_lib.as_deref() != Some(line.trim()))
+             .map(str::to_owned)
+             .collect::<Vec<_>>()
+     };

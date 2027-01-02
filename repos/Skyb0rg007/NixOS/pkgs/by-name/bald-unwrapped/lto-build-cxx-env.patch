@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Skye Soss <skye@soss.website>
+Date: Sun, 6 Dec 2026 19:28:35 -0600
+Subject: [PATCH] Default bald-lto-build's C++ compiler to $CXX
+
+bald-lto-built's build script builds the helper with $CXX when it is set,
+but bald-lto-build, which the tests run, always used the SDK's clang++ unless
+given --cxx. Where clang++ is not in `llvm-config --bindir`, as in Nix,
+whose clang lives in its own prefix, that failed although $CXX named a
+working compiler. Use $CXX as the default in both.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/bald-lto-build-lib/src/options.rs | 3 ++-
+ crates/bald-lto-build/src/main.rs        | 2 +-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/crates/bald-lto-build-lib/src/options.rs b/crates/bald-lto-build-lib/src/options.rs
+index 3562d9ff67..41aa3ee02c 100644
+--- a/crates/bald-lto-build-lib/src/options.rs
++++ b/crates/bald-lto-build-lib/src/options.rs
+@@ -26,7 +26,8 @@ impl Options {
+         let mut runtime_image = None;
+         let mut options = Self {
+             llvm_config: OsString::new(),
+-            cxx: None,
++            // As the build script that embeds the helper in Bald does.
++            cxx: std::env::var_os("CXX").filter(|cxx| !cxx.is_empty()),
+             output: None,
+             install_dir: None,
+             bundle_dir: None,
+diff --git a/crates/bald-lto-build/src/main.rs b/crates/bald-lto-build/src/main.rs
+index b7542a0328..171cf0ea29 100644
+--- a/crates/bald-lto-build/src/main.rs
++++ b/crates/bald-lto-build/src/main.rs
+@@ -27,7 +27,7 @@ fn run() -> Result<()> {
+              Usage: bald-lto-build [OPTIONS]\n\n\
+              --target TRIPLE     Build for a Rust target triple (default: native)\n\
+              --llvm-config PATH  SDK configuration tool (default: llvm-config)\n\
+-             --cxx PATH          C++ compiler (default: SDK's clang++)\n\
++             --cxx PATH          C++ compiler (default: $CXX, else the SDK's clang++)\n\
+              --output PATH       Exact helper path (default: target/ci-test/{}bald-lto{})\n\
+              --install-dir DIR   Install a versioned helper; excludes --output\n\
+              --bundle-dir DIR    Add an offline release helper to a catalog\n\
