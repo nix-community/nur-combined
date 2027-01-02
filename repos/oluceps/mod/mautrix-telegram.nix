@@ -16,18 +16,15 @@
       };
       mautrix-telegram-go = pkgs.buildGoModule rec {
         pname = "mautrix-telegram";
-        version = "0.2609.0";
+        version = "0.2612.0";
         src = pkgs.fetchFromGitHub {
           owner = "mautrix";
           repo = "telegram";
           rev = "v${version}";
-          sha256 = "0pc0vnmh5x6vrs7g0qq9vfq6ahiff6r7p3jsnrvihcbqkmm11j9k";
+          sha256 = "1lv3vpdv31y12n04g3akzivzpzx61jymxmbclf0xm4g4lz87cp5h";
         };
-        vendorHash = "sha256-qW/v/QmhQRF2SAMUNXE2mfVGVEp+DU3gESWVRKHqfGM=";
+        vendorHash = "sha256-84NDhpbqWoMlXIZCUS/XXi5glP0odiiX+zJ8uBfXfxQ=";
         buildInputs = [ fixedPkgs.olm ];
-        # Backport gotd daca24ff: avoid a bounded-queue deadlock between the
-        # channel worker and the main update loop.
-        patches = [ ../pkgs/patches/mautrix-telegram-sendout.patch ];
         ldflags = [
           "-s"
           "-w"

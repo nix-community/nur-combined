@@ -49,7 +49,7 @@ in
             LimitNOFILE = 65536;
           };
           environment = {
-            WEED_MASTER_VOLUME_GROWTH_COPY_1 = "3";
+            WEED_MASTER_VOLUME_GROWTH_COPY_1 = "1";
             WEED_MASTER_VOLUME_GROWTH_COPY_2 = "3";
             WEED_MASTER_VOLUME_GROWTH_COPY_3 = "3";
             WEED_MASTER_VOLUME_GROWTH_COPY_OTHER = "3";

@@ -107,7 +107,7 @@
       };
       services.postgresql = {
         enable = true;
-        package = pkgs.postgresql_17_jit;
+        package = pkgs.postgresql_19;
         extensions = ps: [
           ps.pgvector
           ps.vectorchord
@@ -147,7 +147,7 @@
           max_wal_size = "8GB";
           shared_preload_libraries = "vchord.so,pg_stat_statements";
           "pg_stat_statements.track" = "top";
-          search_path = "\"$user\", public, vectors";
+          search_path = "\"$user\", public";
         };
 
         # map_name connect_unix_user db_user
