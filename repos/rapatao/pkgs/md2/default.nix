@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1hb3b7cypzcg9glc9pcmrz3wqlhp695rjard1hbjf4a155gahr0a";
-    aarch64-linux = "19v81slrl8x5k97rxymw5a3qn6pb84n4y50bl01jma8fmmbhfyal";
-    x86_64-darwin = "067fl4h5l6diw1id480cllsmj23hb9kq5q7xv8jh3dd3x9afp4wg";
-    aarch64-darwin = "0j5cq2nmmw0n4is4kmg6vv3spjm37p4qbizw0g07db8wqwdpa8s6";
+    x86_64-linux = "0zm5183s48jwdzx1v2g9idx4gsv8w97lz84hwjdq639lfa7sraab";
+    aarch64-linux = "0hss56z7cfrkhm2hpah50wwxp21fya3hif744kqailsanp1g6nz2";
+    x86_64-darwin = "1jch2j7nccw8r60b7rqdw9kdnwvw7msxgi3jq26il9b0w09jba70";
+    aarch64-darwin = "0n4480n6phrm5nymygvadwk55d7vhifvfln5igg7wlwhbc6vyx7v";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/rapatao/md2/releases/download/v0.12.0/md2_0.12.0_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/rapatao/md2/releases/download/v0.12.0/md2_0.12.0_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/rapatao/md2/releases/download/v0.12.0/md2_0.12.0_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/rapatao/md2/releases/download/v0.12.0/md2_0.12.0_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/rapatao/md2/releases/download/v0.12.1/md2_0.12.1_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/rapatao/md2/releases/download/v0.12.1/md2_0.12.1_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/rapatao/md2/releases/download/v0.12.1/md2_0.12.1_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/rapatao/md2/releases/download/v0.12.1/md2_0.12.1_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "md2";
-  version = "0.12.0";
+  version = "0.12.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
