@@ -18,6 +18,7 @@ let
       bytestring,
       containers,
       cryptohash-sha256,
+      direct-sqlite,
       directory,
       filepath,
       optparse-applicative,
@@ -33,12 +34,12 @@ let
     }:
     mkDerivation {
       pname = "engi";
-      version = "0.1.0.0-unstable-2026-11-07";
+      version = "0.1.0.0-unstable-2027-01-02";
       src = fetchFromGitHub {
         owner = "lillycham";
         repo = "engi";
-        rev = "e7a657d03b5aa2d329134cfd2d6bc942c470330d";
-        hash = "sha256-tNKk86km9Zej1LT24z416O/0RIThlpgWl0EKgUXclgg=";
+        rev = "8228e4f4d1d27d1375df6c10a10c12fac7d2d9fb";
+        hash = "sha256-aeuSiZeVFudWYMTlp/45Jg4I+8eFrsgv30Dzzb+0auc=";
       };
       isLibrary = true;
       isExecutable = true;
@@ -49,6 +50,7 @@ let
         bytestring
         containers
         cryptohash-sha256
+        direct-sqlite
         directory
         filepath
         process
@@ -64,10 +66,12 @@ let
         time
       ];
       testHaskellDepends = [
+        aeson
         base
         base16-bytestring
         bytestring
         cryptohash-sha256
+        direct-sqlite
         directory
         filepath
         process
