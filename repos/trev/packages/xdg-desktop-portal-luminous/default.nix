@@ -22,18 +22,18 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "xdg-desktop-portal-luminous";
-  version = "0.1.23";
+  version = "0.1.24";
 
   src = fetchFromGitHub {
     owner = "waycrate";
     repo = "xdg-desktop-portal-luminous";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-to8RnSohly40sYWHmHbdgkO9LPtZ3wWVEU3v4HM8kTM=";
+    hash = "sha256-yRwaXNWc0/CsrYAerfrp4Z6uFikpgpIpBDaeYTIhn4A=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-xBFsbGHpm8Etc64OjqqtMfgqx4s3+QIkxIzByZ8KaoY=";
+    hash = "sha256-Jz9kfYNNv2Wy1cENL0lk/65GpgT8Wi08cW4qYXdVT80=";
   };
 
   nativeBuildInputs = [
