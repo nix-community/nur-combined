@@ -1,10 +1,5 @@
-# systemd-stub that starts the image with nothing but what is signed in it.
-#
-# The original also passes on an initrd that the boot loader registered, and
-# credentials and extensions that it finds on the ESP. None of these are
-# verified, not even with Secure Boot, so anyone who can write to the ESP could
-# add files to the image, and with them run commands as root. Addons remain,
-# because the firmware verifies their signatures.
+# systemd-stub without the unsigned initrds, credentials and extensions that it
+# would accept from the boot loader and the ESP. Addons stay: they are verified.
 { systemdMinimal }:
 (systemdMinimal.override {
   # Also the name in the SBAT section.
@@ -15,8 +10,8 @@
   (old: {
     name = "alpine-recovery-stub-${old.version}";
 
-    # If a new version of systemd changes these calls, this has to fail, not
-    # build a stub that accepts unsigned files again.
+    # --replace-fail, because the build has to fail if systemd changes these
+    # calls. Otherwise the stub would accept unsigned files again.
     postPatch = old.postPatch + ''
       substituteInPlace src/boot/stub.c \
         --replace-fail \
@@ -27,7 +22,7 @@
           '(void) generate_sidecar_initrds;'
     '';
 
-    # Only the stub, which takes seconds instead of minutes.
+    # Only the stub, which builds in seconds.
     outputs = [ "out" ];
     separateDebugInfo = false;
     ninjaFlags = [ "src/boot/linuxx64.efi.stub" ];

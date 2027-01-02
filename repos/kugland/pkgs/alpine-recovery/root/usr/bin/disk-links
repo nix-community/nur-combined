@@ -1,0 +1,33 @@
+#!/bin/bash
+# Update the links in /dev/disk, as udev would, for the given devices or for all.
+set -uo pipefail
+mkdir -p /dev/disk/by-{uuid,label,partuuid,partlabel}
+cd /dev/disk || exit
+
+links_for() { # NAME
+  local key value
+  while IFS='=' read -r key value; do
+    case $key in
+      ID_FS_UUID_ENC) echo "by-uuid/$value" ;;
+      ID_FS_LABEL_ENC) echo "by-label/$value" ;;
+      ID_PART_ENTRY_UUID) echo "by-partuuid/$value" ;;
+      ID_PART_ENTRY_NAME) echo "by-partlabel/$value" ;;
+    esac
+  done < <(blkid -p -o udev "/dev/$1" 2>/dev/null)
+}
+
+if [[ $# -eq 0 ]]; then
+  set -- /sys/class/block/*
+  set -- "${@##*/}"
+fi
+for name; do
+  mapfile -t links < <(links_for "$name")
+  for link in "${links[@]}"; do
+    ln -sfn "../../$name" "$link"
+  done
+  for link in by-*/*; do
+    if [[ ! -e $link ]] || [[ $link -ef /dev/$name && " ${links[*]} " != *" $link "* ]]; then
+      rm -f "$link"
+    fi
+  done
+done

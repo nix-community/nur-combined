@@ -1,0 +1,39 @@
+#!/bin/bash
+# Download GParted and an X server into RAM, and run GParted.
+set -euo pipefail
+. /usr/lib/recovery.sh
+
+log=/run/gparted-up.log
+packages=(
+  # libinput finds keyboards and mice through udev. Openbox is for GParted's dialogs.
+  xorg-server xinit xf86-input-libinput eudev openbox font-dejavu
+  gparted
+  # The tools that GParted runs, besides those in the image.
+  btrfs-progs-extra exfatprogs f2fs-tools hfsprogs mtools ntfs-3g-progs udftools
+  xfsprogs xfsprogs-extra
+  # GParted finds open LUKS volumes with dmsetup. Without these udev rules,
+  # cryptsetup and lvm hang while udevd runs.
+  device-mapper device-mapper-udev
+)
+
+stop_udevd() {
+  udevadm control --exit || true
+  # The partitions may have changed.
+  disk-links
+}
+
+[[ $# -eq 0 ]] || fail "usage: gparted-up"
+install_packages "${packages[@]}"
+modprobe evdev
+
+# Only while X runs: mdev takes care of devices otherwise.
+udevd --daemon
+trap stop_udevd EXIT
+udevadm trigger --action=add
+udevadm settle --timeout=10 || true
+
+# The session ends when GParted is closed.
+if ! xinit /bin/sh -c 'openbox & exec gparted' -- /usr/bin/X -nolisten tcp &>"$log"; then
+  tail -n 20 "$log" >&2
+  fail "GParted or X failed; see $log and /var/log/Xorg.0.log"
+fi

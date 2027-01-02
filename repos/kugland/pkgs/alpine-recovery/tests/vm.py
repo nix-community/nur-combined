@@ -67,18 +67,21 @@ class VM:
             backend = "hubport,hubid=1" if netdev == "isolated" else "user"
             self.command += ["-netdev", f"{backend},id=net0", "-device", "e1000e,netdev=net0,id=nic0"]
 
-    def boot(self, timeout=60):
+    def boot(self, warnings=()):
+        """Wait for the shell. init must give exactly these warnings."""
         self.child = pexpect.spawn(
             self.command[0], self.command[1:], encoding="utf-8", codec_errors="replace", echo=False
         )
         try:
-            self.child.expect(PROMPT, timeout=timeout)
+            self.child.expect(PROMPT, timeout=60)
         finally:
             before = self.child.before
             self.output += before if isinstance(before, str) else ""
             # Drop escape codes and the firmware's screenfuls of blank lines.
             text = re.sub(r"\x1b\[[0-9;?=]*[A-Za-z]|\r", "", self.output)
             print(re.sub(r"\n\s*\n+", "\n", text), flush=True)
+        found = re.findall(r"init: warning: ([^\r\n]*)", self.output)
+        assert found == list(warnings), f"init warned: {found}"
         # Read commands with a plain loop, so line editing and echo stay out of
         # the way of the output.
         self.child.sendline(
@@ -131,20 +134,6 @@ class VM:
                 time.sleep(0.1)
             self.child.close(force=True)
         shutil.rmtree(self.dir, ignore_errors=True)
-
-
-def make_secure_vars():
-    """Make db.key and db.pem, and vars.fd with Secure Boot on that trusts them."""
-    subprocess.run(
-        "openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=test/ -days 30"
-        " -keyout db.key -out db.pem", shell=True, check=True,
-    )
-    guid = "a2f3e9c4-5d0b-4e7e-9c55-3f1f0c1d2b6a"
-    subprocess.run([
-        "virt-fw-vars", "--input", os.environ["OVMF_VARS"], "--output", "vars.fd", "--secure-boot",
-        "--set-pk", guid, "db.pem", "--add-kek", guid, "db.pem", "--add-db", guid, "db.pem",
-    ], check=True)
-    return "vars.fd"
 
 
 def blank_disk(size_mb):

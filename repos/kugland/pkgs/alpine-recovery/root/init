@@ -1,0 +1,68 @@
+#!/bin/bash
+# Set up the RAM system, then hand over to BusyBox's init.
+# No -e: a failed step only warns, so that a shell always appears.
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+. /usr/lib/recovery.sh
+
+mount_at() { # DIR TYPE [OPTIONS]
+  mkdir -p "$1"
+  mount -t "$2" -o "${3:-defaults}" "$2" "$1" || warn "cannot mount $1"
+}
+
+# udev would make these. Until then, Bash cannot use <(...).
+link_descriptors() {
+  ln -s /proc/self/fd /dev/fd
+  ln -s /proc/self/fd/0 /dev/stdin
+  ln -s /proc/self/fd/1 /dev/stdout
+  ln -s /proc/self/fd/2 /dev/stderr
+}
+
+load_drivers() {
+  local module
+  # The daemon goes first, for the devices behind the controllers found below.
+  mdev -d || warn "cannot start mdev"
+  mdev -s
+  # shellcheck disable=SC2038 # these are module aliases, not file names
+  find /sys/devices -name modalias -exec sort -u {} + | xargs modprobe -abq
+  while read -r module; do
+    modprobe "$module" || warn "cannot load $module"
+  done </etc/modules-load
+}
+
+# Serial consoles have no font.
+load_font() {
+  local tty
+  while read -r tty; do
+    setfont -C "/dev/$tty" /etc/font.psf || warn "cannot load the font on $tty"
+  done < <(grep -oE '^tty[0-9]+' /etc/inittab)
+}
+
+mount_at /proc proc
+mount_at /sys sysfs
+mount_at /dev devtmpfs
+exec </dev/console >/dev/console 2>&1
+link_descriptors
+mount_at /dev/pts devpts mode=620,ptmxmode=666
+mount_at /dev/shm tmpfs mode=1777
+mount_at /run tmpfs mode=755
+
+hostname -F /etc/hostname
+ip link set lo up
+load_drivers
+if [[ -d /sys/firmware/efi/efivars ]]; then
+  mount_at /sys/firmware/efi/efivars efivarfs
+fi
+
+loadkmap </etc/keymap.bmap || warn "cannot load the keymap"
+# After the drivers, because a new framebuffer resets the font.
+if [[ -e /etc/font.psf ]]; then
+  load_font
+fi
+
+# In a shell of its own, so that not even a syntax error stops the boot.
+if [[ -e /etc/init-extra ]]; then
+  sh /etc/init-extra || warn "extra commands failed"
+fi
+
+exec /sbin/init

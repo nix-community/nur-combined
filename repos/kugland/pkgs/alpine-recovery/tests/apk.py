@@ -64,12 +64,14 @@ assert vm.run_status("command -v udevd || command -v X")[0] != 0
 
 # Nor gpm, which is not on the ISO.
 status, out = vm.run_status("gpm-up", 60)
-assert status != 0 and "cannot install gpm" in out, out
+assert status != 0 and "cannot install the packages" in out, out
 
-# With another build of gpm in its place, gpm-up only starts it, also when it is
-# already running. gpm forks before it opens the mouse, so its exit status says
-# little. pidof would also find a dead process that init has not reaped.
+# With another build of gpm, and an empty package with its name, gpm-up only
+# starts it, also when it is already running. gpm forks before it opens the
+# mouse, so its exit status says little. pidof would also find a dead process
+# that init has not reaped.
 vm.run(f"wget -q -O /usr/bin/gpm {url}/gpm && chmod +x /usr/bin/gpm")
+vm.run("apk add --force-non-repository --virtual gpm")
 pids = []
 for _ in range(2):
     vm.run("gpm-up")

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Download gpm into RAM and start it, to copy and paste with the mouse on the console.
+set -euo pipefail
+. /usr/lib/recovery.sh
+
+[[ $# -eq 0 ]] || fail "usage: gpm-up"
+install_packages gpm
+modprobe mousedev
+if [[ -e /run/gpm.pid ]]; then
+  gpm -k &>/dev/null || true
+  sleep 1
+fi
+gpm -m /dev/input/mice -t exps2
+echo "Select with the left button, paste with the middle one."

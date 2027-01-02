@@ -1,0 +1,47 @@
+#!/bin/bash
+# Mount this machine's NixOS at DIR, or at /mnt. Its disks must be unlocked already.
+set -euo pipefail
+. /usr/lib/recovery.sh
+. /etc/recovery-disks.sh
+
+mount_filesystem() { # INDEX
+  local point=${mount_points[$1]} device=${mount_devices[$1]}
+  local target=$root${point%/}
+  problem="cannot mount $point from $device"
+  if [[ ! -b $device ]]; then
+    problem+=": no such disk"
+    if [[ ${#luks[@]} -gt 0 ]]; then
+      problem+="; if it is encrypted, run nixos-unlock first"
+    fi
+    return 1
+  fi
+  mkdir -p "$target" &&
+    mount -t "${mount_types[$1]}" -o "${mount_options[$1]}" "$device" "$target"
+}
+
+[[ $# -le 1 && ${1-} != -* ]] || fail "usage: nixos-mount [DIR]"
+# They are sorted, so / comes first.
+[[ ${mount_points[0]-} == / ]] ||
+  fail "this image does not know the machine's disks; mount them by hand"
+
+root=${1:-/mnt}
+mkdir -p "$root"
+[[ ! $root -ef / ]] || fail "cannot mount over the recovery system"
+if mountpoint -q "$root"; then
+  fail "something is already mounted at $root; unmount it, or enter it with: nixos-chroot $root"
+fi
+
+disk-links
+status=0
+for i in "${!mount_points[@]}"; do
+  if mount_filesystem "$i"; then
+    echo "Mounted ${mount_points[i]}"
+  elif [[ ${mount_points[i]} == / ]]; then
+    # The others would land in RAM.
+    fail "$problem"
+  else
+    warn "$problem"
+    status=1
+  fi
+done
+exit $status

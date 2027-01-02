@@ -1,0 +1,60 @@
+#!/bin/bash
+# Unlock the LUKS volumes of this machine's NixOS, or only the one called NAME.
+set -euo pipefail
+. /usr/lib/recovery.sh
+. /etc/recovery-disks.sh
+
+# It may be unlocked by hand, under another name.
+is_unlocked() { # NAME DEVICE
+  local node holders
+  node=$(readlink -f "$2")
+  holders=("/sys/class/block/${node##*/}/holders"/*)
+  [[ -b /dev/mapper/$1 || -e ${holders[0]} ]]
+}
+
+try_password() { # NAME DEVICE
+  printf %s "$password" | cryptsetup open --key-file - "$2" "$1"
+}
+
+unlock() { # NAME DEVICE
+  echo "Unlocking $1 ($2)"
+  # The disks often share a password, so try the last one first.
+  if [[ -n $password ]] && try_password "$@" 2>/dev/null; then
+    return
+  fi
+  for _ in 1 2 3; do
+    printf 'Password for %s (empty to skip): ' "$1"
+    IFS= read -rs password || password=
+    echo
+    [[ -n $password ]] || return 1
+    if try_password "$@"; then
+      return
+    fi
+  done
+  return 1
+}
+
+[[ $# -le 1 && ${1-} != -* ]] || fail "usage: nixos-unlock [NAME]"
+[[ ${#luks[@]} -gt 0 ]] || fail "this image knows no LUKS volumes; unlock them by hand"
+names=("${!luks[@]}")
+if [[ -n ${1-} ]]; then
+  [[ -n ${luks[$1]-} ]] || fail "this image knows no LUKS volume called $1"
+  names=("$1")
+fi
+
+disk-links
+password=
+status=0
+for name in "${names[@]}"; do
+  device=${luks[$name]}
+  if is_unlocked "$name" "$device"; then
+    echo "$name is already unlocked"
+  elif [[ ! -b $device ]]; then
+    warn "cannot unlock $name: no disk at $device"
+    status=1
+  elif ! unlock "$name" "$device"; then
+    warn "$name is still locked"
+    status=1
+  fi
+done
+exit $status

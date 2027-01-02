@@ -1,0 +1,53 @@
+#!/bin/bash
+# Discard the session that a hibernated NixOS saved in DEVICE, or in this machine's swap.
+set -euo pipefail
+. /usr/lib/recovery.sh
+. /etc/recovery-disks.sh
+
+# The last 10 bytes of the first page tell a plain swap area from a saved session.
+signature() { # DEVICE
+  dd if="$1" bs=1 skip=4086 count=10 2>/dev/null | tr -d '\0'
+}
+
+# As swapon does. It keeps the UUID and the label.
+restore_signature() { # DEVICE
+  printf SWAPSPACE2 | dd of="$1" bs=1 seek=4086 conv=notrunc,fsync 2>/dev/null
+}
+
+discard() { # DEVICE
+  if [[ $1 == /dev/mapper/* && ! -b $1 ]]; then
+    nixos-unlock "${1##*/}" || return 1
+  fi
+  if [[ ! -b $1 ]]; then
+    warn "no disk at $1"
+    return 1
+  fi
+  case $(signature "$1") in
+    S1SUSPEND)
+      if ! restore_signature "$1"; then
+        warn "cannot write to $1"
+        return 1
+      fi
+      echo "Discarded the saved session in $1"
+      ;;
+    SWAPSPACE2) echo "No saved session in $1" ;;
+    *)
+      warn "$1 is not a swap area"
+      return 1
+      ;;
+  esac
+}
+
+[[ $# -le 1 && ${1-} != -* ]] || fail "usage: discard-hibernation [DEVICE]"
+devices=("${swap[@]}")
+if [[ -n ${1-} ]]; then
+  devices=("$1")
+fi
+[[ ${#devices[@]} -gt 0 ]] || fail "this image does not know the machine's swap; name the device"
+
+disk-links
+status=0
+for device in "${devices[@]}"; do
+  discard "$device" || status=1
+done
+exit $status

@@ -1,0 +1,64 @@
+#!/bin/bash
+# Enter the NixOS system mounted at DIR, or at /mnt.
+set -euo pipefail
+. /usr/lib/recovery.sh
+
+system=/nix/var/nix/profiles/system
+
+share_mounts() {
+  local name
+  for name in dev proc sys run; do
+    mkdir -p "$dir/$name"
+    mount --rbind "/$name" "$dir/$name"
+  done
+}
+
+share_dns() {
+  local target
+  # Usually a chain of absolute links, which only resolves inside.
+  target=$("${inside[@]}" "$system/sw/bin/readlink" -m /etc/resolv.conf) || return
+  if [[ $target == /run/* ]]; then
+    # /run is shared, so this lands in RAM.
+    mkdir -p "${target%/*}" && cp /etc/resolv.conf "$target"
+  else
+    [[ -e $dir$target ]] || touch "$dir$target"
+    mount --bind /etc/resolv.conf "$dir$target"
+  fi
+}
+
+activate() {
+  local modprobe
+  # Activation points this into the Nix store, where the kernel, which looks it
+  # up out here, would not find it.
+  modprobe=$(</proc/sys/kernel/modprobe)
+  "${inside[@]}" "$system/activate" </dev/null || warn "activation failed; continuing"
+  echo "$modprobe" >/proc/sys/kernel/modprobe
+}
+
+[[ $# -le 1 && ${1-} != -* ]] || fail "usage: nixos-chroot [DIR]"
+dir=${1:-/mnt}
+dir=${dir%/}
+# The link is absolute, so it does not resolve from out here.
+[[ -n $dir && -L $dir$system ]] || fail "no NixOS system at ${dir:-/} (run nixos-mount first?)"
+
+# In a mount namespace of its own, so that nothing stays mounted afterwards.
+if [[ -z ${NIXOS_CHROOT_PRIVATE-} ]]; then
+  NIXOS_CHROOT_PRIVATE=1 exec unshare -m "$0" "$dir"
+fi
+unset NIXOS_CHROOT_PRIVATE
+
+# No daemon is running inside, so Nix has to open the store itself.
+inside=(
+  env
+  PATH="$system/sw/bin:/run/wrappers/bin:/run/current-system/sw/bin"
+  NIX_REMOTE=local
+  "$(type -P chroot)" "$dir"
+)
+
+disk-links
+share_mounts
+if [[ -s /etc/resolv.conf ]]; then
+  share_dns || warn "DNS may not work"
+fi
+activate
+exec "${inside[@]}" "$system/sw/bin/bash" -l

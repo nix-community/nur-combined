@@ -1,0 +1,172 @@
+#!/bin/bash
+# Connect to a Wi-Fi network, and get an address by DHCP. The password stays in RAM.
+set -euo pipefail
+. /usr/lib/recovery.sh
+
+run=/run/wifi-up
+conf=$run/wpa_supplicant.conf
+log=$run/wpa_supplicant.log
+
+cli() { wpa_cli -p "$run/ctrl" -i "$interface" "$@" 2>/dev/null; }
+state() { cli status | sed -n 's/^wpa_state=//p'; }
+to_hex() { od -An -v -tx1 | tr -d ' \n'; }
+
+disconnect() {
+  cli terminate >/dev/null || true
+  rm -f "$conf"
+}
+
+find_card() {
+  local cards=(/sys/class/net/*/phy80211)
+  local complaints='firmware.*(fail|error)|no suitable firmware|(minimum|maximum) version'
+  if [[ ! -e ${cards[0]} ]]; then
+    dmesg | grep -iE "$complaints" | tail -n 5 >&2 || true
+    fail "no working Wi-Fi card (is its firmware in the image?)"
+  fi
+  interface=${cards[0]%/phy80211}
+  interface=${interface##*/}
+}
+
+check_switch() {
+  rfkill unblock wlan || true
+  if grep -qsx 1 "/sys/class/net/$interface"/phy80211/rfkill*/hard; then
+    fail "Wi-Fi is turned off by a switch or key on the computer"
+  fi
+}
+
+start_supplicant() {
+  install -d -m 700 "$run"
+  # Stop an earlier instance, so that running this again starts afresh.
+  disconnect
+  wait_for 2 test ! -e "$run/ctrl/$interface" || true
+  rm -rf "$run/ctrl"
+
+  # sae_pwe=2 allows both ways of deriving WPA3 keys; 6 GHz needs the new one.
+  printf '%s\n' "ctrl_interface=$run/ctrl" sae_pwe=2 >"$conf"
+  setsid wpa_supplicant -D nl80211 -i "$interface" -c "$conf" </dev/null &>"$log" &
+  wait_for 5 is_running || fail "wpa_supplicant does not start; see $log"
+}
+
+is_running() { [[ $(cli ping) == PONG ]]; }
+
+scan() {
+  echo "Looking for networks..."
+  cli scan >/dev/null || true
+  # Results from before can show up earlier, so wait for the end.
+  sleep 1
+  wait_for 30 is_scan_done || true
+  mapfile -t networks < <(cli scan_results | summarize)
+}
+
+is_scan_done() { [[ $(state) != SCANNING ]]; }
+
+# One line for each name: signal, security and name, strongest first.
+summarize() {
+  awk -F '\t' '
+    NF < 5 || $5 == "" || $5 ~ /^(\\x00)+$/ { next }
+    !($5 in signal) || $3 > signal[$5] { signal[$5] = $3 }
+    { flags[$5] = flags[$5] $4 }
+    END {
+      for (name in signal) {
+        f = flags[name]
+        type = f ~ /PSK/ ? "WPA" : f ~ /SAE/ ? "WPA3" : f ~ /EAP/ ? "Enterprise" : \
+          f ~ /OWE/ ? "OWE" : f ~ /WEP/ ? "WEP" : "open"
+        percent = 2 * (signal[name] + 100)
+        percent = percent > 100 ? 100 : percent < 0 ? 0 : percent
+        printf "%d\t%s\t%s\n", percent, type, name
+      }
+    }' | sort -rn
+}
+
+choose_network() {
+  local i signal name choice
+  [[ ${#networks[@]} -gt 0 ]] || echo "No networks found"
+  for i in "${!networks[@]}"; do
+    # Names stay escaped here, so that they cannot garble the terminal.
+    IFS=$'\t' read -r signal type name <<<"${networks[i]}"
+    printf '%3d  %3d%%  %-10s  %s\n' $((i + 1)) "$signal" "$type" "$name"
+  done
+  IFS= read -rp "Network (number, or name if hidden): " choice || true
+  echo
+  [[ -n $choice ]] || fail "no network chosen"
+
+  if [[ $choice =~ ^[1-9][0-9]{0,2}$ && $choice -le ${#networks[@]} ]]; then
+    IFS=$'\t' read -r _ type name <<<"${networks[choice - 1]}"
+    # printf does not know the escape for quotes.
+    printf -v ssid %b "${name//'\"'/'\x22'}"
+  else
+    type=hidden
+    ssid=$choice
+  fi
+  case $type in
+    OWE | Enterprise | WEP) fail "$type networks are not supported" ;;
+  esac
+}
+
+ask_password() {
+  local prompt="Password: " length
+  password=
+  if [[ $type == open ]]; then
+    return
+  elif [[ $type == hidden ]]; then
+    prompt="Password (empty if there is none): "
+  fi
+  IFS= read -rsp "$prompt" password || true
+  echo
+
+  # In bytes, not characters.
+  length=$(printf %s "$password" | wc -c)
+  if [[ $length -eq 0 ]]; then
+    [[ $type == hidden ]] || fail "no password given"
+  elif [[ $type != WPA3 && ($length -lt 8 || $length -gt 63) ]]; then
+    fail "the password must have 8 to 63 characters"
+  fi
+}
+
+add_network() {
+  local settings psk
+  # In hexadecimal, because quotes and # in a quoted text can end it early.
+  settings=("ssid=$(printf %s "$ssid" | to_hex)")
+  if [[ $type == hidden ]]; then
+    settings+=(scan_ssid=1)
+  fi
+  if [[ -n $password ]]; then
+    settings+=("sae_password=$(printf %s "$password" | to_hex)")
+  fi
+
+  if [[ -z $password ]]; then
+    settings+=("key_mgmt=NONE")
+  elif [[ $type == WPA3 ]]; then
+    settings+=("key_mgmt=SAE" ieee80211w=2)
+  else
+    psk=$(wpa_passphrase "$ssid" <<<"$password" | sed -n 's/^\s*psk=//p')
+    settings+=("key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE" ieee80211w=1 "psk=$psk")
+  fi
+  printf '%s\n' "network={" "${settings[@]}" "}" >>"$conf"
+  cli reconfigure >/dev/null
+}
+
+connect() {
+  echo "Connecting..."
+  wait_for 40 is_decided ||
+    fail "cannot connect; the password may be wrong, or the signal too weak (see $log)"
+  is_connected || fail "wrong password"
+}
+
+is_decided() { is_connected || is_password_wrong; }
+is_connected() { [[ $(state) == COMPLETED ]]; }
+# With WPA2 and WPA3.
+is_password_wrong() { grep -qE 'reason=WRONG_KEY|auth_type=3 .*status_code=15' "$log"; }
+
+[[ $# -eq 0 ]] || fail "usage: wifi-up"
+find_card
+check_switch
+# exec does not run this, so the connection stays up at the end.
+trap disconnect EXIT
+start_supplicant
+scan
+choose_network
+ask_password
+add_network
+connect
+exec net-up "$interface"

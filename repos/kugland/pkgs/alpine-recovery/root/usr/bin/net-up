@@ -1,0 +1,53 @@
+#!/bin/bash
+# Get an address by DHCP on the given interfaces, or on the wired ones.
+set -euo pipefail
+. /usr/lib/recovery.sh
+
+wired_interfaces() {
+  local path
+  for path in /sys/class/net/*; do
+    if [[ -e $path/device && ! -e $path/phy80211 ]]; then
+      echo "${path##*/}"
+    fi
+  done
+}
+
+connected_interfaces() {
+  local name
+  for name in "${interfaces[@]}"; do
+    if grep -qsx 1 "/sys/class/net/$name/carrier"; then
+      echo "$name"
+    fi
+  done
+}
+
+any_connected() { [[ -n $(connected_interfaces) ]]; }
+
+[[ ${1-} != -* ]] || fail "usage: net-up [INTERFACE...]"
+interfaces=("$@")
+if [[ $# -eq 0 ]]; then
+  mapfile -t interfaces < <(wired_interfaces)
+fi
+for name in "${interfaces[@]}"; do
+  ip link set "$name" up
+done
+
+no_connection="no wired connection (for Wi-Fi, use wifi-up)"
+[[ ${#interfaces[@]} -gt 0 ]] || fail "$no_connection"
+echo "Waiting for a connection..."
+wait_for 10 any_connected || fail "$no_connection"
+mapfile -t connected < <(connected_interfaces)
+
+echo "Waiting for an address on ${connected[*]}..."
+dhcpcd -x &>/dev/null || true
+# --noipv4ll: a made-up 169.254 address would look like success.
+# --manager: otherwise -x does not find an instance with a single interface.
+dhcpcd --manager --quiet --noipv4ll --waitip=4 --timeout 15 "${connected[@]}" || true
+
+# dhcpcd exits with 0 even if it timed out.
+addresses=$(ip -4 addr show scope global)
+if [[ -z $addresses ]]; then
+  dhcpcd -x &>/dev/null || true
+  fail "no DHCP answer on ${connected[*]}"
+fi
+echo "$addresses"
