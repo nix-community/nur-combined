@@ -1617,10 +1617,10 @@
     };
     "british-english-dictionary-2" = buildMozillaXpiAddon {
       pname = "british-english-dictionary-2";
-      version = "4.0.9";
+      version = "5.0.0";
       addonId = "marcoagpinto@mail.telepac.pt";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4996967/british_english_dictionary_2-4.0.9.xpi";
-      sha256 = "5ed3c0e399a132a1e3b360ad62d2ffe001a6f12a2a53f862e7edb79760746e55";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5507686/british_english_dictionary_2-5.0.0.xpi";
+      sha256 = "ee236d08d4fb321e98ceea74b2caa1a307630b36983e10ad28bb89294c13d903";
       meta = with lib;
       {
         homepage = "https://proofingtoolgui.org";
@@ -4511,10 +4511,10 @@
     };
     "firenvim" = buildMozillaXpiAddon {
       pname = "firenvim";
-      version = "0.2.17";
+      version = "0.2.18";
       addonId = "firenvim@lacamb.re";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4796660/firenvim-0.2.17.xpi";
-      sha256 = "f3155883c9a2d22ec73ea8b746249692d197e9bff605673d59d70ddc20c1ecb7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5510648/firenvim-0.2.18.xpi";
+      sha256 = "5bb80666df384770c7ff34e35a69e8af5b16804c4f6743110b8a5e5cd03459bd";
       meta = with lib;
       {
         description = "Turn Firefox into a Neovim client.";
@@ -5246,10 +5246,10 @@
     };
     "gopass-bridge" = buildMozillaXpiAddon {
       pname = "gopass-bridge";
-      version = "2.1.1";
+      version = "2.1.2";
       addonId = "{eec37db0-22ad-4bf1-9068-5ae08df8c7e9}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4630675/gopass_bridge-2.1.1.xpi";
-      sha256 = "e8ac742baf8fd9954672b778440acf9d87666d93df470d8d7be53e2cb051141f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5511553/gopass_bridge-2.1.2.xpi";
+      sha256 = "d74a91bcc9e7c36e632c05a529b93bf9d7ee66e4ffc121002957e1523468519c";
       meta = with lib;
       {
         homepage = "https://github.com/gopasspw/gopassbridge";
@@ -9728,10 +9728,10 @@
     };
     "material-icons-for-github" = buildMozillaXpiAddon {
       pname = "material-icons-for-github";
-      version = "1.19.0";
+      version = "1.19.1";
       addonId = "{eac6e624-97fa-4f28-9d24-c06c9b8aa713}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5372002/material_icons_for_github-1.19.0.xpi";
-      sha256 = "e34b63cf4e991b4416dbe5f752d16263332cc9391f0777ad68aaa7ad0073e1e0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5508717/material_icons_for_github-1.19.1.xpi";
+      sha256 = "cea753581a179dce1db5e3d2010a9affd5920733f68f279c3314fc55b1833ed7";
       meta = with lib;
       {
         homepage = "https://github.com/material-extensions/material-icons-browser-extension";
@@ -13289,10 +13289,10 @@
     };
     "read-aloud" = buildMozillaXpiAddon {
       pname = "read-aloud";
-      version = "1.86.1";
+      version = "1.87.0";
       addonId = "{ddc62400-f22d-4dd3-8b4a-05837de53c2e}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5362962/read_aloud-1.86.1.xpi";
-      sha256 = "1883c74d2b34b78164417835f7ec3fd243e0f0a4f1ce2cbf22a503d6f7581eb8";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5510238/read_aloud-1.87.0.xpi";
+      sha256 = "c7efa99f9cc6c7ec810004b3b7961429da63944610f077953a434ca4e23e0e25";
       meta = with lib;
       {
         description = "Read out loud the current web-page article with one click. Supports 40+ languages.";
@@ -13307,6 +13307,7 @@
           "https://piper.ttstool.com/"
           "https://supertonic.ttstool.com/"
           "https://pocket.ttstool.com/"
+          "https://neutts.ttstool.com/"
           "https://nghitts.ttstool.com/*"
         ];
         platforms = platforms.all;
@@ -14746,10 +14747,10 @@
     };
     "smartproxy" = buildMozillaXpiAddon {
       pname = "smartproxy";
-      version = "2.5";
+      version = "2.6";
       addonId = "smartproxy@salarcode.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5454194/smartproxy-2.5.xpi";
-      sha256 = "47938e81c258bd69d360f724d83c32c7a0dd5300eb6c6fa2d5a8ebfef3982623";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5508096/smartproxy-2.6.xpi";
+      sha256 = "12b8fe640477f4f942baec7cf43f73b897e0861b21d9ad5e7faf6cefa49350ec";
       meta = with lib;
       {
         homepage = "https://github.com/salarcode/SmartProxy";
@@ -15519,10 +15520,10 @@
     };
     "tablissng" = buildMozillaXpiAddon {
       pname = "tablissng";
-      version = "1.8.1";
+      version = "1.9.0";
       addonId = "extension@tabliss-maintained";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5047698/tablissng-1.8.1.xpi";
-      sha256 = "2f16feb3a32e6b07b70d224fa21d975ad280394499fd3ca4d16fbb72d0741622";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5508656/tablissng-1.9.0.xpi";
+      sha256 = "495b7b6bdf6d790f4216eea2a938ca808a637f4088456ec3d3e214ec52549451";
       meta = with lib;
       {
         homepage = "https://github.com/BookCatKid/TablissNG";
@@ -16075,10 +16076,10 @@
     };
     "torrent-control" = buildMozillaXpiAddon {
       pname = "torrent-control";
-      version = "0.2.55";
+      version = "0.2.56";
       addonId = "{e6e36c9a-8323-446c-b720-a176017e38ff}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5503839/torrent_control-0.2.55.xpi";
-      sha256 = "b3c17702fd273f5873b507f09a3e690bee48ae5d373282b9a341c8194cdfc11d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5509981/torrent_control-0.2.56.xpi";
+      sha256 = "03c30fcb85c4b4e1c9be7f87b797ecc1333746c6687bad6a6464aadc027398b3";
       meta = with lib;
       {
         homepage = "https://github.com/mika-si/torrent-control";
@@ -16796,10 +16797,10 @@
     };
     "ublock-origin-lite" = buildMozillaXpiAddon {
       pname = "ublock-origin-lite";
-      version = "2026.1228.1533";
+      version = "2027.101.1756";
       addonId = "uBOLiteRedux@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5485946/ublock_origin_lite-2026.1228.1533.xpi";
-      sha256 = "d4d7187b7488a1e6174145618ff2496ee5abcb41723902f52ba409aa2c01e156";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5510684/ublock_origin_lite-2027.101.1756.xpi";
+      sha256 = "da6ab338f8b2b36124b60baf25b1d4b0ec4b1f1454e9b60ee331948e95600031";
       meta = with lib;
       {
         homepage = "https://github.com/uBlockOrigin/uBOL-home";
@@ -18555,10 +18556,10 @@
     };
     "ycs-continued" = buildMozillaXpiAddon {
       pname = "ycs-continued";
-      version = "1.10.5";
+      version = "1.10.6";
       addonId = "ycs-cont-public@pymaster.tw";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5265072/ycs_continued-1.10.5.xpi";
-      sha256 = "23f0ccfb4c766a025d70e9aac5f8b1be4d1edbbf126d035848a69984fee458b3";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5509513/ycs_continued-1.10.6.xpi";
+      sha256 = "7d849c6d48b7cb7306afdad2e7ce9ed1c3877bdf0f9d70ba81f15c254d555f2d";
       meta = with lib;
       {
         homepage = "https://github.com/pc035860/YCS-cont";
@@ -18629,10 +18630,10 @@
     };
     "youtube-auto-hd-fps" = buildMozillaXpiAddon {
       pname = "youtube-auto-hd-fps";
-      version = "1.21.2";
+      version = "1.22.0";
       addonId = "avi6106@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5422576/youtube_auto_hd_fps-1.21.2.xpi";
-      sha256 = "f9d65e2868a4698ffb216114f8154dc4e55f7ac251de6a78de14d6992ec82f2e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5508415/youtube_auto_hd_fps-1.22.0.xpi";
+      sha256 = "3f0fe064fcb161b40051eff611943ca79c5991246c796302f68a0e7fb500a52f";
       meta = with lib;
       {
         homepage = "https://avi12.com/youtube-auto-hd";
@@ -18643,9 +18644,9 @@
           "storage"
           "https://www.youtube-nocookie.com/*"
           "https://www.youtube.com/*"
+          "https://youtube.googleapis.com/*"
           "https://m.youtube.com/*"
           "https://music.youtube.com/*"
-          "https://youtube.googleapis.com/*"
           "https://*.youtube.com/*"
         ];
         platforms = platforms.all;
