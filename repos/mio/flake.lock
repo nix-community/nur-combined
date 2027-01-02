@@ -1320,11 +1320,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798790159,
-        "narHash": "sha256-nw4cMk33SaaZe7dyF2A/kwyNP9iNGBRfdK/o9Lsjd4U=",
+        "lastModified": 1798859339,
+        "narHash": "sha256-yd22jBZUDZR64fOtZXGZTTkuBl9jbHqTyjICY617xFg=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "5010e32623de48a08797e7d3f2993af0e61970f3",
+        "rev": "b0eb4777225ca60ad01cef0bd0fa3f45810f56f6",
         "type": "github"
       },
       "original": {
