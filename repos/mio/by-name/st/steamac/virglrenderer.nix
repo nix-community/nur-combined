@@ -2,6 +2,7 @@
   lib,
   stdenv,
   virglrendererSrc,
+  steamacSrc,
   venusProtocol,
   libepoxy,
   meson,
@@ -46,10 +47,14 @@ stdenv.mkDerivation (finalAttrs: {
     "-Dcheck-gl-errors=false"
   ];
 
-  # meson must not download the venus-protocol wrap subproject.
+  # meson must not download the venus-protocol wrap subproject. Steamac pins
+  # the same revision and applies its DGC additions to it.
   postPatch = ''
     mkdir -p subprojects/venus-protocol-1.1.3
     tar -xzf ${venusProtocol} -C subprojects/venus-protocol-1.1.3 --strip-components=1
+    chmod -R u+w subprojects/venus-protocol-1.1.3
+    patch -d subprojects/venus-protocol-1.1.3 -p1 -f --fuzz=0 --no-backup-if-mismatch \
+      < ${steamacSrc}/host/virglrenderer/patches/venus-protocol-dgc.diff
   '';
 
   postInstall = ''

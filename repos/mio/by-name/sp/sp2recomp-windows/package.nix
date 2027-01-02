@@ -155,7 +155,7 @@ stdenv.mkDerivation {
       on Linux and macOS is `sp2recomp`.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
-    license = lib.licenses.mit;
+    license = lib.licenses.gpl3Only;
     platforms = [
       "x86_64-linux"
       "x86_64-darwin"

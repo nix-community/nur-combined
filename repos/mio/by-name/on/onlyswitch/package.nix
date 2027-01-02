@@ -88,13 +88,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "onlyswitch";
-  version = "3.10.3";
+  version = "3.11.0";
 
   src = fetchFromGitHub {
     owner = "jacklandrin";
     repo = "OnlySwitch";
     rev = "release_${finalAttrs.version}";
-    hash = "sha256-nImuTnK0aJiC85jSdcyz6cdR3EU9jL6zFY8WsbTPEVg=";
+    hash = "sha256-jSKOUVs3DX/Jpz1jfEkt+tD/QeO94F19JoBFolRM4pg=";
   };
 
   nativeBuildInputs = [

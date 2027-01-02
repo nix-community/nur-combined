@@ -13,7 +13,6 @@
   sp2recomp-launcher,
   spirv-tools,
   sdl3,
-  unzip,
   vulkan-headers,
   vulkan-loader,
   dotnetCorePackages,
@@ -258,8 +257,6 @@ let
     pname = "sp2recomp-native-shaders";
     inherit version;
 
-    nativeBuildInputs = [ unzip ];
-
     dontConfigure = true;
     dontUnpack = true;
 
@@ -268,14 +265,11 @@ let
 
       export HOME="$TMPDIR/home"
       export DOTNET_CLI_TELEMETRY_OPTOUT=1
-      mkdir -p "$HOME"
+      mkdir -p "$HOME" "$PWD/shader-cache/cache"
 
-      unzip -q ${releaseArchive} -d "$TMPDIR/shader-release"
-      shader_tools="$TMPDIR/shader-release/sp2recomp-v${version}-Windows-x64/tools/shader-compiler"
-      mkdir -p "$PWD/shader-cache/cache"
       NX_DATA_ROOT="${gameData}" \
       RECOMPLAUNCHER_DATA="$PWD/shader-cache" \
-      NX_SHADER_COMPILER_ROOT="$shader_tools" \
+      NX_SHADER_COMPILER_ROOT="${sp2recomp-launcher}/share/sp2recomp-launcher/tools/shader-compiler" \
       SP2_DOTNET="${dotnetCorePackages.sdk_10_0}/bin/dotnet" \
       SP2_SPIRV_VAL="${spirv-tools}/bin/spirv-val" \
         "${nativeCompiled}/bin/sp2recomp" --compile-shaders-only
@@ -309,8 +303,7 @@ stdenv.mkDerivation {
     app="$out/share/sp2recomp"
     mkdir -p "$app/game/shader-cache" "$app/native" "$out/bin"
 
-    install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/runtime-LICENSE.txt" "$app/runtime-LICENSE.txt"
-    install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/launcher-LICENSE.txt" "$app/launcher-LICENSE.txt"
+    install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/LICENSE" "$app/LICENSE"
     cp -a --reflink=auto "${sp2recomp-launcher}/share/sp2recomp-launcher/licenses" "$app/licenses"
     install -Dm644 "${generated}/modules.json" "$app/modules.json"
 
@@ -394,7 +387,7 @@ stdenv.mkDerivation {
       shader cache without starting the game.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
-    license = lib.licenses.mit;
+    license = lib.licenses.gpl3Only;
     mainProgram = "sp2recomp";
     platforms = [
       "x86_64-linux"

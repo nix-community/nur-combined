@@ -84,7 +84,7 @@ stdenv.mkDerivation {
   '';
 
   outputHashMode = "recursive";
-  outputHash = "sha256-Mw7eeK+k0v+hZTMAbs4MeNIHMSojJclcvSmixc7fi3s=";
+  outputHash = "sha256-uT68i/OxdzmXjwbbEGc3Ao2YTKdLXgXWtfaUHw/Z088=";
 
   meta = {
     description = "SwiftPM dependency cache for the Steamac launcher";

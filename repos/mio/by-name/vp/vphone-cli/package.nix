@@ -12,14 +12,14 @@
 }:
 
 let
-  version = "0-unstable-2026-12-31";
-  rev = "a62a4e6ef5112078e5fac96713122788830bfdb2";
+  version = "0-unstable-2027-01-01";
+  rev = "7a0328bdb787dd22f5858413cd878f14dfd19339";
 
   src = fetchFromGitHub {
     owner = "Lakr233";
     repo = "vphone-cli";
     inherit rev;
-    hash = "sha256-p/YRrQlhGqtDBpYVde88OWYeX5chuLBq92ZCStwYB/A=";
+    hash = "sha256-OsHyjVt8hJMVzGiKlx+1JlX5MOe0HlK5m9BF8hwkuSE=";
   };
 
   # Upstream's workspace and the projects it invokes from build phases resolve
@@ -164,7 +164,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-j6Yjc8PbeYQC7x6Rb4jQECfQ9HwzHLBh3ygWomKif0M=";
+    outputHash = "sha256-WOt6/3dLBOSdEfxxjZsjIpMu+g5bxeQQg7wf3VmumCk=";
 
     meta = {
       description = "SwiftPM dependency cache for vphone-cli";

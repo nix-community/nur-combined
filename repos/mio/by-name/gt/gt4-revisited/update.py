@@ -180,6 +180,7 @@ def main() -> None:
     for attr, name, cmake in [
         ("libchdr", "libchdr", dependencies),
         ("speex", "speex", speex_cmake),
+        ("zlibSrc", "zlib", dependencies),
         ("zstdSrc", "zstd_upstream", dependencies),
         ("glslangSrc", "glslang", dependencies),
         ("spirvCrossSrc", "spirv_cross", dependencies),

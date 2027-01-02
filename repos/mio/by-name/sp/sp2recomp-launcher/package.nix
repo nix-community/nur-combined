@@ -19,9 +19,9 @@
   moltenvk,
   nix,
   nix-update,
+  python3,
   sdl3,
   spirv-tools,
-  unzip,
   vulkan-loader,
   writeShellApplication,
 }:
@@ -51,7 +51,7 @@ stdenv.mkDerivation {
   pname = "sp2recomp-launcher";
   inherit version;
 
-  nativeBuildInputs = [ unzip ];
+  nativeBuildInputs = [ python3 ];
 
   dontConfigure = true;
   dontUnpack = true;
@@ -63,7 +63,30 @@ stdenv.mkDerivation {
     share="$out/share/sp2recomp-launcher"
     mkdir -p "$share/tools" "$share/fonts" "$out/bin"
 
-    unzip -q ${releaseArchive} -d "$TMPDIR/release" || [ $? -eq 1 ]
+    # Upstream's zip uses backslashes in its member names, which unzip
+    # extracts as literal filename characters. Read only the needed entries
+    # with Python and normalise the separators.
+    ${python3}/bin/python3 - ${releaseArchive} "$TMPDIR/release" "$version" <<'PY'
+    import pathlib, shutil, sys, zipfile
+    archive, dest, version = sys.argv[1:4]
+    prefix = f"sp2recomp-v{version}-Windows-x64/"
+    wanted = (prefix + "licenses/", prefix + "tools/shader-compiler/")
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            name = info.filename.replace("\\", "/")
+            if not name.startswith(prefix):
+                continue
+            rel = name[len(prefix):]
+            if rel != "LICENSE" and not name.startswith(wanted):
+                continue
+            out = pathlib.Path(dest) / name
+            if name.endswith("/"):
+                out.mkdir(parents=True, exist_ok=True)
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, open(out, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+    PY
     release="$TMPDIR/release/sp2recomp-v${version}-Windows-x64"
     install -Dm644 "$release/LICENSE" "$share/LICENSE"
     cp -a "$release/licenses" "$share/licenses"
@@ -267,7 +290,7 @@ stdenv.mkDerivation {
       code; `sp2recomp` packages the full playable game using this launcher.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
-    license = lib.licenses.mit;
+    license = lib.licenses.gpl3Only;
     mainProgram = "sp2recomp-launcher";
     platforms = [
       "x86_64-linux"

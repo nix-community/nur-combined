@@ -1,0 +1,10 @@
+--- a/tests/native_plugin_fixture.c
++++ b/tests/native_plugin_fixture.c
+@@ -35,6 +35,7 @@
+     host = table;
+     table->set_events_hook(plugin, events, (void *)(intptr_t)1);
+ #ifdef REFUSE
++    (void)host;
+     return 1;
+ #else
+     table->export_symbol(plugin, NAME "_add", table->define(NAME ":add", add, NULL));

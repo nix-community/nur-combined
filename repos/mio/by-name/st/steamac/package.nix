@@ -7,12 +7,12 @@
 }:
 
 let
-  version = "1.14.1";
+  version = "1.15.2";
   src = fetchFromGitHub {
     owner = "fxgl";
     repo = "steamac";
     rev = "v${version}";
-    hash = "sha256-DQCs20RAGfRk/RlcS9kMnL/i9B8zgG8HxyylARYjrhc=";
+    hash = "sha256-MY+6cN09P9KhfjEfho5qvvwMpEFoA5xnMc80frrKvwM=";
   };
 
   libepoxy = callPackage ./libepoxy.nix { };
@@ -50,6 +50,7 @@ let
 
   virglrenderer = callPackage ./virglrenderer.nix {
     inherit virglrendererSrc libepoxy;
+    steamacSrc = src;
     # The venus-protocol.wrap pins v1.1.3.
     venusProtocol = fetchurl {
       url = "https://gitlab.freedesktop.org/virgl/venus-protocol/-/archive/ca19b6358d7cc491bc3e4de76f04c6700876a8fa/venus-protocol-ca19b6358d7cc491bc3e4de76f04c6700876a8fa.tar.gz";
@@ -82,7 +83,7 @@ let
   # The signed release supplies the Linux guest images (see guest-images.nix).
   releaseDmg = fetchurl {
     url = "https://github.com/fxgl/steamac/releases/download/v${version}/FX-Steam-Launcher-${version}.dmg";
-    hash = "sha256-Mr1Z4P8KmFLHSbjMEi0jOrNgB21jZ8evpB6+jUAXco4=";
+    hash = "sha256-lnHKd6vS1DC/6gXYSfitNRS0NxKXfSyfCXkEIdr1mB4=";
   };
 
   guestImages = callPackage ./guest-images.nix { inherit version releaseDmg; };

@@ -93,16 +93,20 @@ clangStdenv.mkDerivation (
   finalAttrs:
   {
     pname = "source-recomp";
-    version = "0.5.2";
+    version = "0.6.0";
 
     src = fetchFromGitHub {
       owner = "kanapitsas";
       repo = "source-recomp";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-j3R5OKT8HYya+owlKYisodTmPovb8U+q5zBdCMujTDk=";
+      hash = "sha256-vpuAGTOqAbfT4mGohktRwZWia2sb49g4DtP5DJ8kq9g=";
     };
 
-    patches = [ ./pe-fixture-clang.patch ];
+    patches = [
+      ./pe-fixture-clang.patch
+      ./native-plugin-fixture-unused.patch
+      ./test-installer-no-sandbox.patch
+    ];
 
     nativeBuildInputs = [
       makeWrapper
@@ -145,6 +149,8 @@ clangStdenv.mkDerivation (
     doCheck = true;
     checkPhase = ''
       runHook preCheck
+      # The system swiftc needs the host Xcode SDK, not Nix's apple-sdk.
+      unset SDKROOT DEVELOPER_DIR
       make check CC=${clangStdenv.cc}/bin/clang
       runHook postCheck
     '';

@@ -5,6 +5,7 @@
   rustPlatform,
   pkg-config,
   alsa-lib,
+  libclang,
   nix-update-script,
 }:
 
@@ -32,7 +33,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ alsa-lib ];
+  buildInputs =
+    lib.optionals stdenv.hostPlatform.isLinux [ alsa-lib ]
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [ libclang ];
+
+  env = lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+    LIBCLANG_PATH = "${libclang.lib}/lib";
+  };
+
+  # minifb forces -mmacosx-version-min=10.10, which makes the Metal headers'
+  # availability checks hard errors in newer SDKs.
+  NIX_CFLAGS_COMPILE = lib.optionalString stdenv.hostPlatform.isDarwin "-Wno-error=unguarded-availability";
 
   # fm1-live's remote_e2e test skips itself without reference/firmwares, and
   # the build script falls back to "unknown" when git/.git is absent.

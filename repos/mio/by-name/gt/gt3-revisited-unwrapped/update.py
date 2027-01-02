@@ -137,6 +137,7 @@ def main() -> None:
     git_pins = {}
     for attr, name in [
         ("libchdr", "libchdr"),
+        ("zlibSrc", "zlib"),
         ("zstdSrc", "zstd_upstream"),
         ("glslangSrc", "glslang"),
         ("spirvCrossSrc", "spirv_cross"),

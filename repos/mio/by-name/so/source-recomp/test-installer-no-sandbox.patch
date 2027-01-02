@@ -1,0 +1,11 @@
+--- a/tests/test_installer.py
++++ b/tests/test_installer.py
+@@ -20,7 +20,7 @@
+         cls.folder = tempfile.TemporaryDirectory()
+         cls.addClassCleanup(cls.folder.cleanup)
+         cls.binary = Path(cls.folder.name) / 'installer'
+-        subprocess.run(['swiftc', '-Onone', '-parse-as-library', '-swift-version', '5',
++        subprocess.run(['swiftc', '-disable-sandbox', '-Onone', '-parse-as-library', '-swift-version', '5',
+                         '-target', 'arm64-apple-macos13.0', *map(str, sorted((ROOT / 'installer').glob('*.swift'))),
+                         '-o', str(cls.binary)], check=True, capture_output=True, text=True)
+         text = subprocess.run([str(cls.binary), '--self-test'], check=True, capture_output=True, text=True).stdout
