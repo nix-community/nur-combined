@@ -182,7 +182,22 @@ uint64_t reserve_gap(uint64_t size, uint64_t align, const char* what) {
               (unsigned long long)kAliasBase, (unsigned long long)kAliasSize);
     g_stack_base = reserve_shifted(kStackBase, kStackSize, "stack");
     if (!g_stack_base) fatal("cannot reserve the stack range at any candidate base");
+#if defined(_WIN32)
+    // Only the kernel allocator creates pointers into this reservation. Lower
+    // fallback bases remain above the modules and below the original upper
+    // bound used by legacy pointer validation. Never overwrite an occupied map.
+    g_kernel_base = kernel_region::choose(kKernelBase,kKernelSize,kModuleBase+0x20000000,
+        kKernelBase+kKernelSize,{{{kModuleBase,0x20000000},{kHeapBase,kHeapMax},
+                                 {g_alias_base,kAliasSize},{g_stack_base,kStackSize}}},
+        [](uint64_t base,uint64_t size){return plat::reserve(base,size);});
+    if(!g_kernel_base)fatal("cannot reserve kernel at any safe candidate base (%llx first, %llx bytes)",
+        (unsigned long long)kKernelBase,(unsigned long long)kKernelSize);
+    if(g_kernel_base!=kKernelBase)log("memory: kernel range moved to %llx (+%llx): preferred %llx unavailable",
+        (unsigned long long)g_kernel_base,(unsigned long long)kKernelSize,(unsigned long long)kKernelBase);
+    g_kernel_next=g_kernel_base;
+#else
     reserve(kKernelBase, kKernelSize, "kernel");
+#endif
 """,
             """void memory_init() {
     reserve(kModuleBase, 0x20000000, "modules");
@@ -210,7 +225,19 @@ uint64_t reserve_gap(uint64_t size, uint64_t align, const char* what) {
               (unsigned long long)kAliasBase, (unsigned long long)kAliasSize);
     g_stack_base = reserve_shifted(kStackBase, kStackSize, "stack");
     if (!g_stack_base) fatal("cannot reserve the stack range at any candidate base");
+#if defined(_WIN32)
+    g_kernel_base = kernel_region::choose(kKernelBase,kKernelSize,kModuleBase+0x20000000,
+        kKernelBase+kKernelSize,{{{kModuleBase,0x20000000},{kHeapBase,kHeapMax},
+                                 {g_alias_base,kAliasSize},{g_stack_base,kStackSize}}},
+        [](uint64_t base,uint64_t size){return plat::reserve(base,size);});
+    if(!g_kernel_base)fatal("cannot reserve kernel at any safe candidate base (%llx first, %llx bytes)",
+        (unsigned long long)kKernelBase,(unsigned long long)kKernelSize);
+    if(g_kernel_base!=kKernelBase)log("memory: kernel range moved to %llx (+%llx): preferred %llx unavailable",
+        (unsigned long long)g_kernel_base,(unsigned long long)kKernelSize,(unsigned long long)kKernelBase);
+    g_kernel_next=g_kernel_base;
+#else
     reserve(kKernelBase, kKernelSize, "kernel");
+#endif
 #endif
 """,
         ),
@@ -232,11 +259,6 @@ uint64_t reserve_gap(uint64_t size, uint64_t align, const char* what) {
     vm_set(g_alias_base, kAliasSize, kMemFree, 0);
     vm_set(g_stack_base, kStackSize, kMemFree, 0);
 """,
-        ),
-        (
-            "kernel range bound",
-            """    if (a + size > kKernelBase + kKernelSize) fatal("kernel region exhausted");""",
-            """    if (a + size > g_kernel_base + kKernelSize) fatal("kernel region exhausted");""",
         ),
     ],
 )
