@@ -45,6 +45,7 @@ let
 
   darwinPatches = [
     ./darwin-libcore.patch
+    ./darwin-libcore-jni-onunload.patch
     ./darwin-fault-handler-arm64.patch
     ./darwin-build-system.patch
     ./darwin-system.patch
@@ -78,6 +79,8 @@ let
     ./darwin-arm64-relative-refs-mterp-other.patch
     ./darwin-arm64-relative-refs-alloc.patch
     ./darwin-arm64-relative-refs-heap.patch
+    ./darwin-arm64-relative-refs-large-bitmap.patch
+    ./darwin-arm64-relative-refs-stack-roots.patch
     ./darwin-arm64-heap-window-begin.patch
     ./darwin-arm64-relative-refs-image-base.patch
     # Image header addresses are the low 32 bits of pointers in the reference window.
@@ -94,13 +97,17 @@ let
     # Compiled refs are offsets from g_reference_base. Materialize a pointer
     # before dereferencing, and keep boot-image ADRP addresses 64-bit.
     ./darwin-arm64-codegen-refs.patch
-    # kBootImageRelRo and the remaining boot-image address literal loads hand out
-    # compressed refs too (method entry points and string constants).
+    # kBootImageRelRo, remaining boot-image address literal loads, and JIT root
+    # table pointers hand out compressed refs too (method entry points, string
+    # constants, and the roots_data slot that holds class and string roots).
     ./darwin-arm64-relro-refs.patch
     # HInstanceOf/HCheckCast class inputs can arrive compressed (stack slot
     # reload); the fast-path compare and the runtime type-check call need the
     # absolute Class*.
     ./darwin-arm64-typecheck-refs.patch
+    # Parallel moves carry the real DataType; widen reference values moved
+    # into registers (invoke argument setup, spills) to full pointers.
+    ./darwin-arm64-reference-moves.patch
     # Vector array loads add the index with a 32-bit add, which drops the high
     # half of the array pointer (System.arraycopy's byte copy loop).
     ./darwin-arm64-vector-refs.patch

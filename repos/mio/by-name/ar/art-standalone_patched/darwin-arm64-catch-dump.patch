@@ -97,7 +97,7 @@
        uint32_t found_dex_pc = method->FindCatchBlock(to_find, dex_pc, &clear_exception);
        exception_handler_->SetClearException(clear_exception);
        if (found_dex_pc != dex::kDexNoIndex) {
-@@ -190,12 +192,26 @@
+@@ -190,12 +192,27 @@
  // Note that this might change the exception being thrown.
  void QuickExceptionHandler::FindCatch(ObjPtr<mirror::Throwable> exception) {
    DCHECK(!is_deoptimization_);
@@ -107,7 +107,8 @@
 +    LOG(ERROR) << "QuickExceptionHandler::FindCatch called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), self_->GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    exception = nullptr;
-+  } else if (exc_raw != 0 && exc_raw < g_reference_base) {
++  } else if (exc_raw != 0 && exc_raw < g_reference_base &&
++             exc_raw != reinterpret_cast<uintptr_t>(Thread::GetDeoptimizationException())) {
 +    exception = reinterpret_cast<mirror::Throwable*>(g_reference_base + exc_raw);
 +  }
 +#endif
@@ -124,7 +125,7 @@
    // Sending the instrumentation events (done by the InstrumentationStackPopper) can cause new
    // exceptions to be thrown which will override the current exception. Therefore we need to perform
    // the search for a catch in a loop until we have successfully popped all the way to a catch or
-@@ -248,7 +264,13 @@
+@@ -248,7 +265,13 @@
    } while (!popped_to_top);
    if (!clear_exception_) {
      // Put exception back in root set with clear throw location.
@@ -192,7 +193,7 @@
  
  namespace art {
  
-@@ -53,6 +54,16 @@
+@@ -53,6 +54,17 @@
     * exception_ in thread and delivering the exception.
     */
    ScopedQuickEntrypointChecks sqec(self);
@@ -202,7 +203,8 @@
 +    LOG(ERROR) << "artDeliverExceptionFromCode called with g_reference_base!";
 +    DumpNativeStack(LOG_STREAM(ERROR), self->GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    exception = nullptr;
-+  } else if (exc_addr != 0 && exc_addr < g_reference_base) {
++  } else if (exc_addr != 0 && exc_addr < g_reference_base &&
++             exc_addr != reinterpret_cast<uintptr_t>(Thread::GetDeoptimizationException())) {
 +    exception = reinterpret_cast<mirror::Throwable*>(g_reference_base + exc_addr);
 +  }
 +#endif
@@ -211,7 +213,7 @@
    } else {
 --- a/art/runtime/thread.cc
 +++ b/art/runtime/thread.cc
-@@ -3531,6 +3531,18 @@
+@@ -3531,6 +3531,19 @@
    // Get exception from thread.
    ObjPtr<mirror::Throwable> exception = GetException();
    CHECK(exception != nullptr);
@@ -222,7 +224,8 @@
 +    DumpNativeStack(LOG_STREAM(ERROR), GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    tlsPtr_.exception = nullptr;
 +    return;
-+  } else if (ptr_val != 0 && ptr_val < g_reference_base) {
++  } else if (ptr_val != 0 && ptr_val < g_reference_base &&
++             ptr_val != reinterpret_cast<uintptr_t>(GetDeoptimizationException())) {
 +    exception = reinterpret_cast<mirror::Throwable*>(g_reference_base + ptr_val);
 +    tlsPtr_.exception = exception.Ptr();
 +  }
@@ -230,7 +233,7 @@
    if (exception == GetDeoptimizationException()) {
      artDeoptimize(this);
      UNREACHABLE();
-@@ -4218,6 +4230,17 @@
+@@ -4218,6 +4231,18 @@
  
  void Thread::SetException(ObjPtr<mirror::Throwable> new_exception) {
    CHECK(new_exception != nullptr);
@@ -241,7 +244,8 @@
 +    DumpNativeStack(LOG_STREAM(ERROR), GetTid(), nullptr, "  ", nullptr, nullptr, false);
 +    tlsPtr_.exception = nullptr;
 +    return;
-+  } else if (ptr_val != 0 && ptr_val < g_reference_base) {
++  } else if (ptr_val != 0 && ptr_val < g_reference_base &&
++             ptr_val != reinterpret_cast<uintptr_t>(GetDeoptimizationException())) {
 +    new_exception = reinterpret_cast<mirror::Throwable*>(g_reference_base + ptr_val);
 +  }
 +#endif

@@ -85,12 +85,14 @@
 +.Laput_val_abs:
 +#endif
      READ_BARRIER x3, w3, x0, x3, w3, MIRROR_OBJECT_CLASS_OFFSET, 0  // Heap reference = 32b
-@@ -1384,5 +1436,6 @@ ENTRY art_quick_aput_obj
+@@ -1384,5 +1436,8 @@ ENTRY art_quick_aput_obj
      str w2, [x3, x1, lsl #2]                             // Heap reference = 32b
      ldr x3, [xSELF, #THREAD_CARD_TABLE_OFFSET]
 -    lsr x0, x0, #CARD_TABLE_CARD_SHIFT
-+    // Low 32 bits are the compressed offset; the base is 4 GiB aligned.
-+    lsr w0, w0, #CARD_TABLE_CARD_SHIFT
++    // x0 is the absolute array address after DECOMPRESS_X0 above. Keep the
++    // high bits when calculating the biased card-table address. The card table
++    // bias already accounts for the reference-window base.
++    lsr x0, x0, #CARD_TABLE_CARD_SHIFT
      strb w3, [x3, x0]
      ret
 @@ -2001,9 +2001,28 @@ ENTRY art_quick_imt_conflict_trampoline

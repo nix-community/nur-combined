@@ -27,3 +27,19 @@
      if (instruction_->IsInstanceOf()) {
        arm64_codegen->InvokeRuntime(kQuickInstanceofNonTrivial, instruction_, dex_pc, this);
        CheckEntrypointTypes<kQuickInstanceofNonTrivial, size_t, mirror::Object*, mirror::Class*>();
+@@ -3992,8 +3992,14 @@
+       __ Cbz(WRegisterFrom(maybe_temp2_loc), type_check_slow_path->GetEntryLabel());
+       __ Ldr(WRegisterFrom(maybe_temp3_loc), HeapOperand(temp.W(), object_array_data_offset));
+       GetAssembler()->MaybeUnpoisonHeapReference(WRegisterFrom(maybe_temp3_loc));
+       // Go to next interface.
+-      __ Add(temp, temp, 2 * kHeapReferenceSize);
++#if defined(ART_USE_RELATIVE_REFS)
++      // Keep the full 64-bit iftable pointer: the iftable lives in the
++      // reference window, and a 32-bit add would drop the high half.
++      __ Add(temp.X(), temp.X(), 2 * kHeapReferenceSize);
++#else
++      __ Add(temp, temp, 2 * kHeapReferenceSize);
++#endif
+       __ Sub(WRegisterFrom(maybe_temp2_loc), WRegisterFrom(maybe_temp2_loc), 2);
+       // Compare the classes and continue the loop if they do not match.
+       __ Cmp(cls, WRegisterFrom(maybe_temp3_loc));

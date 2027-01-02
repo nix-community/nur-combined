@@ -1,0 +1,33 @@
+--- a/art/runtime/gc/space/space.cc
++++ b/art/runtime/gc/space/space.cc
+@@ -29,6 +29,10 @@
+ namespace gc {
+ namespace space {
+ 
++#if defined(ART_USE_RELATIVE_REFS)
++extern "C" uintptr_t g_reference_base;
++#endif
++
+ Space::Space(const std::string& name, GcRetentionPolicy gc_retention_policy)
+     : name_(name), gc_retention_policy_(gc_retention_policy) { }
+ 
+@@ -81,10 +85,17 @@
+     Space(name, gc_retention_policy) {
+   // TODO: Fix this if we ever support objects not in the low 32 bit.
+   const size_t capacity = static_cast<size_t>(std::numeric_limits<uint32_t>::max());
+-  live_bitmap_.reset(accounting::LargeObjectBitmap::Create("large live objects", nullptr,
++#if defined(ART_USE_RELATIVE_REFS)
++  // Relative heap references are offsets from the fixed reference window. Large-object
++  // bitmaps must use the same heap origin or SweepWalk computes an out-of-range index.
++  uint8_t* bitmap_heap_begin = reinterpret_cast<uint8_t*>(g_reference_base);
++#else
++  uint8_t* bitmap_heap_begin = nullptr;
++#endif
++  live_bitmap_.reset(accounting::LargeObjectBitmap::Create("large live objects", bitmap_heap_begin,
+                                                            capacity));
+   CHECK(live_bitmap_.get() != nullptr);
+-  mark_bitmap_.reset(accounting::LargeObjectBitmap::Create("large marked objects", nullptr,
++  mark_bitmap_.reset(accounting::LargeObjectBitmap::Create("large marked objects", bitmap_heap_begin,
+                                                            capacity));
+   CHECK(mark_bitmap_.get() != nullptr);
+ }

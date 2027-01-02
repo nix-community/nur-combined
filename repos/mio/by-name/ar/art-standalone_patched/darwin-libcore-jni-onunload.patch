@@ -1,0 +1,17 @@
+--- a/libcore/luni/src/main/native/Register.cpp
++++ b/libcore/luni/src/main/native/Register.cpp
+@@ -60,7 +60,14 @@
+     JNIEnv* env;
+     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+         ALOGE("JavaVM::GetEnv() failed");
++#ifdef __APPLE__
++        // ART unloads boot libraries from ~JavaVMExt after the current thread
++        // is gone, so GetEnv returns JNI_EDETACHED. There is no Java caller
++        // left to clean up after; skip unregistering instead of aborting.
++        return;
++#else
+         abort();
++#endif
+     }
+     ALOGV("libjavacore JNI_OnUnload");
+ 

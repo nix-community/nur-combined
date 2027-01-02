@@ -1,18 +1,16 @@
 --- a/art/runtime/fault_handler.cc
 +++ b/art/runtime/fault_handler.cc
-@@ -72,6 +72,18 @@
+@@ -72,6 +72,16 @@
                (unsigned long long)uc->uc_mcontext->__ss.__lr,
                (unsigned long long)uc->uc_mcontext->__ss.__sp,
                (unsigned long long)uc->uc_mcontext->__ss.__pc);
 +      {
 +        uintptr_t cur_pc = static_cast<uintptr_t>(uc->uc_mcontext->__ss.__pc);
-+        if (cur_pc >= 0x10000000000ULL) {
-+          const uint32_t* code = reinterpret_cast<const uint32_t*>(cur_pc);
-+          fprintf(f, "code@pc:");
-+          for (int i = 0; i < 10; ++i) fprintf(f, " %08x", code[i]);
-+          fprintf(f, "\ncode@pc-16:");
-+          const uint32_t* code2 = reinterpret_cast<const uint32_t*>(cur_pc - 16);
-+          for (int i = 0; i < 10; ++i) fprintf(f, " %08x", code2[i]);
++        if (cur_pc >= 0x10000ULL) {
++          uintptr_t base = cur_pc & ~static_cast<uintptr_t>(0x3f);
++          const uint32_t* code = reinterpret_cast<const uint32_t*>(base);
++          fprintf(f, "code@0x%lx:", (unsigned long)base);
++          for (int i = 0; i < 32; ++i) fprintf(f, " %08x", code[i]);
 +          fprintf(f, "\n");
 +        }
 +      }

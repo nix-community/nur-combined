@@ -1,0 +1,28 @@
+--- a/art/compiler/optimizing/code_generator_arm64.cc
++++ b/art/compiler/optimizing/code_generator_arm64.cc
+@@ -1057,4 +1057,8 @@
+ void ParallelMoveResolverARM64::EmitMove(size_t index) {
+   MoveOperands* move = moves_[index];
++#if defined(ART_USE_RELATIVE_REFS)
++  codegen_->MoveLocation(move->GetDestination(), move->GetSource(), move->GetType());
++#else
+   codegen_->MoveLocation(move->GetDestination(), move->GetSource(), DataType::Type::kVoid);
++#endif
+ }
+@@ -1375,7 +1375,16 @@
+           __ Fmov(vixl::aarch64::VRegister(dst), FPRegisterFrom(source, dst_type));
+         }
+       }
+     }
++#if defined(ART_USE_RELATIVE_REFS)
++    if (dst_type == DataType::Type::kReference && destination.IsRegister()) {
++      // Stack slots and compressed registers hold a reference offset; widen it
++      // so callers that pass this register to an entrypoint or use it as an
++      // address get a full pointer. A 32-bit move keeps the low half, which is
++      // the offset itself because the reference base is 4 GiB aligned.
++      MakeReferenceAbsolute(GetVIXLAssembler(), WRegisterFrom(destination));
++    }
++#endif
+   } else if (destination.IsSIMDStackSlot()) {
+     if (source.IsFpuRegister()) {
+       __ Str(QRegisterFrom(source), StackOperandFrom(destination));

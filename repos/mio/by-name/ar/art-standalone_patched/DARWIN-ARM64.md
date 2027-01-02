@@ -465,11 +465,46 @@ one of them can only be resolved by force.
   when the owner never releases, logging the owner. This is a safety net for monitors
   that were already inflated onto an idle internal thread; it costs 10 s on startup.
 
-After these changes the app gets past `loadLibrary` and `prepare_main_looper`. It now
-crashes later, in JIT-compiled code, with a low-address fault
-(`fault addr 0xafeb8`, `pc` in an unnamed executable region) right after GTK
-initialisation. That fault is a separate defect, most likely in the relative-reference
-address-space setup described above, and is not addressed by these patches.
+### Boot-image write barrier and large-object collection
+
+NewPipe 0.29.4 exposed a second startup failure in the AOT-compiled boot-image
+method `sun.misc.SharedSecrets.setJavaIOFileDescriptorAccess`. After storing a
+reference, the write barrier shifted the low 32 bits of the destination object
+address. The card-table bias includes the full heap address, so the resulting
+card store faulted in the low 4 GiB. Generated code and the quick array-store
+entrypoint now use the full address to calculate the card index.
+
+The large-object live and mark bitmaps also use the reference-window base. Their
+previous zero origin put high-address objects outside the bitmap during garbage
+collection.
+
+`nix build .#android-translation-layer_patched.tests.boot-image` runs the
+packaged ART boot image through `dalvikvm`, allocates large arrays and collects
+them while checking that a live array survives.
+
+### Remaining compiled-reference paths found with NewPipe
+
+NewPipe startup exposed three more places that handed out relative references
+without adding the reference base:
+
+- `CodeGeneratorARM64::LoadBootImageAddress` (CompilePic branch) loads boot-image
+  addresses from `.data.bimg.rel.ro` in AOT/JIT-generated code; the 32-bit load
+  was dereferenced directly. It now widens the register after the load.
+- `HLoadClass` / `HLoadString` `kJitTableAddress` load `roots_data` slot addresses
+  from JIT literals. The low 32-bit address was passed to `GenerateGcRootFieldLoad`
+  without widening. The literal pointer is now widened before the root load.
+- The exception normalization guards in `Thread::SetException`,
+  `Thread::QuickDeliverException`, `FindCatch` and `artDeliverExceptionFromCode`
+  mistook ART's fake deoptimization sentinel (`Thread::GetDeoptimizationException()`,
+  address `0x100`) for a compressed reference and added the base, turning it into
+  a real boot-image `DexCache` object. Static storage initialization triggers
+  single-frame deoptimization, so the sentinel is now excluded from normalization.
+
+With these, NewPipe reaches `MainActivity` and GTK window creation in a background
+launchd session. The window itself cannot be tested from this CLI sandbox: GDK's
+macOS backend passes an invalid `NSWindow` frame (`INT_MAX` origin) when there is
+no Aqua session, and AppKit aborts. A full NewPipe window/playback smoke test still
+needs an Aqua session.
 
 ## References
 

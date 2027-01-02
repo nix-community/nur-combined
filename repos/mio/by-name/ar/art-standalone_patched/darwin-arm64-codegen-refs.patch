@@ -39,6 +39,23 @@
    tlsPtr_.instrumentation_stack = new std::deque<instrumentation::InstrumentationStackFrame>;
 --- a/art/compiler/optimizing/code_generator_arm64.cc
 +++ b/art/compiler/optimizing/code_generator_arm64.cc
+@@ -1170,14 +1170,14 @@
+ void CodeGeneratorARM64::MarkGCCard(Register object, Register value, bool value_can_be_null) {
+   UseScratchRegisterScope temps(GetVIXLAssembler());
+   Register card = temps.AcquireX();
+-  Register temp = temps.AcquireW();   // Index within the CardTable - 32bit.
++  Register temp = temps.AcquireX();   // Keep the full high-address heap pointer for the card index.
+   vixl::aarch64::Label done;
+   if (value_can_be_null) {
+     __ Cbz(value, &done);
+   }
+   // Load the address of the card table into `card`.
+   __ Ldr(card, MemOperand(tr, Thread::CardTableOffset<kArm64PointerSize>().Int32Value()));
+   // Calculate the offset (in the card table) of the card corresponding to
+   // `object`.
+-  __ Lsr(temp, object, gc::accounting::CardTable::kCardShift);
++  __ Lsr(temp, object.X(), gc::accounting::CardTable::kCardShift);
+   // Write the `art::gc::accounting::CardTable::kCardDirty` value into the
 @@ -1493,6 +1493,37 @@
    }
  }

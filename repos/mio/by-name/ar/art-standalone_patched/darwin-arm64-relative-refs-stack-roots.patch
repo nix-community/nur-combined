@@ -1,0 +1,23 @@
+--- a/art/runtime/thread.cc
++++ b/art/runtime/thread.cc
+@@ -3816,6 +3816,20 @@
+                        << "set in register_mask=" << register_mask << " at " << DescribeLocation();
+           }
+           if (*ref_addr != nullptr) {
++#if ART_USE_RELATIVE_REFS
++            // A W-register move or reload may leave this root compressed. Decode it
++            // for the visitor and keep the original representation if the object moves.
++            uintptr_t ref_bits = reinterpret_cast<uintptr_t>(*ref_addr);
++            uint32_t compressed_ref = static_cast<uint32_t>(ref_bits);
++            if (compressed_ref == ref_bits) {
++              using Compression = mirror::PtrCompression<false, mirror::Object>;
++              mirror::Object* ref = Compression::Decompress(compressed_ref);
++              vreg_info.VisitRegister(&ref, i, this);
++              *ref_addr = reinterpret_cast<mirror::Object*>(
++                  static_cast<uintptr_t>(Compression::Compress(ref)));
++              continue;
++            }
++#endif
+             vreg_info.VisitRegister(ref_addr, i, this);
+           }
+         }

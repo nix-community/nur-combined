@@ -10,7 +10,18 @@
        break;
      }
      case HInvokeStaticOrDirect::MethodLoadKind::kBssEntry: {
-@@ -4478,6 +4481,9 @@
+@@ -4471,7 +4474,10 @@
+     EmitAdrpPlaceholder(adrp_label, reg.X());
+     // Add LDR with its PC-relative .data.bimg.rel.ro patch.
+     vixl::aarch64::Label* ldr_label = NewBootImageRelRoPatch(boot_image_reference, adrp_label);
+     EmitLdrOffsetPlaceholder(ldr_label, reg.W(), reg.X());
++#if defined(ART_USE_RELATIVE_REFS)
++    MakeReferenceAbsolute(GetVIXLAssembler(), reg);
++#endif
+   } else {
+     DCHECK(Runtime::Current()->UseJitCompilation());
+     gc::Heap* heap = Runtime::Current()->GetHeap();
+@@ -4478,6 +4484,9 @@
      DCHECK(!heap->GetBootImageSpaces().empty());
      const uint8_t* address = heap->GetBootImageSpaces()[0]->Begin() + boot_image_reference;
      __ Ldr(reg.W(), DeduplicateBootImageAddressLiteral(reinterpret_cast<uintptr_t>(address)));
@@ -20,7 +31,18 @@
    }
  }
  
-@@ -4959,6 +4965,9 @@
+@@ -4808,7 +4817,10 @@
+     case HLoadClass::LoadKind::kJitTableAddress: {
+       __ Ldr(out, codegen_->DeduplicateJitClassLiteral(cls->GetDexFile(),
+                                                        cls->GetTypeIndex(),
+                                                        cls->GetClass()));
++#if defined(ART_USE_RELATIVE_REFS)
++      MakeReferenceAbsolute(GetVIXLAssembler(), out.X());
++#endif
+       codegen_->GenerateGcRootFieldLoad(cls,
+                                         out_loc,
+                                         out.X(),
+@@ -4959,6 +4971,9 @@
        vixl::aarch64::Label* ldr_label =
            codegen_->NewBootImageRelRoPatch(boot_image_offset, adrp_label);
        codegen_->EmitLdrOffsetPlaceholder(ldr_label, out.W(), out.X());
@@ -30,7 +52,7 @@
        return;
      }
      case HLoadString::LoadKind::kBssEntry: {
-@@ -4990,6 +4999,9 @@
+@@ -4990,6 +5005,9 @@
        uint32_t address = reinterpret_cast32<uint32_t>(load->GetString().Get());
        DCHECK_NE(address, 0u);
        __ Ldr(out.W(), codegen_->DeduplicateBootImageAddressLiteral(address));
@@ -40,3 +62,14 @@
        return;
      }
      case HLoadString::LoadKind::kJitTableAddress: {
+@@ -4995,7 +5010,10 @@
+     case HLoadString::LoadKind::kJitTableAddress: {
+       __ Ldr(out, codegen_->DeduplicateJitStringLiteral(load->GetDexFile(),
+                                                         load->GetStringIndex(),
+                                                         load->GetString()));
++#if defined(ART_USE_RELATIVE_REFS)
++      MakeReferenceAbsolute(GetVIXLAssembler(), out.X());
++#endif
+       codegen_->GenerateGcRootFieldLoad(load,
+                                         out_loc,
+                                         out.X(),
