@@ -15,8 +15,18 @@
 # Upstream (getlinda/linda) distributes primarily through Nix — its
 # repo ships flake.nix and a nix/ directory — so this package is a
 # thin wrapper over upstream's own Nix expressions: it pins upstream
-# main and assembles the reader exactly as upstream's flake does,
-# from the nix/*.nix files inside the pinned source (the Python 3.13
+# main and assembles the reader exactly as upstream's flake does.
+# The nix/*.nix expressions are vendored copies in ./nix (with the
+# packaging/mathcat files one of them reads in ./packaging), not
+# imports from inside the pinned source: this repo's CI evaluates
+# every package under restricted evaluation, which forbids
+# realising or reading the fetched source tree during evaluation,
+# and upstream's expressions import, readFile and fileset their own
+# checkout at evaluation time. The pinned source is therefore used
+# only as a build-time input, handed to the vendored linda.nix and
+# wine.nix as their lindaSrc argument; the few evaluation-time
+# touches of the tree are adapted and marked in the vendored files.
+# What is assembled (the Python 3.13
 # package set with nix/python-packages.nix overrides: brlapi,
 # configobj, louis, fast-diff-match-patch, fuzzysearch, l2m4m,
 # markdown-link-attr-modifier, mdx-gh-links; NVDA's pinned eSpeak NG
@@ -113,10 +123,10 @@ let
         self = interpreter;
         packageOverrides =
           self: super:
-          (import "${src}/nix/python-packages.nix" self super)
+          (import ./nix/python-packages.nix self super)
           // {
             # LNVDA's louis binding, but against liblouis 3.39 (above).
-            louis = self.callPackage "${src}/nix/louis.nix" { liblouis = liblouis339; };
+            louis = self.callPackage ./nix/louis.nix { liblouis = liblouis339; };
           }
           // {
             # wxPython 4.3.2, which the LNVDA flake gets from its
@@ -304,18 +314,18 @@ let
   python = pythonInterpreter.withPackages pythonPackages;
 
   louisTables = "${liblouis339}/share/liblouis/tables";
-  nvdaCldr = callPackage "${src}/nix/nvda-cldr.nix" { };
-  mathcatForC = callPackage "${src}/nix/mathcat-for-c.nix" { };
-  espeak = callPackage "${src}/nix/espeak-ng.nix" { };
+  nvdaCldr = callPackage ./nix/nvda-cldr.nix { };
+  mathcatForC = callPackage ./nix/mathcat-for-c.nix { };
+  espeak = callPackage ./nix/espeak-ng.nix { };
 
   # What git describe says of the locked openevv revision, which a
   # flake input does not record (value from the LNVDA flake).
   openevvVersion = "0.7-0-g7ffd754";
-  openevvLibeci = callPackage "${src}/nix/openevv-libeci.nix" {
+  openevvLibeci = callPackage ./nix/openevv-libeci.nix {
     src = openevvSrc;
     version = openevvVersion;
   };
-  openevvDriver = callPackage "${src}/nix/openevv-driver.nix" {
+  openevvDriver = callPackage ./nix/openevv-driver.nix {
     src = openevvSrc;
     version = openevvVersion;
     libeci = openevvLibeci;
@@ -340,7 +350,8 @@ let
   # (x86_64 only, as in the LNVDA flake).
   wineBridge =
     if stdenv.hostPlatform.isx86_64 then
-      callPackage "${src}/nix/wine.nix" {
+      callPackage ./nix/wine.nix {
+        lindaSrc = src;
         mingw64Cc = pkgsCross.mingw-msvcrt-x86_64.stdenv.cc;
         mingw32Cc = pkgsCross.mingw-msvcrt-i686.stdenv.cc;
         mingw64McfgLib = "${lib.getLib pkgsCross.mingw-msvcrt-x86_64.windows.mcfgthreads}/lib";
@@ -356,13 +367,15 @@ let
   # storage and renderer and the PipeWire sink, with the key capture
   # helper — are a package of their own; the program installs them
   # from it, so that a change to the Python tree rebuilds neither.
-  libraries = callPackage "${src}/nix/linda.nix" {
+  libraries = callPackage ./nix/linda.nix {
+    lindaSrc = src;
     python = pythonInterpreter.withPackages pythonPackages;
     librariesOnly = true;
     keydService = true;
   };
 in
-(callPackage "${src}/nix/linda.nix" {
+(callPackage ./nix/linda.nix {
+  lindaSrc = src;
   inherit
     python
     runtimeEnv

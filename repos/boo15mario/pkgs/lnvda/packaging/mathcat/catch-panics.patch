@@ -1,0 +1,121 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -53,2 +53,18 @@
+
++// A panic escaping extern "C" aborts the caller. Report failures through
++// the same per-thread GetError channel as other MathCAT errors.
++fn checked<T>(call: impl FnOnce() -> errors::Result<T> + std::panic::UnwindSafe) -> errors::Result<T> {
++    std::panic::catch_unwind(call).unwrap_or_else(|_| Err("MathCAT panicked".into()))
++}
++
++#[test]
++fn panic_is_a_recoverable_error() {
++    let result = set_string_error(checked(|| panic!("test panic"))) as *mut c_char;
++    assert!(safe_string(result).is_empty());
++    FreeMathCATString(result);
++    let error = GetError() as *mut c_char;
++    assert!(safe_string(error).contains("MathCAT panicked"));
++    FreeMathCATString(error);
++}
++
+ fn change_error_string_value(new_string: String) {
+@@ -57,3 +73,3 @@
+         string.clear();
+-        string.push_str(&new_string);
++        string.push_str(&new_string.replace('\0', "�"));
+     })
+@@ -86,3 +102,3 @@
+     let result =  match result {
+-        Ok(answer) => CString::new(answer).expect(ILLEGAL_STRING),
++        Ok(answer) => CString::new(answer.replace('\0', "�")).unwrap(),
+         Err(e) => {
+@@ -133,3 +149,3 @@
+     return set_empty_error(
+-        set_rules_dir(safe_string(rules_dir_location))
++        checked(|| set_rules_dir(safe_string(rules_dir_location)))
+     );
+@@ -145,3 +161,3 @@
+     return set_string_error(
+-        set_mathml(safe_string(mathml_str))
++        checked(|| set_mathml(safe_string(mathml_str)))
+     );
+@@ -160,3 +176,3 @@
+ pub extern "C" fn GetSpokenText() -> *const c_char {
+-    return set_string_error( get_spoken_text() );
++    return set_string_error( checked(get_spoken_text) );
+ }
+@@ -172,3 +188,3 @@
+     let value = safe_string(value);
+-    return set_empty_error( set_preference(name, value) );
++    return set_empty_error( checked(|| set_preference(name, value)) );
+ }
+@@ -182,3 +198,3 @@
+ pub extern "C" fn GetPreference(name: *const c_char) -> *const c_char {
+-    return match get_preference( safe_string(name) ) {
++    return match checked(|| get_preference( safe_string(name) )) {
+         Ok(value) => {
+@@ -199,3 +215,3 @@
+ pub extern "C" fn GetBraille(nav_node_id: *const c_char) -> *const c_char {
+-    return set_string_error( get_braille(safe_string(nav_node_id)) );
++    return set_string_error( checked(|| get_braille(safe_string(nav_node_id))) );
+ }
+@@ -208,3 +224,3 @@
+ pub extern "C" fn GetNavigationBraille() -> *const c_char {
+-    return set_string_error( get_navigation_braille() );
++    return set_string_error( checked(get_navigation_braille) );
+ }
+@@ -216,3 +232,3 @@
+ pub extern "C" fn DoNavigateKeyPress(key: usize, shift_key: bool, control_key: bool, alt_key: bool, meta_key: bool) -> *const c_char {
+-    return set_string_error( do_navigate_keypress(key, shift_key, control_key, alt_key, meta_key) );
++    return set_string_error( checked(|| do_navigate_keypress(key, shift_key, control_key, alt_key, meta_key)) );
+ }
+@@ -239,3 +255,3 @@
+ pub extern "C" fn DoNavigateCommand(command: *const c_char) -> *const c_char {
+-    return set_string_error( do_navigate_command(safe_string(command)) );
++    return set_string_error( checked(|| do_navigate_command(safe_string(command))) );
+ }
+@@ -245,3 +261,3 @@
+ pub extern "C" fn GetNavigationMathML() -> *const c_char {
+-    return match get_navigation_mathml() {
++    return match checked(get_navigation_mathml) {
+         Err(e) => set_string_error(Err(e)),
+@@ -256,3 +272,3 @@
+ pub extern "C" fn GetNavigationMathMLId() -> *const c_char {
+-    return match get_navigation_mathml_id() {
++    return match checked(get_navigation_mathml_id) {
+         Err(e) => set_string_error(Err(e)),
+@@ -264,3 +280,3 @@
+ pub extern "C" fn GetNavigationMathMLIdOffset() -> u32 {
+-    return match get_navigation_mathml_id() {
++    return match checked(get_navigation_mathml_id) {
+         Err(e) => set_int_error(Err(e)),
+@@ -274,3 +290,3 @@
+ pub extern "C" fn GetNavigationMathMLOffset() -> u32 {
+-    return match get_navigation_mathml() {
++    return match checked(get_navigation_mathml) {
+         Err(e) => set_int_error(Err(e)),
+@@ -298,3 +314,3 @@
+     return set_empty_error(
+-        set_navigation_node(safe_string(location.id), location.offset as usize)
++        checked(|| set_navigation_node(safe_string(location.id), location.offset as usize))
+     )
+@@ -306,3 +322,3 @@
+ pub extern "C" fn GetNavigationLocation() -> NavigationLocation {
+-    return match get_navigation_mathml_id() {
++    return match checked(get_navigation_mathml_id) {
+         Err(e) => {
+@@ -316,3 +332,3 @@
+             NavigationLocation {
+-                id: CString::new(nav_id).expect(ILLEGAL_STRING).into_raw(),
++                id: CString::new(nav_id.replace('\0', "�")).unwrap().into_raw(),
+                 offset: nav_offset as u32,
+@@ -327,3 +343,3 @@
+ pub extern "C" fn GetNavigationLocationFromBraillePosition(position: u32) -> NavigationLocation {
+-    return match get_navigation_node_from_braille_position(position as usize) {
++    return match checked(|| get_navigation_node_from_braille_position(position as usize)) {
+         Err(e) => {
+@@ -337,3 +353,3 @@
+             NavigationLocation {
+-                id: CString::new(nav_id).expect(ILLEGAL_STRING).into_raw(),
++                id: CString::new(nav_id.replace('\0', "�")).unwrap().into_raw(),
+                 offset: nav_offset as u32,
