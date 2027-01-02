@@ -1,0 +1,75 @@
+--- a/art/runtime/thread.cc
++++ b/art/runtime/thread.cc
+@@ -384,13 +384,52 @@
+     DCHECK_EQ(old_state, kPermitAvailable);
+   }
+ #else
+-  #pragma clang diagnostic push
+-  #pragma clang diagnostic warning "-W#warnings"
+-  #warning "LockSupport.park/unpark implemented as noops without FUTEX support."
+-  #pragma clang diagnostic pop
+-  UNUSED(is_absolute, time);
+-  UNIMPLEMENTED(WARNING);
+-  sched_yield();
++  // Portable implementation using the thread's wait condition variable.
++  {
++    MutexLock mu(this, *wait_mutex_);
++    int old_state = tls32_.park_state_.fetch_add(1, std::memory_order_relaxed);
++    if (old_state != kNoPermit) {
++      return;
++    }
++  }
++  Runtime::Current()->GetRuntimeCallbacks()->ThreadParkStart(is_absolute, time);
++  bool timed_out = false;
++  {
++    ThreadState wait_state = (time == 0 && !is_absolute) ? ThreadState::kWaiting
++                                                         : ThreadState::kTimedWaiting;
++    ScopedThreadSuspension sts(this, wait_state);
++    MutexLock mu(this, *wait_mutex_);
++    if (!is_absolute && time == 0) {
++      while (tls32_.park_state_.load(std::memory_order_relaxed) == kNoPermitWaiterWaiting) {
++        wait_cond_->Wait(this);
++      }
++    } else if (time > 0) {
++      int64_t wait_ms = 0;
++      int32_t wait_ns = 0;
++      if (is_absolute) {
++        timespec now;
++        clock_gettime(CLOCK_REALTIME, &now);
++        int64_t now_ms = static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_nsec / 1000000;
++        int64_t delta_ms = time - now_ms;
++        if (delta_ms <= 0) {
++          timed_out = true;
++        } else {
++          wait_ms = delta_ms;
++        }
++      } else {
++        wait_ms = time / 1000000;
++        wait_ns = static_cast<int32_t>(time % 1000000);
++      }
++      while (!timed_out &&
++             tls32_.park_state_.load(std::memory_order_relaxed) == kNoPermitWaiterWaiting) {
++        if (wait_cond_->TimedWait(this, wait_ms, wait_ns)) {
++          timed_out = true;
++        }
++      }
++    }
++    tls32_.park_state_.store(kNoPermit, std::memory_order_relaxed);
++  }
++  Runtime::Current()->GetRuntimeCallbacks()->ThreadParkFinished(timed_out);
+ #endif
+ }
+ 
+@@ -411,7 +450,11 @@
+     }
+   }
+ #else
+-  UNIMPLEMENTED(WARNING);
++  MutexLock mu(Thread::Current(), *wait_mutex_);
++  if (tls32_.park_state_.exchange(kPermitAvailable, std::memory_order_relaxed)
++      == kNoPermitWaiterWaiting) {
++    wait_cond_->Signal(Thread::Current());
++  }
+ #endif
+ }
+ 

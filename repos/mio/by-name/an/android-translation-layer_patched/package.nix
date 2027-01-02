@@ -183,17 +183,27 @@
                   export XDG_CACHE_HOME="$TMPDIR/cache"
                   mkdir -p "$HOME" "$XDG_CACHE_HOME"
                   cp ${./darwin/tests/LargeObjectGc.java} LargeObjectGc.java
-                  javac --release 8 LargeObjectGc.java
+                  cp ${./darwin/tests/ParkUnpark.java} ParkUnpark.java
+                  javac --release 8 LargeObjectGc.java ParkUnpark.java
                   java -jar ${art-standalone_patched}/lib/java/dx.jar --dex --output=test.jar LargeObjectGc.class
+                  java -jar ${art-standalone_patched}/lib/java/dx.jar --dex --output=park.jar ParkUnpark.class
                   if ! timeout 60 dalvikvm \
                     -Ximage:${finalAttrs.finalPackage}/framework/boot.art \
                     -Xnoimage-dex2oat -Xusejit:false -verbose:image -cp test.jar LargeObjectGc >boot.log 2>&1; then
                     tr -d '\000' <boot.log >&2
                     exit 1
                   fi
+                  if ! timeout 60 dalvikvm \
+                    -Ximage:${finalAttrs.finalPackage}/framework/boot.art \
+                    -Xnoimage-dex2oat -Xusejit:false -cp park.jar ParkUnpark >park.log 2>&1; then
+                    tr -d '\000' <park.log >&2
+                    exit 1
+                  fi
                   tr -d '\000' <boot.log > "$out"
+                  tr -d '\000' <park.log >> "$out"
                   grep -F 'ImageSpace::BootImageLoader::LoadFromSystem exiting' "$out"
                   grep -F 'large object GC passed' "$out"
+                  grep -F 'park/unpark passed' "$out"
                 '';
           };
         };

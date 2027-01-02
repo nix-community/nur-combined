@@ -506,6 +506,14 @@ macOS backend passes an invalid `NSWindow` frame (`INT_MAX` origin) when there i
 no Aqua session, and AppKit aborts. A full NewPipe window/playback smoke test still
 needs an Aqua session.
 
+### Thread park/unpark and CPU clocks
+
+Without futexes, `Thread::Park` used to return immediately and `Thread::Unpark`
+did nothing, so `LockSupport.park` could not block. The Darwin build now uses
+the thread's `wait_mutex_` and `wait_cond_` for timed and untimed parks, and
+`Thread::GetCpuMicroTime` / `ThreadCpuNanoTime` read `CLOCK_THREAD_CPUTIME_ID`
+instead of warning on every call.
+
 ## References
 
 - Apple: "macOS 11 ARM64: allocate memory in 32-bit address space" —

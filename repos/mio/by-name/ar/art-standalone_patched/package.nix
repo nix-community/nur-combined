@@ -121,6 +121,11 @@ let
     ./darwin-arm64-class-linker.patch
     # Diagnostic dump for ucontext and stack trace, plus null-safe catch block search.
     ./darwin-arm64-catch-dump.patch
+    # Host ART without futexes implements LockSupport.park/unpark with the
+    # thread wait condition variable instead of returning immediately.
+    ./darwin-arm64-park-unpark.patch
+    # Per-thread CPU time is available through CLOCK_THREAD_CPUTIME_ID on Darwin.
+    ./darwin-arm64-thread-cpu-time.patch
   ];
 
   darwinPostPatch = ''

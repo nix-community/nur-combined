@@ -97,7 +97,7 @@
        uint32_t found_dex_pc = method->FindCatchBlock(to_find, dex_pc, &clear_exception);
        exception_handler_->SetClearException(clear_exception);
        if (found_dex_pc != dex::kDexNoIndex) {
-@@ -190,12 +192,27 @@
+@@ -190,12 +192,23 @@
  // Note that this might change the exception being thrown.
  void QuickExceptionHandler::FindCatch(ObjPtr<mirror::Throwable> exception) {
    DCHECK(!is_deoptimization_);
@@ -118,14 +118,10 @@
    bool popped_to_top = true;
    StackHandleScope<1> hs(self_);
    MutableHandle<mirror::Throwable> exception_ref(hs.NewHandle(exception));
-+  LOG(INFO) << "FindCatch ENTER: exception.Ptr()=" << static_cast<void*>(exception.Ptr())
-+            << " is_null=" << exception_ref.IsNull()
-+            << " get=" << static_cast<void*>(exception_ref.Get())
-+            << " g_reference_base=" << reinterpret_cast<void*>(g_reference_base);
    // Sending the instrumentation events (done by the InstrumentationStackPopper) can cause new
    // exceptions to be thrown which will override the current exception. Therefore we need to perform
    // the search for a catch in a loop until we have successfully popped all the way to a catch or
-@@ -248,7 +265,13 @@
+@@ -248,7 +261,13 @@
    } while (!popped_to_top);
    if (!clear_exception_) {
      // Put exception back in root set with clear throw location.

@@ -1,0 +1,39 @@
+--- a/art/runtime/thread.cc
++++ b/art/runtime/thread.cc
+@@ -1370,6 +1370,12 @@
+   clock_gettime(cpu_clock_id, &now);
+   return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000) + now.tv_nsec / UINT64_C(1000);
+ #else  // __APPLE__
++#if defined(CLOCK_THREAD_CPUTIME_ID)
++  timespec now;
++  if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) == 0) {
++    return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000) + now.tv_nsec / UINT64_C(1000);
++  }
++#endif
+   UNIMPLEMENTED(WARNING);
+   return -1;
+ #endif
+
+--- a/art/libartbase/base/time_utils.cc
++++ b/art/libartbase/base/time_utils.cc
+@@ -28,6 +28,7 @@
+ 
+ #if defined(__APPLE__)
+ #include <sys/time.h>
++#include <time.h>
+ #endif
+ 
+ namespace art {
+@@ -186,6 +187,12 @@
+   clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+   return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
+ #else
++#if defined(CLOCK_THREAD_CPUTIME_ID)
++  timespec now;
++  if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) == 0) {
++    return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
++  }
++#endif
+   UNIMPLEMENTED(WARNING);
+   return -1;
+ #endif
