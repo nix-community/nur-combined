@@ -39,7 +39,20 @@ let
         # Start with a newline: /etc/hosts is a plain concatenation of networking.hostFiles, and
         # the file before this one may not end with a newline.
         { echo; sed 's/^/0.0.0.0 /' blocked; } > $out/hosts
-        sed 's/.*/local-zone: "&." always_refuse/' blocked > $out/unbound.conf
+
+        # A local-zone also covers the subdomains of its host, so leave out the hosts that have a
+        # blocked parent. Each zone takes memory in unbound, and the lists have many of these.
+        awk '
+          NR == FNR { blocked[$0]; next }
+          {
+            parent = $0
+            while (i = index(parent, ".")) {
+              parent = substr(parent, i + 1)
+              if (parent in blocked) next
+            }
+            print "local-zone: \"" $0 ".\" always_refuse"
+          }
+        ' blocked blocked > $out/unbound.conf
       '';
 in
 {

@@ -20,6 +20,8 @@ let
 
           0.0.0.0 tracker.example.net # a trailing comment
           0.0.0.0 ads.example.com
+          0.0.0.0 eu.ads.example.com
+          0.0.0.0 notads.example.com
           0.0.0.0 shopify.com
           0.0.0.0 cdn.shopify.com
           0.0.0.0 notshopify.com
@@ -27,6 +29,7 @@ let
         '';
         gamblingHosts = ''
           0.0.0.0 bet.example.org
+          0.0.0.0 a.b.bet.example.org
           0.0.0.0 ads.example.com
         '';
       }
@@ -36,13 +39,22 @@ let
         printf %s "$gamblingHosts" > $gambling/hosts
       '';
 
-  blocked = [
+  blockedHosts = [
+    "a.b.bet.example.org"
     "ads.example.com"
     "bet.example.org"
+    "eu.ads.example.com"
+    "notads.example.com"
     "notshopify.com"
     "shopify.com.example.org"
     "tracker.example.net"
   ];
+
+  # Without the subdomains of other blocked hosts, which their zones cover.
+  blockedZones = lib.subtractLists [
+    "a.b.bet.example.org"
+    "eu.ads.example.com"
+  ] blockedHosts;
 
   inherit
     (import "${pkgs.path}/nixos/lib/eval-config.nix" {
@@ -74,8 +86,10 @@ in
       {
         nativeBuildInputs = [ pkgs.unbound ];
         hosts = config.environment.etc.hosts.source;
-        expectedHosts = lib.concatMapStrings (host: "0.0.0.0 ${host}\n") blocked;
-        expectedZones = lib.concatMapStrings (host: "local-zone: \"${host}.\" always_refuse\n") blocked;
+        expectedHosts = lib.concatMapStrings (host: "0.0.0.0 ${host}\n") blockedHosts;
+        expectedZones = lib.concatMapStrings (
+          host: "local-zone: \"${host}.\" always_refuse\n"
+        ) blockedZones;
         unboundConf = ''
           server:
             chroot: ""

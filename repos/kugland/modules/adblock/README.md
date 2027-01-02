@@ -27,10 +27,11 @@ the Nix evaluator. The build:
    them;
 3. writes `hosts`, with one `0.0.0.0 <host>` line per host, and
    `unbound.conf`, with one `local-zone: "<host>." always_refuse` line per
-   host.
+   host, except for subdomains of another blocked host.
 
 In `/etc/hosts` each entry blocks only that exact name. In `unbound`, a
-`local-zone` also covers every subdomain of the blocked host.
+`local-zone` also covers every subdomain of the blocked host, so separate
+zones for those would only use more memory.
 
 ## Usage
 
