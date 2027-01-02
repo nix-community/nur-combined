@@ -23,13 +23,12 @@ REPO = subprocess.run(
     capture_output=True,
 ).stdout.strip()
 PKG = os.path.join(REPO, "by-name/me/meshchatx/package.nix")
+DESKTOP_PKG = os.path.join(REPO, "by-name/me/meshchatx-desktop/package.nix")
 
 SRC_HEADER = "  src = fetchrns {"
 SRC_END = "\n  };"
 PNPM_HEADER = "    pnpmDeps = fetchPnpmDeps {"
 PNPM_END = "\n    };"
-DESKTOP_HEADER = "  desktop = buildGoModule {"
-DESKTOP_END = "\n  };";
 
 MICRON_WASM_HEADER = "  micronParserWasm = fetchurl {"
 MICRON_EXEC_HEADER = "  micronParserWasmExec = fetchurl {"
@@ -64,6 +63,16 @@ def read_pkg():
 
 def write_pkg(text):
     with open(PKG, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def read_desktop_pkg():
+    with open(DESKTOP_PKG, encoding="utf-8") as f:
+        return f.read()
+
+
+def write_desktop_pkg(text):
+    with open(DESKTOP_PKG, "w", encoding="utf-8") as f:
         f.write(text)
 
 
@@ -250,23 +259,29 @@ def refresh_pnpm_hash(text):
     return text
 
 
-def refresh_desktop_vendor_hash(text):
-    text = set_block_field(text, DESKTOP_HEADER, "vendorHash", "lib.fakeHash", DESKTOP_END)
-    write_pkg(text)
+def set_desktop_vendor_hash(text, value):
+    pattern = re.compile(r"(?m)^(  vendorHash = )[^;]+;")
+    new_text, count = pattern.subn(lambda m: m.group(1) + value + ";", text, count=1)
+    if count != 1:
+        raise SystemExit("vendorHash not found in the desktop package.nix")
+    return new_text
+
+
+def refresh_desktop_vendor_hash():
+    text = read_desktop_pkg()
+    write_desktop_pkg(set_desktop_vendor_hash(text, "lib.fakeHash"))
     proc = run(
-        ["nix", "build", "--impure", "--no-link", f"{ATTR}.desktop.goModules"],
+        ["nix", "build", "--impure", "--no-link", f"{DESKTOP_ATTR}.goModules"],
         check=False,
     )
     output = proc.stdout + proc.stderr
     if proc.returncode == 0:
         raise SystemExit(
-            "meshchatx.desktop.goModules unexpectedly built with lib.fakeHash"
+            "meshchatx-desktop.goModules unexpectedly built with lib.fakeHash"
         )
     got = parse_got_hash(output)
     print(f"  desktop Go module hash: {got}")
-    text = set_block_field(text, DESKTOP_HEADER, "vendorHash", f'"{got}"', DESKTOP_END)
-    write_pkg(text)
-    return text
+    write_desktop_pkg(set_desktop_vendor_hash(text, f'"{got}"'))
 
 
 def version_key(version):
@@ -388,10 +403,13 @@ def main():
     if not re.fullmatch(r"\d+(?:\.\d+)+", version):
         raise SystemExit(f"invalid version: {version}")
 
-    global ATTR
-    ATTR = f".#legacyPackages.{get_system()}.meshchatx"
+    global ATTR, DESKTOP_ATTR
+    system = get_system()
+    ATTR = f".#legacyPackages.{system}.meshchatx"
+    DESKTOP_ATTR = f".#legacyPackages.{system}.meshchatx-desktop"
 
     original = read_pkg()
+    desktop_original = read_desktop_pkg()
     version_match = re.search(r'(?m)^  version = "([^"]+)";', original)
     if not version_match:
         raise SystemExit("could not find version in package.nix")
@@ -423,11 +441,11 @@ def main():
         write_pkg(text)
         text = refresh_pnpm_hash(text)
         write_pkg(text)
-        text = refresh_desktop_vendor_hash(text)
-        write_pkg(text)
+        refresh_desktop_vendor_hash()
         print(f"MeshChatX is now at {version}")
     except BaseException:
         write_pkg(original)
+        write_desktop_pkg(desktop_original)
         raise
 
 

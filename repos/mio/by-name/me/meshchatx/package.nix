@@ -1,18 +1,16 @@
-# MeshChatX: Reticulum mesh chat client, built from source.
+# MeshChatX: Reticulum mesh chat client, built from source (CLI / headless web
+# application only).
 #
 # The canonical repository is served over Reticulum (rngit). This package pins
 # the release tag from that rns:// remote with the repository's fetchrns fetcher.
-# It builds the web frontend, packages the Python backend as the headless web
-# application (`meshchatx --headless --host 127.0.0.1`), and builds the Wails v3
-# desktop shell (`meshchatx-desktop`) for Linux and Darwin. The retired Electron wrapper and
-# the Android app are not built here.
+# It builds the web frontend and packages the Python backend as the headless web
+# application (`meshchatx --headless --host 127.0.0.1`). The Wails v3 desktop
+# shell is packaged separately as `meshchatx-desktop`; the retired Electron
+# wrapper and the Android app are not built here.
 {
   lib,
   stdenv,
   pkgs,
-  buildGoModule,
-  wails3,
-  symlinkJoin,
   fetchurl,
   fetchPypi,
   fetchPnpmDeps,
@@ -195,175 +193,105 @@ let
       };
     };
   };
-  pythonApp = python.pkgs.buildPythonApplication (finalAttrs: {
-    pname = "reticulum-meshchatx";
-    inherit version src;
-
-    pyproject = true;
-
-    build-system = [
-      python.pkgs.setuptools
-      python.pkgs.wheel
-    ];
-
-    dependencies =
-      with python.pkgs;
-      [
-        aiohttp
-        aioquic
-        lxmf
-        psutil
-        pyserial
-        rns
-        websockets
-        bcrypt
-        aiohttp-session
-        packaging
-        cryptography
-        pycparser
-        audioop-lts
-        lxst
-        miniaudio
-        cborx
-        wasmtime
-        bleak
-        httpx
-        h2
-      ]
-      ++ lib.optionals stdenv.hostPlatform.isLinux [
-        # Linux-only sandbox helpers. The backend guards their imports by
-        # sys.platform, so they are not needed on Darwin.
-        landlockpy
-        seccompy
-      ];
-
-    preBuild = ''
-      mkdir -p meshchatx/public meshchatx/src/backend/data/map
-      cp -r ${frontend}/public/. meshchatx/public/
-      cp ${frontend}/starter_world.mbtiles meshchatx/src/backend/data/map/starter_world.mbtiles
-    '';
-
-    # The wheel metadata lists the Linux-only sandbox helpers unconditionally,
-    # but they are intentionally omitted from the Darwin dependency set.
-    pythonRemoveDeps = lib.optionals stdenv.hostPlatform.isDarwin [
-      "landlockpy"
-      "seccompy"
-    ];
-
-    # The test suite needs network access, Reticulum peers, and GUI tooling.
-    doCheck = false;
-
-    passthru = {
-      # Exposed so updateScript can refresh the pnpm lockfile hash without
-      # building the whole application.
-      pnpmDeps = frontend.pnpmDeps;
-      updateScript = writeShellApplication {
-        name = "update-meshchatx";
-        runtimeInputs = [
-          python3
-          nix
-          git
-          pkgs.cacert
-        ];
-        text = ''
-          export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-          export UPDATE_NIX_ATTR_PATH=meshchatx
-          exec ${python3}/bin/python3 ${./update.py} "$@"
-        '';
-      };
-    };
-
-    meta = {
-      description = "Reticulum mesh network communications client";
-      longDescription = ''
-        MeshChatX is an all-in-one Reticulum client built with a Python backend
-        and a web frontend. This package provides the headless web application
-        (`meshchatx --headless --host 127.0.0.1`) and the Wails v3 desktop
-        application (`meshchatx-desktop`). The Android app is not
-        included.
-
-        The source is fetched from the canonical rngit repository over Reticulum
-        using this repository's fetchrns fetcher.
-      '';
-      homepage = "https://meshchatx.com/";
-      changelog = "https://github.com/Quad4-Software/MeshChatX/blob/v${version}/CHANGELOG.md";
-      license = [
-        lib.licenses.bsd0
-        lib.licenses.mit
-      ];
-      mainProgram = "meshchatx";
-      platforms = lib.platforms.linux ++ lib.platforms.darwin;
-      sourceProvenance = [ lib.sourceTypes.fromSource ];
-    };
-  });
-
-  # The upstream desktop shell is Wails v3 on Linux (GTK 4 + WebKitGTK 6.0) and
-  # Darwin (WebKit). Its build tasks use these production flags and bundle the
-  # frozen Python backend; here the backend wrapper points at the Nix Python app.
-  desktop = buildGoModule {
-    pname = "meshchatx-desktop";
-    inherit version;
-    src = src;
-    sourceRoot = "${src.name}/desktop";
-
-    vendorHash = "sha256-LtuB+14Ua3vmcg+2LkKWZSJmCjWALTD2zE15ygpcy4A=";
-
-    nativeBuildInputs = [ wails3 ];
-
-    subPackages = [ "." ];
-    tags = [ "production" ];
-    ldflags = [
-      "-s"
-      "-w"
-    ];
-
-    env.CGO_ENABLED = "1";
-
-    # Upstream's Linux build task runs `go build`; the Go tests bind loopback
-    # listeners and spawn processes, which the Nix sandbox blocks.
-    doCheck = false;
-
-    postInstall = ''
-      mv $out/bin/desktop $out/bin/meshchatx-desktop
-    ''
-    + lib.optionalString stdenv.hostPlatform.isLinux ''
-      mkdir -p $out/lib/reticulum-meshchatx/backend
-      ln -s ${pythonApp}/bin/meshchatx $out/lib/reticulum-meshchatx/backend/ReticulumMeshChatX
-      install -Dm644 build/linux/meshchatx-desktop.desktop $out/share/applications/meshchatx-desktop.desktop
-      install -Dm644 build/appicon.png $out/share/icons/hicolor/128x128/apps/meshchatx.png
-    ''
-    + lib.optionalString stdenv.hostPlatform.isDarwin ''
-      app=$out/Applications/MeshChatX.app
-      mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/backend"
-      cp build/darwin/Info.plist "$app/Contents/Info.plist"
-      cp build/darwin/icons.icns "$app/Contents/Resources/icons.icns"
-      mv $out/bin/meshchatx-desktop "$app/Contents/MacOS/meshchatx-desktop"
-      ln -s ${pythonApp}/bin/meshchatx "$app/Contents/Resources/backend/ReticulumMeshChatX"
-      ln -s "$app/Contents/MacOS/meshchatx-desktop" $out/bin/meshchatx-desktop
-    '';
-
-    meta = {
-      description = "Wails v3 desktop shell for MeshChatX";
-      homepage = "https://meshchatx.com/";
-      license = [
-        lib.licenses.bsd0
-        lib.licenses.mit
-      ];
-      mainProgram = "meshchatx-desktop";
-      platforms = lib.platforms.linux ++ lib.platforms.darwin;
-      sourceProvenance = [ lib.sourceTypes.fromSource ];
-    };
-  };
 in
-symlinkJoin {
-  name = "reticulum-meshchatx-${version}";
-  paths = [
-    pythonApp
-    desktop
+python.pkgs.buildPythonApplication (finalAttrs: {
+  pname = "reticulum-meshchatx";
+  inherit version src;
+
+  pyproject = true;
+
+  build-system = [
+    python.pkgs.setuptools
+    python.pkgs.wheel
   ];
-  passthru = pythonApp.passthru // {
-    inherit desktop src;
+
+  dependencies =
+    with python.pkgs;
+    [
+      aiohttp
+      aioquic
+      lxmf
+      psutil
+      pyserial
+      rns
+      websockets
+      bcrypt
+      aiohttp-session
+      packaging
+      cryptography
+      pycparser
+      audioop-lts
+      lxst
+      miniaudio
+      cborx
+      wasmtime
+      bleak
+      httpx
+      h2
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      # Linux-only sandbox helpers. The backend guards their imports by
+      # sys.platform, so they are not needed on Darwin.
+      landlockpy
+      seccompy
+    ];
+
+  preBuild = ''
+    mkdir -p meshchatx/public meshchatx/src/backend/data/map
+    cp -r ${frontend}/public/. meshchatx/public/
+    cp ${frontend}/starter_world.mbtiles meshchatx/src/backend/data/map/starter_world.mbtiles
+  '';
+
+  # The wheel metadata lists the Linux-only sandbox helpers unconditionally,
+  # but they are intentionally omitted from the Darwin dependency set.
+  pythonRemoveDeps = lib.optionals stdenv.hostPlatform.isDarwin [
+    "landlockpy"
+    "seccompy"
+  ];
+
+  # The test suite needs network access, Reticulum peers, and GUI tooling.
+  doCheck = false;
+
+  passthru = {
+    # Exposed so updateScript can refresh the pnpm lockfile hash without
+    # building the whole application.
     pnpmDeps = frontend.pnpmDeps;
+    updateScript = writeShellApplication {
+      name = "update-meshchatx";
+      runtimeInputs = [
+        python3
+        nix
+        git
+        pkgs.cacert
+      ];
+      text = ''
+        export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
+        export UPDATE_NIX_ATTR_PATH=meshchatx
+        exec ${python3}/bin/python3 ${./update.py} "$@"
+      '';
+    };
   };
-  meta = pythonApp.meta;
-}
+
+  meta = {
+    description = "Reticulum mesh network communications client";
+    longDescription = ''
+      MeshChatX is an all-in-one Reticulum client built with a Python backend
+      and a web frontend. This package provides the headless web application
+      (`meshchatx --headless --host 127.0.0.1`) only. The desktop shell is
+      packaged separately as `meshchatx-desktop`. The Android app is not
+      included.
+
+      The source is fetched from the canonical rngit repository over Reticulum
+      using this repository's fetchrns fetcher.
+    '';
+    homepage = "https://meshchatx.com/";
+    changelog = "https://github.com/Quad4-Software/MeshChatX/blob/v${version}/CHANGELOG.md";
+    license = [
+      lib.licenses.bsd0
+      lib.licenses.mit
+    ];
+    mainProgram = "meshchatx";
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
+  };
+})
