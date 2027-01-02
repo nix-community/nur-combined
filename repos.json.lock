@@ -2645,8 +2645,8 @@
             "url": "https://github.com/sikmir/nur-packages"
         },
         "silicalet": {
-            "rev": "8f90cf7086d086f422ec3e8caf34d4e9980b13ff",
-            "sha256": "0jc60815pf3xxgcx5qfj3g4p7g6kz6bj36f4yxvhpw9kjprprp8s",
+            "rev": "4701fd130d575d55ca8500378024eaae48d64615",
+            "sha256": "1hi44nkp7h7v5yizlhipxsl05rrwmzc15srsmgsg4nq58lvkmjqr",
             "url": "https://github.com/silicalet/nur-packages-silicalet"
         },
         "skerrixx": {
