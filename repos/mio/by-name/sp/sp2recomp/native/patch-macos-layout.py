@@ -84,9 +84,12 @@ extern uint64_t g_stack_base;
 """,
             """// PATCH-ALIAS-FALLBACK: likewise for the stack range (the guest picks thread stacks there).
 extern uint64_t g_stack_base;
-// The process heap and kernel ranges are placed dynamically on hosts with a crowded address space (macOS 27).
+// Heap base (dynamic on macOS, fixed on other platforms).
 extern uint64_t g_heap_base;
+#if defined(__APPLE__)
+// The process heap and kernel ranges are placed dynamically on hosts with a crowded address space (macOS 27).
 extern uint64_t g_kernel_base;
+#endif
 """,
         )
     ],
@@ -121,7 +124,9 @@ uint64_t g_stack_base = kStackBase;
             """uint64_t g_alias_base = kAliasBase;
 uint64_t g_stack_base = kStackBase;
 uint64_t g_heap_base = kHeapBase;
+#if defined(__APPLE__)
 uint64_t g_kernel_base = kKernelBase;
+#endif
 """,
         ),
         (
@@ -218,7 +223,6 @@ uint64_t reserve_gap(uint64_t size, uint64_t align, const char* what) {
     g_kernel_next = g_kernel_base;
 #else
     g_heap_base = kHeapBase;
-    g_kernel_base = kKernelBase;
     reserve(kHeapBase, kHeapMax, "heap");
     if (!reserve_alias())
         fatal("cannot reserve the alias range at any candidate base (%llx first, %llx bytes)",

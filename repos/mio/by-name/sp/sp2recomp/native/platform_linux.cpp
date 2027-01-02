@@ -589,6 +589,22 @@ int vulkan_create_surface(void* instance, void* native_window, uint64_t* surface
     return r;
 }
 
+// Write-watch (Windows MEM_WRITE_WATCH) is unavailable on Linux; disable it.
+bool write_watch_enabled() { return false; }
+bool write_watch_covers(uintptr_t, uint64_t) { return false; }
+bool write_watch_chunk_blacklisted(uintptr_t, uint64_t) { return false; }
+bool write_watch_track_range(uintptr_t, uint64_t, uint32_t) { return false; }
+uint16_t write_watch_chunk_index_if_single(uintptr_t, uint64_t) { return 0xFFFFu; }
+bool write_watch_chunk_fast_clean(uint16_t, uint32_t, uint32_t) { return false; }
+bool write_watch_chunk_is_drained(uint16_t, uint32_t, uint32_t) { return true; }
+bool write_watch_range_drained(uintptr_t, uint64_t, uint32_t, uint32_t) { return false; }
+void write_watch_mark_chunk_dirty(uintptr_t, uint64_t, uint32_t) {}
+uint32_t write_watch_chunk_count() { return 0; }
+uint32_t write_watch_blacklisted_count() { return 0; }
+uint64_t write_watch_syscalls_skipped() { return 0; }
+void write_watch_drain_epoch(uint32_t, void (*)(uintptr_t, void*), void*) {}
+bool write_watch_texture_clean(uintptr_t, uint64_t, uint32_t, uint64_t) { return false; }
+void write_watch_tex_stats(uint32_t* c, uint64_t* h, uint64_t* d) { if (c) *c = 0; if (h) *h = 0; if (d) *d = 0; }
 }  // namespace nx::plat
 
 // ---- crash handler and entry ----------------------------------------------------------------------------------

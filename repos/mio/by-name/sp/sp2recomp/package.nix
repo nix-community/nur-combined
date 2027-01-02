@@ -37,6 +37,13 @@ let
   buildIsLinux = stdenv.buildPlatform.isLinux;
   platformFile = if buildIsDarwin then "platform_mac.cpp" else "platform_linux.cpp";
 
+  ffxSdk = fetchFromGitHub {
+    owner = "GPUOpen-LibrariesAndSDKs";
+    repo = "FidelityFX-SDK";
+    tag = "v1.1.4";
+    hash = "sha256-SjuTG8gnNvnRQYmea7mzcaSBb+yxJde2EExm9r0EISQ=";
+  };
+
   pythonEnv = python3.withPackages (packages: [
     packages.capstone
     packages.lz4
@@ -205,12 +212,54 @@ let
       substituteInPlace "$PWD/source/runtime/src/game_sp2.cpp" \
         --replace-fail '0x01003BC0000A0000ull' "''${program_id}ull"
 
+      # Patch the FidelityFX SDK headers for non-Windows (4-byte wchar_t needs a larger context).
+      cp -r ${ffxSdk}/sdk "$PWD/ffx-sdk"
+      chmod -R u+w "$PWD/ffx-sdk"
+      python3 - "$PWD/ffx-sdk/include/FidelityFX/host/ffx_types.h" <<'PY'
+      import pathlib, sys
+      p = pathlib.Path(sys.argv[1])
+      s = p.read_text()
+      old = "#define FFX_SDK_DEFAULT_CONTEXT_SIZE (1024 * 128)"
+      new = "#if defined(_WIN32)\n#define FFX_SDK_DEFAULT_CONTEXT_SIZE (1024 * 128)\n#else\n#define FFX_SDK_DEFAULT_CONTEXT_SIZE (1024 * 256)\n#endif"
+      assert old in s, "expected context size define"
+      p.write_text(s.replace(old, new, 1))
+      PY
+
+      # Patch FidelityFX vk backend for GCC (no std::wstring_convert).
+      python3 - "$PWD/ffx-sdk/src/backends/vk/ffx_vk.cpp" <<'PY'
+      import pathlib, sys
+      p = pathlib.Path(sys.argv[1])
+      s = p.read_text()
+      s = s.replace(
+          "    memset(outputBuffer, 0, outputLen * sizeof(wchar_t));\n"
+          "    std::wstring_convert<std::codecvt_utf8<wchar_t>, wchar_t> converter;\n"
+          "    wcscpy_s(outputBuffer, outputLen, converter.from_bytes(inputName).c_str());",
+          "    ffxPortableUtf8ToWide(inputName, outputBuffer, outputLen);")
+      s = s.replace(
+          "    memset(outputBuffer, 0, outputLen * sizeof(char));\n"
+          "    std::wstring_convert<std::codecvt_utf8<wchar_t>, wchar_t> converter;\n"
+          "    strcpy_s(outputBuffer, outputLen, converter.to_bytes(inputName).c_str());",
+          "    ffxPortableWideToUtf8(inputName, outputBuffer, outputLen);")
+      p.write_text(s)
+      PY
+
+      # Patch FidelityFX util header for GCC (std::popcount needs <bit>).
+      python3 - "$PWD/ffx-sdk/include/FidelityFX/host/ffx_util.h" <<'PY'
+      import pathlib, sys
+      p = pathlib.Path(sys.argv[1])
+      s = p.read_text()
+      if '#include <bit>' not in s:
+          s = s.replace('#include <FidelityFX/host/ffx_types.h>', '#include <FidelityFX/host/ffx_types.h>\n#if __cplusplus >= 202002L\n#include <bit>\n#endif', 1)
+      p.write_text(s)
+      PY
+
       cmake -S ${./native} -B "$PWD/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_PREFIX_PATH="${lib.getDev sdl3}" \
         -DSP2_SOURCE_ROOT="$PWD/source" \
         -DSP2_GEN_DIR="$PWD/source/gen" \
         -DSP2_VULKAN_INCLUDE="${vulkan-headers}/include" \
+        -DSP2_FFX_ROOT="$PWD/ffx-sdk" \
         -DSP2_DARWIN_COMPAT="${./native/darwin-compat.cpp}" \
         ${lib.optionalString buildIsDarwin ''
           -DSP2_MACOS_SENSOR_LIB="${macosSensor}/lib/libsp2recomp_macos_sensor.a"

@@ -10,6 +10,7 @@ set(SP2_GEN_DIR "" CACHE PATH "Generated main/sdk sources")
 set(SP2_VULKAN_INCLUDE "" CACHE PATH "Vulkan headers")
 set(SP2_DARWIN_COMPAT "" CACHE FILEPATH "Darwin compatibility source")
 set(SP2_MACOS_SENSOR_LIB "" CACHE FILEPATH "Optional MacBook motion sensor static library")
+set(SP2_FFX_ROOT "" CACHE PATH "FidelityFX SDK root (sdk directory)")
 
 if(APPLE)
   set(SP2_PLATFORM_FILE "${SP2_SOURCE_ROOT}/runtime/src/platform_mac.cpp")
@@ -65,6 +66,37 @@ else()
   list(FILTER runtime_sources EXCLUDE REGEX "/memguard_mac\\.cpp$")
 endif()
 
+# Optional FidelityFX SDK (frame generation) support. When SP2_FFX_ROOT is set, compile the SDK host
+# sources into a static library and link it; otherwise frame generation is unavailable at runtime.
+set(SP2_FFX_LIBRARY "")
+if(NOT SP2_FFX_ROOT STREQUAL "")
+  set(FFX_SOURCES
+    "${SP2_FFX_ROOT}/src/shared/ffx_assert.cpp"
+    "${SP2_FFX_ROOT}/src/shared/ffx_message.cpp"
+    "${SP2_FFX_ROOT}/src/shared/ffx_object_management.cpp"
+    "${SP2_FFX_ROOT}/src/shared/ffx_breadcrumbs_list.cpp"
+    "${SP2_FFX_ROOT}/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp"
+    "${SP2_FFX_ROOT}/src/components/opticalflow/ffx_opticalflow.cpp"
+    "${SP2_FFX_ROOT}/src/components/frameinterpolation/ffx_frameinterpolation.cpp"
+    "${SP2_FFX_ROOT}/src/components/fsr3/ffx_fsr3.cpp"
+    "${SP2_FFX_ROOT}/src/backends/vk/ffx_vk.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/ffx_shader_blobs_stub.cpp"
+  )
+  add_library(sp2ffx STATIC ${FFX_SOURCES})
+  set_target_properties(sp2ffx PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+  target_compile_definitions(sp2ffx PRIVATE FFX_FSR3UPSCALER=1 FFX_FI=1 FFX_OF=1)
+  target_include_directories(sp2ffx PUBLIC
+    "${SP2_FFX_ROOT}/include"
+    "${SP2_FFX_ROOT}/src/shared"
+    "${SP2_FFX_ROOT}/src/components"
+    "${SP2_FFX_ROOT}/src/backends/shared"
+    "${SP2_VULKAN_INCLUDE}"
+  )
+  target_compile_options(sp2ffx PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/ffx_compat.h")
+  target_compile_options(sp2ffx PRIVATE -O1 -w)
+  set(SP2_FFX_LIBRARY sp2ffx)
+endif()
+
 add_executable(sp2recomp
   ${runtime_sources}
   ${SP2_COMPAT_SOURCES}
@@ -79,8 +111,11 @@ target_include_directories(sp2recomp PRIVATE
   "${SP2_GEN_DIR}/sdk"
   "${SP2_VULKAN_INCLUDE}"
 )
+if(NOT SP2_FFX_ROOT STREQUAL "")
+  target_include_directories(sp2recomp PRIVATE "${SP2_FFX_ROOT}/include")
+endif()
 target_compile_options(sp2recomp PRIVATE -O1 -w -fvisibility=hidden)
-target_link_libraries(sp2recomp PRIVATE game_main game_sdk SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+target_link_libraries(sp2recomp PRIVATE game_main game_sdk SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS} ${SP2_FFX_LIBRARY})
 if(APPLE)
   target_link_libraries(sp2recomp PRIVATE
     "${SP2_MACOS_SENSOR_LIB}"
