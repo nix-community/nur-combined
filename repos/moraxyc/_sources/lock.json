@@ -108,19 +108,19 @@
       "fingerprint": "sha256-qWFUgISmjkFrlqhtzY5Qe/mu4uGcgzPYGAjhhpuC5W0="
     },
     "arcmd": {
-      "version": "1.0.3",
-      "rawVersion": "v1.0.3",
-      "date": "2026-12-29",
+      "version": "1.0.4",
+      "rawVersion": "v1.0.4",
+      "date": "2027-01-02",
       "src": {
         "fetcher": "github",
         "owner": "Ciao1019",
         "repo": "ArcMD",
-        "rev": "v1.0.3",
-        "hash": "sha256-p8JkxDMuiFiRZJxNeClp6NobfXAughTWiO9XHpppN7o="
+        "rev": "v1.0.4",
+        "hash": "sha256-tpgz0VY+SJqC5L//RbKOqjMUK8OgunnkCtlmWNe+rUw="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-+KvABOdk8KSBYjOyNEpLecIK0n11azCz7kBS8wo/l4A="
+          "hash": "sha256-WFNhP+8XYi/dWd7/y0gVJXS7N1xp3urer+FMCaxi8gk="
         }
       },
       "fingerprint": "sha256-gV7IaWQjGQ/IrUWA9oUmyi1sBVR49iGA7bR8KYsnLqg="
@@ -411,14 +411,14 @@
       "fingerprint": "sha256-30OsBkMRA0jMQKYo3jIET9P4D5xWLMEblIxAU7j2p2k="
     },
     "gaze": {
-      "version": "0.7.0-unstable-2027-01-01",
-      "rawVersion": "edb072c18086cecd16e016914bdd85db32a3a946",
-      "date": "2027-01-01",
+      "version": "0.7.0-unstable-2027-01-02",
+      "rawVersion": "9c655fa0f5a8e43d6ce8278d1d0e585930c9b277",
+      "date": "2027-01-02",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/GunduLabs/gaze.git",
-        "rev": "edb072c18086cecd16e016914bdd85db32a3a946",
-        "hash": "sha256-TW1uZqwPsoIbF9TA34jDghMynpNbpZ1EkYp4lB8OLrs="
+        "rev": "9c655fa0f5a8e43d6ce8278d1d0e585930c9b277",
+        "hash": "sha256-0orkmywXT+xDth0nZOePwcy/brP9bsAvlTvvHk0heYM="
       },
       "derived": {
         "cargoLock": {
@@ -715,14 +715,14 @@
       "fingerprint": "sha256-vR7sJIoluiLgop9ZZHZKD6Or/5XOXg5rf4u3QaTDtco="
     },
     "meta-rules-dat": {
-      "version": "0-unstable-2027-01-01",
-      "rawVersion": "7bd0550c88c70afdc5111539c65d9ae71398691c",
-      "date": "2027-01-01",
+      "version": "0-unstable-2027-01-02",
+      "rawVersion": "c79532091ad4c0b0b6926a9b511fe1119e1fd804",
+      "date": "2027-01-02",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/MetaCubeX/meta-rules-dat.git",
-        "rev": "7bd0550c88c70afdc5111539c65d9ae71398691c",
-        "hash": "sha256-qLFLHD5GPH3vhiSRuj9TwQY3i9BEb9MQJdQ0zs5wkNE="
+        "rev": "c79532091ad4c0b0b6926a9b511fe1119e1fd804",
+        "hash": "sha256-2SqoQgoNsp7sZkVEb5dzaDRZeX0wn4dlOYl54APUfpY="
       },
       "fingerprint": "sha256-wX3xYgeMbiaHcGTwYkJLKkmGHaWP1yW5YbKKukaREX0="
     },
@@ -1560,15 +1560,15 @@
       "fingerprint": "sha256-LlZDgy3aTRdVrgeChch2g//DkgiJ9CkMgdG8JMG+RN0="
     },
     "sunrise": {
-      "version": "0-unstable-2027-01-01",
-      "rawVersion": "04c8929b80a4e7d6334c93bf5221a733292fc4bc",
-      "date": "2027-01-01",
+      "version": "0-unstable-2027-01-02",
+      "rawVersion": "84d32e04b47a0b4c097cd6f2c3e022cec9c26e50",
+      "date": "2027-01-02",
       "src": {
         "fetcher": "github",
         "owner": "sunrise-org",
         "repo": "sunrise",
-        "rev": "04c8929b80a4e7d6334c93bf5221a733292fc4bc",
-        "hash": "sha256-gNI1mNWxgaPxLqYv5n3eGWdVk4NyCYr2xflXGVrTtIU="
+        "rev": "84d32e04b47a0b4c097cd6f2c3e022cec9c26e50",
+        "hash": "sha256-HdZd/m0xYjYK5Du+aAtPE3G63L8Qm3JKU7rAvkwE7/8="
       },
       "derived": {
         "cargoLock": {
