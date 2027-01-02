@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "5.1.0";
+  version = "6.0.0";
 in
 
 stdenv.mkDerivation {
@@ -17,7 +17,7 @@ stdenv.mkDerivation {
     owner = "bshoshany";
     repo = "thread-pool";
     tag = "v${version}";
-    sha256 = "sha256-/RMo5pe9klgSWmoqBpHMq2lbJsnCxMzhsb3ZPsw3aZw=";
+    sha256 = "sha256-9MY8qGw/N69F9JFA7TIjLrFNlQnCgdasugH/3BzL1bg=";
   };
 
   dontBuild = true;
