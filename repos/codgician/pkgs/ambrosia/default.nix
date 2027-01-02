@@ -42,10 +42,7 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-uAhAHyvd7qQkei+1R3o8a91Su8hvZAXAjD140/Sffv4=";
   };
 
-  patches = [
-    ./device-tree.patch
-    ./redirect-sysctl.patch
-  ];
+  patches = [ ./device-tree.patch ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
