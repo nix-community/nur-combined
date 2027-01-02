@@ -9,6 +9,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `agent-vault` | Credential proxy for AI agents: agents hold placeholders, the vault adds the secrets (built from source, telemetry off) |
 | `ardia` | Chromium browser and matching CLI (Apple Silicon, signed upstream releases) |
 | `backplane` | Agentic hardware workspace: agents edit KiCad and CAD files while you watch (macOS; from source, no telemetry, no self-update) |
+| `baros` | Version control for experiments, models and data: records each run with its inputs, metrics and outputs |
 | `benchstat` | Statistical summaries and A/B comparisons of Go benchmarks |
 | `cargo-dylint` | Run Rust lints from dynamic libraries |
 | `cargo-hawk` | Workspace-aware public API lints (upstream release binaries) |
