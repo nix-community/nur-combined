@@ -15,14 +15,15 @@ destdir="$2"
 stamp="$3"
 
 if [ -z "$destdir" ]; then
-  devmac=$(cat /sys/kernel/debug/bluetooth/hci0/identity | cut -f 1 -d' ' | tr "a-z" "A-Z")
+  devmac=$(cut -f 1 -d' ' </sys/kernel/debug/bluetooth/hci0/identity | tr "a-z" "A-Z")
   # default to the first MAC address on the host
   destdir="/var/lib/bluetooth/$devmac"
   test -d "$destdir" || mkdir "$destdir" || test -d "$destdir"
 fi
 
-for f in $(ls "$srcdir"); do
-  mac=$(sed -rn 's/# MAC=(.*)/\1/p' "$srcdir/$f")
+for f in "$srcdir"/*; do
+  [ -e "$f" ] || continue
+  mac=$(sed -rn 's/# MAC=(.*)/\1/p' "$f")
   condir="$destdir/$mac"
   if ! test -f "$condir/info"; then
     # don't *overwrite* pairings. instead, only copy the device data if the host doesn't yet know about it.
@@ -30,7 +31,7 @@ for f in $(ls "$srcdir"); do
     # perhaps i could using `bdaddr` to force a shared host MAC across all hosts, but that doesn't work for all manufacturers.
     # instead, my bluetooth "secrets" are mostly just a list of MACs i want a host to trust.
     mkdir "$condir"
-    cp "$srcdir/$f" "$condir/info"
+    cp "$f" "$condir/info"
     touch "$condir/attributes"
   fi
 done

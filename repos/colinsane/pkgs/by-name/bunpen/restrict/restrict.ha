@@ -55,6 +55,15 @@ export fn restrict(what: *resources::resources) void = {
   // so prefer to do that only once, as needed, instead of additionally at the top layer.
   // in turn, this means we have to bind all of `/proc`, both to access
   // `/proc/self` and the proc entries of children (required by e.g. pasta)
+  //
+  // TODO(2026-12-31): ALSO DROP CAPABILITIES HERE.
+  //   if running as root we *likely* have raised capabilities, and that causes
+  //   some surprises, mostly in terms of re-entrancy.
+  //   - `write("/proc/self/uid_map", "0 0 1")` from the child namespace only
+  //     succeeds if CAP_SETFCAP is effective in the parent. hence, `sudo
+  //     bunpen` succeeds as `sudo bunpen bunpen` fails (the first `bunpen` has
+  //     CAP_SETFCAP, the second `bunpen` doesn't).
+  //   - similar re-entrancy likely affects exec'd helpers like `pasta`.
   let outer_pid = true;
   // let outer_pid = what.pid;
   let outer_paths: []path::buffer = [];

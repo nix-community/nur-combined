@@ -1,49 +1,105 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils-full ps.file ps.gnugrep ]'
-# traces a PATH lookup by printing the source, resolution, and any symlinks traversed
-# finally, prints the content of the file
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.file ps.gnugrep ps.readlink ]'
 
-cur="$1"
-next="$(type -P "$cur")"
+set -euo pipefail
 
-getExists() {
-  [ -e "$1" ] && echo "$1"
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+USAGE: sane-which EXECUTABLE_NAME
+
+traces a PATH lookup by printing the source, resolution, and any symlinks traversed.
+finally, prints the content of the file (abbrieviated)."
+
+  exit "$rc"
+}
+
+cur=
+parseArgs() {
+  local arg
+  for arg in "$@"; do
+    case $arg in
+      (-h | --help)
+        usage 0
+        ;;
+      (*)
+        if [ -z "$cur" ]; then
+          cur=$arg
+        else
+          usage 1
+        fi
+        ;;
+    esac
+  done
+
+  [ -n "$cur" ] || usage 1
 }
 
 getSymlinked() {
   # test if $cur is a symlink
   local next_
-  next_="$(readlink "$cur")"
-  [ "$?" -eq 0 ] && (getExists "$next_" || getExists "$(dirname "$cur")/$next_" || echo "$next_")
+  next_=$(readlink "$cur") || return
+  case $next_ in
+    (/*)
+      # symlink to an absolute path; no further resolution is needed
+      printf '%s\n' "$next_"
+      ;;
+    (*)
+      # resolve the symlink relative to `$cur`
+      local dir=${cur%/*}
+      printf '%s\n' "$dir/$next_"
+      ;;
+  esac
 }
 
 getWrapped() {
-  # test if $cur is a wrapper around a patch matching $1 template
-  local dir="$(dirname "$cur")"
-  local base="$(basename "$cur")"
-  local wrapped="$(printf "$1" "$dir" "$base")"
-  [ -e "$wrapped" ] && grep -q "$wrapped" "$cur" && echo "$wrapped"
+  # test if $cur is a wrapper around a path matching $1 template
+  local dir=${cur%/*}
+  # fix so `cur=/foo` maps to `dir=/` instead of `dir=`
+  dir=${dir:-/}
+  local base=${cur##*/}
+  local wrapped
+  wrapped=$(printf "$1" "$dir" "$base") || return
+  [ -e "$wrapped" ] && grep -q "$wrapped" "$cur" && printf '%s\n' "$wrapped"
 }
 
 getNext() {
   getSymlinked ||
     getWrapped "%s/.sandboxed/%s" ||
-    getWrapped "%s/.%s-wrapped"
+    getWrapped "%s/.%s-wrapped" ||
+    echo ""
 }
 
-echo "$cur"
-while [ -n "$next" ]; do
-  cur="$next"
-  echo "-> $cur"
-  next="$(getNext "$cur")"
-done
-echo
+getOnPath() {
+  type -P "$cur" || {
+    printf "%q: command not found\nPATH=%q\n" "$cur" "$PATH" >&2
+    false
+  }
+}
 
-case $(file --brief --mime "$cur") in
-  (*text*)
-    head -n30 "$cur"
-    ;;
-  (*)
-    echo $(file "$cur")
-    ;;
-esac
+main() {
+  local next
+  next=$(getOnPath)
+
+  printf '%s\n' "$cur"
+  while [ -n "$next" ]; do
+    cur=$next
+    echo "-> $cur"
+    next=$(getNext "$cur")
+  done
+  echo
+
+  case $(file --brief --mime "$cur") in
+    (*text*)
+      head -n30 "$cur"
+      ;;
+    (*)
+      file "$cur"
+      ;;
+  esac
+}
+
+parseArgs "$@"
+main

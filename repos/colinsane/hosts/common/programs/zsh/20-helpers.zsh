@@ -166,6 +166,9 @@ function repo() {
   eval $(sane-clone "$1")
 }
 
+# rsync, but with sane defaults
+alias sane-rcp='rsync -arv --progress --append-verify'
+
 function switch() {
   emulate -L zsh
   setopt err_return nounset pipefail

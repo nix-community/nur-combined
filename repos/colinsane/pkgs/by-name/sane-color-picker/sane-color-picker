@@ -6,6 +6,34 @@ set -eu
 # use the external printf, not the shell builtin, as the builtin doesn't support `%q`.
 enable -n printf
 
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+USAGE: sane-color-picker
+
+a standalone color wheel.
+select a color, then press 'copy' to copy it as '#rrggbb'."
+
+  exit "$rc"
+}
+
+parseArgs() {
+  local arg
+  for arg in "$@"; do
+    case $arg in
+      (-h | --help)
+        usage 0
+        ;;
+      (*)
+        # no other arguments expected
+        usage 1
+        ;;
+    esac
+  done
+}
+
 die() {
   local fmt="$1"
   shift
@@ -49,4 +77,5 @@ main() {
   echo -n "$hex" | wl-copy
 }
 
+parseArgs "$@"
 main

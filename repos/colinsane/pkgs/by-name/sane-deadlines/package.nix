@@ -1,5 +1,5 @@
 {
-  coreutils-full,
+  date,
   gnused,
   static-nix-shell,
 }:
@@ -8,7 +8,7 @@ static-nix-shell.mkYsh {
   srcRoot = ./.;
   packages = {
     inherit
-      coreutils-full
+      date
       gnused
       ;
   };

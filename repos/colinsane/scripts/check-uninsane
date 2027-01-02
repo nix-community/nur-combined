@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.curl ps.dig ps.iputils ps.openssh ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.curl ps.date ps.dig ps.gitMinimal ps.hostname ps.iputils ps.jq ps.openssh ps.sane-vpn ]'
 
 echo "this script will check that uninsane.org is baseline operational"
 echo "it doesn't check all services, just the most critical ones"
@@ -54,7 +54,7 @@ check() {
   if [ $rc -ne 0 ]; then
     last_error=$rc
     printf "❌\n  FAILED CHECK '%s'\n" "$label" >&2
-    echo "  $@" >&2
+    echo "  $*" >&2
   else
     printf "✅\n"
   fi

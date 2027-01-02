@@ -1,20 +1,21 @@
 {
   "manifest_version": 2,
-
   "name": "Default Zoom",
   "short_name": "Default Zoom",
   "description": "statically configure a default zoom value for new tabs",
   "author": "colin@uninsane.org",
   "version": "0.1.0",
-
   "browser_specific_settings": {
     "gecko": {
       "id": "default-zoom@uninsane.org"
     }
   },
-
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
-  "permissions": ["storage"]
+  "permissions": [
+    "storage"
+  ]
 }

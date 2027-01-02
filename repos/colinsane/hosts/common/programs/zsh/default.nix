@@ -44,7 +44,7 @@ in
     # packageUnwrapped = pkgs.pkgsStatic.zsh;
 
     suggestedPrograms = [
-      "nix-zsh-completions"
+      # "nix-zsh-completions"
       "starship"
       "vte"
       "zsh-syntax-highlighting"
@@ -52,7 +52,7 @@ in
 
     sandbox.enable = false;
     persist.byStore.private = [
-      # we don't need to full zsh dir -- just the history file --
+      # we don't need the full zsh dir -- just the history file --
       # but zsh will sometimes backup the history file and symlinking just the file messes things up
       ".local/share/zsh"
     ];
@@ -70,7 +70,8 @@ in
   };
 
   # enable zsh completions
-  environment.pathsToLink = lib.mkIf cfg.enabled [ "/share/zsh" ];
+  # TODO(2026-12-30): re-enable /share/zsh linking, but it requires thought for how to sandbox well.
+  # environment.pathsToLink = lib.mkIf cfg.enabled [ "/share/zsh" ];
   environment.etc.zshenv = lib.mkIf cfg.enabled {
     # TODO: find a way to have zsh take its rc file from a ~/.config directory by default,
     # until then we need to use the system-wide rc file to point it to the right place

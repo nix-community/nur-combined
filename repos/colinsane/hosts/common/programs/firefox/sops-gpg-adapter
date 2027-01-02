@@ -1,11 +1,41 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gnused ps.sops ]'
 
-# browserpass "validates" the gpg binary by invoking it with --version
-if [ "$1" = "--version" ]; then
-  echo "sops-gpg-adapter 0.1"
-  exit 0
-fi
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+usage: sops-gpg-adapter [--help] [--version]
+
+pass the contents of an encrypted sops file on stdin
+receive \$key:\$value decrypted contents on stdout
+intended for use by browserpass in any place where it would ordinarily invoke 'gpg' instead"
+
+  exit "$rc"
+}
+
+parseArgs() {
+  local arg
+  for arg in "$@"; do
+    case $arg in
+      (--help)
+        usage 0
+        ;;
+      (--version)
+        # browserpass "validates" the gpg binary by invoking it with --version
+        echo "sops-gpg-adapter 0.1"
+        exit 0
+        ;;
+      (*)
+        # any other arg would be a usage error
+        usage 1
+        ;;
+    esac
+  done
+}
+
+parseArgs "$@"
 
 # using exec here forwards our stdin
 # browserpass parses the response in

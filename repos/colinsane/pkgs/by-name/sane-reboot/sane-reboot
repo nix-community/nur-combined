@@ -34,6 +34,7 @@ parseArgs() {
 
 main() {
   local target="$1"
+  local host
   host="$(hostname)"
   if [ "$host" = "$target" ]; then
     # N.B.: anything other than just `reboot` with no args requires `sudo` privileges (to write to /run/systemd/).

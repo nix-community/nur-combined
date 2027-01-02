@@ -14,12 +14,12 @@
   writeShellApplication,
 }:
 let
-  version = "1.12.0-unstable-2026-12-30";
+  version = "1.12.0-unstable-2027-01-01";
   src = fetchFromGitHub {
     owner = "earendil-works";
     repo = "pi";
-    rev = "6549fef836a13f6e9e8a073761c809616e5dd19a";
-    hash = "sha256-lEOkzJf4NPu794AWVVuazbzwaOI/Ax/U1+gbUbY8Abg=";
+    rev = "1f7a5ff5241ec60a5cb419b50a9f1138644ae907";
+    hash = "sha256-YN3XJrTiyQmJ/7d9fzjXnl8AqQTuaghs//GijQfr3F0=";
   };
   # Pin the latest published catalog separately: upstream's pin can lag behind main.
   modelCatalogHash = "de187325a7394a89bff69c34d682687ecd9ecdf1d10719aabaf873b92c43a7ca";
@@ -60,46 +60,48 @@ let
     '';
   };
 in
-pkg.overrideAttrs (finalAttrs: prevAttrs: {
-  pname = "pi-coding-agent";
-  inherit version src;
-  # Keep src pointed at the checkout for nix-update, but install from its lockfile root.
-  setSourceRoot = ''
-    sourceRoot=(*/packages/coding-agent/install-lock)
-  '';
-  passthru = (prevAttrs.passthru or { }) // {
-    # Match the archive layout as used by nixpkgs `pi-coding-agent.modelData`, this to act as drop-in replacement.
-    modelData = stdenvNoCC.mkDerivation {
-      pname = "pi-model-data.tgz";
-      inherit (finalAttrs) src version;
-      nativeBuildInputs = [ nodejs_22 ];
-      dontConfigure = true;
-      buildPhase = ''
-        runHook preBuild
-        node packages/ai/scripts/hydrate-model-catalog.ts ${modelCatalog}
-        runHook postBuild
-      '';
-      installPhase = ''
-        runHook preInstall
-        mkdir -p package/dist/providers
-        mv packages/ai/src/providers/data package/dist/providers/
-        tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-          --create --gzip --file="$out" package/dist/providers/data
-        runHook postInstall
-      '';
-    };
+pkg.overrideAttrs (
+  finalAttrs: prevAttrs: {
+    pname = "pi-coding-agent";
+    inherit version src;
+    # Keep src pointed at the checkout for nix-update, but install from its lockfile root.
+    setSourceRoot = ''
+      sourceRoot=(*/packages/coding-agent/install-lock)
+    '';
+    passthru = (prevAttrs.passthru or { }) // {
+      # Match the archive layout as used by nixpkgs `pi-coding-agent.modelData`, this to act as drop-in replacement.
+      modelData = stdenvNoCC.mkDerivation {
+        pname = "pi-model-data.tgz";
+        inherit (finalAttrs) src version;
+        nativeBuildInputs = [ nodejs_22 ];
+        dontConfigure = true;
+        buildPhase = ''
+          runHook preBuild
+          node packages/ai/scripts/hydrate-model-catalog.ts ${modelCatalog}
+          runHook postBuild
+        '';
+        installPhase = ''
+          runHook preInstall
+          mkdir -p package/dist/providers
+          mv packages/ai/src/providers/data package/dist/providers/
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            --create --gzip --file="$out" package/dist/providers/data
+          runHook postInstall
+        '';
+      };
 
-    updateScript = updater-tools.requireAll [
-      (nix-update-script {
-        extraArgs = [
-          "--version"
-          "branch=main"
-          "--version-regex=v(.+)"
-          # "unstable"
-          # "--version-regex=v([0-9.]+-[0-9]+-unstable-[0-9]+-[0-9]+-[0-9]+)$"
-        ];
-      })
-      [ (lib.getExe updateModelCatalog) ]
-    ];
-  };
-})
+      updateScript = updater-tools.requireAll [
+        (nix-update-script {
+          extraArgs = [
+            "--version"
+            "branch=main"
+            "--version-regex=v(.+)"
+            # "unstable"
+            # "--version-regex=v([0-9.]+-[0-9]+-unstable-[0-9]+-[0-9]+-[0-9]+)$"
+          ];
+        })
+        [ (lib.getExe updateModelCatalog) ]
+      ];
+    };
+  }
+)

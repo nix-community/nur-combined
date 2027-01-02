@@ -754,9 +754,11 @@ prev.lib.composeManyExtensions [
         (pyself: pysuper: {
           # 2026-12-26: still required
           argon2-cffi-bindings = pysuper.argon2-cffi-bindings.overridePythonAttrs (prevAttrs: {
-            cmakeFlags = (prevAttrs.cmakeFlags or [ ]) ++ lib.optionals (stdenv.buildPlatform != stdenv.hostPlatform) [
-              "-DCMAKE_CROSSCOMPILING_EMULATOR=${stdenv.hostPlatform.emulator buildPackages}"
-            ];
+            cmakeFlags =
+              (prevAttrs.cmakeFlags or [ ])
+              ++ lib.optionals (stdenv.buildPlatform != stdenv.hostPlatform) [
+                "-DCMAKE_CROSSCOMPILING_EMULATOR=${stdenv.hostPlatform.emulator buildPackages}"
+              ];
             env = (prevAttrs.env or { }) // {
               # upstream documents this specifically to aid cross-compiling:
               # ```markdown

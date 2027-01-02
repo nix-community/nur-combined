@@ -1,11 +1,13 @@
 {
   copyDesktopItems,
+  date,
   grim,
   jq,
   kill,
   libnotify,
   makeDesktopItem,
   printf,
+  sleep,
   slurp,
   static-nix-shell,
   swappy,
@@ -17,11 +19,13 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
+      date
       grim
       jq
       kill
       libnotify
       printf
+      sleep
       slurp
       swappy
       sway

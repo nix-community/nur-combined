@@ -31,6 +31,7 @@ refresh_collation_version() {
 }
 
 check_collation_mismatches() {
+  local db
   local error=
   log_info "Checking for collation mismatches in all databases..."
   # Loop through each database and check for mismatching collations in table columns.

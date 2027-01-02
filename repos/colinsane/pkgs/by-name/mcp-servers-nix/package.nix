@@ -8,12 +8,12 @@
   updater-tools,
 }:
 let
-  version = "0-unstable-2026-12-29";
+  version = "0-unstable-2027-01-01";
   src = fetchFromGitHub {
     owner = "natsukium";
     repo = "mcp-servers-nix";
-    rev = "7eb84037328dd74f3ba0f90722c655deaacf6708";
-    hash = "sha256-2Z83OO15ByyBJxYx+u2d8xUbAD2MjqyHxKv0TEmsmd4=";
+    rev = "a16c7157881f4317fb0830d02a0dc2b82db021de";
+    hash = "sha256-AfMeKJ2lBV0abdMEX6sZLNPN58dTgMYRXygdszi0TgA=";
   };
   flake = flake-inputs.import-flake {
     inherit src;

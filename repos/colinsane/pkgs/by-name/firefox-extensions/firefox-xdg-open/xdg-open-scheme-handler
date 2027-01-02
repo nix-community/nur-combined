@@ -1,16 +1,51 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.xdg-open ]'
 
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+xdg-open-scheme-handler [URI ...]
+
+where each URI strictly matches one of these forms:
+(a) xdg-open:NESTED_URI
+(b) xdg-open:null
+
+URIs of form (a) are unwrapped into NESTED_URI and then forwarded to the system handler.
+
+URIs of form (b) are treated as a no-op.
+xdg-open:null exists solely to workaround a Firefox bug which would otherwise cause the first
+xdg-open-scheme-handler invocation after Firefox launch to error."
+
+  exit "$rc"
+}
+
 allow_empty=
 uris=()
-for u in "$@"; do
-  if [ "$u" == xdg-open:null ]; then
-    echo "xdg-open-scheme-handler: ignoring xdg-open:null"
-    allow_empty=1
-  else
-    uris+=("${u/xdg-open:/}")
-  fi
-done
+parseArgs() {
+  local arg
+  for arg in "$@"; do
+    case $arg in
+      (-h | --help)
+        usage 0
+        ;;
+      (xdg-open:null)
+        echo "xdg-open-scheme-handler: ignoring xdg-open:null"
+        allow_empty=1
+        ;;
+      (xdg-open:*)
+        uris+=("${arg/xdg-open:/}")
+        ;;
+      (*)
+        # no other arguments expected
+        usage 1
+        ;;
+    esac
+  done
+}
+
+parseArgs "$@"
 
 if [ "${#uris[@]}" -eq 0 ] && [ -n "$allow_empty" ]; then
   echo "xdg-open-scheme-handler: no URIs -> not forwarding to xdg-open"

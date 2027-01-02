@@ -120,7 +120,7 @@ in
         options.systemd = base.options.systemd;
         config = {
           # TODO: port to `mkTypedMerge`
-          # this explicit `inherit` list is necessary to avoid infinite recursrion
+          # this explicit `inherit` list is necessary to avoid infinite recursion
           inherit (base.config)
             assertions
             boot
@@ -228,7 +228,6 @@ in
           pkgs.iputils # ping
           # ---
           pkgs.stdenv.cc.libc # assigned: <repo:nixos/nixpkgs:nixos/modules/config/system-path.nix>
-          config.programs.ssh.package # assigned: <repo:nixos/nixpkgs:nixos/modules/programs/ssh.nix>
         ];
         lowPrioPkgsToRemove =
           map (pkg: lib.setPrio ((pkg.meta.priority or lib.meta.defaultPriority) + 3) pkg)
@@ -272,10 +271,16 @@ in
     apply =
       let
         conveniencePackagesToRemove = [
+          # N.B.: this list should ideally be just the packages which nixos places on systemPackages without any `config.*.package` option.
+          # for packages which are configurable, consider e.g. `pkg.overrideAttrs { meta.outputsToInstall = [ ]; }` near the service config site, to disable linking.
           config.boot.kernelPackages.cpupower # <repo:nixos/nixpkgs:nixos/modules/tasks/cpu-freq.nix> places it on PATH for convenience if powerManagement.cpuFreqGovernor is set
+          pkgs.btrfs-progs # <repo:nixos/nixpkgs:nixos/modules/tasks/filesystems/btrfs.nix> places it on `system.fsPackages`, which feeds `systemd.generatorPath` (good) and also `environment.systemPackages` (unnecessary, i think).
+          pkgs.dosfstools # <repo:nixos/nixpkgs:nixos/modules/tasks/filesystems.nix> places it on `system.fsPackages` -> feeds `environment.systemPackages`.
+          pkgs.e2fsprogs # <repo:nixos/nixpkgs:nixos/modules/tasks/filesystems/ext.nix> places it on `system.fsPackages` -> feeds `environment.systemPackages`.
           pkgs.kbd # <repo:nixos/nixpkgs:nixos/modules/config/console.nix>  places it on PATH as part of console/virtual TTYs, but probably not needed unless you want to set console fonts
           pkgs.nixos-firewall-tool # <repo:nixos/nixpkgs:nixos/modules/services/networking/firewall.nix>  for end-user management of the firewall? cool but doesn't cross-compile
         ];
+        # TODO: remove exactly one copy of each `system.fsPackages` here.
       in
       lib.filter (p: !lib.elem p conveniencePackagesToRemove);
   };
@@ -378,6 +383,8 @@ in
     # `less.enable` sets LESSKEYIN_SYSTEM, LESSOPEN, LESSCLOSE env vars, which does confusing "lesspipe" things, so disable that.
     # it's enabled by default from `<nixos/modules/programs/environment.nix>`, who also sets `PAGER="less"` and `EDITOR="nano"` (keep).
     programs.less.enable = lib.mkForce false;
+    programs.nano.defaultEditor = false;
+    programs.nano.enable = false;
     environment.variables.PAGER = lib.mkOverride 900 ""; # mkDefault sets 1000. non-override is 100. 900 will beat the nixpkgs `mkDefault` but not anyone else.
     environment.variables.EDITOR = lib.mkOverride 900 "";
 
@@ -438,6 +445,14 @@ in
 
     security.pam.package = suidlessPam;
     # security.shadow.enable = lib.mkDefault false;
+
+    # <repo:nixos/nixpkgs:nixos/modules/security/sudo.nix> places `sudo` on environment.systemPackages by default, but i expect anyone using that path instead of /run/wrappers/, or a /nix/store path, are not valid.
+    # so, patch to not install sudo into that system directory.
+    security.sudo.package = pkgs.sudo.overrideAttrs (prevAttrs: {
+      meta = prevAttrs.meta // {
+        outputsToInstall = [ ];
+      };
+    });
 
     system.disableInstallerTools = lib.mkDefault true;
     # system.tools.nixos-generate-config.enable = false;

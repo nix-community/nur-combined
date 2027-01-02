@@ -32,10 +32,11 @@ in
 
     packageUnwrapped = pkgs.static-nix-shell.mkBash {
       pname = "sway-autoscaler";
-      pkgs = {
+      packages = {
         inherit (pkgs)
           getopt
           jq
+          sleep
           sway
           ;
       };

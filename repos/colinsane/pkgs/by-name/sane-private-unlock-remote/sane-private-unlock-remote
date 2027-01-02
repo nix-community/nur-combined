@@ -45,7 +45,7 @@ main() {
   fi
 
   echo "attempting to mount private store on $host"
-  echo "$passwd" | timeout 30 ssh "$host" 'if ! test -f /mnt/persist/private/init; then cat /dev/stdin > /run/gocryptfs/private.key; fi'
+  printf '%s\n' "$passwd" | timeout 30 ssh "$host" 'if ! test -f /mnt/persist/private/init; then cat /dev/stdin > /run/gocryptfs/private.key; fi'
   echo "mount succeeded"
 }
 

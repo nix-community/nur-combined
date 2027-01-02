@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.dconf ps.libsecret ps.pkill ps.systemctl ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.dconf ps.libsecret ps.pkill ps.rm ps.systemctl ]'
 
 set -eu
 
@@ -20,7 +20,7 @@ parseArgs() {
   while [[ $# -ge 1 ]]; do
     local arg=$1
     shift
-    case "$arg" in
+    case $arg in
       (browser | dino | discord | flare | fractal | rofi)
         resources+=("$arg")
         ;;
@@ -47,6 +47,7 @@ parseArgs() {
 del_secret_if_exists() {
   local secret=$1
   # first, ensure the secret is unlocked
+  local searchRes
   searchRes=$(secret-tool search --all --unlock 'xdg:schema' "$secret")
   if [[ -n "$searchRes" ]]; then
     printf "found secrets for %s: clearing %s" "$secret" "$searchRes"
@@ -120,6 +121,7 @@ main() {
     set -x
   fi
 
+  local r
   for r in "${resources[@]}"; do
     "wipe_$r"
   done

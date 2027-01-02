@@ -1,7 +1,7 @@
 {
-  coreutils-full,
   file,
   gnugrep,
+  readlink,
   static-nix-shell,
 }:
 static-nix-shell.mkBash {
@@ -9,9 +9,9 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
-      coreutils-full
       file
       gnugrep
+      readlink
       ;
   };
 }

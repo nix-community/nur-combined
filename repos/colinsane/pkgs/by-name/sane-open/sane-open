@@ -29,7 +29,7 @@ log() {
 
 configureKeyboardFor_application() {
   log "configureKeyboardFor_application: $1"
-  case "$1" in
+  case $1 in
     (Alacritty.desktop)
       setKeyboard show
       ;;
@@ -184,7 +184,7 @@ tryAsDesktopFile() {
   local xdg_home=${XDG_DATA_HOME:-$HOME/.local/share}
   local applications_dir=$xdg_home/applications
   if [[ "$path" == $applications_dir/*.desktop ]]; then
-    echo $(basename "$path")
+    basename "$path"
     return
   fi
   # the given path doesn't exist in ~/.local/share/applications: check if it's a symlink which
@@ -218,7 +218,7 @@ coerceToUri() {
     log "$uri has no scheme: defaulting to https://"
     uri="https://$uri"
   fi
-  echo "$uri"
+  printf '%s\n' "$uri"
 }
 
 isLandscape() {
@@ -244,9 +244,10 @@ setKeyboard() {
   _setKeyboard "$1"
 }
 _setKeyboard() {
-  case "$1" in
+  case $1 in
     ("show")
       log "show keyboard $_keyboardPid"
+      local p
       for p in $_keyboardPid; do
         # break in case of multiple keyboard processes (might not be necessary?)
         if kill -s USR2 "$p"; then
@@ -259,6 +260,7 @@ _setKeyboard() {
       ;;
     ("hide")
       log "hide keyboard $_keyboardPid"
+      local p
       for p in $_keyboardPid; do
         if kill -s USR1 "$p"; then
           break
@@ -276,7 +278,7 @@ resourceType=
 while [ $# -gt 0 ]; do
   arg="$1"
   shift
-  case "$arg" in
+  case $arg in
     ("--application")
       resourceType="application"
       ;;

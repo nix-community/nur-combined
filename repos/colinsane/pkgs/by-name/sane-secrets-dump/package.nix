@@ -1,5 +1,4 @@
 {
-  gnugrep,
   oath-toolkit,
   sops,
   static-nix-shell,
@@ -9,7 +8,6 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
-      gnugrep
       sops
       oath-toolkit
       ;

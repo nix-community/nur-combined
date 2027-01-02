@@ -106,7 +106,7 @@ def sync_feeds(opml_path: str, do_remove: bool, do_add: bool):
 
 def main():
     parser = argparse.ArgumentParser(
-        usage="remove gpodder feeds which have been removed from nix config since last launch, and add missing feeds"
+        description="remove gpodder feeds which have been removed from nix config since last launch, and add missing feeds"
     )
     parser.add_argument("opml_path", help="path to the OPML feeds definition")
     parser.add_argument(

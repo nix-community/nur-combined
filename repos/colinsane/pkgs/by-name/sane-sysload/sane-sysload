@@ -1,10 +1,10 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i python3 ../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.python3 ]'
-USAGE = """
-usage: sane-sysload [options...] formatstr
+DESCRIPTION = (
+    "pretty-prints a battery estimate (icon to indicate state, and a duration estimate)"
+)
 
-pretty-prints a battery estimate (icon to indicate state, and a duration estimate)
-
+EPILOG = """\
 options:
   --debug: output additional information, to stderr
   --minute-suffix <string>:  use the provided string as a minutes suffix
@@ -530,7 +530,11 @@ def main() -> None:
     logging.basicConfig()
     logging.getLogger().setLevel(logging.INFO)
 
-    parser = argparse.ArgumentParser(usage=USAGE)
+    parser = argparse.ArgumentParser(
+        description=DESCRIPTION,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--icon-suffix", default=SUFFIX_ICON)
     parser.add_argument("--hour-suffix", default=SUFFIX_HR)

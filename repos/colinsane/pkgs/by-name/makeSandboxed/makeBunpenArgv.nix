@@ -39,9 +39,9 @@ let
         ])
         [
           # bwrap *binds* these when you ask for `--dev /dev`.
-          "full"
+          "full" # TODO: remove /dev/full? hardly anything appears to use it
           "null"
-          "random"
+          "random" # TODO: remove /dev/random? IIUC it's legacy, and /dev/urandom + /dev/random behave identically today.
           "tty"
           "urandom"
           "zero"

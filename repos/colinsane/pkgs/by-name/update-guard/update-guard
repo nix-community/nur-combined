@@ -1,12 +1,14 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.date ]'
 
-set -xeu
+set -eu
 
-case "${1-}" in
+case ${1-} in
   (-h | --help)
-    echo "usage: UPDATE_NIX_OLD_VERSION=VERSION update-guard DAYS" >&2
-    echo "  where UPDATE_NIX_OLD_VERSION contains a YYYY-MM-DD date, e.g. 0-unstable-2026-02-03" >&2
+    echo "usage: update-guard DAYS"
+    echo ""
+    echo "expects the following environment variables:"
+    echo "  - UPDATE_NIX_OLD_VERSION=YYYY-MM-DD, e.g. 0-unstable-2026-02-03"
     exit 0
     ;;
   ('')
@@ -14,6 +16,8 @@ case "${1-}" in
     exit 2
     ;;
 esac
+
+set -x
 
 cadence=$1
 old_version=$UPDATE_NIX_OLD_VERSION

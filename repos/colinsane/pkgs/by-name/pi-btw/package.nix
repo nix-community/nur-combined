@@ -6,17 +6,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-btw";
-  version = "0.11.1";
+  version = "0.12.0";
 
   src = fetchFromGitHub {
     owner = "dbachelder";
     repo = "pi-btw";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Y1gyQgH0oXDiiVkW07WU5KNvSjgIU2037FGVvWYkD+s=";
+    hash = "sha256-gpHnQKmtcqNc9U1YpdXy9MB8mrOoVWgkOQPykbAmy3Y=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-1Z6dRVhJQJbUHCrHSF4qfqu2djA1i5jlObBwcpzAr2U=";
+  npmDepsHash = "sha256-9F3IeDG+VemY7OVYok5oh5tXE0hIp11fyyPl6tyxaFw=";
 
   dontNpmBuild = true; # package.json defines no build script
 

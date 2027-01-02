@@ -279,6 +279,9 @@ lib.makeScope newScope (self: {
               export PATH=$interpreterDir''${PATH:+:$PATH}
             fi
           fi
+          # some binaries (e.g. git-pshow) error when given TEMPDIR like /tmp/nix-shell-*/build-top.
+          # not sure why: maybe nix-shell doesn't create it?
+          unset TEMP TEMPDIR TMP TMPDIR
         '';
 
         configurePhase =
@@ -402,8 +405,6 @@ lib.makeScope newScope (self: {
             runHook postInstall
           '';
 
-        # TODO: should assert that `--help` actually prints something reasonable (e.g. program name),
-        # and isn't inadvertently a no-op
         installCheckPhase =
           attrs.installCheckPhase or ''
             runHook preInstallCheck
@@ -411,8 +412,38 @@ lib.makeScope newScope (self: {
             # N.B.: with `strictDeps = true`, GI_TYPELIB_PATH contains *target* paths,
             # and then python builds using pygobject3 fail, like:
             # `nix-build -A pkgsCross.aarch64-multiplatform.buildPackages.nanogpt-api`.
-            # unsetting all env vars makes sure the result does actually bring all its deps, though.
-            timeout 15 env --ignore-environment $out/bin/${finalAttrs.meta.mainProgram} --help
+            #
+            # unset GI_TYPELIB_PATH and let the application bring its own typelibs;
+            # in fact: unset ALL env vars, to enforce that the application bring all its dependencies.
+            pure() {
+              env --ignore-environment "$@"
+            }
+            renderHelp() {
+              local bin_main bin_timeout
+              bin_main=$out/bin/${finalAttrs.meta.mainProgram}
+              bin_timeout=$(command -v timeout)
+              {
+                set -euo pipefail
+                # render the entire --help to the build log (/dev/stderr) to aid debugging,
+                # then truncate to just the first line since that's all the caller cares about.
+                pure "$bin_timeout" 15 "$bin_main" --help | tee /dev/stderr | head -n1
+              }
+            }
+            ensureHelp() {
+              local helpText
+              helpText=$(renderHelp) || return
+              case $helpText in
+                (${finalAttrs.meta.mainProgram}\ *) true ;;
+                (${finalAttrs.meta.mainProgram}:*) true ;;
+                (usage:\ ${finalAttrs.meta.mainProgram}\ *) true ;;
+                (USAGE:\ ${finalAttrs.meta.mainProgram}\ *) true ;;
+                (usage:\ ${finalAttrs.meta.mainProgram}) true ;;
+                (USAGE:\ ${finalAttrs.meta.mainProgram}) true ;;
+                (*) false ;;
+              esac
+            }
+
+            ensureHelp
 
             runHook postInstallCheck
           '';

@@ -57,6 +57,7 @@ in
         inherit (pkgs)
           feedbackd
           pkill
+          sleep
           swaynotificationcenter
           ;
       };

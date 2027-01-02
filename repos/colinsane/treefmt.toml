@@ -20,11 +20,12 @@ excludes = ["*.*"]
 [formatter.prettier]
 command = "prettier"
 options = ["--write"]
-includes = ["*.js", "*.json", "*.ts", "*.yaml"]
-excludes = [
-  # exclude generated code (until i can fix their generators?)
-  "pkgs/by-name/nanogpt-data/models.json",
-]
+includes = ["*.js", "*.ts", "*.yaml"]
+
+[formatter.prettier-json]
+command = "prettier"
+options = ["--write", "--parser", "json-stringify"]
+includes = ["*.json"]
 
 [formatter.ruff]
 command = "ruff"

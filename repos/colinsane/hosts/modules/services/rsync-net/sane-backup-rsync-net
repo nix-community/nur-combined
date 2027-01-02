@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.hostname ps.openssh ps.rsync ps.sane-vpn ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.date ps.hostname ps.openssh ps.rsync ps.sane-vpn ]'
 
 # rsync password auth doesn't work with rsync.net.
 # ssh keyfile auth *does* work, so i use that.
@@ -40,7 +40,7 @@ parseArgs() {
     fi
   done
 
-  if [ -z "$dirs" ]; then
+  if [ "${#dirs[@]}" -eq 0 ]; then
     usage
     exit 1
   fi
@@ -55,6 +55,7 @@ main() {
   test -n "$PREFIX" && test -n "$RN_USER" && test -f "$RN_ID"
 
   local rc=
+  local dir
   for dir in "$@"; do
     if [[ "$dir" != */ ]]; then
       dir="$dir/"

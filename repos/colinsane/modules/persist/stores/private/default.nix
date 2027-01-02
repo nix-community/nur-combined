@@ -41,9 +41,9 @@ lib.mkIf config.sane.persist.enable {
       srcRoot = ./.;
       packages = {
         inherit (pkgs)
-          coreutils-full
           gocryptfs
           inotify-tools
+          unlink
           ;
       };
     };
@@ -52,13 +52,21 @@ lib.mkIf config.sane.persist.enable {
     # e.g. if we're running as `root`, and `colin` wrote it with umask 027, then root can only read it if it keeps the user namespace.
     sandbox.tryKeepUsers = true;
     sandbox.capabilities = [ "dac_read_search" ];
+    suggestedPrograms = [
+      "gocryptfs"
+      # "unlink"
+    ];
   };
+
   sane.programs.gocryptfs-private = {
     packageUnwrapped = pkgs.static-nix-shell.mkBash {
       pname = "gocryptfs-private";
       srcRoot = ./.;
       packages = {
-        inherit (pkgs) gocryptfs;
+        inherit (pkgs)
+          gocryptfs
+          unlink
+          ;
       };
     };
     sandbox.autodetectCliPaths = "existing";
@@ -76,9 +84,13 @@ lib.mkIf config.sane.persist.enable {
     sandbox.tryKeepUsers = true;
     sandbox.keepPids = true;
     sandbox.extraPaths = [
-      "/run/gocryptfs/private.key" # TODO: teach sandbox about `-o FLAG1=VALUE1,FLAG2=VALUE2` style of argument passing, then use `existing` autodetect, and remove this
+      # "/run/gocryptfs/private.key" # TODO: teach sandbox about `-o FLAG1=VALUE1,FLAG2=VALUE2` style of argument passing, then use `existing` autodetect, and remove this
+      "/run/gocryptfs" # we want it to remove private.key after mounting, so give access to the parent dir.
     ];
-    suggestedPrograms = [ "gocryptfs" ];
+    suggestedPrograms = [
+      "gocryptfs"
+      # "unlink"
+    ];
   };
 
   sane.persist.stores."private" = {

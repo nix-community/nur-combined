@@ -82,7 +82,13 @@ in
         ];
         services.tailscale.enable = true;
 
-        services.tailscale.package = pkgs.sane-tailscale;
+        # tailscaled puts this package on /run/current-system/sw/bin/ unconditionally;
+        # force `outputsToInstall = [ ];` to disable that.
+        services.tailscale.package = pkgs.sane-tailscale.overrideAttrs (prevAttrs: {
+          meta = prevAttrs.meta // {
+            outputsToInstall = [ ];
+          };
+        });
         systemd.services.tailscaled.environment.TS_DEBUG_USE_IP_COMMAND = "1";
 
         # "statically" configure the routes to tailscale.

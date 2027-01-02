@@ -514,11 +514,11 @@ let
             description = ''
               for namespace-based sandboxing, a new user namespace is required in order to create
               the other namespaces (i.e. mount namespace, net namespace, and so on).
-              if set to `false`, then the sandboxer will *attempt* to create these namespaces *without*
+              if set to `true`, then the sandboxer will *attempt* to create these namespaces *without*
               first creating a new user namespace. this requires CAP_SYS_ADMIN. if invoked without
               such capabilities, the process will still be placed in a new user namespace.
 
-              setting this `false` is desirable in a few circumstances:
+              setting this `true` is desirable in a few circumstances:
               1. the sandboxed program wants some subset of super-user capabilities.
               2. the sandboxed program wants to know the identity of other users (e.g. accurate `ls` info).
             '';

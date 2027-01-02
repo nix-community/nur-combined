@@ -1,7 +1,51 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gocryptfs ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gocryptfs ps.unlink ]'
 
-pass_file=/run/gocryptfs/private.key
-pass_str=$(cat "$pass_file")
-rm "$pass_file"
-echo "$pass_str" | exec gocryptfs -nosyslog -passfile /dev/fd/0 "$@"
+set -euo pipefail
+
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+usage: gocryptfs-private [OPTIONS] CIPHERDIR MOUNTPOINT
+
+refer to 'gocryptfs --help' for OPTIONS."
+
+  exit "$rc"
+}
+
+gocryptfsArgs=()
+parseArgs() {
+  while [ "$#" -ne 0 ]; do
+    local arg
+    arg=$1
+    shift
+    case $arg in
+      (-h | --help)
+        usage 0
+        ;;
+      (*)
+        gocryptfsArgs+=("$arg")
+        ;;
+    esac
+  done
+}
+
+main() {
+  local pass_file=/run/gocryptfs/private.key
+
+  # read the key into /dev/fd0, unlink it from disk, and let gocryptfs inherit the in-memory form.
+  # TODO: this may keep around /proc/$PID/fd/0 with the readable password for a while: find a way to close it?
+  exec <"$pass_file" || {
+    local rc=$?
+    printf 'failed to open %s (error %d)\n' "$pass_file" "$rc" >&2
+    return "$rc"
+  }
+  unlink "$pass_file" || printf 'failed to unlink %s (error %d); ignoring\n' "$pass_file" "$?" >&2
+
+  exec gocryptfs -nosyslog -passfile /dev/fd/0 "${gocryptfsArgs[@]}"
+}
+
+parseArgs "$@"
+main

@@ -1,42 +1,45 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i python3 ../../../../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.python3 ps.python3.pkgs.passlib ]'
 # vim: set filetype=python :
-#
-# available environment variables:
-# - SFTPGO_AUTHD_USERNAME
-# - SFTPGO_AUTHD_USER
-# - SFTPGO_AUTHD_IP
-# - SFTPGO_AUTHD_PROTOCOL  = { "DAV", "FTP", "HTTP", "SSH" }
-# - SFTPGO_AUTHD_PASSWORD
-# - SFTPGO_AUTHD_PUBLIC_KEY
-# - SFTPGO_AUTHD_KEYBOARD_INTERACTIVE
-# - SFTPGO_AUTHD_TLS_CERT
-#
-# user permissions:
-# - see <repo:drakkan/sftpgo:internal/dataprovider/user.go>
-# - "*" = grant all permissions
-# - read-only perms:
-#   - "list" = list files and directories
-#   - "download"
-# - rw perms:
-#   - "upload"
-#   - "overwrite" = allow uploads to replace existing files
-#   - "delete" = delete files and directories
-#     - "delete_files"
-#     - "delete_dirs"
-#   - "rename" = rename files and directories
-#     - "rename_files"
-#     - "rename_dirs"
-#   - "create_dirs"
-#   - "create_symlinks"
-#   - "chmod"
-#   - "chown"
-#   - "chtimes" = change atime/mtime (access and modification times)
-#
-# home_dir:
-# - it seems (empirically) that a user can't cd above their home directory.
-#   though i don't have a reference for that in the docs.
 
+EPILOG = """\
+available environment variables:
+- SFTPGO_AUTHD_USERNAME
+- SFTPGO_AUTHD_USER
+- SFTPGO_AUTHD_IP
+- SFTPGO_AUTHD_PROTOCOL  = { "DAV", "FTP", "HTTP", "SSH" }
+- SFTPGO_AUTHD_PASSWORD
+- SFTPGO_AUTHD_PUBLIC_KEY
+- SFTPGO_AUTHD_KEYBOARD_INTERACTIVE
+- SFTPGO_AUTHD_TLS_CERT
+
+user permissions:
+- see <repo:drakkan/sftpgo:internal/dataprovider/user.go>
+- "*" = grant all permissions
+- read-only perms:
+  - "list" = list files and directories
+  - "download"
+- rw perms:
+  - "upload"
+  - "overwrite" = allow uploads to replace existing files
+  - "delete" = delete files and directories
+    - "delete_files"
+    - "delete_dirs"
+  - "rename" = rename files and directories
+    - "rename_files"
+    - "rename_dirs"
+  - "create_dirs"
+  - "create_symlinks"
+  - "chmod"
+  - "chown"
+  - "chtimes" = change atime/mtime (access and modification times)
+
+home_dir:
+- it seems (empirically) that a user can't cd above their home directory.
+  though i don't have a reference for that in the docs.
+"""
+
+import argparse
 import json
 import os
 import passlib.hosts
@@ -208,6 +211,11 @@ def getAuthResponse(ip: str, username: str, password: str) -> dict:
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    _args = parser.parse_args()
+
     ip = os.environ.get("SFTPGO_AUTHD_IP", "")
     username = os.environ.get("SFTPGO_AUTHD_USERNAME", "")
     password = os.environ.get("SFTPGO_AUTHD_PASSWORD", "")

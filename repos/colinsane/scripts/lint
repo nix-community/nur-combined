@@ -70,7 +70,7 @@ parseArgs() {
   while [ "$#" -ne 0 ]; do
     local arg=$1
     shift
-    case "$arg" in
+    case $arg in
       (-h | --help)
         usage
         ;;

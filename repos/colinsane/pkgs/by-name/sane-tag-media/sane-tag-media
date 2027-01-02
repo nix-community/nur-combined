@@ -1,13 +1,13 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i python3 ../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.python3 ps.python3.pkgs.mutagen ps.python3.pkgs.pyexiftool ps.python3.pkgs.pykakasi ps.python3.pkgs.unidecode ]'
 # vim: set filetype=python :
-USAGE = """
-tool which runs over a complete music library (or audiobooks, videos, ebooks (limited)) or a subset of it and:
-- fixes missing or incorrect tags:
-  - suggests likely tags based on file path
+DESCRIPTION = """\
+invoke against a complete music library (or audiobooks, videos, ebooks (limited)) or a subset of it to:
+- fix missing or incorrect tags:
+  - suggest likely tags based on file path
   - from correctly-tagged files in the same directory
   - or manually specified by the user
-- rewrites file paths based on tags (by default: `AlbumArtist/AlbumTitle/TrackNumber-TrackTitle`)
+- rewrite file paths based on tags (by default: `AlbumArtist/AlbumTitle/TrackNumber-TrackTitle`)
   - resulting paths are exclusively `[a-zA-Z0-9\\._-]`
   - characters outside this set are mapped to the nearest character. for example:
     - `&` is replaced by `And`
@@ -24,7 +24,9 @@ USAGE: cd MEDIA_LIBRARY_TOP && sane-tag-media [options] fix-paths|fix-tags|show-
 
 DIRECTORY: specify `.` to scan the entire library.
 use relative paths here, like `SomeArtist` or `./SomeArtist/SomeAlbum`, so that it can better extract metadata fields from the paths.
+"""
 
+EPILOG = """\
 options:
   --dry-run: only show what would be done, don't actually do it.
   --verbose
@@ -44,7 +46,6 @@ options for manually specifying metadata:
   --producer PRODUCER           use when the artist is a pseudonym, and this is their umbrella name.
   --title TITLE
   --trackno TRACK_NUMBER
-
 """
 #
 # standard tags:
@@ -1114,7 +1115,11 @@ def main():
     logging.basicConfig()
     logging.getLogger().setLevel(logging.INFO)
 
-    parser = argparse.ArgumentParser(usage=USAGE)
+    parser = argparse.ArgumentParser(
+        description=DESCRIPTION,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--album", help="manually specify the tag")

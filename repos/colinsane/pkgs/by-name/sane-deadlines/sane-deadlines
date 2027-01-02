@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i ysh ../../.. -A static-nix-shell.mkYsh --arg packages 'ps: [ ps.coreutils-full ps.gnused ps.oils-for-unix ]'
+#!nix-shell -i ysh ../../.. -A static-nix-shell.mkYsh --arg packages 'ps: [ ps.date ps.gnused ps.oils-for-unix ]'
 
 # processes a tab-separated "deadlines" file and alerts for any upcoming events.
 #
@@ -47,16 +47,19 @@ proc main {
   }
 
   var now=$(date +%s)
-  for line in ($(cat "$deadlines") => split(u'\n')) {
+  var contents
+  read --all (&contents) < "$deadlines"
+  for line in (contents => split(u'\n')) {
     if (line === "" or line => startsWith("#")) {
       # ignore comments
       continue
     }
 
     # parse normal line
-    var deadline_field=$(echo "$line" | cut -f 1)
-    var threshold_field=$(echo "$line" | cut -f 2)
-    var description_field=$(echo "$line" | cut -f 3)
+    var fields = line => split(u'\t')
+    var deadline_field = fields[0]
+    var threshold_field = fields[1]
+    var description_field = fields[2]
 
     # normalize dates into seconds since unix epoch
     var deadline=$(date -d "$deadline_field" +%s)

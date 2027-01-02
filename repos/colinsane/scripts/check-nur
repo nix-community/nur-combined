@@ -4,9 +4,9 @@
 SELF_PATH=$PWD/$0
 REPO_ROOT=$(git -C "$(dirname SELF_PATH)" rev-parse --show-toplevel)
 
-nixpkgs=$(nix-store --realize $(nix-instantiate -A nixpkgs-bootstrap.master.unpatchedSrc))
+nixpkgs=$(nix-store --realize "$(nix-instantiate -A nixpkgs-bootstrap.master.unpatchedSrc)")
 
-cd $REPO_ROOT/integrations/nur
+cd "$REPO_ROOT/integrations/nur"
 
 # tee is to prevent interactive mode
 # `env -i` is to reset any impurities that nixpkgs inherits.

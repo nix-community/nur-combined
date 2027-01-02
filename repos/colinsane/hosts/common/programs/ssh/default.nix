@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -64,6 +65,18 @@ in
   };
 
   programs.ssh = lib.mkIf cfg.enabled {
+    # XXX programs.ssh is enabled unconditionally; in effect it only provides /etc/ssh/ssh_config and /etc/ssh/ssh_known_hosts.
+    # programs.ssh.package feeds some other places, like nix-daemon and services.openssh (sshd).
+    # services.openssh expects `sshd` and `ssh-keygen` (first-run only) and maybe libexec/sftp-server.
+    # systemd.services.nix-daemon (assuming lix) expects i think just `ssh`, and i think that's only for remote builders?
+    #
+    # since this is mostly used internally, let's NOT install it to /run/current-system/sw/bin by default.
+    package = options.programs.ssh.package.default.overrideAttrs (prevAttrs: {
+      meta = prevAttrs.meta // {
+        outputsToInstall = [ ];
+      };
+    });
+    #
     # fixes the following error when running ssh (e.g. via `git`) in a sandbox:
     # "Bad owner or permissions on /nix/store/<hash>-systemd-257.3/lib/systemd/ssh_config.d/20-systemd-ssh-proxy.conf"
     # - that error is caused because openssh wants config files to be 0220 UNLESS said config file is owned by root or self.

@@ -8,10 +8,10 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "ublacklist";
-  version = "10.1.3";
+  version = "10.1.4";
   src = fetchurl {
     url = "https://github.com/iorate/ublacklist/releases/download/v${finalAttrs.version}/ublacklist-v${finalAttrs.version}-firefox.zip";
-    hash = "sha256-FkpGMonaqdy27L1o/DU0pz8RT3uDPZx8inyeWSbTxXU=";
+    hash = "sha256-pDpqZV+81ByNpgi4akJKDm6ung0wFChax/TGH2bpZa8=";
   };
   # .zip file has everything in the top-level; stdenv needs it to be extracted into a subdir:
   sourceRoot = ".";

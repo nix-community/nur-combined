@@ -5,7 +5,9 @@
   sane.programs.sane-secrets-update-keys = {
     sandbox.autodetectCliPaths = "existing";
     suggestedPrograms = [
+      "findutils"
       "sops"
+      "yes"
     ];
   };
 }

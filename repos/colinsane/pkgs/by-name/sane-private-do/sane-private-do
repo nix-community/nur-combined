@@ -48,7 +48,7 @@ main() {
   # fi
 
   local external_cmd=("${cmd[@]}")
-  if ! ((${#x[@]})); then
+  if ! ((${#cmd[@]})); then
     external_cmd=("${SHELL:-/bin/sh}" "-i")
   fi
 

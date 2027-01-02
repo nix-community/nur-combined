@@ -1,13 +1,20 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils-full ps.gocryptfs ps.inotify-tools ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.gocryptfs ps.inotify-tools ps.unlink ]'
+
+set -euo pipefail
 
 usage() {
-  echo "provision-private-key PASSFILE CONFFILE"
-  echo "e.g. provision-private-key /run/gocryptfs/private.key /nix/persist/private/gocryptfs.conf"
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+provision-private-key PASSFILE CONFFILE
+
+e.g. provision-private-key /run/gocryptfs/private.key /nix/persist/private/gocryptfs.conf"
+
+  exit "$rc"
 }
 
-# passfile="$1"  # e.g. /run/gocryptfs/private.key
-# conffile="$2"  # e.g. /nix/persist/private/gocryptfs.conf
 passfile=
 conffile=
 parseArgs() {
@@ -16,8 +23,7 @@ parseArgs() {
     shift
     case $arg in
       (--help)
-        usage
-        exit 0
+        usage 0
         ;;
       (*)
         if [ -z "$passfile" ]; then
@@ -25,12 +31,14 @@ parseArgs() {
         elif [ -z "$conffile" ]; then
           conffile=$arg
         else
-          usage
-          exit 1
+          usage 1
         fi
         ;;
     esac
   done
+
+  [ -n "$passfile" ] || usage 1
+  [ -n "$conffile" ] || usage 1
 }
 
 waitForPassfileOnce() {
@@ -38,7 +46,7 @@ waitForPassfileOnce() {
   if [ -f "$passfile" ]; then
     return 0
   else
-    local passdir=$(dirname "$passfile")
+    local passdir=${passfile%/*}
     # wait for some file to be created inside the directory.
     # inotifywait returns 0 if the file was created. 1 or 2 if timeout was hit or it was interrupted by a different event.
     inotifywait --timeout "$timeout" --event create "$passdir"
@@ -49,6 +57,7 @@ waitForPassfile() {
   # there's a race condition between testing the path and starting `inotifywait`.
   # therefore, use a retry loop. exponential backoff to decrease the impact of the race condition,
   # especially near the start of boot to allow for quick reboots even if/when i hit the race.
+  local timeout
   for timeout in 4 4 8 8 8 8 16 16 16 16 16 16 16 16; do
     if waitForPassfileOnce "$timeout"; then
       return 0
@@ -62,9 +71,9 @@ waitForPassfile() {
 }
 validatePassword() {
   echo "validating password ..."
-  if ! cat "$passfile" | gocryptfs-xray -dumpmasterkey "$conffile" >/dev/null; then
+  if ! gocryptfs-xray -dumpmasterkey "$conffile" <"$passfile" >/dev/null; then
     echo "failed key validation"
-    rm -f "$passfile"
+    unlink "$passfile" || printf 'failed to unlink %s (error %d); ignoring\n' "$passfile" "$?" >&2
     return 1
   fi
 }

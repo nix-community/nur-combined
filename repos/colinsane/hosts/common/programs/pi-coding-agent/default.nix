@@ -438,7 +438,8 @@ in
 
     # pi-codex-goal: startup cost: 180ms
     fs.".config/pi/extensions/pi-codex-goal".symlink.target = pkgs.pi-codex-goal;
-    fs.".config/pi/prompts/create-goal.md".symlink.target = "${pkgs.pi-codex-goal}/prompts/create-goal.md";
+    fs.".config/pi/prompts/create-goal.md".symlink.target =
+      "${pkgs.pi-codex-goal}/prompts/create-goal.md";
 
     # fs.".config/pi/extensions/pi-context-view".symlink.target = pkgs.pi-context-view;
 

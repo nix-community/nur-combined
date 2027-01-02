@@ -2,7 +2,7 @@
   lib,
   linux-postmarketos-qcom-sdm845,
   linuxKernel,
-  linux_latest,
+  # linux_latest,
   # vvv nixpkgs calls `.override` on the kernel to configure additional things, especially
   # features,
   # kernelPatches,

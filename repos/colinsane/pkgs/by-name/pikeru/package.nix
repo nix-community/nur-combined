@@ -42,16 +42,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "pikeru";
-  version = "1.18";
+  version = "1.19";
 
   src = fetchFromGitHub {
     owner = "dvhar";
     repo = "pikeru";
     rev = finalAttrs.version;
-    hash = "sha256-Mz90GsCFWjqIvNeRFKjgukWqdcClgghMq96sLySGoS8=";
+    hash = "sha256-F+f2sICZq3ijQg8F9+u/B4Apo7dF4VBH7hEwJlLDOJs=";
   };
 
-  cargoHash = "sha256-WxpqP0BYt9kkZkl7rMeRetqZ3h/hUEeal1IFmJOe4/I=";
+  cargoHash = "sha256-7MLrPzFaXkLWkoGfX7l4bMNWZknSiWMuIxHoVYxiKKE=";
 
   # most tests fail: "Portal failed to register on D-Bus after 5s."
   doCheck = false;

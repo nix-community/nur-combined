@@ -4,7 +4,7 @@ let
 in
 {
   sane.programs.zsh-syntax-highlighting = {
-    sandbox.enable = false; # no executables, only $out/share
+    sandbox.method = null; # TODO: sandbox! we're `source`ing arbitrary code here
     fs.".config/zsh/rc.d/20-zsh-syntax-highlighting.zsh".symlink.text = ''
       # docs: <https://github.com/zsh-users/zsh-syntax-highlighting/blob/master/docs/highlighters.md>
       ZSH_HIGHLIGHT_HIGHLIGHTERS=(

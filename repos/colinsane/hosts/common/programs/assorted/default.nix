@@ -41,38 +41,51 @@ in
     # ];
 
     coreShellUtils = declPackageSet [
-      "btop"
+      # "cat"
       "coreutils"
       "curl"
+      "cut"
+      "date"
+      "diff"
       "dig"
       "file"
       "findutils"
       "free"
       "gnutar"
       "gzip"
+      "hostname"
       "htop"
       "iputils" # ping
+      "kill"
       "killall"
       "less"
       "lsof"
       "man-db" # critical for `man -k` or `apropos` to work
       "man-pages"
       "man-pages-posix"
-      "nano"
+      # "nano"
       "ncurses" # clear/reset/tput reset
       "netcat"
       "nix"
-      "nmcli"
       "ps"
       "pstree"
+      "readlink"
+      # "rm"
       # "s6-rc"  # service manager
       # "screen"
+      "sleep"
+      "sponge"
       "ssh"
       "sysctl"
       "tree"
+      "unlink"
       "uptime"
+      # "uuidgen"
+      # "watch"
+      "wget"
       "xxd"
       "xz"
+      # "yes"
       "zsh"
       "zstd"
     ];
@@ -84,6 +97,7 @@ in
       "bandwhich" # network/bandwidth monitor
       "binwalk"
       # "bridge-utils" # for brctl; debug linux "bridge" inet devices
+      "btop"
       "btrfs-progs"
       "cacert.unbundled" # some services require unbundled /etc/ssl/certs
       "captree"
@@ -91,7 +105,6 @@ in
       # "cocoindex-code"
       "cryptsetup"
       "ddrescue"
-      "diff"
       "dmesg"
       "dmidecode" # to query low-level hardware details like RAM modules
       "dtc" # device tree [de]compiler
@@ -112,8 +125,6 @@ in
       "gawk"
       "gdb" # to debug segfaults
       "git"
-      "gzip"
-      "hostname"
       # "hping"
       "htpasswd"
       "ifconfig"
@@ -135,12 +146,13 @@ in
       # "miniupnpc"
       "mmcli"
       "mount"
-      "neovim"
       #  "ncdu"  # ncurses disk usage. doesn't cross compile (zig)
+      "neovim"
       "nethogs"
       "nfs-utils" # required, for mounting nfs filesystems
       "nix-tree"
       "nmap"
+      "nmcli"
       "nmon"
       # "nvimpager"
       "nvme-cli" # nvme
@@ -161,19 +173,17 @@ in
       "smartmontools" # smartctl
       "snitch" # a better lsof
       "socat"
-      "sponge"
       "sshpass"
       "strace"
       "su"
       "subversion"
+      "systemctl"
       "tcpdump"
       "umount"
       "unshare"
       "usbutils" # lsusb
       # "util-linux"
       # "valgrind"
-      "watch"
-      "wget"
       # "wirelesstools"  # iwlist
       # "xq"  # jq for XML
       # "zfs"  # doesn't cross-compile (requires samba)
@@ -252,7 +262,6 @@ in
       "sane-ip-check"
       "sane-private-do"
       "sane-private-unlock"
-      "sane-rcp"
       "sane-reboot"
       "sane-reclaim-boot-space"
       "sane-reclaim-disk-space"
@@ -390,7 +399,7 @@ in
       # "alpaca" # LLM client
       "blanket" # ambient noise generator
       "calls" # gnome calls (dialer/handler)
-      "catgirl-downloader"
+      "catgirldownloader"
       # "cinnamon-screenshot" # libcamera-based screenshotter, for debugging; should be compatible with gc2145 camera on Pinephone
       "confy" # conference planning app
       "dbus"
@@ -501,7 +510,7 @@ in
       # "cantata"  # music player (mpd frontend)
       # "chromium"  # chromium takes hours to build. brave is chromium-based, distributed in binary form, so prefer it.
       "coppwr" # pipewire graph viewer
-      "cups"
+      # "cups"
       "discord" # x86-only
       "DTMFtool" # qt5, probably doesn't cross-compile
       # "electrum"
@@ -601,8 +610,6 @@ in
     libcap_ng.sandbox.enable = false; # TODO: `pscap` can sandbox with bwrap, `captest` and `netcap` with landlock
 
     libqmi.sandbox.method = null; # TODO: sandbox
-
-    losetup.sandbox.method = null; # TODO: sandbox
 
     # use: `lsof`; `sudo lsof -i 4`
     lsof.sandbox.keepPidsAndProc = true;

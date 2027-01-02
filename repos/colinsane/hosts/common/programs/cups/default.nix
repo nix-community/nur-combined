@@ -5,12 +5,18 @@
 #   - prefer to use the "Generic IPP Everywhere Printer" driver
 # alternatively, add/modify printers by running
 # - `system-config-printer`
+#
+# XXX(2026-12-30): disabled because the nixos module does not lend itself to sandboxing.
+# - dbus-activated polkit authentication, which requires to run it as root, with 0 isolation.
+# - cups also drags in `services.colord`
+# re-enable once i have a better approach for system services, especially dbus
 { config, lib, ... }:
 let
   cfg = config.sane.programs.cups;
 in
 {
   sane.programs.cups = {
+    # packageUnwrapped = null; # XXX(2026-12-30): let's keep the cups binaries off $PATH for now; use the web browser config method.
     sandbox.method = null; # TODO: sandbox
     suggestedPrograms = [
       "system-config-printer"

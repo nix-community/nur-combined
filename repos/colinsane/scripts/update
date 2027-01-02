@@ -39,7 +39,7 @@ debug() {
 
 hasEffect() {
   if [ -n "$dryRun" ]; then
-    echo "dry-run: skip $@"
+    echo "dry-run: skip $*"
   else
     eval "$@"
   fi
@@ -84,22 +84,22 @@ updateOnePkg() {
 
   # make sure everything needed to invoke the update script exists in-store
   local context=$(nix eval --raw -f "$(repo_root)" 'updateScripts."'"$attrPath"'"' --apply 's: builtins.concatStringsSep " " (builtins.attrNames (builtins.getContext s))' "${nixFlags[@]}")
+  local c
   for c in $context; do
     debug "realizing updateScript requisite: $context"
     nix-store --realize "$c" "${nixFlags[@]}" || true
   done
 
   info "updating: '$attrPath'"
-  info "working out of: $workingDir"
   info "running updateScript: $updateScript"
   "$updateScript"
 }
 
 updatePkgsInParallel() {
   debug "updating packages in parallel using xargs"
-  debug "- $@"
+  debug "- $*"
   debug "- xargs -n 1 -P $PARALLELISM $0 ${scriptFlags[*]}"
-  echo "$@" | xargs -n 1 -P "$PARALLELISM" "$0" "${scriptFlags[@]}"
+  printf '%s\n' "$@" | xargs -n 1 -P "$PARALLELISM" "$0" "${scriptFlags[@]}"
 }
 
 scriptFlags=()
@@ -111,7 +111,7 @@ parseArgs() {
   while [ "$#" -ne 0 ]; do
     local arg=$1
     shift
-    case "$arg" in
+    case $arg in
       (-h | --help)
         usage
         ;;
@@ -146,7 +146,7 @@ for t in "${toplevelsToUpdate[@]}"; do
   getPkgs pkgsToUpdate "$t"
 done
 
-case "${#pkgsToUpdate[@]}" in
+case ${#pkgsToUpdate[@]} in
   (0)
     echo "nothing to do"
     ;;

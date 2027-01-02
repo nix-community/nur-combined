@@ -5,7 +5,7 @@
   nix-update-script,
 }:
 
-mkPiExtension (finalAttrs: {
+mkPiExtension {
   pname = "pi-speeed";
   # XXX(2026-12-28): stock 0.4.0 works fine, but tip has a single additional commit, which improves UX.
   # 0044932374 defines toplevel `index.ts` and points package.json's `pi.extensions` field there --  instead of to src/index.ts.
@@ -82,4 +82,4 @@ mkPiExtension (finalAttrs: {
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ colinsane ];
   };
-})
+}

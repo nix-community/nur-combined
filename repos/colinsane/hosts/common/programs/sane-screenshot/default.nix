@@ -11,11 +11,13 @@
     ];
     sandbox.keepPidsAndProc = true; # it's required (to copy to the clipboard), but unsure why
     suggestedPrograms = [
+      "date"
       "grim"
       "jq"
       "kill"
       "libnotify"
       "printf"
+      "sleep"
       "slurp"
       "swappy"
       # "sway-contrib.grimshot"

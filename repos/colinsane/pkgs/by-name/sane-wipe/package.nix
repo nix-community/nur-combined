@@ -2,6 +2,7 @@
   dconf,
   libsecret,
   pkill,
+  rm,
   static-nix-shell,
   systemctl,
 }:
@@ -13,6 +14,7 @@ static-nix-shell.mkBash {
       dconf
       libsecret
       pkill
+      rm
       systemctl
       ;
   };

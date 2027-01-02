@@ -1,5 +1,7 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.grim ps.jq ps.kill ps.libnotify ps.printf ps.slurp ps.swappy ps.sway ps.wl-clipboard-rs ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.date ps.grim ps.jq ps.kill ps.libnotify ps.printf ps.sleep ps.slurp ps.swappy ps.sway ps.wl-clipboard-rs ]'
+
+set -euo pipefail
 
 # use the external kill, as the shell builtin doesn't support `--timeout`, etc
 enable -n kill
@@ -11,11 +13,11 @@ enable -n printf
 
 # give user this many seconds to respond before we expire the notification options
 TIMEOUT=6
-OUTDIR="$HOME/Pictures/Screenshots"
+OUTDIR=~/Pictures/Screenshots
 DATEFMT='%Y-%m-%d-%Hh%Mm%S'
 
 usage() {
-  echo "sane-screenshot"
+  echo "USAGE: sane-screenshot [--debug] [--delay N]"
   echo "  take a screenshot, optional selection, optional manual editing afterward"
   echo
   echo "options:"
@@ -23,6 +25,8 @@ usage() {
   echo "  --delay N:  delay N seconds between selection and screenshot"
 }
 
+SCREENSHOT_DEBUG=
+SCREENSHOT_DELAY=
 parseArgs() {
   while [ "$#" -ne 0 ]; do
     local arg=$1
@@ -40,7 +44,7 @@ parseArgs() {
         shift
         ;;
       (*)
-        usage
+        usage >&2
         exit 1
         ;;
     esac
@@ -54,22 +58,29 @@ log() {
 }
 
 takeInitialShot() {
-  local dest="$1"
+  local dest=$1
 
   # grimshot savecopy anything "$dest"
   # XXX(2024-12-13): slurp has a bug on moby such that it errors "selection cancelled"
   # when the user clicks just a single point on the screen -- rather than selecting the whole window.
   # hence, i'm inlining the parts of grimshot -- which call into slurp -- and reworking those, to workaround.
-  local all_objs=$(swaymsg -t get_tree)
+  local all_objs
+  all_objs=$(swaymsg -t get_tree)
   log "got objects"
-  local visible_objs=$(echo "$all_objs" | jq -r '.. | select(.pid? and .visible?) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')
+
+  local visible_objs
+  visible_objs=$(echo "$all_objs" | jq -r '.. | select(.pid? and .visible?) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')
   log "visible objects: $visible_objs"
-  local selected_geom=$(echo "$visible_objs" | slurp -o)
+
+  local selected_geom
+  selected_geom=$(echo "$visible_objs" | slurp -o)
   log "selected: $selected_geom"
+
   if [ -n "$SCREENSHOT_DELAY" ]; then
     log "sleeping $SCREENSHOT_DELAY seconds ..."
     sleep "$SCREENSHOT_DELAY"
   fi
+
   if [ -n "$selected_geom" ]; then
     grim -g "$selected_geom" "$dest"
   else
@@ -85,11 +96,22 @@ takeInitialShot() {
 }
 
 notify() {
-  local fullPath="$1"
-  # replace $HOME with ~:
-  local shortPath="~/${fullPath#$HOME/}"
+  local fullPath=$1
+
+  # attempt a more concise encoding of the path, e.g. /home/colin/FOO -> ~/FOO
+  local shortPath
+  case $fullPath in
+    (~/*)
+      local relPath=${fullPath#~/}
+      shortPath="~/$relPath"
+      ;;
+    (*)
+      shortPath=$fullPath
+      ;;
+  esac
 
   # --transient means that the notification won't appear in any notification centers (only on-screen)
+  local action
   action=$(notify-send --icon="$fullPath" \
     --expire-time="$((1000 * $TIMEOUT))" --transient --urgency=normal \
     --action=Edit=Edit --action=CopyPath='Copy Path' \
@@ -100,9 +122,10 @@ notify() {
 }
 
 handleAction() {
-  local action="$1"
-  local fullPath="$2"
-  case "$action" in
+  local action=$1
+  local fullPath=$2
+
+  case $action in
     (Edit)
       # if the user's editing the image, then the image-data we just copied to the clipboard will be stale.
       # copy the image path instead, so that we give them an object that will reflect the edited image.
@@ -127,18 +150,25 @@ handleAction() {
 delayedCancel() {
   # kill the given pid after the given timeout in seconds.
   # N.B. `--signal 0` tells `kill` to *not* send any initial signal (instead, wait 1000 * $2, then send SIGTERM)
-  local pid="$1"
-  local timeout_ms="$((1000 * $2))"
+  local pid=$1
+  local timeout_sec=$2
+
+  local timeout_ms
+  timeout_ms=$((1000 * $timeout_sec))
   kill --signal 0 --timeout "$timeout_ms" TERM "$pid" || true
 }
 
-name="$(date "+$DATEFMT").png"
-dest="$OUTDIR/$name"
+main() {
+  local date_
+  date_=$(date "+$DATEFMT")
+  local dest="$OUTDIR/$date_.png"
+
+  takeInitialShot "$dest"
+
+  notify "$dest" &
+  printf "screenshot copied and saved to %q\n" "$dest"
+  delayedCancel "$!" "$(($TIMEOUT + 1))"
+}
 
 parseArgs "$@"
-
-takeInitialShot "$dest"
-
-notify "$dest" &
-printf "screenshot copied and saved to %q\n" "$dest"
-delayedCancel "$!" "$(($TIMEOUT + 1))"
+main

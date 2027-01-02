@@ -30,13 +30,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "crowdgpt";
-  version = "4.68";
+  version = "4.70";
 
   src = fetchFromGitHub {
     owner = "Vxtzq";
     repo = "CrowdGPT";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-IZcIdUpCRHbAGL3ZX6mkql6iUPgOcz86MCXoB5GzVvA=";
+    hash = "sha256-vDYkptfMFGFEDY+/4svq3TTvJF/xRugsaLNO3jQ+lDg=";
   };
 
   nativeBuildInputs = [

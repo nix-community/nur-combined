@@ -247,12 +247,13 @@ signal_test_helper() {
   # sleep for the test duration inside the bunpen
   exec 3< <(bunpen --bunpen-path / "$@" sh -c "echo loaded; sleep 2; echo completed")
   local parent=$!
+  local line
 
-  read <&3 line
-  test line = "loaded"
+  read -r <&3 line
+  test "$line" = "loaded"
   # SIGHUP the bunpen and see if it actually forwards to the child.
   "$env" kill -SIGHUP "$parent"
-  read <&3 line
+  read -r <&3 line
   echo "$line"
 }
 
@@ -285,7 +286,7 @@ test_10_tmpfs_root_is_introspectable() {
   # i.e., the portion of the fstree which is backed only by the tmpfs-root
   test ! -e /proc/$sbox_pid/root/unbacked/$PWD/test_file0
   test /proc/$sbox_pid/root/$PWD/test_file0
-  local test_file1=$(cat /proc/$sbox_pid/root/unbacked/test_file1)
+  local test_file1=$(</proc/$sbox_pid/root/unbacked/test_file1)
 
   # diagnostics, should the test fail:
   echo -n "/proc/$sbox_pid: " && ls /proc/$sbox_pid
@@ -517,10 +518,11 @@ test_11_dbus_15_proxy_nested_exec_call() {
 
 runTests() {
   local testsToRun=("$@")
-  rc=0
-  succeeded=()
-  failed=()
-  basedir=$PWD
+  local rc=0
+  local succeeded=()
+  local failed=()
+  local basedir=$PWD
+  local f
   for f in "${testsToRun[@]}"; do
     mkdir "$basedir/$f"
     cp -r ./test "$basedir/$f/test"
@@ -542,12 +544,13 @@ runTests() {
     echo "FAILED TESTS:"
   fi
 
+  local t
   for t in "${failed[@]}"; do
     echo "- $t"
   done
 
   echo "${#succeeded[@]} tests succeeded"
-  test -n "${#succeeded[@]}" || return 1
+  test "${#succeeded[@]}" -gt 0 || return 1
   return "$rc"
 }
 

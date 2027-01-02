@@ -178,17 +178,22 @@ fn try_unshare_with(flags: rt::ext::clone_flags, caps: rt::ext::caps) bool = {
 //     `ID-inside-ns   ID-outside-ns   number-of-ids-to-map`
 //   - multiple lines are allowed
 //   - it seems as those ID-outside-ns can only be an ID controlled by the user
-//     that created the namespace (else: EPERM), which would make sense if this is a bidirectional mapping
+//     that created the namespace (else: EPERM), which would make sense if this is a bidirectional mapping.
+// - uid_map: parent ID 0 can't be mapped into the namespace without also having
+//   CAP_SETCAP in the parent namespace. gid_map doesn't have this restriction.
+// - /proc/self/setgroups: unless mapping only your own gid, must first write
+//   `deny\0` to setgroups
 fn write_id_maps(uid: unix::uid, gid: unix::gid) void = {
-  errors::ext::swallow("[namespace] write /proc/self/uid_map", write_id_map("/proc/self/uid_map", uid));
+  errors::ext::swallow("[namespace] write /proc/self/uid_map", write_id_map("/proc/self/uid_map", uid, uid));
   errors::ext::swallow("[namespace] write /proc/self/setgroups", write_setgroups());
-  errors::ext::swallow("[namespace] write /proc/self/gid_map", write_id_map("/proc/self/gid_map", gid));
+  errors::ext::swallow("[namespace] write /proc/self/gid_map", write_id_map("/proc/self/gid_map", gid, gid));
 };
 
-fn write_id_map(which: str, id: uint) (void | rt::errno | io::error) = {
+fn write_id_map(which: str, id_inside: uint, id_outside: uint) (void | rt::errno | io::error) = {
   let id_fd = rt::open(which, rt::O_RDWR | rt::O_CLOEXEC, 0)?;
   let id_buf: [4096]u8 = [0...];
-  let id_str = fmt::bsprintf(id_buf, "{0} {0} 1\n", id)?;
+  let id_str = fmt::bsprintf(id_buf, "{} {} 1\n", id_inside, id_outside)?;
+  log::printfln("[namespace] write_id_map({}, {})", which, id_str);
   io::write(id_fd, strings::toutf8(id_str))?;
 };
 

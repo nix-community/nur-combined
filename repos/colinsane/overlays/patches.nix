@@ -200,6 +200,14 @@ super.lib.composeManyExtensions [
       # '';
     });
 
+    # XXX(2026-12-30): gitlab.gnome.org archive/API endpoints return 406; fetch from git instead.
+    bustle = prev.bustle.overrideAttrs (prevAttrs: {
+      src = final.fetchgit {
+        url = "https://gitlab.gnome.org/World/bustle.git";
+        inherit (prevAttrs.src) tag hash;
+      };
+    });
+
     # XXX(2026-10-02): gcc15 -> gcc16 upgrade detects more warnings than before; default -Werror flag breaks the build.
     # clightning = prev.clightning.overrideAttrs (prevAttrs: {
     #   env = prevAttrs.env // {

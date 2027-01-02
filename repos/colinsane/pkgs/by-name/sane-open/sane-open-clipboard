@@ -1,7 +1,14 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.sane-open ps.wl-clipboard-rs ]'
 
-set -e
-# TODO: restrict to `--file` or `--uri`? little reason to dispatch anything ending in `.desktop` here.
-# TODO: handle binary data pasted to the clipboard, e.g. screenshots/images
-exec sane-open "$@" "$(wl-paste)"
+set -euo pipefail
+
+main() {
+  local clipboard
+  clipboard=$(wl-paste)
+  # TODO: restrict to `--file` or `--uri`? little reason to dispatch anything ending in `.desktop` here.
+  # TODO: handle binary data pasted to the clipboard, e.g. screenshots/images
+  exec sane-open "$@" "$clipboard"
+}
+
+main "$@"

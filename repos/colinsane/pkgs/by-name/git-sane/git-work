@@ -4,11 +4,39 @@
 set -euo pipefail
 
 usage() {
-  echo "git-work DIRECTORY: create a worktree in DIRECTORY and cd into it" >&2
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+git-work [OPTION ...] DIRECTORY: create a worktree in DIRECTORY and cd into it
+
+options:
+    -b BRANCH, --base BRANCH
+                create the worktree by forking off of BRANCH
+    --remove
+                instead of creating a worktree, remove the worktree at DIRECTORY.
+                includes safeguards such as aborting if the associated branch hasn't been merged back into its base branch.
+                deletes only the checkout, not the underlying branch.
+    --purge
+                like --remove, but also delete the underlying branch.
+    -f, --force
+                with --remove, removes a worktree even if it hasn't been merged, has uncommitted changes, etc.
+
+recipes/examples:
+    git work rc1
+            create the "rc1" branch (if it doesn't exist yet), forked from the repo's default branch,
+            and check it out to ./rc1.
+    git work --base staging speculative-fixes.
+            create the "speculative-fixes" branch as a fork off the "staging" branch,
+            and check it out to ./speculative-fixes.
+    git work --remove --force rc1
+            remove the worktree at ./rc1, even if it contains unmerged changes."
+
+  exit "$rc"
 }
 
 warn() {
-  echo "** $@ **" >&2
+  echo "** $* **" >&2
 }
 die() {
   warn "$@"
@@ -18,6 +46,7 @@ die() {
 base=
 dir=
 force=
+purge=
 remove=
 parseArgs() {
   while [ "$#" -ne 0 ]; do
@@ -25,8 +54,7 @@ parseArgs() {
     shift
     case $arg in
       (-h | --help)
-        usage
-        exit 0
+        usage 0
         ;;
       (-b | --base)
         base="$1"
@@ -35,6 +63,9 @@ parseArgs() {
       (-f | --force)
         force=1
         ;;
+      (--purge)
+        purge=1
+        ;;
       (--remove)
         remove=1
         ;;
@@ -42,8 +73,7 @@ parseArgs() {
         if [ -z "$dir" ]; then
           dir="$arg"
         else
-          usage
-          exit 1
+          usage 1
         fi
         ;;
     esac
@@ -60,6 +90,16 @@ doAdd() {
     git worktree add "$dir" >&2
   fi
   echo "$PWD/$dir"
+}
+
+doPurge() {
+  local flags=()
+  if [ -n "$force" ]; then
+    flags+=(-f)
+  fi
+
+  doRemove
+  git branch --delete "${flags[@]}" "$dir"
 }
 
 doRemove() {
@@ -82,7 +122,9 @@ doRemove() {
 
 parseArgs "$@"
 
-if [ -n "$remove" ]; then
+if [ -n "$purge" ]; then
+  doPurge
+elif [ -n "$remove" ]; then
   doRemove
 else
   doAdd

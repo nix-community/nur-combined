@@ -1,12 +1,12 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ps.fd ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.fd ps.readlink ps.unlink ]'
 # remove artifacts which i've accidentally left lying around
 # e.g. `result -> /nix/store/...` symlinks
 
 pushd ~/nixos
 
 # if this exists it'll interfere with the search
-rm -f result
+unlink result 2>/dev/null || true
 
 for result in $(fd --follow result) $(fd -uuu result); do
   if [[ "$(readlink "$result")" != /nix/store/* ]]; then

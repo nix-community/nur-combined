@@ -1,5 +1,5 @@
 {
-  coreutils,
+  date,
   lib,
   static-nix-shell,
 }:
@@ -8,7 +8,7 @@ let
     pname = "update-guard";
     srcRoot = ./.;
     packages = {
-      inherit coreutils;
+      inherit date;
     };
     passthru = {
       days = n: [

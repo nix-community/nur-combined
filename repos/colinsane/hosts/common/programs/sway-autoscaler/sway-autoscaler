@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.getopt ps.jq ps.sway ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.getopt ps.jq ps.sleep ps.sway ]'
 
 help() {
   echo "queries the focused window and apply an appropriate display-wide scale."
@@ -22,7 +22,7 @@ verbose=false
 loop=false
 loop_sec=
 while true; do
-  case "$1" in
+  case $1 in
     (-h | --help)
       shift
       help
@@ -54,11 +54,13 @@ while true; do
 done
 
 autoscale() {
+  local focused
+  local scale
   focused=$(swaymsg -t get_tree | jq --raw-output '.. | select(.type?) | select(.focused==true) | .app_id')
   $verbose && echo "focused: '$focused'"
 
   scale=${SWAY_DEFAULT_SCALE:-1}
-  case "$focused" in
+  case $focused in
     (org.gnome.Maps)
       # scale=1.6:         3 turns visible at once in landscape
       # scale=1.25: max scale at which no text/menuitems are cutoff in vertical mode

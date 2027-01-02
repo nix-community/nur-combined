@@ -32,12 +32,17 @@ lib.mkIf config.sane.persist.enable {
       srcRoot = ./.;
       packages = {
         inherit (pkgs)
-          coreutils-full
           gocryptfs
+          rm
+          uuidgen
           ;
       };
     };
-    suggestedPrograms = [ "gocryptfs" ];
+    suggestedPrograms = [
+      "gocryptfs"
+      # "rm"
+      # "uuidgen"
+    ];
 
     sandbox.autodetectCliPaths = "existing";
     sandbox.capabilities = [
@@ -74,10 +79,10 @@ lib.mkIf config.sane.persist.enable {
       what = device;
       type = fsType;
       options = lib.concatStringsSep "," options;
-      wantedBy = [ "local-fs.target" ];
+      # wantedBy = [ "local-fs.target" ];
       before = [
         "emergency.service"
-        "local-fs.target"
+        # "local-fs.target"
       ];
       unitConfig.RequiresMountsFor = [ backing ];
 

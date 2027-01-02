@@ -1,6 +1,6 @@
 { ... }:
 {
-  sane.programs.catgirl-downloader = {
+  sane.programs.catgirldownloader = {
     buildCost = 1;
     sandbox.whitelistWayland = true;
     # sandbox.net = "clearnet";

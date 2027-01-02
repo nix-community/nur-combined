@@ -91,7 +91,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           nativeBuildInputs = [ jq ];
         }
         ''
-          cat ${baseConfig} | jq 'setpath(["data", "adminSettings", "userFilters"]; $filterText)' --rawfile filterText ${mergedFilters}/share/filters/ublock-origin-filters-merged.txt > $out
+          jq 'setpath(["data", "adminSettings", "userFilters"]; $filterText)' --rawfile filterText ${mergedFilters}/share/filters/ublock-origin-filters-merged.txt < ${baseConfig} > $out
         '';
   };
 })

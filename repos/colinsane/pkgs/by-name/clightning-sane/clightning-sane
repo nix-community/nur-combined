@@ -1,11 +1,13 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
 #!nix-shell -i python3 ../../.. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.python3 ps.python3.pkgs.pyln-client ]'
 
-USAGE = """
-clightning-sane: helper to perform common Lightning node admin operations:
+DESCRIPTION = """\
+helper to perform common Lightning node admin operations:
 - view channel balances
 - rebalance channels
+"""
 
+EPILOG = """\
 COMMON OPERATIONS:
 - view channel balances: `clightning-sane status`
 - rebalance channels to improve routability (without paying any fees): `clightning-sane autobalance`
@@ -938,7 +940,11 @@ def main():
     logging.basicConfig()
     logger.setLevel(logging.INFO)
 
-    parser = argparse.ArgumentParser(usage=USAGE)
+    parser = argparse.ArgumentParser(
+        description=DESCRIPTION,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--verbose", action="store_true", help="more logging")
     parser.add_argument("--min-msat", default="999", help="min transaction size")
     parser.add_argument("--max-msat", default="1000000", help="max transaction size")

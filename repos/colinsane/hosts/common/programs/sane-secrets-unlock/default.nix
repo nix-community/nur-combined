@@ -9,6 +9,10 @@
     ];
     fs.".config/sops".dir = { };
 
+    suggestedPrograms = [
+      "ssh-to-age"
+    ];
+
     # automatically unlock the secrets at login.
     services.sane-secrets-unlock = {
       description = "sane-secrets-unlock: make secrets in ~/knowledge readable";

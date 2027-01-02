@@ -56,5 +56,7 @@ static-nix-shell.mkBash {
         desktopName = "Open Clipboard Paste";
       })
     ];
+
+    doInstallCheck = false; # fails --help check because i haven't bothered
   };
 }

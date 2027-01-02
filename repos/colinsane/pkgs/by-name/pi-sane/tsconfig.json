@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2024",
+    "lib": [
+      "ES2024"
+    ],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@earendil-works/pi-coding-agent/*": [
+        "./node_modules/@earendil-works/pi-coding-agent/dist/*"
+      ]
+    }
+  },
+  "include": [
+    "extensions"
+  ]
+}

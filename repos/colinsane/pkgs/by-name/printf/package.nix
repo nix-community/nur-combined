@@ -1,5 +1,5 @@
 {
-  coreutils,
+  coreutils-full,
   linkBinIntoOwnPackage,
 }:
-linkBinIntoOwnPackage coreutils "printf"
+linkBinIntoOwnPackage coreutils-full "printf"

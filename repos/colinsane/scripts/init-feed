@@ -21,11 +21,12 @@ done
 sources_dir=pkgs/by-name/sane-feeds/sources
 # prettify the URL, by default
 name=$(
-  echo "$source" |
-    sed 's|^https://||' |
-    sed 's|^http://||' |
-    sed 's|^www\.||' |
-    sed 's|/+$||'
+  printf '%s\n' "$source" |
+    sed \
+      -e 's|^https://||' \
+      -e 's|^http://||' \
+      -e 's|^www\.||' \
+      -e 's|/+$||'
 )
 json_path="$sources_dir/$name/default.json"
 

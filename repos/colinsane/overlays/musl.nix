@@ -1264,7 +1264,7 @@ super.lib.composeManyExtensions [
         #   ];
         # });
       }).overrideAttrs
-        (upstream: {
+        {
           # XXX(2026-02-15): intentionally overwriting nixpkgs' `patches`,
           # as they don't cleanly apply anymore.
           patches = [
@@ -1450,7 +1450,7 @@ super.lib.composeManyExtensions [
           #   #   hash = "sha256-wcQ2IRmlBP61qZVlXk6osi4UH8ETtjllVogPEaZNK9o=";
           #   # })
           # ];
-        });
+        };
 
     # 2026-12-26: nixVersions.nixComponents_2_34.nix-util still fails, but nothing requires it
     # 2026-10-02: musl lacks close_range(), and nix relies on glibc transitively including <sys/syscall.h> for the fallback:

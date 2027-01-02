@@ -29,6 +29,7 @@ parseArgs() {
 }
 
 main() {
+  local name
   for name in "${names[@]}"; do
     find ~/ ~/.config/ ~/.cache/ ~/.local/share/ -maxdepth 1 -iname "*${name}*" -print
     find ~/.local/share/*/ -maxdepth 1 -iname "*${name}*" -print

@@ -1,5 +1,5 @@
 {
-  coreutils,
+  kill,
   static-nix-shell,
   systemctl,
 }:
@@ -8,7 +8,7 @@ static-nix-shell.mkBash {
   srcRoot = ./.;
   packages = {
     inherit
-      coreutils
+      kill
       systemctl
       ;
   };

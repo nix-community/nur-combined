@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.delta ps.difftastic ps.git ]'
+#!nix-shell -i bash ../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.delta ps.difftastic ps.git ps.gnugrep ]'
 set -euo pipefail
 
 usage() {
@@ -24,43 +24,65 @@ parseArgs() {
   done
 }
 
-parseArgs "$@"
+count_lines() {
+  # the input str is likely a command output, in which case bash already stripped trailing newlines.
+  # hence, the number of lines it'll occupy when we `echo "$str"` or `printf '%s\n' "$str"` is 1 plus the number of newlines.
+  # this does produce `count_lines "" == 1`, because `echo ""` does print 1 line;
+  # whether to special-case the empty-string case is therefore deferred to the caller
+  local newlines=${1//[^$'\n']/}
+  echo $((${#newlines} + 1))
+}
+
+printWith() {
+  local viewer=$1
+  local content=$2
+  if [ -n "$viewer" ]; then
+    printf '%s\n' "$content" | "$viewer"
+  else
+    printf '%s\n' "$content"
+  fi
+}
 
 render() {
-  local difft_out="$(GIT_EXTERNAL_DIFF=difft DFT_COLOR=always DFT_IGNORE_COMMENTS=true git show --ext-diff "${gitArgs[@]}" 2>/dev/null)"
+  local difft_out
+  difft_out=$(GIT_EXTERNAL_DIFF=difft DFT_COLOR=always DFT_IGNORE_COMMENTS=true git show --ext-diff "${gitArgs[@]}") || return
   local difft_n
   local difft_good
   if printf '%s' "$difft_out" | grep -q 'exceeded DFT_GRAPH_LIMIT'; then
     difft_good=
   else
-    difft_n=$(printf '%s\n' "$difft_out" | wc -l)
+    difft_n=$(count_lines "$difft_out") || return
     difft_good=1
   fi
 
   if [ -n "$difft_good" ] && [ "$difft_n" -le 50 ]; then
     # difftastic output is "good enough", just render it
-    printf '%s\n' "$difft_out" | "${PAGER:-cat}"
+    printWith "${PAGER:-}" "$difft_out"
     return 0
   fi
 
   # difftastic is lengthy => check if `git show -w` would be prettier
   # TODO: should be `git -c color.ui=always show -w "${gitArgs[@]}`  ?
-  local git_out="$(git show -w "${gitArgs[@]}" 2>/dev/null)"
+  local git_out
+  git_out=$(git show -w "${gitArgs[@]}") || return
   if [ -z "$difft_good" ]; then
     # if difftastic output is bad then prefer git show.
     # N.B.: we could do `delta --paging never | $PAGER` to control paging more precisely,
     #   but delta doesn't do well when piped like that. let it invoke PAGER itself.
-    printf '%s\n' "$git_out" | delta
+    printWith delta "$git_out"
     return 0
   fi
 
-  local git_n=$(printf '%s\n' "$git_out" | wc -l)
+  local git_n
+  git_n=$(count_lines "$git_out") || return
   if [ $((difft_n * 10)) -gt $((git_n * 13)) ]; then
     # if the ignore-whitespace diff is meaningfully smaller then prefer git show.
-    printf '%s\n' "$git_out" | delta
+    printWith delta "$git_out"
     return 0
   fi
 
-  printf '%s\n' "$difft_out" | "${PAGER:-cat}"
+  printWith "${PAGER:-}" "$difft_out"
 }
+
+parseArgs "$@"
 render

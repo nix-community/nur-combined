@@ -45,7 +45,9 @@
   sane.nixcache.enable = lib.mkDefault true;
   sane.persist.enable = lib.mkDefault true;
   sane.root-on-tmpfs = lib.mkDefault true;
-  sane.programs.coreShellUtils.enableFor.system = lib.mkDefault true;  #< TODO: remove me
+  sane.programs.zsh.enableFor.system = lib.mkDefault true; # TODO: remove
+  sane.programs.coreShellUtils.enableFor.user.colin = lib.mkDefault true;
+  sane.programs.coreShellUtils.enableFor.user.root = lib.mkDefault true;
   sane.programs.sysadminUtils.enableFor.user.colin = lib.mkDefault true;
   sane.programs.sysadminUtils.enableFor.user.root = lib.mkDefault true;
   sane.programs.consoleUtils.enableFor.user.colin = lib.mkDefault true;

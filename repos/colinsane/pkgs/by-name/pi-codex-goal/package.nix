@@ -6,13 +6,13 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-codex-goal";
-  version = "0.7.29";
+  version = "0.7.30";
 
   src = fetchFromGitHub {
     owner = "fitchmultz";
     repo = "pi-codex-goal";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YM4D6VnQKoItN8Vpg1FNH1rI4dSkRZGCyRC/Wti74hk=";
+    hash = "sha256-H+at012M8i6gf6NKRzqmgwEBBr7haqIYNaMEtKWjf3Q=";
   };
 
   # cosmetic fix: Pi's dashboard would display stock pi-codex-goal under the name of "extensions"
@@ -30,7 +30,7 @@ mkPiExtension (finalAttrs: {
   '';
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-Ge9gCVf1JS+6jhKHmiRb2WDMGW6vLMzRbMQBy3+xzMQ=";
+  npmDepsHash = "sha256-uDtc5w3vXHD4UK8TTiCxEGlJoao2m1N0zAc4N6UlFTU=";
 
   dontNpmBuild = true; # package.json defines no build script
 

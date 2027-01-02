@@ -1,16 +1,53 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.feedbackd ps.pkill ps.swaynotificationcenter ]'
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.feedbackd ps.pkill ps.sleep ps.swaynotificationcenter ]'
+
+set -euo pipefail
 
 # this script does some really unusual indirection with the `start` action:
 # IT'S INTENTIONAL.
 # swaync is picky about how its scripts are terminated. not a great idea to directly signal them.
 
-action="$1"
-event="$2"
+SELF=$0
+
+usage() {
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo "\
+usage: swaync-fbcli start|stop EVENT
+
+where EVENT is a feedbackd event name, such as 'phone-incoming-call'"
+
+  exit "$rc"
+}
+
+action=
+event=
+parseArgs() {
+  local arg
+  for arg in "$@"; do
+    case $arg in
+      (-h | --help)
+        usage 0
+        ;;
+      (*)
+        if [ -z "$action" ]; then
+          action=$arg
+        elif [ -z "$event" ]; then
+          event=$arg
+        else
+          usage 1
+        fi
+        ;;
+    esac
+  done
+  [ -n "$action" ] || usage 1
+  [ -n "$event" ] || usage 1
+}
 
 log() {
-  if [ -n "$SWAYNC_DEBUG" ]; then
-    printf "%s\n" "$1" >&2
+  if [ -n "${SWAYNC_DEBUG:-}" ]; then
+    printf "%s %s\n" "$SELF" "$1" >&2
   fi
 }
 
@@ -26,7 +63,7 @@ cleanup() {
 
 startInline() {
   local timeout=
-  case "$event" in
+  case $event in
     (phone-incoming-call)
       timeout=20
       ;;
@@ -34,7 +71,8 @@ startInline() {
       ;;
   esac
 
-  fbcliArgs=(fbcli --event "$event")
+  local fbcliArgs=(fbcli)
+  fbcliArgs+=(--event "$event")
   if [ -n "$timeout" ]; then
     fbcliArgs+=(-t "$timeout")
   fi
@@ -46,9 +84,9 @@ startInline() {
   # so spoof a stdin
   # and do so asynchronously so that we don't block our signal handler.
   log "${fbcliArgs[*]}"
-  # bash -c "sleep $((3 + ${timeout:+ + $timeout})) | ${fbcliArgs[*]}" &
-  # (sleep $((3 + ${timeout:+ + $timeout})) | ${fbcliArgs[*]}) &
-  sleep $((3 + ${timeout:+ + $timeout})) | ${fbcliArgs[*]} &
+  # bash -c "sleep $((3 + ${timeout:-0})) | ${fbcliArgs[*]}" &
+  # (sleep $((3 + ${timeout:-0})) | ${fbcliArgs[*]}) &
+  sleep $((3 + ${timeout:-0})) | "${fbcliArgs[@]}" &
   wait
 }
 
@@ -56,19 +94,21 @@ start() {
   # if in Do Not Disturb, don't do any feedback
   # TODO: better solution is to actually make use of feedbackd profiles.
   #       i.e. set profile to `quiet` when in DnD mode
-  if [ "$SWAYNC_URGENCY" != "Critical" ] && [ "$(swaync-client --get-dnd --skip-wait)" = "true" ]; then
+  local dndResult
+  dndResult=$(swaync-client --get-dnd --skip-wait)
+  if [ "$SWAYNC_URGENCY" != "Critical" ] && [ "$dndResult" = "true" ]; then
     log "DND: skipping"
     exit
   fi
 
-  log "$0 start-inline $event"
+  log "start-inline $event"
   # XXX(2024/04/15): don't pass stdin/stdout/stderr, else swaync is liable to get confused and peg CPU to 100%
   # `set -m ; cmd & ; disown` is equivalent to `setsid -f cmd`, but with only shell builtins.
   # `set -m` means to give each job its own process group:
   # launching `start-inline` as its own process group allows it to `kill 0` to reap all its children (see `cleanup`)
   (
     set -m
-    "$0" start-inline "$event" >/dev/null 2>/dev/null </dev/null &
+    "$SELF" start-inline "$event" >/dev/null 2>/dev/null </dev/null &
     disown
   )
 }
@@ -77,7 +117,9 @@ stop() {
   pkill --echo --full "swaync-fbcli(-wrapped)? start-inline $event" || true
 }
 
-case "$action" in
+parseArgs "$@"
+
+case $action in
   (start)
     start
     ;;

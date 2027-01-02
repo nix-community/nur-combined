@@ -2,6 +2,7 @@
   lib,
   llama-cpp-latest,
   mkPiExtension,
+  writableTmpDirAsHomeHook,
 }:
 let
   # package = llama-cpp-vulkan;
@@ -11,13 +12,10 @@ mkPiExtension {
   pname = "pi-offline-provider";
   version = "0.1.0";
 
-  # N.B.: update lockfiles with:
-  # `$(nix-build -A nodejs)/bin/npm update`
   src = ./.;
 
-  forceEmptyCache = true;
-  npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-57HhnO49cCMfOAgpjeEsutNJvWhFAuHgbvIlhlRPN3Q=";
+  npmDeps = null;
+  npmConfigHook = writableTmpDirAsHomeHook;
 
   postPatch = ''
     substituteInPlace ./src/index.ts \

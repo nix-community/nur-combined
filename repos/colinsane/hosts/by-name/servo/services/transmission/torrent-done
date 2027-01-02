@@ -7,28 +7,35 @@ MEDIA_DIR=/var/media
 DOWNLOAD_DIR=/var/media/torrents
 
 usage() {
-  echo "USAGE: [ENV=VALUE ...] torrent-done [--help]"
-  echo ""
-  echo "transmission torrent-done hook which moves torrents into expected location and de-dupes media."
-  echo ""
-  echo "environment variables (populated by transmission)"
-  echo "- TR_TORRENT_DIR: full path to the folder which transmission downloaded the torrent data"
-  echo "    e.g. /var/media/torrents/Videos/Film/Jason.Bourne-2016"
-  echo "- TR_APP_VERSION"
-  echo "- TR_TIME_LOCALTIME"
-  echo "- TR_TORRENT_BYTES_DOWNLOADED"
-  echo "- TR_TORRENT_HASH"
-  echo "- TR_TORRENT_ID: local number to uniquely identify this torrent, used by e.g. transmission-remote."
-  echo "    e.g. 67"
-  echo "- TR_TORRENT_LABELS"
-  echo "- TR_TORRENT_NAME: file/folder name of the toplevel torrent item"
-  echo "    e.g. Jason Bourne (2016) [2160p] [4K] [BluRay] [5.1] [YTS.MX]"
-  echo "- TR_TORRENT_PRIORITY"
-  echo "- TR_TORRENT_TRACKERS"
-  echo ""
-  echo "additional environment variables (not populated by transmission)"
-  echo "- TR_DEBUG=1"
-  echo "- TR_DRY_RUN=1"
+  local rc=$1
+  [ "$rc" = 0 ] || exec >&2
+
+  echo '\
+USAGE: torrent-done [--help]
+
+transmission torrent-done hook which moves torrents into expected location and de-dupes media.
+the script is driven not by CLI args but by environment variables.
+
+environment variables (populated by transmission)
+- TR_TORRENT_DIR: full path to the folder which transmission downloaded the torrent data
+    e.g. /var/media/torrents/Videos/Film/Jason.Bourne-2016
+- TR_APP_VERSION
+- TR_TIME_LOCALTIME
+- TR_TORRENT_BYTES_DOWNLOADED
+- TR_TORRENT_HASH
+- TR_TORRENT_ID: local number to uniquely identify this torrent, used by e.g. transmission-remote.
+    e.g. 67
+- TR_TORRENT_LABELS
+- TR_TORRENT_NAME: file/folder name of the toplevel torrent item
+    e.g. Jason Bourne (2016) [2160p] [4K] [BluRay] [5.1] [YTS.MX]
+- TR_TORRENT_PRIORITY
+- TR_TORRENT_TRACKERS
+
+additional environment variables (not populated by transmission)
+- TR_DEBUG=1
+- TR_DRY_RUN=1'
+
+  exit "$rc"
 }
 
 parseArgs() {
@@ -37,12 +44,10 @@ parseArgs() {
     shift
     case $arg in
       (--help)
-        usage
-        exit 0
+        usage 0
         ;;
       (*)
-        usage
-        exit 1
+        usage 1
         ;;
     esac
   done

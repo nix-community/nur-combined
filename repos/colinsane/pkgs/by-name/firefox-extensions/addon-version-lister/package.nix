@@ -2,6 +2,7 @@
   common-updater-scripts,
   coreutils,
   curl,
+  gnugrep,
   static-nix-shell,
 }:
 static-nix-shell.mkYsh {
@@ -11,6 +12,7 @@ static-nix-shell.mkYsh {
       common-updater-scripts
       coreutils
       curl
+      gnugrep
       ;
   };
   srcRoot = ./.;

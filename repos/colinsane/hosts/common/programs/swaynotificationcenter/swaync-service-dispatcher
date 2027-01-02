@@ -61,12 +61,12 @@ stopService() {
 }
 
 main() {
-  case "$action" in
+  case $action in
     (print)
       checkActive
       ;;
     (toggle)
-      case "$(checkActive)" in
+      case $(checkActive) in
         (false)
           startService
           ;;

@@ -66,7 +66,7 @@ parseIdent() {
   ident=${ident/https:\/\/github.com\/NixOS\/nixpkgs\/pull\//}
   ident=${ident/.patch/}
   ident=${ident/.diff/}
-  echo "$ident"
+  printf '%s\n' "$ident"
 }
 
 tryPatchesDir() {
@@ -127,7 +127,7 @@ main() {
   local ident=$1
   local scratch=$(mktemp)
   local output_
-  case "$output" in
+  case $output in
     ("")
       output_=$PATCHES_DIR/$revert$ident.patch
       ;;

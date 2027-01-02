@@ -10,6 +10,7 @@ let
     pname = "sane-backup-rsync-net";
     packages = {
       inherit (pkgs)
+        date
         hostname
         openssh
         rsync

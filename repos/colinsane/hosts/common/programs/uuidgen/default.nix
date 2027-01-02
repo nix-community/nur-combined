@@ -1,0 +1,5 @@
+{ ... }:
+{
+  sane.programs.uuidgen = {
+  };
+}
