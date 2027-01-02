@@ -51,6 +51,7 @@ stdenv.mkDerivation (finalAttrs: {
     hdr10plus
   ];
 
+  # CMake LTO check
   preConfigure = ''
     prependToVar cmakeFlags "-DCMAKE_C_COMPILER_AR=$(command -v $AR)"
     prependToVar cmakeFlags "-DCMAKE_C_COMPILER_RANLIB=$(command -v $RANLIB)"
