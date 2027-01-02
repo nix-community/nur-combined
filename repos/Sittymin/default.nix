@@ -12,6 +12,7 @@
 
 let
   claude-code = pkgs.callPackage ./pkgs/claude-code { };
+  waywallen = pkgs.callPackage ./pkgs/waywallen { };
 in
 {
   # The `lib`, `modules`, and `overlays` names are special
@@ -34,4 +35,6 @@ in
   tencent-docs = pkgs.callPackage ./pkgs/tencent-docs { };
   workbuddy = pkgs.callPackage ./pkgs/workbuddy { };
   sculta = pkgs.callPackage ./pkgs/sculta { };
+  inherit waywallen;
+  waywallen-with-owe = waywallen.override { enableOpenWallpaperEngine = true; };
 }
