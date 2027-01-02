@@ -185,12 +185,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
           unixtools.ps
         ]
       }
-
-    # The globalprotectcallback handler gpauth registers for external browsers
-    install -Dm644 packaging/files/usr/share/applications/gpgui.desktop \
-      $out/share/applications/gpgui.desktop
-    substituteInPlace $out/share/applications/gpgui.desktop \
-      --replace-fail /usr/bin/gpclient $out/bin/gpclient
   '';
 
   # gpauth shows the SAML page in WebKitGTK; gpclient runs as root.
@@ -203,6 +197,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --prefix PATH : ${runtimePath} \
       --prefix GP_COMMAND_PATH : ${runtimePath} \
       --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules
+
+    # The globalprotectcallback handler gpauth registers for external browsers.
+    # Installed this late because wrapGAppsHook3 adds an existing $out/share to
+    # gpauth's XDG_DATA_DIRS, which the browser it starts inherits. An entry
+    # there, without a mimeinfo.cache, hides the system's entry of the same name
+    # from GIO, and the browser cannot hand the login back.
+    install -Dm644 packaging/files/usr/share/applications/gpgui.desktop \
+      $out/share/applications/gpgui.desktop
+    substituteInPlace $out/share/applications/gpgui.desktop \
+      --replace-fail /usr/bin/gpclient $out/bin/gpclient
   '';
 
   meta = {
