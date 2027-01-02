@@ -78,6 +78,13 @@
               (filterAttrs (system: _: system == "x86_64-linux"))
               (mapAttrs (_: filter))
               (mapAttrs (_: (flip removeAttrs) [ "_bartPackages" ]))
+              (mapAttrs (
+                system: packages:
+                packages
+                // {
+                  tests = inputs.self.checks.${system};
+                }
+              ))
             ];
 
           nixosModules = import ./modules;

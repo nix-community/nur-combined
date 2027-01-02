@@ -5,24 +5,24 @@
   nix-update-script,
 }:
 
-buildGoModule (_finalAttrs: {
+buildGoModule (finalAttrs: {
   pname = "uptime-kuma-matrix";
-  version = "0-unstable-2026-08-05";
+  version = "0.1.1";
 
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchgit {
     url = "https://forge.koenoostveen.nl/koen/uptimekuma-matrix.git";
-    rev = "5cc7cd54e113d4bc05b75e26e2045b94a33f494a";
-    hash = "sha256-Kc6qVpVbc4z9aXzpj7jKppENRXfIuRiwIaOubt0y20w=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-dZlyfSDIgijILmXJIjwtV1MhzUsvI7wRLdEFy6xcDS0=";
   };
 
-  vendorHash = "sha256-w/ZmNmM9MKnn9UN++ZvVfroRW8KMJHiZddJU0R8gcBE=";
+  vendorHash = "sha256-2FAqa7FNtFo7z3EqFKMESFLUx84b+KEy0VlUe1b2SBA=";
 
   ldflags = [ "-s" ];
 
-  passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch=main" ]; };
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Very simple UptimeKuma webhook receiver for Matrix written in Go";
