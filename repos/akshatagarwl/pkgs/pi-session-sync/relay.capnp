@@ -6,6 +6,8 @@ const config :Workerd.Config = (
   services = [
     (name = "relay", worker = .relay),
     (name = "data", disk = (writable = true)),
+    # Replaces workerd's own, which needs CA certificates: the relay calls nobody.
+    (name = "internet", network = (allow = [])),
   ],
   sockets = [(name = "http", http = (), service = "relay")],
 );

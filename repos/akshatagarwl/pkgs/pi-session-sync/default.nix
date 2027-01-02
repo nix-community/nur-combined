@@ -39,10 +39,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     plugin=$out/share/pi-roam/plugins/pi-session-sync
     relay=$out/share/pi-session-sync-relay
     mkdir -p $plugin $relay
-    cp *.ts *.tsx plugin.json package.json README.md CHANGELOG.md LICENSE $plugin/
-    rm $plugin/oxlint.config.ts
-    cp service/worker.js ${./relay.capnp} $relay/
-    mv $relay/*relay.capnp $relay/relay.capnp
+    cp service/worker.js $relay/
+    cp ${./relay.capnp} $relay/relay.capnp
+    # Everything but the tests and the relay: a list of files here would miss new ones.
+    rm -r service test oxlint.config.ts
+    cp -r . $plugin/
     makeWrapper ${lib.getExe workerd} $out/bin/pi-session-sync-relay \
       --add-flags "serve $relay/relay.capnp"
     runHook postInstall
