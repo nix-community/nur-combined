@@ -115,12 +115,12 @@ let
 
   # Upstream's stable Windows source tag.
   windows = buildLarp (rec {
-    version = "1.4.2";
+    version = "1.4.3";
 
     src = fetchgit {
       url = "https://git.larpcity.xyz/larpcity/larp.git";
       tag = "v${version}";
-      hash = "sha256-J+ivO4nKRxLIqajV2d7ovXHKMd5dTzUTQ+5xDCWljMA=";
+      hash = "sha256-aOew0ZGfIA8aOdrm3gHMbTZddpln1EHAscLSwk45A5s=";
     };
 
     cargoHash = "sha256-BWfvAcpTj7z91j2tosOVCkVYstcXkzLbZjIbIFHxp0k=";

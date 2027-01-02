@@ -20,14 +20,14 @@
 }:
 
 let
-  version = "1.6.0";
-  commit = "a56ff04287543e6ebbb33e6d97b7599303f2582c";
+  version = "1.6.3";
+  commit = "2a8ee180ca9f438e6a470e94401063566ca06a84";
   isLinux = stdenv.hostPlatform.isLinux;
 
   src = fetchgit {
     url = "https://oak.radicle.garden/rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U.git";
     rev = commit;
-    hash = "sha256-b/Uziot0ps82YzNF9udxdT8VrXVv6ONtWHaWAywBTQ4=";
+    hash = "sha256-sj24DJ1HlDzT4lIalntOWJ97UQyy3P02FTtG5tg9cJY=";
   };
 
   mingw = pkgsCross.mingw-msvcrt-x86_64;
@@ -102,7 +102,7 @@ let
   # (rc.exe, fxc.exe, csc.exe), so it cannot be cross-built on Linux.
   coroqRelease = fetchurl {
     url = "https://git.gtahub.st/InternalEXE/coroq/releases/download/v${version}/Coroq-${version}-windows-x64.zip";
-    hash = "sha256-77E+etshErhk9NagVkT2TOr0MZ5K214dEVqPnh7E+5w=";
+    hash = "sha256-eqxH228IKRviAc3DIWYz1R/02jwgOY9itWZ8RW/GVgI=";
   };
 
   windowsRuntime =

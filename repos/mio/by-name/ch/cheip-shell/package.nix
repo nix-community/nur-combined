@@ -76,13 +76,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cheip-shell";
-  version = "0.6.48";
+  version = "0.6.51";
 
   src = fetchFromGitHub {
     owner = "cheipstudio-cmyk";
     repo = "cheip-os";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-GH8hVPiGWHiy3I5Ajp7k0oDSZqFsfiQf1VyZqfVSbOk=";
+    hash = "sha256-BnOpTgpYH2cMIIIE9SmfZi939yGpDMC+WBaLXYUg2Uk=";
   };
 
   cargoRoot = "shell";
@@ -116,9 +116,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --replace-fail '"/usr/libexec/cheip/cheip-helper"' "\"$out/libexec/cheip/cheip-helper\"" \
       --replace-fail '["/usr/share/zoneinfo/zone.tab", "/usr/share/zoneinfo/zone1970.tab"]' \
         '["/etc/zoneinfo/zone.tab", "/etc/zoneinfo/zone1970.tab", "${tzdata}/share/zoneinfo/zone.tab", "${tzdata}/share/zoneinfo/zone1970.tab"]'
-
-    substituteInPlace shell/src/ctl_settings.rs \
-      --replace-fail '"/usr/libexec/cheip/cheip-helper"' "\"$out/libexec/cheip/cheip-helper\""
 
     substituteInPlace shell/src/controller.rs \
       --replace-fail '"/usr/libexec/cheip/cheip-helper"' "\"$out/libexec/cheip/cheip-helper\""

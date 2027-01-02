@@ -110,13 +110,13 @@ let
 in
 rustPlatform.buildRustPackage {
   pname = "serein";
-  version = "1.0.0-unstable-2026-12-31";
+  version = "1.0.0-unstable-2027-01-01";
 
   src = fetchFromGitHub {
     owner = "ViceVerse-cz";
     repo = "Serein";
-    rev = "336383e1e615c7e30ba82798db380220f13cc6ab";
-    hash = "sha256-YDCapYnlZgNQ5ezMpHnKDf1++FARn0em4k5dN8Mt8O4=";
+    rev = "c97f73796b0728e081c0cde06742c0d61c716ac8";
+    hash = "sha256-iBcJ+qpOITkRMjhKLDauiRhyYFR7slvqEgVhwncNgmU=";
   };
 
   # Keep bundled symbols local so each copy stays consistent.
@@ -127,7 +127,7 @@ rustPlatform.buildRustPackage {
   # copies, as it did before; keep that.
   dontCargoUseSystemLibs = true;
 
-  cargoHash = "sha256-Z6y9qWrFMWzVXqyHebAfAE0J2O7jMSa7b636FtQeqZ4=";
+  cargoHash = "sha256-jwn9D3awqM36BrUn2Ozt+MR45uUIJlE1H+kPpY2UK1c=";
 
   cargoBuildFlags = [
     "--package"

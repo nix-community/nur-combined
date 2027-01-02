@@ -26,7 +26,7 @@
 }:
 
 let
-  version = "0.5.0";
+  version = "0.5.1";
 
   # cmake/Dependencies.cmake fetches Lua from lua.org at configure time; the
   # sandbox has no network, so it gets this pinned source tree instead.
@@ -84,6 +84,15 @@ let
     hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
   };
 
+  # Dependencies.cmake fetches zlib's source for the course-data deflater even
+  # when a system zlib is found. Hand it the pinned source tree.
+  zlibSrc = fetchFromGitHub {
+    owner = "madler";
+    repo = "zlib";
+    tag = "v1.3.1";
+    hash = "sha256-TkPLWSN5QcPlL9D0kc/yhH0/puE9bFND24aj5NVDKYs=";
+  };
+
   # And the shader-mod compilers.
   glslangSrc = fetchFromGitHub {
     owner = "KhronosGroup";
@@ -106,7 +115,7 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT4-revisited";
     tag = "v${version}";
-    hash = "sha256-pyPHH42YzAo8gaK16r/ybGfcwUIBzWGVy2QKZTkhPME=";
+    hash = "sha256-JmEhC2Qv+yOAmMcXeg7oPvRafYCsOn37k5XCf0AR36A=";
     fetchSubmodules = true;
   };
 
@@ -139,6 +148,7 @@ stdenv.mkDerivation {
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
     "-DFETCHCONTENT_SOURCE_DIR_SPEEX=${speex}"
     "-DFETCHCONTENT_SOURCE_DIR_ZSTD_UPSTREAM=${zstdSrc}"
+    "-DFETCHCONTENT_SOURCE_DIR_ZLIB=${zlibSrc}"
     "-DFETCHCONTENT_SOURCE_DIR_GLSLANG=${glslangSrc}"
     "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirvCrossSrc}"
   ]

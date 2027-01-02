@@ -1,15 +1,15 @@
 --- a/src/external/darling-dmg/CMakeLists.txt
 +++ b/src/external/darling-dmg/CMakeLists.txt
-@@ -306,7 +306,7 @@
+@@ -386,7 +386,7 @@
  SET(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE) 
  SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
  
--target_link_libraries(darling-dmg -lfuse dmg)
-+target_link_libraries(darling-dmg -lfuse3 dmg)
+-target_link_libraries(darling-dmg -lfuse dmg ${dmg_host_fuse})
++target_link_libraries(darling-dmg -lfuse3 dmg ${dmg_host_fuse})
  install(TARGETS darling-dmg RUNTIME DESTINATION bin)
  
  # This is used in Darling build.
-@@ -318,15 +318,16 @@
+@@ -398,15 +398,16 @@
  
  	add_definitions(-D_FILE_OFFSET_BITS=64 -DCOMPILE_WITH_LZFSE=1)
  
@@ -159,3 +159,114 @@
  #if defined(__APPLE__) && !defined(DARLING)
    int hfs_getxattr(const char* path, const char* name, char* value, size_t vlen, uint32_t position);
  #else
+--- a/src/external/darling-dmg/src/FuseWriteMount.cpp
++++ b/src/external/darling-dmg/src/FuseWriteMount.cpp
+@@ -127,7 +127,9 @@
+ 
+ void init(void* data, fuse_conn_info* connection)
+ {
++#ifdef FUSE_CAP_BIG_WRITES
+ 	connection->want |= connection->capable & FUSE_CAP_BIG_WRITES;
++#endif
+ #ifdef FUSE_CAP_WRITEBACK_CACHE
+ 	connection->want &= ~FUSE_CAP_WRITEBACK_CACHE;
+ #endif
+@@ -140,7 +142,7 @@
+ 	reply(req, [&](Session& s) { replyEntry(req, s.lookup(inode(parent), name)); });
+ }
+ 
+-void forget(fuse_req_t req, fuse_ino_t, unsigned long)
++void forget(fuse_req_t req, fuse_ino_t, uint64_t)
+ {
+ 	fuse_reply_none(req);
+ }
+@@ -240,7 +242,7 @@
+ 	});
+ }
+ 
+-void rename(fuse_req_t req, fuse_ino_t parent, const char* name, fuse_ino_t destination, const char* newName)
++void rename(fuse_req_t req, fuse_ino_t parent, const char* name, fuse_ino_t destination, const char* newName, unsigned int flags)
+ {
+ 	reply(req, [&](Session& s) { s.rename(inode(parent), name, inode(destination), newName); fuse_reply_err(req, 0); });
+ }
+@@ -446,18 +448,15 @@
+ {
+ 	struct fuse_args args = FUSE_ARGS_INIT(0, nullptr);
+ 	char* point = nullptr;
+-	struct fuse_chan* channel = nullptr;
+ 	struct fuse_session* session = nullptr;
+ 	bool attached = false;
+ 
+ 	~FuseMount()
+ 	{
+ 		if (attached)
+-			fuse_session_remove_chan(channel);
++			fuse_session_unmount(session);
+ 		if (session)
+ 			fuse_session_destroy(session);
+-		if (channel)
+-			fuse_unmount(point, channel);
+ 		free(point);
+ 		fuse_opt_free_args(&args);
+ 	}
+@@ -660,35 +659,44 @@
+ 	for (const auto& argument : options.arguments)
+ 		if (fuse_opt_add_arg(&mount.args, argument.c_str()) != 0)
+ 			throw std::bad_alloc();
+-	if (fuse_opt_add_arg(&mount.args, "-orw,default_permissions,big_writes,max_read=1048576") != 0)
++	if (fuse_opt_add_arg(&mount.args, "-orw,default_permissions,max_read=1048576") != 0)
+ 		throw std::bad_alloc();
+-	int foreground = 0;
+-	if (fuse_parse_cmdline(&mount.args, &mount.point, nullptr, &foreground) != 0 || !mount.point)
++	struct fuse_cmdline_opts cmdline{};
++	if (fuse_parse_cmdline(&mount.args, &cmdline) != 0 || !cmdline.mountpoint)
+ 		throw StorageError(EINVAL, "Invalid writable mount arguments");
+-	mount.channel = fuse_mount(mount.point, &mount.args);
+-	if (!mount.channel)
+-		throw StorageError(EIO, "Cannot mount writable FUSE channel");
++	mount.point = cmdline.mountpoint;
+ 	const auto ops = operations();
+-	mount.session = fuse_lowlevel_new(&mount.args, &ops, sizeof(ops), server.get());
++	mount.session = fuse_session_new(&mount.args, &ops, sizeof(ops), server.get());
+ 	if (!mount.session)
+ 		throw StorageError(EIO, "Cannot start writable FUSE session");
+-	if (fuse_daemonize(foreground) != 0)
+-		throw StorageError(errno, "Cannot detach writable FUSE session");
+-	fuse_session_add_chan(mount.session, mount.channel);
++	if (fuse_session_mount(mount.session, mount.point) != 0)
++		throw StorageError(EIO, "Cannot mount writable FUSE session");
+ 	mount.attached = true;
+-	std::vector<char> receive(fuse_chan_bufsize(mount.channel));
++	if (fuse_daemonize(cmdline.foreground) != 0)
++		throw StorageError(errno, "Cannot detach writable FUSE session");
+ 	try
+ 	{
+-		runWritableMountLoop(*server, signals, fuse_chan_fd(mount.channel), [&] {
+-			auto* channel = mount.channel;
+-			const int count = fuse_chan_recv(&channel, receive.data(), receive.size());
++		runWritableMountLoop(*server, signals, fuse_session_fd(mount.session), [&] {
++			struct fuse_buf receive{};
++			const int count = fuse_session_receive_buf(mount.session, &receive);
+ 			if (count == -EINTR || count == -kernelError(EAGAIN))
++			{
++				free(receive.mem);
+ 				return true;
++			}
+ 			if (!count || count == -ENODEV)
++			{
++				free(receive.mem);
+ 				return false;
++			}
+ 			if (count < 0)
+-				throw StorageError(-count, "Read writable FUSE channel");
+-			fuse_session_process(mount.session, receive.data(), count, channel);
++			{
++				const int error = -count;
++				free(receive.mem);
++				throw StorageError(error, "Read writable FUSE channel");
++			}
++			fuse_session_process_buf(mount.session, &receive);
++			free(receive.mem);
+ 			return !fuse_session_exited(mount.session);
+ 		});
+ 	}

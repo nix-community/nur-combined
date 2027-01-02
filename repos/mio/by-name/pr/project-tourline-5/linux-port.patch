@@ -90,7 +90,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  
  # Report identity only belongs to the export TU; never invalidate lifted code.
  # The release is named by the project version, with the commit beside it:
-@@ -1041,7 +1078,75 @@
+@@ -1041,7 +1078,76 @@
              COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dll}" "$<TARGET_FILE_DIR:gt5p>/${dll_name}")
      endforeach()
  else()
@@ -113,6 +113,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +    target_compile_definitions(gt5p PRIVATE _GNU_SOURCE)
 +    # Always drop Win32 GDI/D3D12/WIC/shellapi overlay TUs on Linux.
 +    set(GT5P_LINUX_DROP
++        src/gt5p_clip.cpp
 +        src/gt5p_settings_ui.cpp
 +        src/gt5p_fpshud.cpp
 +        src/gt5p_shaderbusy.cpp
@@ -199,7 +200,7 @@ diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
 diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 --- a/src/gt5p_linux_link_stubs.c
 +++ b/src/gt5p_linux_link_stubs.c
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,111 @@
 +/*
 + * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
 + * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
@@ -303,6 +304,7 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 +void rsx_d3d12_backend_race_predict_pair(uint64_t vs_shc, uint64_t ps_plain, uint64_t ps_mv, int is_track)
 +{ (void)vs_shc; (void)ps_plain; (void)ps_mv; (void)is_track; }
 +void ppu_thread_set_prio_rest(int level) { (void)level; }
++int rsx_d3d12_replay_busy(void) { return 0; }
 +void rsx_d3d12_set_scale_drop(int drop) { (void)drop; }
 +int rsx_d3d12_scale_drops(void) { return 0; }
 +double rsx_d3d12_scale_pixels(int drop) { (void)drop; return 1.0; }
@@ -1308,3 +1310,44 @@ diff --git a/src/linux_compat/ws2tcpip.h b/src/linux_compat/ws2tcpip.h
 @@ -0,0 +1,2 @@
 +#pragma once
 +#include "winsock2.h"
+diff --git a/src/pt5_handover.h b/src/pt5_handover.h
+--- a/src/pt5_handover.h
++++ b/src/pt5_handover.h
+@@ -1,4 +1,12 @@
+ #pragma once
++#ifndef _WIN32
++#include <string>
++namespace pt5_handover {
++inline bool run(int, int&) { return false; }
++inline bool launcher_gone(const std::wstring&) { return false; }
++inline std::wstring own_folder() { return {}; }
++}
++#else
+ /* The engine started without its launcher (#138, #141): RecompLauncher without
+  * its setup runs whichever program of the ZIP the player picked, and a double
+  * click on gt5.exe does the same. The engine does not know the storage folder
+@@ -103,3 +111,4 @@
+     return true;
+ }
+ }
++#endif /* _WIN32 */
+--- a/src/gt5p_script_load.cpp
++++ b/src/gt5p_script_load.cpp
+@@ -26,6 +26,7 @@
+ #include <map>
+ #include <mutex>
+ #include <vector>
++#include "windows.h"
+ 
+ extern "C" {
+ typedef struct { uint64_t addr; void (*func)(ppu_context*); const char* name; } func_entry;
+--- a/src/gt5p_pit.cpp
++++ b/src/gt5p_pit.cpp
+@@ -35,6 +35,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "gt5p_vm_check.h"
++#include "windows.h"
+ 
+ extern "C" uint8_t* vm_base;
+ extern "C" int gt5p_player_car(void);

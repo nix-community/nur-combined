@@ -27,7 +27,7 @@
 }:
 
 let
-  version = "1.0.6";
+  version = "1.0.7";
   buildIsDarwin = stdenv.buildPlatform.isDarwin;
   buildIsLinux = stdenv.buildPlatform.isLinux;
 
@@ -35,12 +35,12 @@ let
     owner = "bangmcpe3321";
     repo = "sp2recomp";
     tag = "v${version}";
-    hash = "sha256-DwsurUZYHXGZUxERomFjvGmD4SYL9Sf05m3dfLRtkKk=";
+    hash = "sha256-6WUqTAZdvZ+1pmnYkw8Q0u1+8wzyWBFPTBun83WlsuU=";
   };
 
   releaseArchive = fetchurl {
     url = "https://github.com/bangmcpe3321/sp2recomp/releases/download/v${version}/sp2recomp-v${version}-Windows-x64.zip";
-    hash = "sha256-llw1l0JDJcnvZrgEe5pIGwSEpBKwiPjJuoXbI/D9320=";
+    hash = "sha256-l184v2Ipvfq+Enn2rKwMmb4SB9SMiiOGuSdWp71tbSY=";
   };
 
   vkIcdLine = lib.optionalString buildIsDarwin (
@@ -63,10 +63,9 @@ stdenv.mkDerivation {
     share="$out/share/sp2recomp-launcher"
     mkdir -p "$share/tools" "$share/fonts" "$out/bin"
 
-    unzip -q ${releaseArchive} -d "$TMPDIR/release"
+    unzip -q ${releaseArchive} -d "$TMPDIR/release" || [ $? -eq 1 ]
     release="$TMPDIR/release/sp2recomp-v${version}-Windows-x64"
-    install -Dm644 "$release/runtime-LICENSE.txt" "$share/runtime-LICENSE.txt"
-    install -Dm644 "$release/launcher-LICENSE.txt" "$share/launcher-LICENSE.txt"
+    install -Dm644 "$release/LICENSE" "$share/LICENSE"
     cp -a "$release/licenses" "$share/licenses"
 
     # Only the portable half of the release's shader tools is installed: the managed .NET assemblies,
@@ -233,6 +232,7 @@ stdenv.mkDerivation {
     updateScript = writeShellApplication {
       name = "update-sp2recomp-launcher";
       runtimeInputs = [
+        coreutils
         curl
         gnused
         jq
@@ -240,8 +240,9 @@ stdenv.mkDerivation {
         nix-update
       ];
       text = ''
-        tag=$(${curl}/bin/curl -fsSL https://api.github.com/repos/bangmcpe3321/sp2recomp/releases/latest \
-          | ${jq}/bin/jq -r .tag_name)
+        tag=$(${curl}/bin/curl -fsSL https://github.com/bangmcpe3321/sp2recomp/releases.atom \
+          | ${gnused}/bin/sed -nE 's|^[[:space:]]*<title>(v[0-9.]+)</title>[[:space:]]*$|\1|p' \
+          | ${coreutils}/bin/head -n 1)
         version="''${tag#v}"
         asset="https://github.com/bangmcpe3321/sp2recomp/releases/download/$tag/sp2recomp-v$version-Windows-x64.zip"
         hash=$(${nix}/bin/nix-prefetch-url --type sha256 "$asset")

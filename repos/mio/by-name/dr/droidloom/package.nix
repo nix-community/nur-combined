@@ -7,7 +7,7 @@
 # a sparse AOSP/Soong build with prebuilt base partitions and is not
 # reproducible inside the Nix sandbox; it is taken from the matching upstream
 # `droidloom-image` and its matching `droidloom-base` package instead. Both come from the same release
-# cycle (host source tag v0.1.0-75, image 0.1.0-75).
+# cycle (host source tag v0.1.0-76, image 0.1.0-76).
 {
   lib,
   stdenv,
@@ -51,21 +51,21 @@
 }:
 
 let
-  version = "0.1.0-75";
+  version = "0.1.0-76";
 
   src = fetchFromGitHub {
     owner = "denialwm";
     repo = "droidloom";
     tag = "v${version}";
-    hash = "sha256-gvzAvc4GDZiabjfRD2xQ3KmAQVQtIeegLIK33bSKXqM=";
+    hash = "sha256-RKa2Ia0AZkDpQsi1mG/ZwT6hMYQYSD1A4Gzv59ZvdpQ=";
   };
 
   # Upstream publishes the Android image package for both architectures.
   # The x86_64 package carries the x86_64 Android images and Android-side
   # Droidloom components built by upstream's package workflow.
   imagePackage = fetchurl {
-    url = "https://github.com/denialwm/droidloom/releases/download/packages/droidloom-image-0.1.0-75-x86_64.pkg.tar.zst";
-    hash = "sha256-oqLPzR8t3Q6LqiiEiIbikuTTFXILX2cCrUgA6mLHMv8=";
+    url = "https://github.com/denialwm/droidloom/releases/download/packages/droidloom-image-0.1.0-76-x86_64.pkg.tar.zst";
+    hash = "sha256-bg13MdJO37/IjX9w1wGaIHTVeQJLXRjnJi3xqZoKmnk=";
   };
 
   basePackage = fetchurl {

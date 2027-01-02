@@ -14,13 +14,13 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "uzu";
-  version = "0.7.19";
+  version = "0.7.20";
 
   src = fetchFromGitHub {
     owner = "trymirai";
     repo = "uzu";
     tag = finalAttrs.version;
-    hash = "sha256-EIVU2XWGWkVyeoNKvgp2dFCEMowwIhfMXSeWnu6oEug=";
+    hash = "sha256-oFUPKuv/iRCiAQWwgUpi39W41nbiwAzhaV9rMmVXhHg=";
   };
 
   cargoLock = {

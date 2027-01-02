@@ -35,27 +35,12 @@ index e201fcc..825a9b5 100644
          let ok = match child {
              Ok(mut c) => loop {
                  // apk progress: the last "done/total" line
-diff --git a/shell/src/ctl_settings.rs b/shell/src/ctl_settings.rs
-index bd5d68d..3aa05cc 100644
---- a/shell/src/ctl_settings.rs
-+++ b/shell/src/ctl_settings.rs
-@@ -1191,7 +1191,7 @@ fn app_perms(ui: &AppWindow, id: &str, android: bool) {
-         set.set_info_perm_note(crate::i18n::tr("Reading from Android…").into());
-         let pkg = id.to_string();
-         std::thread::spawn(move || {
--            let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
-+            let out = std::process::Command::new("/usr/libexec/cheip/cheip-helper").args(["android", "perms", &pkg]).output();
-             let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
-             let _ = slint::invoke_from_event_loop(move || {
-                 let Some(ui) = crate::controller::ui_handle() else { return };
 diff --git a/shell/src/ctl_wl.rs b/shell/src/ctl_wl.rs
-index 448b73d..c634427 100644
 --- a/shell/src/ctl_wl.rs
 +++ b/shell/src/ctl_wl.rs
-@@ -339,6 +339,21 @@ pub fn start(ui: &AppWindow) {
-     PACED.store(installed, Ordering::Relaxed);
-     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
-         *s = Some(h.socket.clone());
+@@ -200,2 +200,19 @@ pub fn start(ui: &AppWindow) {
+      PACED.store(installed, Ordering::Relaxed);
++    if let Some(h) = &h {
 +        std::env::set_var("WAYLAND_DISPLAY", &h.socket);
 +        let sock = h.socket.clone();
 +        std::thread::spawn(move || {
@@ -71,8 +56,7 @@ index 448b73d..c634427 100644
 +                .args(["--user", "start", "cheip-graphical-session.service"])
 +                .status();
 +        });
-     }
-     let socket_now = h.as_ref().map(|h| h.socket.clone());
++    }
      WL.with(|w| w.borrow_mut().handle = h);
 diff --git a/shell/src/keys.rs b/shell/src/keys.rs
 index 91a3245..70bfdc9 100644

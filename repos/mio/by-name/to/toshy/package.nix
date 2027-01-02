@@ -44,17 +44,17 @@
 }:
 
 let
-  version = "26.12.5";
+  version = "27.01.0";
 
   src = fetchFromGitHub {
     owner = "RedBearAK";
     repo = "toshy";
     rev = "Toshy_v${version}";
-    hash = "sha256-tNoG6HWK8Lwjtb0VJOOVA3Cx6O19Wr78cXCUCQ9cAPw=";
+    hash = "sha256-8MFV7/wHas6JLZsaxY/ph/5OCMqEGySnZqXrRJapUSw=";
   };
 
   # Version pins applied as an overlay so every package in the set resolves
-  # to the pinned versions, including transitive dependents (i3ipc depends on
+  # to the pinned versions, including transitive dependents (some depend on
   # python-xlib; without the overlay the standard 0.33 shadows the pinned
   # 0.31 — which is exactly what tester logs showed upstream).
   pythonPinned = python3.override {
@@ -142,7 +142,6 @@ let
         appdirs
         dbus-python
         evdev
-        i3ipc
         inotify-simple
         ordered-set
         pywayland
@@ -273,20 +272,23 @@ runCommand "toshy-${keymapperBranch}-${version}"
         cinnamon-extension \
         cosmic-dbus-service \
         default-toshy-config \
-        desktop \
+        desktop-files \
+        gnome-extension \
         kwin-dbus-service \
         kwin-script \
+        polo-dbus-service \
+        polo-provider \
+        remotekeys \
         scripts \
         systemd-user-service-units \
         toshy_common \
         toshy_gui \
-        wlroots-dbus-service \
-        wlroots-dev
+        wlroots-dbus-service
     do
-        cp -r "$src/$d" "$out/share/toshy/"
+        cp -r "$src/app/$d" "$out/share/toshy/"
     done
-    cp "$src/toshy_layout_selector.py" "$src/toshy_tray.py" "$src/setup_toshy.py" "$out/share/toshy/"
-    cp "$src/default-toshy-config/toshy_config.py" "$out/share/toshy/toshy_config.py.default"
-    cp "$src/default-toshy-config/toshy_config_barebones.py" "$out/share/toshy/toshy_config_barebones.py.default"
+    cp "$src/app/toshy_tray.py" "$src/app/config-folder-README" "$src/setup_toshy.py" "$out/share/toshy/"
+    cp "$src/app/default-toshy-config/toshy_config.py" "$out/share/toshy/toshy_config.py.default"
+    cp "$src/app/default-toshy-config/toshy_config_barebones.py" "$out/share/toshy/toshy_config_barebones.py.default"
     chmod -R u+w "$out/share/toshy"
   ''

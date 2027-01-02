@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "0.3.3-unstable-2026-12-26";
-  commit = "868b0c824a88fde6517187d9b02a0397a2e3ffbc";
+  version = "0.3.3-unstable-2026-12-31";
+  commit = "e1b8efeffa02154986cac5d945c3082b4cb82fde";
 
   src = fetchgit {
     url = "https://oak.radicle.garden/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b.git";
     rev = commit;
-    hash = "sha256-n789cvslCxldicGaVO4IELAYph62Z7TET1Qqna0jl5E=";
+    hash = "sha256-3ZU90nLfIxoAEY+Ozsa2pkj4yHXsLYxWs0dOSaDiKrI=";
   };
 
   cargoDeps = rustPlatform.importCargoLock {
@@ -147,6 +147,10 @@ rustPlatform.buildRustPackage {
     "launcher"
   ];
   doCheck = false;
+
+  # nixpkgs' cargo setup hook asks aws-lc-sys to use a system AWS-LC, which
+  # this package does not provide; build the bundled copy instead.
+  dontCargoUseSystemLibs = true;
 
   # .cargo/config.toml asks for target-cpu=native, which would tie the package to the
   # machine that built it. The released package uses x86-64-v3.

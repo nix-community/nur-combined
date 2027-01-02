@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -21,15 +22,6 @@ def run(argv: list[str]) -> str:
     return result.stdout
 
 
-def api(path: str) -> dict:
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{path}",
-        headers={"User-Agent": "gt4-revisited-nix-updater"},
-    )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
-
-
 def raw_file(path: str, rev: str, repository: str = REPOSITORY) -> str:
     request = urllib.request.Request(
         f"https://raw.githubusercontent.com/{repository}/{rev}/{path}",
@@ -40,21 +32,36 @@ def raw_file(path: str, rev: str, repository: str = REPOSITORY) -> str:
 
 
 def submodule_pin(path: str, tag: str) -> tuple[str, str, str]:
-    entries = api(f"{REPOSITORY}/contents/{path}?ref={tag}")
-    if isinstance(entries, dict):
-        entries = [entries]
-    entry = next(
-        (item for item in entries if isinstance(item, dict) and item.get("path") == path),
-        None,
-    )
-    if not entry:
+    with tempfile.TemporaryDirectory() as checkout:
+        run(["git", "init", "-q", checkout])
+        run(
+            [
+                "git",
+                "-C",
+                checkout,
+                "fetch",
+                "-q",
+                "--depth=1",
+                f"https://github.com/{REPOSITORY}.git",
+                f"refs/tags/{tag}",
+            ]
+        )
+        entry = run(["git", "-C", checkout, "ls-tree", "FETCH_HEAD", path]).strip()
+    fields = entry.split()
+    if len(fields) < 3 or fields[0] != "160000" or fields[1] != "commit":
         raise SystemExit(f"update.py: could not find submodule {path}")
+    rev = fields[2]
+    gitmodules = raw_file(".gitmodules", tag)
     match = re.search(
-        r"https://github\.com/([^/]+)/([^/]+)/tree/([0-9a-f]{40})", entry.get("html_url", "")
+        rf'\[submodule "[^"]+"\]\s*path = {re.escape(path)}\s*url = (\S+)', gitmodules
     )
     if not match:
-        raise SystemExit(f"update.py: unexpected submodule metadata for {path}")
-    return match.group(1), match.group(2), match.group(3)
+        raise SystemExit(f"update.py: could not read submodule URL for {path}")
+    url = match.group(1).removesuffix(".git")
+    repo_match = re.search(r"github\.com/([^/]+)/([^/]+)$", url)
+    if not repo_match:
+        raise SystemExit(f"update.py: unexpected submodule URL {url!r}")
+    return repo_match.group(1), repo_match.group(2), rev
 
 
 def prefetch_git_sri(url: str, rev: str) -> str:
@@ -124,7 +131,14 @@ def set_github_block(
 
 
 def latest_tag() -> str:
-    tags = [tag["name"] for tag in api(f"{REPOSITORY}/tags")]
+    output = run(
+        ["git", "ls-remote", "--tags", "--refs", f"https://github.com/{REPOSITORY}.git"]
+    )
+    tags = [
+        line.split("\t", 1)[1].removeprefix("refs/tags/")
+        for line in output.splitlines()
+        if "\trefs/tags/" in line
+    ]
     releases = [tag for tag in tags if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
     if not releases:
         raise SystemExit(f"no vX.Y.Z release tag found for {REPOSITORY}")

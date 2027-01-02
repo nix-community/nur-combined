@@ -10,13 +10,13 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "fm1-emu";
-  version = "0.6.1-unstable-2026-12-23";
+  version = "0.6.1-unstable-2027-01-01";
 
   src = fetchFromGitHub {
     owner = "joakimeriksson";
     repo = "fm1-emu";
-    rev = "80943d68cb508865701e057a755be468e51d8837";
-    hash = "sha256-EN9oqoqUOp5Hq4Tuh2RyID8qdlM1Dkl7cvnn/xXcLL4=";
+    rev = "c3fbb70e92f9aeb36371ba34fe8b81ad22054db0";
+    hash = "sha256-lmPAkvCpMa+FeJopHLND9H3HNoEzzxOXX6cLf5PsrUY=";
   };
 
   cargoHash = "sha256-W79L/ZZY/iL89iJypscXw0OVKpAxIIfCj80N1eVKXlg=";

@@ -86,6 +86,13 @@ let
     toshy-kwin-dbus-service = "toshy-kwin-dbus-service.sh";
     toshy-cosmic-dbus-service = "toshy-cosmic-dbus-service.sh";
     toshy-wlroots-dbus-service = "toshy-wlroots-dbus-service.sh";
+    toshy-polo-dbus-service = "toshy-polo-dbus-service.sh";
+    toshy-remote-keys = "toshy-remote-keys.sh";
+    toshy-idempotent-autostart = "toshy-idempotent-autostart.sh";
+    toshy-systemd-setup-debug = "toshy-systemd-setup-debug.sh";
+    toshy-tools = "toshy-tools.sh";
+    toshy-tweaks = "toshy-tweaks.sh";
+    toshy-window-check = "toshy-window-check.sh";
   };
 
   mkDesktop =
@@ -112,21 +119,24 @@ let
     "cinnamon-extension"
     "cosmic-dbus-service"
     "default-toshy-config"
-    "desktop"
+    "desktop-files"
+    "gnome-extension"
     "kwin-dbus-service"
     "kwin-script"
+    "polo-dbus-service"
+    "polo-provider"
+    "remotekeys"
     "scripts"
     "systemd-user-service-units"
     "toshy_common"
     "toshy_gui"
     "wlroots-dbus-service"
-    "wlroots-dev"
   ];
 
   configTreeFiles = [
-    "toshy_layout_selector.py"
     "toshy_tray.py"
     "setup_toshy.py"
+    "config-folder-README"
   ];
 in
 {
@@ -221,9 +231,9 @@ in
         "icons/hicolor/scalable/apps/toshy_app_icon_rainbow.svg".source =
           "${userFiles}/assets/toshy_app_icon_rainbow.svg";
         "icons/hicolor/scalable/apps/toshy_app_icon_rainbow_inverse.svg".source =
-          "${userFiles}/assets/toshy_app_icon_rainbow_inverse.svg";
+          "${userFiles}/assets/Toshy-Icon-Theme/48x48/apps/toshy_app_icon_rainbow_inverse.svg";
         "icons/hicolor/scalable/apps/toshy_app_icon_rainbow_inverse_grayscale.svg".source =
-          "${userFiles}/assets/toshy_app_icon_rainbow_inverse_grayscale.svg";
+          "${userFiles}/assets/Toshy-Icon-Theme/48x48/apps/toshy_app_icon_rainbow_inverse_grayscale.svg";
       }
       (lib.mkIf cfg.installKwinScript {
         "kwin/scripts/toshy-dbus-notifyactivewindow".source =

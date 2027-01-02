@@ -136,7 +136,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-30";
+  version = "0.1.20260608-unstable-2027-01-01";
 
   src = fetchgit {
     # The swift submodule stores its prebuilt libraries through Git LFS, and
@@ -145,10 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Keep this large recursive fetch from holding the generic source hash lock.
     name = "darling-source";
     url = "https://github.com/darlinghq/darling.git";
-    rev = "6200b7a4eca1f04019a65525e844e51a222bf02a";
+    rev = "9078e360d9ec9caa15b5f2e2776b7ad0e6e41d42";
     fetchSubmodules = true;
     fetchLFS = true;
-    hash = "sha256-5myLdS8qCQ0mu//FXL9B79HoSPJjGpgzDA4mIY7iErE=";
+    hash = "sha256-N9Kk9uKl2hQPGRdcPADQW5/zb4S0yOK1EF852BIJG3E=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
@@ -381,7 +381,7 @@ stdenv.mkDerivation (finalAttrs: {
         # the base from the current version (the latest upstream release) and
         # only take the commit date from nix-update.
         package_file="$(git rev-parse --show-toplevel)/by-name/da/darling/package.nix"
-        old_base="$(sed -n 's/^  version = "\(.*\)-unstable-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";$/\1/p' "$package_file")"
+        old_base="$(sed -nE 's/^  version = "(.*)-unstable-[0-9]{4}-[0-9]{2}-[0-9]{2}";$/\1/p' "$package_file")"
         normalize_version() {
           if [ -n "$old_base" ]; then
             sed -i -E "s|^(  version = \")[^\"]*-unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})\";$|\1''${old_base}-unstable-\2\";|" "$package_file"

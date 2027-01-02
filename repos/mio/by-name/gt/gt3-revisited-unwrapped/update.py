@@ -21,15 +21,6 @@ def run(argv: list[str]) -> str:
     return result.stdout
 
 
-def api(path: str) -> dict:
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{path}",
-        headers={"User-Agent": "gt3-revisited-nix-updater"},
-    )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
-
-
 def raw_file(path: str, tag: str) -> str:
     request = urllib.request.Request(
         f"https://raw.githubusercontent.com/{REPOSITORY}/{tag}/{path}",
@@ -99,7 +90,14 @@ def set_github_block(
 
 
 def latest_tag() -> str:
-    tags = [tag["name"] for tag in api(f"{REPOSITORY}/tags")]
+    output = run(
+        ["git", "ls-remote", "--tags", "--refs", f"https://github.com/{REPOSITORY}.git"]
+    )
+    tags = [
+        line.split("\t", 1)[1].removeprefix("refs/tags/")
+        for line in output.splitlines()
+        if "\trefs/tags/" in line
+    ]
     releases = [tag for tag in tags if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
     if not releases:
         raise SystemExit(f"no vX.Y.Z release tag found for {REPOSITORY}")

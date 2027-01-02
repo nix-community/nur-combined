@@ -264,3 +264,24 @@ diff -ruN a/runtime/syscalls/sys_ppu_thread.c b/runtime/syscalls/sys_ppu_thread.
      }
  
      /* Invoke the recompiled entry point */
+diff -ruN a/libs/input/cellPad.c b/libs/input/cellPad.c
+--- a/libs/input/cellPad.c
++++ b/libs/input/cellPad.c
+@@ -498,6 +498,8 @@
+     GetWindowThreadProcessId(fg, &pid);
+     return pid == GetCurrentProcessId();
+ }
++#endif /* _WIN32 */
++#endif /* PAD_BACKEND_XINPUT */
+ 
+ /* PAD_HOLD="<from_ms>-<to_ms>:<KEY>,...": hold a button over a span of time
+  * measured from the first poll, with no keyboard and no window focus needed,
+@@ -692,6 +694,8 @@
+ /* Sticks pushed by the current PAD_HOLD entries: bits 0-3 left stick
+  * left/right/up/down (SLEFT, SRIGHT, SUP, SDOWN), bits 4-7 right stick
+  * (RLEFT, RRIGHT, RUP, RDOWN). Written by pad_script_buttons. */
++#if PAD_BACKEND_XINPUT
++#ifdef _WIN32
+ static int s_script_sticks;
+ static int pad_script_buttons(void)
+ {

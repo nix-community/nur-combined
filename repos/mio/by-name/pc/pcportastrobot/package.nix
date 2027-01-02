@@ -15,13 +15,13 @@
 
 buildDotnetModule rec {
   pname = "pcportastrobot-launcher";
-  version = "1.2.41";
+  version = "1.2.42";
 
   src = fetchFromGitHub {
     owner = "imnotsharingmyname";
     repo = "pcportastrobot";
     tag = "v${version}";
-    hash = "sha256-NlFUE27hr2A277Fh+qkSltwSOZLhnOmoaTbZ0YU0btU=";
+    hash = "sha256-VRiHx4p80vKCLvx916mOcEwt+t40FURvUBHaEeQN75o=";
   };
 
   projectFile = "AstroHybrid.App.Avalonia/AstroHybrid.App.Avalonia.csproj";

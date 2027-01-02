@@ -17,16 +17,16 @@
 }:
 
 let
-  rev = "fd58e82c9f5b098024ea73e2a2a8eb88856a9d5d";
+  rev = "d9fafd5d33311b98ce3a1746050d7a0fc6dc5fda";
 in
 stdenv.mkDerivation rec {
   pname = "nlvm";
-  version = "0.1.0-unstable-2026-12-29";
+  version = "0.1.0-unstable-2027-01-01";
 
   src = fetchgit {
     url = "https://github.com/arnetheduck/nlvm.git";
     inherit rev;
-    hash = "sha256-uyfQezlfAJGHIwZAY71USjCmJlgO3TEHWKNOS6GP6Qw=";
+    hash = "sha256-0UGwWpNNYhJVT5Kd10ZNvPRdiFKk127SzwtKQ66DV5M=";
     fetchSubmodules = true;
   };
 
