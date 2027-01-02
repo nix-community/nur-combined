@@ -1,7 +1,10 @@
 # Cases for alpine-recovery-install and its hook. Uses INSTALLER, HOOK_OK,
 # HOOK_BAD_KEY, HOOK_LZBT_FAILS, COMMAND_FAILS, IMAGE_A and IMAGE_B from the
 # environment.
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 case_() { echo "--- $*"; }
 
 for name in one two; do
@@ -28,7 +31,8 @@ verifies one.pem || fail "bad signature"
 no_leftovers
 
 case_ unchanged
-before=$(stat -c '%i %Y %Z' "$dst"); sleep 1.1
+before=$(stat -c '%i %Y %Z' "$dst")
+sleep 1.1
 install_ "$IMAGE_A" one.key one.pem "$esp" || fail status
 [ "$before" = "$(stat -c '%i %Y %Z' "$dst")" ] || fail rewritten
 
@@ -78,7 +82,8 @@ cmp "$IMAGE_B" "$dst" || fail "not the unsigned image"
 no_leftovers
 
 case_ unsigned, unchanged
-before=$(stat -c '%i %Y %Z' "$dst"); sleep 1.1
+before=$(stat -c '%i %Y %Z' "$dst")
+sleep 1.1
 plain "$IMAGE_B" || fail status
 [ "$before" = "$(stat -c '%i %Y %Z' "$dst")" ] || fail rewritten
 
@@ -92,7 +97,8 @@ install_ "$IMAGE_B" two.key two.pem "$esp" || fail status
 verifies two.pem || fail "not signed"
 
 case_ key without certificate
-rc=0; "$INSTALLER" "$IMAGE_B" "$esp" two.key 2>/dev/null || rc=$?
+rc=0
+"$INSTALLER" "$IMAGE_B" "$esp" two.key 2>/dev/null || rc=$?
 [ $rc = 2 ] || fail "status $rc"
 
 case_ hook runs lzbt with its arguments, then the installer
@@ -102,18 +108,22 @@ mkdir hook-esp
 sbverify --cert one.pem hook-esp/EFI/Linux/alpine-recovery.efi >/dev/null || fail "not installed"
 
 case_ hook, lzbt fails
-rm -r hook-esp; mkdir hook-esp
-rc=0; "$HOOK_LZBT_FAILS" /toplevel || rc=$?
+rm -r hook-esp
+mkdir hook-esp
+rc=0
+"$HOOK_LZBT_FAILS" /toplevel || rc=$?
 [ $rc = 3 ] || fail "status $rc"
 [ -z "$(ls -A hook-esp)" ] || fail "installer ran"
 
 case_ hook, installer fails
-rc=0; "$HOOK_BAD_KEY" /toplevel 2>err || rc=$?
+rc=0
+"$HOOK_BAD_KEY" /toplevel 2>err || rc=$?
 [ $rc = 0 ] || fail "status $rc"
 grep -q 'WARNING: recovery image was not updated' err || fail "message: $(cat err)"
 
 case_ command, installer fails in a strict script
-rc=0; "$COMMAND_FAILS" >out 2>err || rc=$?
+rc=0
+"$COMMAND_FAILS" >out 2>err || rc=$?
 [ $rc = 0 ] || fail "status $rc"
 [ "$(tail -n 1 out)" = "still running" ] || fail "the script stopped"
 grep -q 'WARNING: recovery image was not updated' err || fail "message: $(cat err)"

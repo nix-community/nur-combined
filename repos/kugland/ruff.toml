@@ -1,0 +1,4 @@
+[lint]
+select = ["E", "F", "W", "B", "I", "UP", "SIM"]
+# ruff format wraps code, but not long strings, so line length is not linted.
+ignore = ["E501"]

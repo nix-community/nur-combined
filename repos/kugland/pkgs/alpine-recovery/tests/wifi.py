@@ -35,7 +35,9 @@ def access_point(ssid, network):
     vm.run("echo '}' >> /run/ap.conf")
     vm.run(f"{AP} wpa_supplicant -B -P /run/ap-wpa.pid -i wlan1 -c /run/ap.conf")
     # It scans before it starts to send.
-    vm.run(f"for i in $(seq 40); do {AP} iw dev wlan1 info | grep -q 'type AP' && exit; sleep 0.5; done; exit 1")
+    vm.run(
+        f"for i in $(seq 40); do {AP} iw dev wlan1 info | grep -q 'type AP' && exit; sleep 0.5; done; exit 1"
+    )
     vm.run(f"{AP} ip addr replace 10.9.0.1/24 dev wlan1")
 
 
@@ -71,7 +73,7 @@ def connected():
 WPA2 = ["key_mgmt=WPA-PSK", "proto=RSN", "pairwise=CCMP"]
 
 # Characters that need care in the list, the shell and the configuration file.
-ssid, password = 'Caf\u00e9a "5" \\ it\'s', 'pa"ss #1 \\n $x\''
+ssid, password = 'Caf\u00e9a "5" \\ it\'s', "pa\"ss #1 \\n $x'"
 key = hashlib.pbkdf2_hmac("sha1", password.encode(), ssid.encode(), 4096, 32).hex()
 access_point(ssid, [*WPA2, f"psk={key}"])
 # The list shows names escaped.
@@ -80,7 +82,9 @@ status, out = wifi_up(listed, "not the password")
 assert status == 1 and "wrong password" in out, out
 assert re.search(r"1 +\d+% +WPA +Caf", out), out
 # A failure leaves nothing running, and no password behind.
-vm.run("sleep 1; test ! -e /run/wifi-up/ctrl/wlan0 -a ! -e /run/wifi-up/wpa_supplicant.conf")
+vm.run(
+    "sleep 1; test ! -e /run/wifi-up/ctrl/wlan0 -a ! -e /run/wifi-up/wpa_supplicant.conf"
+)
 status, out = wifi_up(listed, password)
 assert status == 0 and password not in out, out
 connected()
@@ -94,7 +98,16 @@ assert status == 1 and "no wired connection" in out and "wifi-up" in out, out
 connected()
 
 # WPA3, where passwords may be short.
-access_point("three", ["key_mgmt=SAE", "proto=RSN", "pairwise=CCMP", "ieee80211w=2", 'sae_password="short"'])
+access_point(
+    "three",
+    [
+        "key_mgmt=SAE",
+        "proto=RSN",
+        "pairwise=CCMP",
+        "ieee80211w=2",
+        'sae_password="short"',
+    ],
+)
 status, out = wifi_up("three", "wrong")
 assert status == 1 and "wrong password" in out, out
 assert wifi_up("three", "short")[0] == 0

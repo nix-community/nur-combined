@@ -25,14 +25,14 @@ link_applets() {
       mkdir -p "${target%/*}"
       ln -s /bin/busybox "$target"
     fi
-  done < "$root/etc/busybox-paths.d/busybox"
+  done <"$root/etc/busybox-paths.d/busybox"
 }
 
 adjust_files() {
   sed -i '/^root:/s|/bin/sh$|/bin/bash|' "$root/etc/passwd"
   # dhcpcd's install script would add its user.
-  echo 'dhcpcd:x:100:101:dhcpcd:/var/lib/dhcpcd:/sbin/nologin' >> "$root/etc/passwd"
-  echo 'dhcpcd:x:101:dhcpcd' >> "$root/etc/group"
+  echo 'dhcpcd:x:100:101:dhcpcd:/var/lib/dhcpcd:/sbin/nologin' >>"$root/etc/passwd"
+  echo 'dhcpcd:x:101:dhcpcd' >>"$root/etc/group"
   rm "$root/etc/fstab"
   mkdir -p "$root"/{dev,proc,sys,run,mnt,root,tmp,var/lib/dhcpcd}
   # gpm exits if it cannot write its PID file here.
@@ -75,11 +75,11 @@ copy_modules() {
   depmod -b kernel "$version"
 
   for module in "${kernelModules[@]}"; do
-    modprobe -d kernel -S "$version" --show-depends "$module" >> depends ||
+    modprobe -d kernel -S "$version" --show-depends "$module" >>depends ||
       fail "unknown kernel module: $module"
   done
-  sed -n 's|^insmod .*\(lib/modules/[^ ]*\).*|\1|p' depends | sort -u > files
-  (cd kernel && xargs cp --parents -t "$root") < files
+  sed -n 's|^insmod .*\(lib/modules/[^ ]*\).*|\1|p' depends | sort -u >files
+  (cd kernel && xargs cp --parents -t "$root") <files
   cp "kernel/lib/modules/$version"/modules.{builtin,builtin.modinfo,order} "$root/lib/modules/$version"
   depmod -b "$root" "$version"
 }

@@ -66,7 +66,9 @@ assert vm.run(MOUNTED).strip() == "2"
 vm.run("test ! -e /dev/mapper/crypt-home && umount /mnt/boot /mnt")
 
 # Without the root, nothing is mounted.
-vm.run(f"sed 's|/dev/disk/by-uuid/{ROOT_FS}|/dev/mapper/crypt-home|' {DISKS} > /tmp/disks.sh")
+vm.run(
+    f"sed 's|/dev/disk/by-uuid/{ROOT_FS}|/dev/mapper/crypt-home|' {DISKS} > /tmp/disks.sh"
+)
 vm.run(f"mount --bind /tmp/disks.sh {DISKS}")
 status, out = vm.run_status("nixos-mount")
 assert status == 1 and "run nixos-unlock first" in out, out
@@ -88,12 +90,18 @@ out = vm.run("nixos-unlock </dev/null")
 assert out.count("already unlocked") == 2 and "Password" not in out, out
 
 # What is not a disk is reported and never mounted, and the rest is mounted.
-others = "mount_points+=(/tmp /srv) mount_devices+=(tmpfs /etc) mount_types+=(tmpfs none)"
+others = (
+    "mount_points+=(/tmp /srv) mount_devices+=(tmpfs /etc) mount_types+=(tmpfs none)"
+)
 others += " mount_options+=(size=1M bind)"
-vm.run(f"(cat {DISKS}; echo; echo '{others}') > /tmp/disks.sh && mount --bind /tmp/disks.sh {DISKS}")
+vm.run(
+    f"(cat {DISKS}; echo; echo '{others}') > /tmp/disks.sh && mount --bind /tmp/disks.sh {DISKS}"
+)
 status, out = vm.run_status("nixos-mount")
 assert status == 1 and out.count("warning") == 2, out
-assert "cannot mount /tmp from tmpfs" in out and "cannot mount /srv from /etc" in out, out
+assert "cannot mount /tmp from tmpfs" in out and "cannot mount /srv from /etc" in out, (
+    out
+)
 assert vm.run(MOUNTED).strip() == "3"
 vm.run(f"umount '/mnt/my files' /mnt/boot /mnt {DISKS}")
 

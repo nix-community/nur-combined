@@ -6,4 +6,4 @@ if [[ ! -f ${files[0]} ]]; then
   echo "alpine-recovery: keymap not found: $keymap" >&2
   exit 1
 fi
-zcat "${files[0]}" > "$out"
+zcat "${files[0]}" >"$out"

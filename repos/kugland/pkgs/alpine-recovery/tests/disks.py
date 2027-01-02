@@ -12,7 +12,10 @@ others = {"xfs": blank_disk(320), "f2fs": blank_disk(128)}
 for fstype, path in others.items():
     subprocess.run([f"mkfs.{fstype}", "-q", path], check=True)
 
-vm = VM(os.environ["IMAGE"], disks=[blank_disk(512), blank_disk(512), exfat_image, ntfs_image, *others.values()])
+vm = VM(
+    os.environ["IMAGE"],
+    disks=[blank_disk(512), blank_disk(512), exfat_image, ntfs_image, *others.values()],
+)
 vm.boot()
 
 # An image without a host says that it knows no disks.
@@ -53,7 +56,9 @@ assert vm.run(f"blkid -o value -s LABEL {gpt}1").strip() == "SIXTEEN"
 
 # LVM by hand.
 vm.run(f"pvcreate -ff -y {gpt}2 && vgcreate vg {gpt}2 && lvcreate -y -L 100M -n lv vg")
-vm.run("mkfs.ext4 -q /dev/vg/lv && mount /dev/vg/lv /mnt && echo ok > /mnt/f && umount /mnt")
+vm.run(
+    "mkfs.ext4 -q /dev/vg/lv && mount /dev/vg/lv /mnt && echo ok > /mnt/f && umount /mnt"
+)
 vm.run("vgchange -an vg && test ! -e /dev/vg/lv && vgchange -ay vg")
 vm.run("mount /dev/vg/lv /mnt && grep -qx ok /mnt/f && umount /mnt && vgchange -an vg")
 
@@ -65,7 +70,7 @@ for fstype, dev in [("exfat", exfat), ("ntfs", ntfs)]:
     vm.run("umount /mnt")
 
 # These have no tools in the image, but NixOS may be on them.
-for fstype, dev in zip(others, rest):
+for fstype, dev in zip(others, rest, strict=True):
     vm.run(f"mount -t {fstype} {dev} /mnt && echo ok > /mnt/f && umount /mnt")
     vm.run(f"mount -t {fstype} {dev} /mnt && grep -qx ok /mnt/f && umount /mnt")
 

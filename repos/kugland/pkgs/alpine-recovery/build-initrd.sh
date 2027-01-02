@@ -16,4 +16,4 @@ cd root || exit
 find . -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 find . -print0 | LC_ALL=C sort -z |
   cpio --null -o -H newc -R 0:0 --reproducible |
-  zstd "-$compressionLevel" "-T$NIX_BUILD_CORES" > "$out"
+  zstd "-$compressionLevel" "-T$NIX_BUILD_CORES" >"$out"

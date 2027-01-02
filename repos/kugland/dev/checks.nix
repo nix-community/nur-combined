@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  imports = [ ./pre-commit.nix ];
+
   perSystem =
     {
       lib,

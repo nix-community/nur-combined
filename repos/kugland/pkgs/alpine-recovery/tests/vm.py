@@ -37,9 +37,13 @@ class VM:
         size = sum(os.path.getsize(path) for path in files.values()) // 2**20 + 16
         with open(esp, "wb") as f:
             f.truncate(max(size, 64) * 2**20)
-        subprocess.run(["mkfs.vfat", "-F", "32", esp], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(
+            ["mkfs.vfat", "-F", "32", esp], check=True, stdout=subprocess.DEVNULL
+        )
         # Parents sort before their children.
-        for parent in sorted({str(p) for name in files for p in PurePosixPath(name).parents} - {"."}):
+        for parent in sorted(
+            {str(p) for name in files for p in PurePosixPath(name).parents} - {"."}
+        ):
             subprocess.run(["mmd", "-i", esp, f"::{parent}"], check=True)
         for name, path in files.items():
             subprocess.run(["mcopy", "-i", esp, path, f"::{name}"], check=True)
@@ -48,29 +52,60 @@ class VM:
         shutil.copyfile(secure_vars or os.environ["OVMF_VARS"], nvram)
         os.chmod(nvram, 0o600)
         self.command = [
-            "qemu-system-x86_64", "-nodefaults", "-no-reboot",
-            "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "2", "-m", "2048",
-            "-global", "driver=cfi.pflash01,property=secure,value=on",
-            "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={os.environ['OVMF_CODE']}",
-            "-drive", f"if=pflash,format=raw,unit=1,file={nvram}",
-            "-device", "qemu-xhci,id=usb", "-vga", "std", "-display", "none",
-            "-serial", "stdio", "-monitor", f"unix:{self.dir}/monitor,server,nowait",
+            "qemu-system-x86_64",
+            "-nodefaults",
+            "-no-reboot",
+            "-machine",
+            "q35,accel=kvm,smm=on",
+            "-cpu",
+            "host",
+            "-smp",
+            "2",
+            "-m",
+            "2048",
+            "-global",
+            "driver=cfi.pflash01,property=secure,value=on",
+            "-drive",
+            f"if=pflash,format=raw,unit=0,readonly=on,file={os.environ['OVMF_CODE']}",
+            "-drive",
+            f"if=pflash,format=raw,unit=1,file={nvram}",
+            "-device",
+            "qemu-xhci,id=usb",
+            "-vga",
+            "std",
+            "-display",
+            "none",
+            "-serial",
+            "stdio",
+            "-monitor",
+            f"unix:{self.dir}/monitor,server,nowait",
         ]
         for i, disk in enumerate([esp, *disks]):
             boot = ",bootindex=0" if i == 0 else ""
             self.command += [
-                "-drive", f"if=none,format=raw,id=disk{i},file={disk}",
-                "-device", f"virtio-blk-pci,drive=disk{i},serial=disk{i}{boot}",
+                "-drive",
+                f"if=none,format=raw,id=disk{i},file={disk}",
+                "-device",
+                f"virtio-blk-pci,drive=disk{i},serial=disk{i}{boot}",
             ]
         if netdev:
             # "isolated" has a link, but nothing else is on the network.
             backend = "hubport,hubid=1" if netdev == "isolated" else "user"
-            self.command += ["-netdev", f"{backend},id=net0", "-device", "e1000e,netdev=net0,id=nic0"]
+            self.command += [
+                "-netdev",
+                f"{backend},id=net0",
+                "-device",
+                "e1000e,netdev=net0,id=nic0",
+            ]
 
     def boot(self, warnings=()):
         """Wait for the shell. init must give exactly these warnings."""
         self.child = pexpect.spawn(
-            self.command[0], self.command[1:], encoding="utf-8", codec_errors="replace", echo=False
+            self.command[0],
+            self.command[1:],
+            encoding="utf-8",
+            codec_errors="replace",
+            echo=False,
         )
         try:
             self.child.expect(PROMPT, timeout=60)
@@ -137,7 +172,6 @@ class VM:
 
 
 def blank_disk(size_mb):
-    f = tempfile.NamedTemporaryFile(suffix=".img", delete=False)
-    f.truncate(size_mb * 2**20)
-    f.close()
+    with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as f:
+        f.truncate(size_mb * 2**20)
     return f.name

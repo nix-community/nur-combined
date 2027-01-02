@@ -15,21 +15,51 @@ def make_secure_vars():
     """Make db.key and db.pem, and vars.fd with Secure Boot on that trusts them."""
     subprocess.run(
         "openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=test/ -days 30"
-        " -keyout db.key -out db.pem", shell=True, check=True,
+        " -keyout db.key -out db.pem",
+        shell=True,
+        check=True,
     )
     guid = "a2f3e9c4-5d0b-4e7e-9c55-3f1f0c1d2b6a"
-    subprocess.run([
-        "virt-fw-vars", "--input", os.environ["OVMF_VARS"], "--output", "vars.fd", "--secure-boot",
-        "--set-pk", guid, "db.pem", "--add-kek", guid, "db.pem", "--add-db", guid, "db.pem",
-    ], check=True)
+    subprocess.run(
+        [
+            "virt-fw-vars",
+            "--input",
+            os.environ["OVMF_VARS"],
+            "--output",
+            "vars.fd",
+            "--secure-boot",
+            "--set-pk",
+            guid,
+            "db.pem",
+            "--add-kek",
+            guid,
+            "db.pem",
+            "--add-db",
+            guid,
+            "db.pem",
+        ],
+        check=True,
+    )
     return "vars.fd"
 
 
 secure_vars = make_secure_vars()
 os.makedirs("esp")
-subprocess.run([os.environ["INSTALLER"], os.environ["IMAGE"], "esp", "db.key", "db.pem"], check=True)
 subprocess.run(
-    ["sbsign", "--key", "db.key", "--cert", "db.pem", "--output", "boot.efi", os.environ["SYSTEMD_BOOT"]],
+    [os.environ["INSTALLER"], os.environ["IMAGE"], "esp", "db.key", "db.pem"],
+    check=True,
+)
+subprocess.run(
+    [
+        "sbsign",
+        "--key",
+        "db.key",
+        "--cert",
+        "db.pem",
+        "--output",
+        "boot.efi",
+        os.environ["SYSTEMD_BOOT"],
+    ],
     check=True,
 )
 
@@ -40,7 +70,9 @@ config.parent.mkdir(parents=True)
 config.write_text("install loop /bin/touch /run/injected\n")
 subprocess.run(
     "find . -mindepth 1 | cpio --quiet -o -H newc -R 0:0 > ../injected.cpio",
-    shell=True, check=True, cwd="injected",
+    shell=True,
+    check=True,
+    cwd="injected",
 )
 Path("injected.conf").write_text(
     "title Alpine Recovery\nlinux /EFI/Linux/alpine-recovery.efi\ninitrd /injected.cpio\n"
@@ -48,15 +80,19 @@ Path("injected.conf").write_text(
 Path("loader.conf").write_text("timeout 0\ndefault injected.conf\n")
 Path("injected.cred").write_text("injected")
 
-vm = VM("boot.efi", secure_vars=secure_vars, esp_files={
-    "EFI/Linux/alpine-recovery.efi": "esp/EFI/Linux/alpine-recovery.efi",
-    # systemd-stub looks for more files in these two directories.
-    "EFI/Linux/alpine-recovery.efi.extra.d/local.cred": "injected.cred",
-    "loader/credentials/global.cred": "injected.cred",
-    "loader/entries/injected.conf": "injected.conf",
-    "loader/loader.conf": "loader.conf",
-    "injected.cpio": "injected.cpio",
-})
+vm = VM(
+    "boot.efi",
+    secure_vars=secure_vars,
+    esp_files={
+        "EFI/Linux/alpine-recovery.efi": "esp/EFI/Linux/alpine-recovery.efi",
+        # systemd-stub looks for more files in these two directories.
+        "EFI/Linux/alpine-recovery.efi.extra.d/local.cred": "injected.cred",
+        "loader/credentials/global.cred": "injected.cred",
+        "loader/entries/injected.conf": "injected.conf",
+        "loader/loader.conf": "loader.conf",
+        "injected.cpio": "injected.cpio",
+    },
+)
 vm.boot()
 
 # Otherwise the rest would prove nothing. Four bytes of attributes come first.
@@ -69,7 +105,8 @@ assert entry.strip() == "injected.conf", entry
 vm.run("lsmod | grep -q ^btrfs && lsmod | grep -q ^dm_crypt")
 
 found = [
-    path for path in [
+    path
+    for path in [
         "/run/injected",
         "/etc/modprobe.d/injected.conf",
         "/.extra/credentials/local.cred",

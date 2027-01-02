@@ -17,7 +17,9 @@ shutil.copytree(os.environ["APKS"], f"{www}/unsigned", copy_function=os.symlink)
 os.chmod(f"{www}/unsigned/x86_64", 0o755)
 index = f"{www}/unsigned/x86_64/APKINDEX.tar.gz"
 with tarfile.open(index) as old:
-    members = [(m, old.extractfile(m).read()) for m in old if not m.name.startswith(".SIGN.")]
+    members = [
+        (m, old.extractfile(m).read()) for m in old if not m.name.startswith(".SIGN.")
+    ]
 os.unlink(index)
 with tarfile.open(index, "w:gz") as new:
     for member, data in members:
@@ -38,7 +40,8 @@ vm.boot()
 repositories = vm.run("cat /etc/apk/repositories").split()
 branch = os.environ["BRANCH"]
 assert repositories == [
-    f"https://dl-cdn.alpinelinux.org/alpine/v{branch}/{name}" for name in ("main", "community")
+    f"https://dl-cdn.alpinelinux.org/alpine/v{branch}/{name}"
+    for name in ("main", "community")
 ], repositories
 
 # The database knows the packages in the image, so one can be removed. The

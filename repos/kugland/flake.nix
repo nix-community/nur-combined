@@ -6,7 +6,6 @@
 
   outputs =
     {
-      self,
       flake-parts,
       ...
     }@inputs:
@@ -19,6 +18,7 @@
       # The inputs in ./dev are only for the checks, and do not end up in the
       # lock files of flakes that use this one.
       partitionedAttrs.checks = "dev";
+      partitionedAttrs.devShells = "dev";
       partitions.dev = {
         extraInputsFlake = ./dev;
         module = ./dev/checks.nix;
@@ -47,6 +47,8 @@
             cd "$(${lib.getExe pkgs.gitMinimal} rev-parse --show-toplevel)"
             ${lib.getExe pkgs.nixfmt-tree}
             ${lib.getExe pkgs.prettier} --write '**/*.md'
+            ${lib.getExe pkgs.shfmt} -w .
+            ${lib.getExe pkgs.ruff} format .
             ${lib.getExe pkgs.just} --unstable --fmt
           '';
         };

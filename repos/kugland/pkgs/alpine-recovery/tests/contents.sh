@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # Unpack $image, and look for what it was asked to have.
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
 objcopy -O binary --dump-section .initrd=initrd --dump-section .ucode=ucode \
   "$image/alpine-recovery.efi" /dev/null
