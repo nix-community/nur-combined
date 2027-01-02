@@ -465,15 +465,15 @@ fail there without this change too.
  3 files changed, 565 insertions(+), 493 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index cbc37e294..8fe0fdaf0 100644
+index 6cce88049..082198c06 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -58,7 +58,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2735;
-+pub const SEMANTICS_VERSION: u32 = 2736;
+-pub const SEMANTICS_VERSION: u32 = 2743;
++pub const SEMANTICS_VERSION: u32 = 2744;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
@@ -1929,188 +1929,6 @@ index 2fedb908b..989e60171 100644
                      }
                  }
              }
--- 
-2.56.1
-
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: codgician <15964984+codgician@users.noreply.github.com>
-Date: Tue, 29 Dec 2026 18:43:29 +0800
-Subject: [PATCH] Extended range: a texture of another format skips the decode
-
-Each `float` or `half` access of a sampled image mapped every lane to an `XR` format's value and
-selected it where the texture's word named such a format, so a fragment that samples an ordinary
-texture paid for the decode at each site. The decode is now in a branch taken only where the word
-names one (`Decode::named`).
----
- crates/metal2vulkan/src/cache/mod.rs          |  2 +-
- .../src/lower/texture/extended_unorm.rs       | 76 +++++++++++--------
- 2 files changed, 44 insertions(+), 34 deletions(-)
-
-diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 8fe0fdaf0..76c8b14ab 100644
---- a/crates/metal2vulkan/src/cache/mod.rs
-+++ b/crates/metal2vulkan/src/cache/mod.rs
-@@ -58,7 +58,7 @@ mod tests;
- /// unchanged version, and its bless records the version. Independent of the crate's version and of
- /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
- /// history.
--pub const SEMANTICS_VERSION: u32 = 2736;
-+pub const SEMANTICS_VERSION: u32 = 2737;
- 
- /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
- /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
-diff --git a/crates/metal2vulkan/src/lower/texture/extended_unorm.rs b/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
-index 946e0dcf9..82793fd9e 100644
---- a/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
-+++ b/crates/metal2vulkan/src/lower/texture/extended_unorm.rs
-@@ -8,12 +8,12 @@
- //! texture's word (`TextureWord`): a slot's from its resource ID, a heap element's from the bits
- //! its handle carries ([`HANDLE_EXTENDED`], with `planes::HANDLE_PLANES` for `RGB10A8_2P_XR10`,
- //! and `HANDLE_WORD`; [`handle_marks`]). So each `float` or `half` sample,
--//! gather and read of a sampled image keeps the device's value, maps each of its lanes to Metal's
--//! value as below, and selects the mapped lane where the word names one of these formats and the
--//! lane holds a channel's code ([`decoded`]). The site adds no block: its arithmetic runs on every
--//! texture, and the word's test, the lanes' flags and each lane's constants (the binding's
--//! decode) are made once per texture slot in the function's first block, a heap element's at its
--//! site. Under `LoweringInputs::no_extended_slots` a slot is bound to no texture of these formats,
-+//! gather and read of a sampled image keeps the device's value, and where the word names one of
-+//! these formats, in a branch taken only there, maps each of its lanes to Metal's value as below
-+//! and selects the mapped lane where the lane holds a channel's code ([`decoded`]). The word's
-+//! test, the lanes' flags and each lane's constants (the binding's decode) are made once per
-+//! texture slot in the function's first block, a heap element's at its site. Under
-+//! `LoweringInputs::no_extended_slots` a slot is bound to no texture of these formats,
- //! and a site of it is the device's value alone, but at the slots the function is lowered for one
- //! by name (a `RGB10A8_2P_XR10` texture's planes, a `BGR10_XR_sRGB` texture's transfer). Under
- //! `LoweringInputs::no_extended_handles` the same holds of a site that reaches its texture through
-@@ -88,6 +88,7 @@ use crate::lower::arith::extended_range::signed_srgb_decode;
- use crate::lower::arith::legal::{FloatFmt, Form, Held};
- use crate::lower::arith::narrow;
- use crate::lower::emit::EmitCx;
-+use crate::lower::texture::planes;
- use crate::metal::PixelFormat;
- use crate::spirv::builder::constructs::{ArmEnd, ArmFn};
- use crate::spirv::builder::FunctionBuilder;
-@@ -225,6 +226,9 @@ pub(crate) enum Word {
- /// site for a heap element, whose handle is the site's.
- #[derive(Clone, Debug)]
- struct Decode {
-+    /// Whether the word names a format of this module (a `bool`): where it does not, no lane is
-+    /// mapped.
-+    named: SValue,
-     /// Each lane the decode maps (`bool`s): a channel's code (module docs) of a texture whose
-     /// word names a format of this module.
-     mapped: SValue,
-@@ -245,7 +249,7 @@ struct Decode {
- 
- impl Decode {
-     fn parts(self) -> Vec<SValue> {
--        let mut parts = vec![self.mapped, self.scale, self.low, self.high];
-+        let mut parts = vec![self.named, self.mapped, self.scale, self.low, self.high];
-         parts.extend(self.nudge);
-         parts.extend(
-             self.srgb
-@@ -258,7 +262,7 @@ impl Decode {
-     /// The decode whose [`parts`](Self::parts) are `parts`, of `source`, at a site lowered for
-     /// the sRGB formats where `srgb`.
-     fn of(parts: &[SValue], source: Source, srgb: bool) -> Option<Decode> {
--        let (&[mapped, scale, low, high], rest) = parts.split_first_chunk()?;
-+        let (&[named, mapped, scale, low, high], rest) = parts.split_first_chunk()?;
-         let (nudge, srgb) = match (source, srgb, rest) {
-             (Source::Filtered, false, []) => (None, None),
-             (Source::Texel, false, &[nudge]) => (Some(nudge), None),
-@@ -267,6 +271,7 @@ impl Decode {
-             _ => return None,
-         };
-         Some(Decode {
-+            named,
-             mapped,
-             scale,
-             low,
-@@ -507,9 +512,10 @@ fn heap_test(fb: &mut FunctionBuilder<'_>, h: SValue, srgb: bool) -> BResult<Tes
- /// device's robustness bounds), each code lane is 0 where it says the read is outside, Metal's
- /// out-of-bounds texel.
- ///
--/// Straight-line: the site computes the mapped value of every lane and selects it where the
--/// binding's decode maps the lane (`Decode::mapped`), so it adds no block, branch or phi. A
--/// slot's decode is made once per binding in the function's first block
-+/// The site computes the mapped value of every lane, and selects it where the binding's decode
-+/// maps the lane (`Decode::mapped`), in a branch taken only where the word names such a format, so
-+/// another texture's value costs the branch alone. A slot's decode is made once per binding in the
-+/// function's first block
- /// ([`EmitCx::extended_decode`]); a heap element's at the site, from its handle. Where `half`, the
- /// site's result is a `half`, which an sRGB texture's color value is rounded to here
- /// ([`steps_as_half`]); the site's own narrowing rounds every other texture's.
-@@ -533,7 +539,7 @@ pub(crate) fn decoded(
-                 return Ok(x);
-             }
-             let srgb = slot.is_some_and(|s| s.xr_srgb);
--            let count = 4 + u8::from(source == Source::Texel) + 2 * u8::from(srgb);
-+            let count = 5 + u8::from(source == Source::Texel) + 2 * u8::from(srgb);
-             let key = (index, lanes.key(source), n, count);
-             let parts = cx.extended_decode(fb, key, |cx, fb| {
-                 let w = super::identity_word(cx, fb, index)?;
-@@ -551,28 +557,31 @@ pub(crate) fn decoded(
-             decode(fb, tested, (lanes, source), n)?
-         }
-     };
--    let border = match border {
--        Some(b) => Some(border_codes(fb, &k, b, lanes)?),
--        None => None,
--    };
--    let v = mapped(fb, &k, x, border)?;
--    let v = match k.srgb {
--        Some((srgb, alpha)) => {
--            let linear = transfer(cx, fb, (n, half), srgb, v)?;
--            fb.select(alpha, v, linear)?
--        }
--        None => v,
--    };
--    let v = match in_range {
--        Some(f) => {
--            let ok = f(fb)?;
--            let ok = spread_bool(fb, ok, n)?;
--            let zero = splat_f32(fb, n, 0.0)?;
--            fb.select(ok, v, zero)?
--        }
--        None => v,
-+    let value = |fb: &mut FunctionBuilder<'_>| -> BResult<SValue> {
-+        let border = match border {
-+            Some(b) => Some(border_codes(fb, &k, b, lanes)?),
-+            None => None,
-+        };
-+        let v = mapped(fb, &k, x, border)?;
-+        let v = match k.srgb {
-+            Some((srgb, alpha)) => {
-+                let linear = transfer(cx, fb, (n, half), srgb, v)?;
-+                fb.select(alpha, v, linear)?
-+            }
-+            None => v,
-+        };
-+        let v = match in_range {
-+            Some(f) => {
-+                let ok = f(fb)?;
-+                let ok = spread_bool(fb, ok, n)?;
-+                let zero = splat_f32(fb, n, 0.0)?;
-+                fb.select(ok, v, zero)?
-+            }
-+            None => v,
-+        };
-+        fb.select(k.mapped, v, x)
-     };
--    fb.select(k.mapped, v, x)
-+    planes::taken(fb, planes::Flag::Read(k.named), value, |_| Ok(x))
- }
- 
- /// The whole texels `texels` (each a `vec4` of `f32`), read of one texture whose word is `w`, each as
-@@ -1026,6 +1035,7 @@ fn decode(
-     let low = fb.select(alpha, lo, below)?;
-     let high = fb.select(alpha, hi, above)?;
-     Ok(Decode {
-+        named: tested.named,
-         mapped,
-         scale,
-         low,
 -- 
 2.56.1
 

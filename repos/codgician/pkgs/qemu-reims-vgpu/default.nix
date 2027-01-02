@@ -36,13 +36,13 @@
 # the tools.
 stdenv.mkDerivation (finalAttrs: {
   pname = "qemu-reims-vgpu";
-  version = "11.2.0-unstable-2026-12-30";
+  version = "11.2.0-unstable-2027-01-01";
 
   src = fetchFromGitHub {
     owner = "steelbrain";
     repo = "qemu-reims-vgpu";
-    rev = "c1e550be190bddbf69fcaed5217f54ed2223f513";
-    hash = "sha256-HsM56PMhibnFKAjokftuK1FX9EFSI4CbPwssZx8/31A=";
+    rev = "a5c3a4f942d9f9c649c1658268393b822487323e";
+    hash = "sha256-oSiPYou7hktu0ImAmcj+Ojnf0rBxuulsqQ2mqR4LvPs=";
   };
 
   # A meson subproject that release archives contain.

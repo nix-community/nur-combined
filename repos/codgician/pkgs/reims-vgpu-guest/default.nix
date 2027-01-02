@@ -4,7 +4,6 @@
   ambrosia,
   apple-sdk_27,
   cctools-port,
-  fetchpatch,
   llvmPackages_23,
   perl,
   python3,
@@ -69,16 +68,6 @@ in
 stdenv.mkDerivation (finalAttrs: {
   pname = "reims-vgpu-guest";
   inherit (reims-vgpu) version src;
-
-  # A commit of upstream's after this version, which lets an Apple Account sign
-  # in. The rest of it is documentation, a test and built files.
-  patches = [
-    (fetchpatch {
-      url = "https://github.com/steelbrain/reims-vgpu/commit/d47dc0f01867977b258a2186f8a26cfce5eb75f5.diff";
-      includes = [ "guest/rgfxgate/src/*" ];
-      hash = "sha256-dweJcAMJmmicB3idtqNVnDVvpn/lHzuIZyeMTDcEuNk=";
-    })
-  ];
 
   # The warnings that are errors are those of Xcode's clang.
   postPatch = ''
