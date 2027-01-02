@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   rustPlatform,
   fetchFromGitHub,
   nix-update-script,
@@ -12,6 +13,7 @@
   libXi,
   libXrandr,
   udevCheckHook,
+  desktopToDarwinBundle,
 }:
 
 let
@@ -32,10 +34,11 @@ rustPlatform.buildRustPackage {
 
   nativeBuildInputs = [
     pkg-config
-    udevCheckHook
-  ];
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ udevCheckHook ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ desktopToDarwinBundle ];
 
-  buildInputs = [
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
     libGL
     libxkbcommon
     wayland
@@ -46,15 +49,17 @@ rustPlatform.buildRustPackage {
   ];
 
   postInstall = ''
-    install -Dm644 linux/70-m-flasher.rules $out/lib/udev/rules.d/70-m-flasher.rules
-    install -Dm644 linux/package/modules-load.conf $out/lib/modules-load.d/m-flasher.conf
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      install -Dm644 linux/70-m-flasher.rules $out/lib/udev/rules.d/70-m-flasher.rules
+      install -Dm644 linux/package/modules-load.conf $out/lib/modules-load.d/m-flasher.conf
+      install -Dm644 linux/package/io.github.jvitkauskas.m-flasher.metainfo.xml \
+        $out/share/metainfo/io.github.jvitkauskas.m-flasher.metainfo.xml
+      install -Dm644 linux/package/m-flasher.1 $out/share/man/man1/m-flasher.1
+    ''}
     install -Dm644 linux/package/io.github.jvitkauskas.m-flasher.desktop \
       $out/share/applications/io.github.jvitkauskas.m-flasher.desktop
-    install -Dm644 linux/package/io.github.jvitkauskas.m-flasher.metainfo.xml \
-      $out/share/metainfo/io.github.jvitkauskas.m-flasher.metainfo.xml
     install -Dm644 linux/m-flasher.png \
       $out/share/icons/hicolor/256x256/apps/io.github.jvitkauskas.m-flasher.png
-    install -Dm644 linux/package/m-flasher.1 $out/share/man/man1/m-flasher.1
   '';
 
   passthru.updateScript = nix-update-script { };
