@@ -35,6 +35,7 @@ in
   tencent-docs = pkgs.callPackage ./pkgs/tencent-docs { };
   workbuddy = pkgs.callPackage ./pkgs/workbuddy { };
   sculta = pkgs.callPackage ./pkgs/sculta { };
+  mark-shot = pkgs.callPackage ./pkgs/mark-shot { };
   inherit waywallen;
   waywallen-with-owe = waywallen.override { enableOpenWallpaperEngine = true; };
 }
