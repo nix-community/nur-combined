@@ -1,0 +1,111 @@
+--- a/art/runtime/arch/arm64/quick_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+@@ -1482,6 +1482,20 @@
+ .Ldec_restore\@:
+     ldp    x1, x30, [sp], #16
+ .Ldec_done\@:
++#endif
++.endm
++
++// Widen a reference argument that arrived as a compressed offset. Absolute
++// pointers already in the reference window stay unchanged.
++.macro DECOMPRESS_REF reg, tmp
++#if defined(__APPLE__)
++    cbz    \reg, .Ldec_ref_done\@
++    ldr    \tmp, [xSELF]
++    ldr    \tmp, [\tmp]
++    cmp    \reg, \tmp
++    b.hs   .Ldec_ref_done\@
++    add    \reg, \reg, \tmp
++.Ldec_ref_done\@:
+ #endif
+ .endm
+ 
+@@ -1564,8 +1578,48 @@
+ .endm
+ 
+ .macro THREE_ARG_REF_DOWNCALL name, entrypoint, return
++    .extern \entrypoint
++ENTRY \name
++    SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
++    mov    x3, xSELF                  // pass Thread::Current
++    bl     _\entrypoint
++    RESTORE_SAVE_REFS_ONLY_FRAME
++    REFRESH_MARKING_REGISTER
++    \return
++END \name
++.endm
++
++.macro TWO_ARG_REF_X1_DOWNCALL name, entrypoint, return
++    .extern \entrypoint
++ENTRY \name
++    DECOMPRESS_REF x1, x16
++    SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
++    mov    x2, xSELF                  // pass Thread::Current
++    bl     _\entrypoint
++    RESTORE_SAVE_REFS_ONLY_FRAME
++    REFRESH_MARKING_REGISTER
++    \return
++END \name
++.endm
++
++.macro THREE_ARG_REF_INSTANCE_DOWNCALL name, entrypoint, return
++    .extern \entrypoint
++ENTRY \name
++    DECOMPRESS_REF x1, x16
++    SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
++    mov    x3, xSELF                  // pass Thread::Current
++    bl     _\entrypoint
++    RESTORE_SAVE_REFS_ONLY_FRAME
++    REFRESH_MARKING_REGISTER
++    \return
++END \name
++.endm
++
++.macro THREE_ARG_REF_OBJ_INSTANCE_DOWNCALL name, entrypoint, return
+     .extern \entrypoint
+ ENTRY \name
++    DECOMPRESS_REF x1, x16
++    DECOMPRESS_REF x2, x16
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x3, xSELF                  // pass Thread::Current
+     bl     _\entrypoint
+@@ -1634,25 +1688,25 @@
+ ONE_ARG_REF_DOWNCALL art_quick_get64_static, artGet64StaticFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+ ONE_ARG_REF_DOWNCALL art_quick_get_obj_static, artGetObjStaticFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+ 
+-TWO_ARG_REF_DOWNCALL art_quick_get_boolean_instance, artGetBooleanInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get_byte_instance, artGetByteInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get_char_instance, artGetCharInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get_short_instance, artGetShortInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get32_instance, artGet32InstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get64_instance, artGet64InstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+-TWO_ARG_REF_DOWNCALL art_quick_get_obj_instance, artGetObjInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get_boolean_instance, artGetBooleanInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get_byte_instance, artGetByteInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get_char_instance, artGetCharInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get_short_instance, artGetShortInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get32_instance, artGet32InstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get64_instance, artGet64InstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
++TWO_ARG_REF_X1_DOWNCALL art_quick_get_obj_instance, artGetObjInstanceFromCompiledCode, RETURN_OR_DELIVER_PENDING_EXCEPTION_X1
+ 
+ TWO_ARG_REF_DOWNCALL art_quick_set8_static, artSet8StaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+ TWO_ARG_REF_DOWNCALL art_quick_set16_static, artSet16StaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+ TWO_ARG_REF_DOWNCALL art_quick_set32_static, artSet32StaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+ TWO_ARG_REF_DOWNCALL art_quick_set64_static, artSet64StaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+-TWO_ARG_REF_DOWNCALL art_quick_set_obj_static, artSetObjStaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++TWO_ARG_REF_X1_DOWNCALL art_quick_set_obj_static, artSetObjStaticFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+ 
+-THREE_ARG_REF_DOWNCALL art_quick_set8_instance, artSet8InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+-THREE_ARG_REF_DOWNCALL art_quick_set16_instance, artSet16InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+-THREE_ARG_REF_DOWNCALL art_quick_set32_instance, artSet32InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+-THREE_ARG_REF_DOWNCALL art_quick_set64_instance, artSet64InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+-THREE_ARG_REF_DOWNCALL art_quick_set_obj_instance, artSetObjInstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++THREE_ARG_REF_INSTANCE_DOWNCALL art_quick_set8_instance, artSet8InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++THREE_ARG_REF_INSTANCE_DOWNCALL art_quick_set16_instance, artSet16InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++THREE_ARG_REF_INSTANCE_DOWNCALL art_quick_set32_instance, artSet32InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++THREE_ARG_REF_INSTANCE_DOWNCALL art_quick_set64_instance, artSet64InstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
++THREE_ARG_REF_OBJ_INSTANCE_DOWNCALL art_quick_set_obj_instance, artSetObjInstanceFromCompiledCode, RETURN_IF_W0_IS_ZERO_OR_DELIVER
+ 
+ // Generate the allocation entrypoints for each allocator.
+ GENERATE_ALLOC_ENTRYPOINTS_FOR_NON_TLAB_ALLOCATORS

@@ -522,6 +522,11 @@ relative in registers:
   so a receiver already in `x1` never got widened. `MoveLocation` now widens equal
   reference register locations, and the invoke trampoline and proxy handler
   decompress `x1` before C++ dereferences it (`darwin-arm64-invoke-refs.patch`).
+- Unresolved field calls also pass the receiver in `x1`. When it comes from a
+  compressed stack slot it is still relative. The instance field quick stubs now
+  widen `x1`, and `set_obj_instance` widens its `x2` object value too
+  (`darwin-arm64-field-entrypoints.patch`). Without this, NewPipe faulted in
+  `artGetObjInstanceFromCode` at the low 4 GiB offset.
 
 ### Thread park/unpark and CPU clocks
 

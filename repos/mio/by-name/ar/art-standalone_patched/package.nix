@@ -134,6 +134,9 @@ let
     # register stayed compressed. Widen it and decompress the receiver in the
     # invoke and proxy quick stubs before C++ helpers dereference it.
     ./darwin-arm64-invoke-refs.patch
+    # Unresolved instance field calls pass the receiver in x1. It can still be
+    # a compressed offset, so widen x1 (and x2 for set_obj_instance) first.
+    ./darwin-arm64-field-entrypoints.patch
   ];
 
   darwinPostPatch = ''
