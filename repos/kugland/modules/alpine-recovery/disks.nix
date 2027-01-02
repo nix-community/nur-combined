@@ -26,7 +26,17 @@ let
     in
     if tag == null then device else "/dev/disk/by-${directory}/${name}";
 
-  isForImage = option: option != "nofail" && !lib.hasPrefix "x-" option;
+  # BusyBox's mount would pass these to the kernel, which rejects most of them.
+  isForImage =
+    option:
+    !lib.elem option [
+      "auto"
+      "group"
+      "nofail"
+      "nouser"
+      "owner"
+    ]
+    && !lib.hasPrefix "x-" (lib.toLower option);
 
   disks = {
     luks = lib.mapAttrs (_: volume: devicePath volume.device) config.boot.initrd.luks.devices;

@@ -71,8 +71,10 @@ let
         device = "/dev/mapper/root";
         options = [
           "subvol=@"
+          "auto"
           "nofail"
           "x-systemd.automount"
+          "X-mount.mkdir"
         ];
       };
       "/boot" = {

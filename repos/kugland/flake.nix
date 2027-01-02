@@ -41,6 +41,14 @@
         }:
         {
           packages = lib.filterAttrs (_: lib.isDerivation) (import ./. { inherit pkgs system; });
+
+          formatter = pkgs.writeShellScriptBin "nur-packages-formatter" ''
+            set -e
+            cd "$(${lib.getExe pkgs.gitMinimal} rev-parse --show-toplevel)"
+            ${lib.getExe pkgs.nixfmt-tree}
+            ${lib.getExe pkgs.prettier} --write '**/*.md'
+            ${lib.getExe pkgs.just} --unstable --fmt
+          '';
         };
     };
 }

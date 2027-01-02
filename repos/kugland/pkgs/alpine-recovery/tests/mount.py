@@ -11,9 +11,9 @@ MOUNTED = "grep -c ' /mnt' /proc/mounts"
 DISKS = "/etc/recovery-disks.sh"
 
 shutil.copyfile(os.environ["NIXOS_DISK"], "nixos.img")
-vm = VM(os.environ["IMAGE"], disks=["nixos.img", blank_disk(512)])
+vm = VM(os.environ["IMAGE"], disks=["nixos.img", blank_disk(512), blank_disk(512)])
 vm.boot()
-disk = vm.disks[1]
+_, disk, spare = vm.disks
 
 vm.run(
     r"printf 'label: gpt\n"
@@ -113,7 +113,10 @@ assert "vfat" in out and "fmask=0077" in out, out
 # Mounting again is refused, since the system is still mounted.
 status, out = vm.run_status("nixos-mount")
 assert status == 1 and "nixos-chroot /mnt" in out, out
-vm.run("umount /mnt/boot '/mnt/my files' /mnt")
+
+# A btrfs on two disks, which the kernel does not know yet, as after booting.
+vm.run(f"btrfs device add {spare} '/mnt/my files'")
+vm.run("umount /mnt/boot '/mnt/my files' /mnt && btrfs device scan --forget")
 
 # Another mount point.
 vm.run("nixos-mount /media/nixos/")

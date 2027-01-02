@@ -6,23 +6,24 @@ Generates a colorful `/etc/issue` for the Linux console. It shows:
 
 - the hostname and the current tty;
 - the distro and the kernel release;
-- the IPv4 and IPv6 address of each chosen network interface, or `<no ip>` when it has none;
-- a reminder to press <kbd>Alt</kbd>+<kbd>SysRq</kbd>+<kbd>K</kbd> (the Secure Attention Key)
-  before logging in.
+- the IPv4 and IPv6 address of each chosen network interface, or `<no ip>`
+  when it has none;
+- a reminder to press <kbd>Alt</kbd>+<kbd>SysRq</kbd>+<kbd>K</kbd> (the Secure
+  Attention Key) before logging in.
 
-agetty fills in the hostname, tty, distro, kernel and addresses when it shows the prompt, so they
-are always current.
+agetty fills in the hostname, tty, distro, kernel and addresses when it shows
+the prompt, so they are always current.
 
 ![The login prompt on tty1, with the hostname, distro, kernel and IP addresses](./screenshot.png)
 
 ## Options
 
-| Option      | Default                                             | Description                       |
-| ----------- | --------------------------------------------------- | --------------------------------- |
-| `enable`    | `false`                                             | Replace `/etc/issue`.             |
-| `padding`   | `16`                                                | Left margin, in columns.          |
-| `netIfaces` | none, required                                      | Network interfaces to show.       |
-| `colors`    | The default palette of the Linux console            | The 16 console colors, as `rrggbb` hex strings without `#`. |
+| Option      | Default                                  | Description                                                 |
+| ----------- | ---------------------------------------- | ----------------------------------------------------------- |
+| `enable`    | `false`                                  | Replace `/etc/issue`.                                       |
+| `padding`   | `16`                                     | Left margin, in columns.                                    |
+| `netIfaces` | none, required                           | Network interfaces to show.                                 |
+| `colors`    | The default palette of the Linux console | The 16 console colors, as `rrggbb` hex strings without `#`. |
 
 `netIfaces` must not be empty.
 

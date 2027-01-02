@@ -23,8 +23,8 @@ load_drivers() {
   # The daemon goes first, for the devices behind the controllers found below.
   mdev -d || warn "cannot start mdev"
   mdev -s
-  # shellcheck disable=SC2038 # these are module aliases, not file names
-  find /sys/devices -name modalias -exec sort -u {} + | xargs modprobe -abq
+  # With nulls, because the computer's name is in an alias, and can have quotes.
+  find /sys/devices -name modalias -exec sort -u {} + | tr '\n' '\0' | xargs -0 modprobe -abq
   while read -r module; do
     modprobe "$module" || warn "cannot load $module"
   done </etc/modules-load

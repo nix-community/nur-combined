@@ -39,3 +39,6 @@ d366de97fdb570af5697040c034f989019029d35
 
 # Reformat with nixfmt (RFC 166 style)
 e954fd79f745a430f963742f53f0e12cd88ca916
+
+# Reformat the Markdown with prettier
+476dbb1ba91ee2486744657774ea72fd1e779f18

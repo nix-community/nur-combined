@@ -1,11 +1,13 @@
 ---
 name: update-nur-packages
-description: Use when updating musescore or cursor packages in the nur-packages repo
+description:
+  Use when updating musescore or cursor packages in the nur-packages repo
 ---
 
 # Update NUR Packages
 
-Packages live in `pkgs/<name>/default.nix`. After updating, build both arches, then commit as `package: old -> new`.
+Packages live in `pkgs/<name>/default.nix`. After updating, build both arches,
+then commit as `package: old -> new`.
 
 ## Musescore
 
@@ -22,7 +24,8 @@ nix-prefetch-url --type sha256 "https://github.com/musescore/MuseScore/releases/
 nix hash convert --hash-algo sha256 --to sri <hash>
 ```
 
-Update `version`, both `url`s and both `hash`es in `pkgs/musescore/default.nix`.
+Update `version`, both `url`s and both `hash`es in
+`pkgs/musescore/default.nix`.
 
 ## Cursor
 

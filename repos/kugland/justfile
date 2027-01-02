@@ -1,7 +1,6 @@
-# Format the Nix code in the repository.
+# Format the Nix code and the Markdown in the repository.
 format:
-    just --unstable --fmt
-    nix shell nixpkgs#nixfmt-tree -c treefmt
+    nix fmt
 
 update:
     #! /usr/bin/env nix-shell

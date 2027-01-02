@@ -32,6 +32,8 @@ if mountpoint -q "$root"; then
 fi
 
 disk-links
+# The kernel has to know all the disks of a btrfs before it can mount it.
+btrfs device scan >/dev/null || warn "cannot look for btrfs on several disks"
 status=0
 for i in "${!mount_points[@]}"; do
   if mount_filesystem "$i"; then

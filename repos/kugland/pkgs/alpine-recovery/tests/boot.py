@@ -3,6 +3,8 @@ import os
 from vm import VM
 
 vm = VM(os.environ["IMAGE"])
+# The product name is in one of the aliases that init loads drivers for.
+vm.command += ["-smbios", "type=1,product=Bob's 27\" PC"]
 # Neither a failure nor a syntax error in the extra commands stops the boot.
 vm.boot(warnings=["extra commands failed"])
 vm.run("test -e /run/extra-init")
