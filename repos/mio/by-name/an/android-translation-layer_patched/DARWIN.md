@@ -60,7 +60,10 @@ The compatibility `memfd_create` uses an unlinked temporary file opened with
 `O_CLOEXEC`, so `MFD_CLOEXEC` is honoured without a fork/exec race; sealing and other
 Linux-only flags are unsupported. Darwin-specific patches and compatibility headers
 are only added on Darwin. Native Android ELF libraries are not made into macOS
-libraries by these patches.
+libraries by these patches. On Darwin, `ATL_EXTRA_NATIVE_LIBRARY_DIRS` appends
+host-native library directories to the app library search path, so an app can
+supply a macOS build of a bundled native library (for example NewPipe's
+`libsqliteJni.dylib`).
 
 ## Validation
 

@@ -1,0 +1,31 @@
+Subject: [PATCH] allow extra native library directories
+
+Read ATL_EXTRA_NATIVE_LIBRARY_DIRS and append it to both java.library.path and
+atl.app.library.path so packaged host-native replacements (for example a
+macOS libsqliteJni.dylib) can be found by the app class loader.
+
+--- a/src/main-executable/main.c
++++ b/src/main-executable/main.c
+@@ -106,17 +106,19 @@
+ 		args.nOptions += g_strv_length(extra_jvm_options);
+ 	options = malloc(sizeof(JavaVMOption) * args.nOptions);
+ 
++	char *extra_lib_dirs = getenv("ATL_EXTRA_NATIVE_LIBRARY_DIRS");
++
+ 	if (getenv("RUN_FROM_BUILDDIR")) {
+-		options[0].optionString = construct_classpath("-Djava.library.path=", (char *[]){"./", app_lib_dir}, 2);
++		options[0].optionString = construct_classpath("-Djava.library.path=", (char *[]){"./", app_lib_dir, extra_lib_dirs}, 3);
+ 	} else {
+-		options[0].optionString = construct_classpath("-Djava.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir}, 2);
++		options[0].optionString = construct_classpath("-Djava.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir, extra_lib_dirs}, 3);
+ 	}
+ 
+ 	// ATLPaths relies on the first element in java.class.path being api-impl.jar
+ 	options[1].optionString = construct_classpath("-Djava.class.path=", (char *[]){api_impl_jar, framework_res_apk, test_runner_jar}, 3);
+ 	// ATLLoadedApp relies on the first element in atl.app.class.path being the main apk
+ 	options[2].optionString = construct_classpath("-Datl.app.class.path=", (char *[]){apk_classpath}, 1);
+-	options[3].optionString = construct_classpath("-Datl.app.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir}, 2);
++	options[3].optionString = construct_classpath("-Datl.app.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir, extra_lib_dirs}, 3);
+ 	options[4].optionString = "-Xcheck:jni";
+ 	if (jdwp_port) {
+ 		strncat(jdwp_option_string, jdwp_port, 5); // 5 chars is enough for a port number, and won't overflow our array

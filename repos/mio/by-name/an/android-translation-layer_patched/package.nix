@@ -89,6 +89,7 @@
           ./android-translation-layer-gms-location-stubs.patch
         ]
         ++ lib.optionals stdenv.hostPlatform.isDarwin [
+          ./android-translation-layer-extra-native-library-dirs.patch
           ./android-translation-layer-darwin-compat.patch
           ./android-translation-layer-darwin-runtime.patch
           ./android-translation-layer-darwin-tts-stub.patch

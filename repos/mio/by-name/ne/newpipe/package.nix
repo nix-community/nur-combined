@@ -14,6 +14,10 @@
   nix-update-script,
   writeShellApplication,
   jq,
+  fetchurl,
+  unzip,
+  nix,
+  coreutils,
 }:
 
 let
@@ -38,6 +42,14 @@ let
   androidSdkRoot = "${androidSdk}/libexec/android-sdk";
   aapt2 = "${androidSdkRoot}/build-tools/${buildToolsVersion}/aapt2";
   gradle = gradle_9.override { java = jdk21; };
+
+  # The Android APK only contains ELF .so libraries. Host native sqlite must be
+  # the JVM build of the same androidx.sqlite version so JNI_OnLoad matches the
+  # app's BundledSQLiteDriver classes.
+  sqliteNative = lib.importJSON ./sqlite-native.json;
+  sqliteBundledJvm = fetchurl {
+    inherit (sqliteNative) url hash;
+  };
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "newpipe";
@@ -78,7 +90,10 @@ stdenv.mkDerivation (finalAttrs: {
     jdk21
     makeWrapper
   ]
-  ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    desktopToDarwinBundle
+    unzip
+  ];
 
   mitmCache = gradle.fetchDeps {
     inherit (finalAttrs) pname;
@@ -137,8 +152,14 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm644 ${./icon.png} \
       "$out/share/icons/hicolor/192x192/apps/newpipe.png"
 
+    ${lib.optionalString (stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64) ''
+      mkdir -p "$out/lib/newpipe-native"
+      unzip -j ${sqliteBundledJvm} natives/osx_arm64/libsqliteJni.dylib -d "$out/lib/newpipe-native"
+    ''}
+
     makeWrapper ${lib.getExe android-translation-layer_patched} "$out/bin/newpipe" \
       --set-default ATL_UGLY_ENABLE_WEBVIEW "" \
+      --set ATL_EXTRA_NATIVE_LIBRARY_DIRS "$out/lib/newpipe-native" \
       --add-flags "--gapplication-app-id=org.schabi.newpipe" \
       --add-flags "$out/share/newpipe/NewPipe.apk"
 
@@ -164,13 +185,33 @@ stdenv.mkDerivation (finalAttrs: {
 
   passthru.updateScript = writeShellApplication {
     name = "update-newpipe";
-    runtimeInputs = [ jq ];
+    runtimeInputs = [
+      jq
+      nix
+      coreutils
+    ];
     text = ''
       export UPDATE_NIX_ATTR_PATH="newpipe"
       ${lib.escapeShellArgs (nix-update-script { })} "$@"
       depsFile="by-name/ne/newpipe/deps.json"
       if [ -f "$depsFile" ]; then
         jq 'del(."https:/"?."api.github")' "$depsFile" > "$depsFile.tmp" && mv "$depsFile.tmp" "$depsFile"
+
+        sqliteNativeFile="by-name/ne/newpipe/sqlite-native.json"
+        sqliteVersion="$(
+          jq -r '."https:/" | keys[] | select(test("/androidx/sqlite#sqlite-bundled-android/")) | sub(".*/"; "")' "$depsFile" \
+            | sort -V | tail -n 1
+        )"
+        if [ -n "$sqliteVersion" ]; then
+          sqliteJarUrl="https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-bundled-jvm/$sqliteVersion/sqlite-bundled-jvm-$sqliteVersion.jar"
+          if [ "$(jq -r '.url' "$sqliteNativeFile")" != "$sqliteJarUrl" ]; then
+            sqliteNix32="$(${nix}/bin/nix-prefetch-url "$sqliteJarUrl" 2>/dev/null | tail -n 1)"
+            sqliteHash="$(${nix}/bin/nix hash convert --hash-algo sha256 --to sri "$sqliteNix32")"
+            jq -n --arg url "$sqliteJarUrl" --arg hash "$sqliteHash" \
+              '{ url: $url, hash: $hash }' > "$sqliteNativeFile.tmp"
+            mv "$sqliteNativeFile.tmp" "$sqliteNativeFile"
+          fi
+        fi
       fi
     '';
   };
