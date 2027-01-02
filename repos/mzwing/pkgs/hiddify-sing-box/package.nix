@@ -35,9 +35,12 @@ in
           "with_acme"
           "with_clash_api"
           "with_tailscale"
+          "with_netbird"
+          "with_cloudflared"
           "with_ccm"
           "with_ocm"
           "with_naive_outbound"
+          "with_usbip"
           "with_grpc"
           "with_awg"
           "with_openvpn"
@@ -50,10 +53,12 @@ in
           "with_call"
           "with_xdrive"
           "with_ikev2"
+          "with_sstp"
           "with_v2ray_api"
           "with_conntrack"
           "badlinkname"
           "tfogo_checklinkname0"
+          "grpcnotrace"
         ]
         ++ lib.optional isMusl "with_musl";
 
@@ -106,6 +111,11 @@ in
                       substituteInPlace service/derp/service.go \
                         --replace-fail $'\t"slices"\n' $'\t"slices"\n\t"sync/atomic"\n'
                     fi
+                    if grep -qF 'adapter.EndpointManager' service/derp/service.go; then
+                      derpLookupBlock=$'\t\t\tendpointManager := service.FromContext[adapter.EndpointManager](d.ctx)\n\t\t\tfor _, endpointTag := range d.verifyClientEndpoint {\n\t\t\t\tendpoint, loaded := endpointManager.Get(endpointTag)\n'
+                    else
+                      derpLookupBlock=$'\t\t\toutboundManager := service.FromContext[adapter.OutboundManager](d.ctx)\n\t\t\tfor _, endpointTag := range d.verifyClientEndpoint {\n\t\t\t\tendpoint, loaded := outboundManager.Outbound(endpointTag)\n'
+                    fi
                     substituteInPlace service/derp/service.go \
                       --replace-fail \
                       $'\tverifyClientEndpoint []string\n' \
@@ -121,7 +131,7 @@ in
                       $'\t\td.verifyReady.Store(len(d.verifyClientEndpoint) == 0)\n\t\tderpHandler := server.Handler()\n\t\tderpMux := http.NewServeMux()\n\t\tderpMux.Handle("/", derpHandler)\n\t\tderpMux.Handle("/bootstrap-dns", http.NotFoundHandler())\n\t\tderpMux.Handle("/derp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\t\tif !d.verifyReady.Load() {\n\t\t\t\thttp.Error(w, "DERP client verifier not ready", http.StatusServiceUnavailable)\n\t\t\t\treturn\n\t\t\t}\n\t\t\tderpHandler.ServeHTTP(w, r)\n\t\t}))\n\t\thttpServer := &http.Server{Handler: derpMux}\n' \
                       --replace-fail \
                       $'\tcase adapter.StartStatePostStart:\n\t\tfor _, options := range d.meshWith {\n' \
-                      $'\tcase adapter.StartStatePostStart:\n\t\tif len(d.verifyClientEndpoint) > 0 {\n\t\t\tendpointManager := service.FromContext[adapter.EndpointManager](d.ctx)\n\t\t\tfor _, endpointTag := range d.verifyClientEndpoint {\n\t\t\t\tendpoint, loaded := endpointManager.Get(endpointTag)\n\t\t\t\tif !loaded {\n\t\t\t\t\treturn E.New("verify_client_endpoint: endpoint not found: ", endpointTag)\n\t\t\t\t}\n\t\t\t\tif err := adapter.StatusError(endpoint); err != nil {\n\t\t\t\t\treturn E.Cause(err, "verify_client_endpoint: endpoint/tailscale[", endpointTag, "] failed to start")\n\t\t\t\t}\n\t\t\t}\n\t\t\td.verifyReady.Store(true)\n\t\t}\n\t\tfor _, options := range d.meshWith {\n'
+                      $'\tcase adapter.StartStatePostStart:\n\t\tif len(d.verifyClientEndpoint) > 0 {\n'"''${derpLookupBlock}"$'\t\t\t\tif !loaded {\n\t\t\t\t\treturn E.New("verify_client_endpoint: endpoint not found: ", endpointTag)\n\t\t\t\t}\n\t\t\t\tif err := adapter.StatusError(endpoint); err != nil {\n\t\t\t\t\treturn E.Cause(err, "verify_client_endpoint: endpoint/tailscale[", endpointTag, "] failed to start")\n\t\t\t\t}\n\t\t\t}\n\t\t\td.verifyReady.Store(true)\n\t\t}\n\t\tfor _, options := range d.meshWith {\n'
                   else
                     if ! grep -qF '"sync/atomic"' service/derp/service.go; then
                       substituteInPlace service/derp/service.go \
@@ -148,10 +158,9 @@ in
                     substituteInPlace experimental/libbox/monitor.go \
                       --replace-fail $'import (\n' $'import (\n\t"sync"\n'
                   fi
+                  sed -i -E 's/^(\tmyInterfaces[ \t]+\[\]string)$/\tmyInterfacesAccess sync.Mutex\n\1/' experimental/libbox/monitor.go
+                  grep -qF 'myInterfacesAccess sync.Mutex' experimental/libbox/monitor.go
                   substituteInPlace experimental/libbox/monitor.go \
-                    --replace-fail \
-                    $'\tmyInterfaces                []string\n' \
-                    $'\tmyInterfacesAccess          sync.Mutex\n\tmyInterfaces                []string\n' \
                     --replace-fail \
                     $'func (m *platformDefaultInterfaceMonitor) RegisterMyInterface(interfaceName string) {\n\tm.defaultInterfaceAccess.Lock()\n\tdefer m.defaultInterfaceAccess.Unlock()\n\tm.myInterfaces = append(m.myInterfaces, interfaceName)\n}\n\nfunc (m *platformDefaultInterfaceMonitor) MyInterfaces() []string {\n\tm.defaultInterfaceAccess.Lock()\n\tdefer m.defaultInterfaceAccess.Unlock()\n\treturn m.myInterfaces\n}' \
                     $'func (m *platformDefaultInterfaceMonitor) RegisterMyInterface(interfaceName string) {\n\tm.myInterfacesAccess.Lock()\n\tdefer m.myInterfacesAccess.Unlock()\n\tm.myInterfaces = append(m.myInterfaces, interfaceName)\n}\n\nfunc (m *platformDefaultInterfaceMonitor) MyInterfaces() []string {\n\tm.myInterfacesAccess.Lock()\n\tdefer m.myInterfacesAccess.Unlock()\n\treturn append([]string(nil), m.myInterfaces...)\n}'
@@ -216,10 +225,14 @@ in
                 fi
                 # Exclude sing-box's own TUN and bridge interfaces so Tailscale does not advertise 198.51.100.1 as a local endpoint
                 if [[ -f protocol/tailscale/environment.go ]] && ! grep -qF 'externalInterfaceFinder' protocol/tailscale/environment.go; then
+                  tailscaleNetImport=""
+                  if ! grep -qxF $'\t"net"' protocol/tailscale/environment.go; then
+                    tailscaleNetImport=$'\t"net"\n'
+                  fi
                   substituteInPlace protocol/tailscale/environment.go \
                     --replace-fail \
                     $'\t"net/netip"\n' \
-                    $'\t"net/netip"\n\t"slices"\n\t"strconv"\n' \
+                    "''${tailscaleNetImport}"$'\t"net/netip"\n\t"slices"\n\t"strconv"\n' \
                     --replace-fail \
                     $'\tE "github.com/sagernet/sing/common/exceptions"\n' \
                     $'\t"github.com/sagernet/sing/common"\n\t"github.com/sagernet/sing/common/control"\n\tE "github.com/sagernet/sing/common/exceptions"\n' \
@@ -515,13 +528,12 @@ in
                 # Skip public-internet monitoring URL tests on Tailscale endpoints without an active exit node
                 if [[ -f protocol/tailscale/endpoint.go ]] && ! grep -qF 'func (t *Endpoint) CanURLTest()' protocol/tailscale/endpoint.go; then
                   if grep -qF 't.client.SetExitNode(ctx, stableID)' protocol/tailscale/endpoint.go; then
+                    sed -i -E 's/^(\tstarted[ \t]+atomic\.Bool)$/\1\n\turlTestEpoch      atomic.Uint64\n\turlTestAccess     sync.Mutex\n\tlastExitNodeID    string/' protocol/tailscale/endpoint.go
+                    grep -qF 'lastExitNodeID' protocol/tailscale/endpoint.go
                     substituteInPlace protocol/tailscale/endpoint.go \
                       --replace-fail \
                       $'\t"github.com/sagernet/sing-box/common/iponly"\n' \
                       $'\t"github.com/sagernet/sing-box/common/iponly"\n\t"github.com/sagernet/sing-box/common/monitoring"\n' \
-                      --replace-fail \
-                      $'\tsuspended         atomic.Bool\n\tstarted           atomic.Bool\n' \
-                      $'\tsuspended         atomic.Bool\n\tstarted           atomic.Bool\n\turlTestEpoch      atomic.Uint64\n\turlTestAccess     sync.Mutex\n\tlastExitNodeID    string\n' \
                       --replace-fail \
                       $'\tt.started.Store(true)\n\tscope.Add(func() error {\n\t\tt.started.Store(false)\n\t\treturn nil\n\t})\n' \
                       $'\tt.started.Store(true)\n\tt.syncMonitoringState(!t.CanURLTest())\n\tgo t.watchExitNode(scope.Context())\n\tscope.Add(func() error {\n\t\tt.started.Store(false)\n\t\tt.urlTestEpoch.Add(1)\n\t\treturn nil\n\t})\n' \
@@ -718,6 +730,11 @@ in
                 fi
                 if [[ -f common/monitoring/h_exit_ipinfo.go ]] && ! grep -qF 'learnIpInfoAt(' common/monitoring/h_exit_ipinfo.go; then
                   if grep -qF 'q := &m.ipWaiting' common/monitoring/h_exit_ipinfo.go; then
+                    if grep -qF 'adapter.AcquireOutbound(m.ctx,' common/monitoring/h_exit_ipinfo.go; then
+                      acquireOutboundCall='adapter.AcquireOutbound(m.ctx, lookup.out.outbound)'
+                    else
+                      acquireOutboundCall='adapter.AcquireOutbound(lookup.out.outbound)'
+                    fi
                     substituteInPlace common/monitoring/h_exit_ipinfo.go \
                       --replace-fail \
                       $'func (m *OutboundMonitoring) learnIpInfo(tag string, out *outboundState, due bool, hold func()) {\n\tq := &m.ipWaiting\n\tif m.pause != nil && m.pause.IsDevicePaused() {\n\t\thold()\n\t\treturn\n\t}\n\tq.access.Lock()\n\tif q.asleep || m.ctx.Err() != nil {\n\t\tq.access.Unlock()\n\t\thold()\n\t\treturn\n\t}\n\tif q.awake == nil {\n\t\tq.awake, q.cancel = context.WithCancel(m.ctx)\n\t}\n\tctx := q.awake\n\tif !due {\n\t\tq.access.Unlock()\n\t\tm.learnServerIpInfo(ctx, tag, out, nil)\n\t\thold()\n\t\treturn\n\t}\n\tlookup := ipLookup{ctx, tag, out}\n\t_, running := m.ipLookingUp.LoadOrStore(out.outbound, ctx)\n\tqueued := !running && q.add(m.ipLookups, lookup)\n\tq.access.Unlock()\n\tif running || queued {\n\t\thold()\n\t\treturn\n\t}\n\tgo m.runIpLookup(lookup, hold)\n}\n' \
@@ -729,8 +746,8 @@ in
                       $'func (m *OutboundMonitoring) runIpLookup(lookup ipLookup, hold func()) {\n\tdefer hold()\n\ttag, out := lookup.tag, lookup.out\n\tinfo := m.lookUpExit(lookup.ctx, tag, out)\n\tm.ipLookingUp.CompareAndDelete(out.outbound, lookup.ctx)\n\tif lookup.ctx.Err() != nil {\n\t\tinfo = nil\n\t}\n\tif info != nil {\n\t\tm.recordExitIpInfo(lookup.ctx, tag, out, info)\n\t}\n\tm.nextIpLookup()\n\tif info != nil {\n\t\tm.saveLateIpInfo()\n\t}\n\tif lookup.ctx.Err() != nil {\n\t\treturn\n\t}\n\tif !m.registeredNow(tag, out) {\n\t\treturn // a hot reload meanwhile replaced it: the server to learn is the new one\'s\n\t}\n\tm.learnServerIpInfo(lookup.ctx, tag, out, info) // the exit tells whether the server is it; held still\n}\n' \
                       $'func (m *OutboundMonitoring) runIpLookup(lookup ipLookup, hold func()) {\n\tdefer hold()\n\ttag, out, seq := lookup.tag, lookup.out, lookup.seq\n\ttoken := ipLookupToken{ctx: lookup.ctx, seq: seq}\n\tinfo := m.lookUpExitAt(lookup.ctx, tag, out, seq)\n\tm.ipLookingUp.CompareAndDelete(out.outbound, token)\n\tif lookup.ctx.Err() != nil {\n\t\tinfo = nil\n\t}\n\trecorded := false\n\tif info != nil {\n\t\trecorded = m.recordExitIpInfoAt(lookup.ctx, tag, out, seq, info)\n\t} else {\n\t\trecorded = m.currentAt(tag, out, seq)\n\t}\n\tm.nextIpLookup()\n\tif info != nil && recorded {\n\t\tm.saveLateIpInfo()\n\t}\n\tif lookup.ctx.Err() != nil || !recorded {\n\t\treturn\n\t}\n\tm.learnServerIpInfoAt(lookup.ctx, tag, out, seq, info) // the exit tells whether the server is it; held still\n}\n' \
                       --replace-fail \
-                      $'\t\tif lookup.ctx.Err() == nil && m.registeredNow(lookup.tag, lookup.out) {\n\t\t\tgo m.runIpLookup(lookup, adapter.AcquireOutbound(lookup.out.outbound))\n\t\t\treturn\n\t\t}\n\t\tm.ipLookingUp.CompareAndDelete(lookup.out.outbound, lookup.ctx) // closed, asleep or replaced while it waited\n' \
-                      $'\t\tif lookup.ctx.Err() == nil && m.currentAt(lookup.tag, lookup.out, lookup.seq) {\n\t\t\tgo m.runIpLookup(lookup, adapter.AcquireOutbound(lookup.out.outbound))\n\t\t\treturn\n\t\t}\n\t\tm.ipLookingUp.CompareAndDelete(lookup.out.outbound, ipLookupToken{ctx: lookup.ctx, seq: lookup.seq}) // closed, asleep or replaced while it waited\n' \
+                      $'\t\tif lookup.ctx.Err() == nil && m.registeredNow(lookup.tag, lookup.out) {\n\t\t\tgo m.runIpLookup(lookup, '"''${acquireOutboundCall}"$')\n\t\t\treturn\n\t\t}\n\t\tm.ipLookingUp.CompareAndDelete(lookup.out.outbound, lookup.ctx) // closed, asleep or replaced while it waited\n' \
+                      $'\t\tif lookup.ctx.Err() == nil && m.currentAt(lookup.tag, lookup.out, lookup.seq) {\n\t\t\tgo m.runIpLookup(lookup, '"''${acquireOutboundCall}"$')\n\t\t\treturn\n\t\t}\n\t\tm.ipLookingUp.CompareAndDelete(lookup.out.outbound, ipLookupToken{ctx: lookup.ctx, seq: lookup.seq}) // closed, asleep or replaced while it waited\n' \
                       --replace-fail \
                       $'func (m *OutboundMonitoring) registeredNow(tag string, out *outboundState) bool {\n\tstate, registered := m.reg().outbounds[tag]\n\treturn registered && state.outbound == out.outbound\n}\n' \
                       $'func (m *OutboundMonitoring) currentAt(tag string, out *outboundState, seq uint64) bool {\n\tstate, registered := m.reg().outbounds[tag]\n\tif !registered || state.outbound != out.outbound || m.ctx.Err() != nil || !canURLTest(state.outbound) {\n\t\treturn false\n\t}\n\tstate.mu.Lock()\n\tsame := state.resetSeq == seq\n\tstate.mu.Unlock()\n\treturn same\n}\n' \
@@ -934,7 +951,37 @@ in
                     $'\treturn !isGroup && state.outbound.Type() != C.TypeDirect\n' \
                     $'\treturn !isGroup && state.outbound.Type() != C.TypeDirect && canURLTest(state.outbound)\n'
                 fi
+                if [[ -f common/monitoring/h_read_history.go ]] && ! grep -qF '!canURLTest(state.outbound)' common/monitoring/h_read_history.go; then
+                  substituteInPlace common/monitoring/h_read_history.go \
+                    --replace-fail \
+                    $'\tstate, known := registry.outbounds[outboundTag]\n\tif !known {\n\t\treturn false\n\t}\n\tif !m.readUrlTest(outboundTag, history) {\n' \
+                    $'\tstate, known := registry.outbounds[outboundTag]\n\tif !known {\n\t\treturn false\n\t}\n\tif !canURLTest(state.outbound) {\n\t\t*history = adapter.URLTestHistory{}\n\t\treturn true\n\t}\n\tif !m.readUrlTest(outboundTag, history) {\n' \
+                    --replace-fail \
+                    $'\tstate.mu.Lock()\n\tdefer state.mu.Unlock()\n' \
+                    $'\tif !canURLTest(state.outbound) {\n\t\t*history = adapter.URLTestHistory{}\n\t\treturn true\n\t}\n\tstate.mu.Lock()\n\tdefer state.mu.Unlock()\n'
+                fi
                 if [[ -f common/monitoring/outbound_monitoring.go ]] && ! grep -qF 'func canURLTest(' common/monitoring/outbound_monitoring.go; then
+                  if grep -qF 'state.testURL = m.currentURL()' common/monitoring/outbound_monitoring.go; then
+                    oldTestUrlGuard=$'\t\tif state.testURL != m.currentURL() { // but not one against another URL\n\t\t\tgo m.testAfter(state.testDone, task)\n\t\t\tstate.mu.Unlock()\n\t\t\treturn\n\t\t}\n'
+                    oldTestUrlAssign=$'\tstate.testURL = m.currentURL()       //H\n'
+                    prevSameUrlDecl=$'\t\t\tvar sameURL bool\n'
+                    prevSameUrlRead=$'\t\t\t\tsameURL = prev.testURL == m.currentURL()\n'
+                    prevSameUrlGuard=$'\t\t\t\tif !sameURL {\n\t\t\t\t\tgo m.testAfter(prevDone, task)\n\t\t\t\t\treturn\n\t\t\t\t}\n'
+                    startTestUrl=$'\t\t\tstate.testURL = m.currentURL()       //H\n'
+                    joinSameUrlRead=$'\t\t\tdone := state.testDone\n\t\t\tsameURL := state.testURL == m.currentURL()\n'
+                    joinSameUrlGuard=$'\t\t\tif !sameURL {\n\t\t\t\tgo m.testAfter(done, task)\n\t\t\t\treturn\n\t\t\t}\n'
+                  else
+                    oldTestUrlGuard=""
+                    oldTestUrlAssign=""
+                    prevSameUrlDecl=""
+                    prevSameUrlRead=""
+                    prevSameUrlGuard=""
+                    startTestUrl=""
+                    joinSameUrlRead=""
+                    joinSameUrlGuard=""
+                  fi
+                  oldExecuteTask=$'\tstate := m.reg().outbounds[task.outboundTag]\n\tif state == nil {\n\t\tm.abandon(task, errNotRegistered) //H: a reload removed it while it was queued; see abandon\n\t\treturn\n\t}\n\n\tstate.mu.Lock()\n\tif state.testing { //H: a test of it runs: its result is this one\'s, see joinRunningTest\n'"''${oldTestUrlGuard}"$'\t\tstate.mu.Unlock()\n\t\tif task.priority {\n\t\t\tm.joinRunningTest(task, state)\n\t\t} else {\n\t\t\tgo m.joinRunningTest(task, state) // the worker is not held for the running test\n\t\t}\n\t\treturn\n\t}\n\tstate.testing = true\n\tstate.testDone = make(chan struct{}) //H\n'"''${oldTestUrlAssign}"$'\tstate.mu.Unlock()\n'
+                  newExecuteTask=$'\tvar state *outboundState\n\tfor {\n\t\tm.resetAccess.RLock()\n\t\tstate = m.reg().outbounds[task.outboundTag]\n\t\tif state == nil {\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tm.abandon(task, errNotRegistered) //H: a reload removed it while it was queued; see abandon\n\t\t\treturn\n\t\t}\n\t\tcanTest := canURLTest(state.outbound)\n\t\tstate.mu.Lock()\n\t\tif !canTest || task.resetSeq != state.resetSeq || (task.expected != nil && state.outbound != task.expected) {\n\t\t\tif task.resetSeq == state.resetSeq && (task.expected == nil || state.outbound == task.expected) {\n\t\t\t\tif task.priority {\n\t\t\t\t\tstate.priorityQueued = false\n\t\t\t\t} else {\n\t\t\t\t\tstate.queued = false\n\t\t\t\t\tstate.enqueuedCycle = 0\n\t\t\t\t}\n\t\t\t}\n\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tm.abandon(task, errNotRegistered)\n\t\t\treturn\n\t\t}\n\t\tprev := state.prevState\n\t\tif prev != nil {\n\t\t\tstate.mu.Unlock()\n\t\t\tprev.mu.Lock()\n\t\t\tvar prevDone chan struct{}\n\t\t\tvar sameSeq bool\n'"''${prevSameUrlDecl}"$'\t\t\tif prev.testing {\n\t\t\t\tprevDone = prev.testDone\n\t\t\t\tsameSeq = prev.testResetSeq == task.resetSeq\n'"''${prevSameUrlRead}"$'\t\t\t}\n\t\t\tprev.mu.Unlock()\n\t\t\tif prevDone == nil {\n\t\t\t\tstate.mu.Lock()\n\t\t\t\tif state.prevState == prev {\n\t\t\t\t\tstate.prevState = nil\n\t\t\t\t}\n\t\t\t\tstate.mu.Unlock()\n\t\t\t\tm.resetAccess.RUnlock()\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tif sameSeq {\n'"''${prevSameUrlGuard}"$'\t\t\t\tif task.priority {\n\t\t\t\t\tm.joinRunningTest(task, prev)\n\t\t\t\t} else {\n\t\t\t\t\tgo m.joinRunningTest(task, prev)\n\t\t\t\t}\n\t\t\t\treturn\n\t\t\t}\n\t\t\tselect {\n\t\t\tcase <-m.ctx.Done():\n\t\t\t\treturn\n\t\t\tcase <-prevDone:\n\t\t\t}\n\t\t\tcontinue\n\t\t}\n\t\tif !state.testing {\n\t\t\tstate.testing = true\n\t\t\tstate.testResetSeq = task.resetSeq\n\t\t\tstate.testDone = make(chan struct{}) //H\n'"''${startTestUrl}"$'\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tbreak\n\t\t}\n\t\tif state.testResetSeq == task.resetSeq {\n'"''${joinSameUrlRead}"$'\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n'"''${joinSameUrlGuard}"$'\t\t\tif task.priority {\n\t\t\t\tm.joinRunningTest(task, state)\n\t\t\t} else {\n\t\t\t\tgo m.joinRunningTest(task, state) // the worker is not held for the running test\n\t\t\t}\n\t\t\treturn\n\t\t}\n\t\tdone := state.testDone\n\t\tstate.mu.Unlock()\n\t\tm.resetAccess.RUnlock()\n\t\tselect {\n\t\tcase <-m.ctx.Done():\n\t\t\treturn\n\t\tcase <-done:\n\t\t}\n\t}\n'
                   substituteInPlace common/monitoring/outbound_monitoring.go \
                     --replace-fail \
                     $'type testTask struct {\n' \
@@ -961,8 +1008,8 @@ in
                     $'func (m *OutboundMonitoring) InvalidateTest(outboundTag string) error {\n\tstate := m.getState(outboundTag)\n\tif state == nil {\n\t\treturn errors.New("outbound not registered")\n\t}\n' \
                     $'func (m *OutboundMonitoring) InvalidateTest(outboundTag string) error {\n\tstate := m.getState(outboundTag)\n\tif state == nil {\n\t\treturn errors.New("outbound not registered")\n\t}\n\tif !canURLTest(state.outbound) {\n\t\treturn nil\n\t}\n' \
                     --replace-fail \
-                    $'\tstate := m.reg().outbounds[task.outboundTag]\n\tif state == nil {\n\t\tm.abandon(task, errNotRegistered) //H: a reload removed it while it was queued; see abandon\n\t\treturn\n\t}\n\n\tstate.mu.Lock()\n\tif state.testing { //H: a test of it runs: its result is this one\'s, see joinRunningTest\n\t\tstate.mu.Unlock()\n\t\tif task.priority {\n\t\t\tm.joinRunningTest(task, state)\n\t\t} else {\n\t\t\tgo m.joinRunningTest(task, state) // the worker is not held for the running test\n\t\t}\n\t\treturn\n\t}\n\tstate.testing = true\n\tstate.testDone = make(chan struct{}) //H\n\tstate.mu.Unlock()\n' \
-                    $'\tvar state *outboundState\n\tfor {\n\t\tm.resetAccess.RLock()\n\t\tstate = m.reg().outbounds[task.outboundTag]\n\t\tif state == nil {\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tm.abandon(task, errNotRegistered) //H: a reload removed it while it was queued; see abandon\n\t\t\treturn\n\t\t}\n\t\tcanTest := canURLTest(state.outbound)\n\t\tstate.mu.Lock()\n\t\tif !canTest || task.resetSeq != state.resetSeq || (task.expected != nil && state.outbound != task.expected) {\n\t\t\tif task.resetSeq == state.resetSeq && (task.expected == nil || state.outbound == task.expected) {\n\t\t\t\tif task.priority {\n\t\t\t\t\tstate.priorityQueued = false\n\t\t\t\t} else {\n\t\t\t\t\tstate.queued = false\n\t\t\t\t\tstate.enqueuedCycle = 0\n\t\t\t\t}\n\t\t\t}\n\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tm.abandon(task, errNotRegistered)\n\t\t\treturn\n\t\t}\n\t\tprev := state.prevState\n\t\tif prev != nil {\n\t\t\tstate.mu.Unlock()\n\t\t\tprev.mu.Lock()\n\t\t\tvar prevDone chan struct{}\n\t\t\tvar sameSeq bool\n\t\t\tif prev.testing {\n\t\t\t\tprevDone = prev.testDone\n\t\t\t\tsameSeq = prev.testResetSeq == task.resetSeq\n\t\t\t}\n\t\t\tprev.mu.Unlock()\n\t\t\tif prevDone == nil {\n\t\t\t\tstate.mu.Lock()\n\t\t\t\tif state.prevState == prev {\n\t\t\t\t\tstate.prevState = nil\n\t\t\t\t}\n\t\t\t\tstate.mu.Unlock()\n\t\t\t\tm.resetAccess.RUnlock()\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tif sameSeq {\n\t\t\t\tif task.priority {\n\t\t\t\t\tm.joinRunningTest(task, prev)\n\t\t\t\t} else {\n\t\t\t\t\tgo m.joinRunningTest(task, prev)\n\t\t\t\t}\n\t\t\t\treturn\n\t\t\t}\n\t\t\tselect {\n\t\t\tcase <-m.ctx.Done():\n\t\t\t\treturn\n\t\t\tcase <-prevDone:\n\t\t\t}\n\t\t\tcontinue\n\t\t}\n\t\tif !state.testing {\n\t\t\tstate.testing = true\n\t\t\tstate.testResetSeq = task.resetSeq\n\t\t\tstate.testDone = make(chan struct{}) //H\n\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tbreak\n\t\t}\n\t\tif state.testResetSeq == task.resetSeq {\n\t\t\tstate.mu.Unlock()\n\t\t\tm.resetAccess.RUnlock()\n\t\t\tif task.priority {\n\t\t\t\tm.joinRunningTest(task, state)\n\t\t\t} else {\n\t\t\t\tgo m.joinRunningTest(task, state) // the worker is not held for the running test\n\t\t\t}\n\t\t\treturn\n\t\t}\n\t\tdone := state.testDone\n\t\tstate.mu.Unlock()\n\t\tm.resetAccess.RUnlock()\n\t\tselect {\n\t\tcase <-m.ctx.Done():\n\t\t\treturn\n\t\tcase <-done:\n\t\t}\n\t}\n' \
+                    "''${oldExecuteTask}" \
+                    "''${newExecuteTask}" \
                     --replace-fail \
                     $'\t\t\tstate.mu.Lock()\n\t\t\ttask.waits++ //H\n\t\t\ttask.cycleID++\n\t\t\tstate.priorityQueued = false // H: the retry queues it again; left set, every URL test of it was dropped\n\t\t\tstate.mu.Unlock()\n' \
                     $'\t\t\tcurrent := m.getState(task.outboundTag)\n\t\t\tif current == nil || current.outbound != state.outbound || !canURLTest(current.outbound) {\n\t\t\t\tm.abandon(task, errNotRegistered)\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif current != state {\n\t\t\t\tstate.mu.Lock()\n\t\t\t\tif task.resetSeq == state.resetSeq {\n\t\t\t\t\tstate.priorityQueued = false\n\t\t\t\t}\n\t\t\t\tstate.mu.Unlock()\n\t\t\t}\n\t\t\tcurrent.mu.Lock()\n\t\t\tif task.resetSeq != current.resetSeq {\n\t\t\t\tcurrent.mu.Unlock()\n\t\t\t\tm.abandon(task, errNotRegistered)\n\t\t\t\treturn\n\t\t\t}\n\t\t\ttask.waits++ //H\n\t\t\ttask.cycleID++\n\t\t\tcurrent.priorityQueued = false // H: the retry queues it again; left set, every URL test of it was dropped\n\t\t\tcurrent.mu.Unlock()\n' \
@@ -981,16 +1028,21 @@ in
                     --replace-fail \
                     $'\tdefer func() {\n\t\tif m.cacheDirty.Swap(false) {\n\t\t\tm.saveHistory()\n\t\t}\n\t}()\n' \
                     $'\tdefer func() {\n\t\tif m.cacheDirty.Load() {\n\t\t\tm.saveHistory()\n\t\t}\n\t}()\n'
+                  if grep -qF 'outbounds := m.reg().outbounds //H' common/monitoring/outbound_monitoring.go; then
+                    oldSaveHistoryBody=$'\toutbounds := m.reg().outbounds //H\n\thistory := &History{\n\t\tOutboundData: make(map[string]*adapter.URLTestHistory, len(outbounds)), //H\n\t}\n\tfor tag, state := range outbounds { //H\n'
+                  else
+                    oldSaveHistoryBody=$'\thistory := &History{\n\t\tOutboundData: make(map[string]*adapter.URLTestHistory),\n\t}\n\tfor tag, state := range m.reg().outbounds {\n'
+                  fi
                   if grep -qF 'savedResults(history.OutboundData)' common/monitoring/outbound_monitoring.go; then
                     substituteInPlace common/monitoring/outbound_monitoring.go \
                       --replace-fail \
-                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\thistory := &History{\n\t\tOutboundData: make(map[string]*adapter.URLTestHistory),\n\t}\n\tfor tag, state := range m.reg().outbounds {\n\t\tstate.mu.Lock()\n\t\th := state.history\n\t\tstate.mu.Unlock()\n\t\thistory.OutboundData[tag] = &h\n\t}\n\thistory.OutboundData = savedResults(history.OutboundData) //H: of an encrypted profile, without its servers\n\tm.remembered.putInto(history.OutboundData)                //H\n\tcontent, err := json.Marshal(history)\n\tif err != nil {\n\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\treturn err\n\t}\n\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\tLastUpdated: time.Now(),\n\t\tContent:     content,\n\t})\n\treturn nil\n}' \
-                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\tm.saveAccess.Lock()\n\tdefer m.saveAccess.Unlock()\n\tfor {\n\t\tgen := m.resetGen.Load()\n\t\tm.cacheDirty.Store(false)\n\t\tm.resetAccess.RLock()\n\t\thistory := &History{\n\t\t\tOutboundData: make(map[string]*adapter.URLTestHistory),\n\t\t}\n\t\tfor tag, state := range m.reg().outbounds {\n\t\t\tif !canURLTest(state.outbound) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tstate.mu.Lock()\n\t\t\th := state.history\n\t\t\tstate.mu.Unlock()\n\t\t\thistory.OutboundData[tag] = &h\n\t\t}\n\t\tm.resetAccess.RUnlock()\n\t\thistory.OutboundData = savedResults(history.OutboundData) //H: of an encrypted profile, without its servers\n\t\tm.remembered.putInto(history.OutboundData)                //H\n\t\tcontent, err := json.Marshal(history)\n\t\tif err != nil {\n\t\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\t\treturn err\n\t\t}\n\t\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\t\tLastUpdated: time.Now(),\n\t\t\tContent:     content,\n\t\t})\n\t\tif m.resetGen.Load() == gen {\n\t\t\treturn nil\n\t\t}\n\t}\n}'
+                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n'"''${oldSaveHistoryBody}"$'\t\tstate.mu.Lock()\n\t\th := state.history\n\t\tstate.mu.Unlock()\n\t\thistory.OutboundData[tag] = &h\n\t}\n\thistory.OutboundData = savedResults(history.OutboundData) //H: of an encrypted profile, without its servers\n\tm.remembered.putInto(history.OutboundData)                //H\n\tcontent, err := json.Marshal(history)\n\tif err != nil {\n\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\treturn err\n\t}\n\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\tLastUpdated: time.Now(),\n\t\tContent:     content,\n\t})\n\treturn nil\n}' \
+                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\tm.saveAccess.Lock()\n\tdefer m.saveAccess.Unlock()\n\tfor {\n\t\tgen := m.resetGen.Load()\n\t\tm.cacheDirty.Store(false)\n\t\tm.resetAccess.RLock()\n\t\toutbounds := m.reg().outbounds\n\t\thistory := &History{\n\t\t\tOutboundData: make(map[string]*adapter.URLTestHistory, len(outbounds)),\n\t\t}\n\t\tfor tag, state := range outbounds {\n\t\t\tif !canURLTest(state.outbound) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tstate.mu.Lock()\n\t\t\th := state.history\n\t\t\tstate.mu.Unlock()\n\t\t\thistory.OutboundData[tag] = &h\n\t\t}\n\t\tm.resetAccess.RUnlock()\n\t\thistory.OutboundData = savedResults(history.OutboundData) //H: of an encrypted profile, without its servers\n\t\tm.remembered.putInto(history.OutboundData)                //H\n\t\tcontent, err := json.Marshal(history)\n\t\tif err != nil {\n\t\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\t\treturn err\n\t\t}\n\t\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\t\tLastUpdated: time.Now(),\n\t\t\tContent:     content,\n\t\t})\n\t\tif m.resetGen.Load() == gen {\n\t\t\treturn nil\n\t\t}\n\t}\n}'
                   else
                     substituteInPlace common/monitoring/outbound_monitoring.go \
                       --replace-fail \
-                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\thistory := &History{\n\t\tOutboundData: make(map[string]*adapter.URLTestHistory),\n\t}\n\tfor tag, state := range m.reg().outbounds {\n\t\tstate.mu.Lock()\n\t\th := state.history\n\t\tstate.mu.Unlock()\n\t\thistory.OutboundData[tag] = &h\n\t}\n\tcontent, err := json.Marshal(history)\n\tif err != nil {\n\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\treturn err\n\t}\n\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\tLastUpdated: time.Now(),\n\t\tContent:     content,\n\t})\n\treturn nil\n}' \
-                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\tm.saveAccess.Lock()\n\tdefer m.saveAccess.Unlock()\n\tfor {\n\t\tgen := m.resetGen.Load()\n\t\tm.cacheDirty.Store(false)\n\t\tm.resetAccess.RLock()\n\t\thistory := &History{\n\t\t\tOutboundData: make(map[string]*adapter.URLTestHistory),\n\t\t}\n\t\tfor tag, state := range m.reg().outbounds {\n\t\t\tif !canURLTest(state.outbound) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tstate.mu.Lock()\n\t\t\th := state.history\n\t\t\tstate.mu.Unlock()\n\t\t\thistory.OutboundData[tag] = &h\n\t\t}\n\t\tm.resetAccess.RUnlock()\n\t\tcontent, err := json.Marshal(history)\n\t\tif err != nil {\n\t\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\t\treturn err\n\t\t}\n\t\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\t\tLastUpdated: time.Now(),\n\t\t\tContent:     content,\n\t\t})\n\t\tif m.resetGen.Load() == gen {\n\t\t\treturn nil\n\t\t}\n\t}\n}'
+                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n'"''${oldSaveHistoryBody}"$'\t\tstate.mu.Lock()\n\t\th := state.history\n\t\tstate.mu.Unlock()\n\t\thistory.OutboundData[tag] = &h\n\t}\n\tcontent, err := json.Marshal(history)\n\tif err != nil {\n\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\treturn err\n\t}\n\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\tLastUpdated: time.Now(),\n\t\tContent:     content,\n\t})\n\treturn nil\n}' \
+                      $'func (m *OutboundMonitoring) saveHistory() error {\n\tif m.cache == nil {\n\t\treturn nil\n\t}\n\tm.saveAccess.Lock()\n\tdefer m.saveAccess.Unlock()\n\tfor {\n\t\tgen := m.resetGen.Load()\n\t\tm.cacheDirty.Store(false)\n\t\tm.resetAccess.RLock()\n\t\toutbounds := m.reg().outbounds\n\t\thistory := &History{\n\t\t\tOutboundData: make(map[string]*adapter.URLTestHistory, len(outbounds)),\n\t\t}\n\t\tfor tag, state := range outbounds {\n\t\t\tif !canURLTest(state.outbound) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tstate.mu.Lock()\n\t\t\th := state.history\n\t\t\tstate.mu.Unlock()\n\t\t\thistory.OutboundData[tag] = &h\n\t\t}\n\t\tm.resetAccess.RUnlock()\n\t\tcontent, err := json.Marshal(history)\n\t\tif err != nil {\n\t\t\tm.logger.Error("failed to marshal outbound monitoring history: ", err)\n\t\t\treturn err\n\t\t}\n\t\tm.cache.SaveBinary("outbound_monitoring_history", &adapter.SavedBinary{\n\t\t\tLastUpdated: time.Now(),\n\t\t\tContent:     content,\n\t\t})\n\t\tif m.resetGen.Load() == gen {\n\t\t\treturn nil\n\t\t}\n\t}\n}'
                   fi
                   if grep -qF 'takeSaved(history.OutboundData, tag)' common/monitoring/outbound_monitoring.go; then
                     substituteInPlace common/monitoring/outbound_monitoring.go \
@@ -1424,6 +1476,37 @@ in
                     ln -s "$PWD/$rel" "vendor/$module"
                   fi
                 done < go.mod
+                # Replace sing-netbird's nacl/box zero-peer init probe, which panics under x/crypto v0.62.0
+                netbirdDir="vendor/github.com/sagernet/sing-netbird"
+                netbirdBox="$netbirdDir/key/box.go"
+                if [[ -f "$netbirdBox" ]] && grep -qF 'var lowOrderBoxKey =' "$netbirdBox"; then
+                  netbirdSrc="$(realpath "$netbirdDir")"
+                  rm -rf "$netbirdDir"
+                  cp -rL --no-preserve=mode "$netbirdSrc" "$netbirdDir"
+                  substituteInPlace "$netbirdBox" \
+                    --replace-fail $'\t"crypto/subtle"\n' "" \
+                    --replace-fail \
+                    $'\t"golang.org/x/crypto/nacl/box"\n' \
+                    $'\t"golang.org/x/crypto/curve25519"\n\t"golang.org/x/crypto/nacl/box"\n\t"golang.org/x/crypto/salsa20/salsa"\n' \
+                    --replace-fail \
+                    $'var lowOrderBoxKey = func() [Size]byte {\n\tvar shared, zeroPeer, anyPrivate [Size]byte\n\tanyPrivate[0] = 1\n\tbox.Precompute(&shared, &zeroPeer, &anyPrivate)\n\treturn shared\n}()\n\n' \
+                    "" \
+                    --replace-fail \
+                    $'func (k Private) Shared(peer Public) (Shared, error) {\n\tvar shared Shared\n\tbox.Precompute(&shared.key, (*[Size]byte)(&peer), (*[Size]byte)(&k))\n\tif subtle.ConstantTimeCompare(shared.key[:], lowOrderBoxKey[:]) == 1 {\n\t\treturn Shared{}, E.Cause(ErrLowOrderKey, "derive shared key with ", peer)\n\t}\n\treturn shared, nil\n}' \
+                    $'func (k Private) Shared(peer Public) (Shared, error) {\n\tsecret, err := curve25519.X25519(k[:], peer[:])\n\tif err != nil {\n\t\treturn Shared{}, E.Cause(ErrLowOrderKey, "derive shared key with ", peer)\n\t}\n\tvar shared Shared\n\tsalsa.HSalsa20(&shared.key, &[16]byte{}, (*[Size]byte)(secret), &salsa.Sigma)\n\treturn shared, nil\n}'
+                  netbirdKeyTest="$netbirdDir/key/key_test.go"
+                  if [[ -f "$netbirdKeyTest" ]] && grep -qF 'attacker := key.NewPrivate()' "$netbirdKeyTest"; then
+                    substituteInPlace "$netbirdKeyTest" \
+                      --replace-fail $'\t"crypto/rand"\n' "" \
+                      --replace-fail $'\tattacker := key.NewPrivate()\n' "" \
+                      --replace-fail \
+                      $'\t\t\tvar forgedNonce [key.NonceSize]byte\n\t\t\trand.Read(forgedNonce[:])\n\t\t\tforged := box.Seal(forgedNonce[:], plaintext, &forgedNonce, (*[32]byte)(&badPeer), (*[32]byte)(&attacker))\n\n\t\t\tif _, err = alice.Decrypt(badPeer, forged); !errors.Is(err, key.ErrLowOrderKey) {' \
+                      $'\t\t\tif _, err = alice.Decrypt(badPeer, ciphertext); !errors.Is(err, key.ErrLowOrderKey) {' \
+                      --replace-fail \
+                      'if _, err = cache.Decrypt(badPeer, forged); !errors.Is(err, key.ErrLowOrderKey) {' \
+                      'if _, err = cache.Decrypt(badPeer, ciphertext); !errors.Is(err, key.ErrLowOrderKey) {'
+                  fi
+                fi
       '';
 
       doCheck = true;

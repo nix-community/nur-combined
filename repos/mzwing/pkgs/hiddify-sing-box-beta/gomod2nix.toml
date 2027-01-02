@@ -140,10 +140,6 @@ go = '1.27.0'
     version = 'v0.0.0-20170328200008-9127e812e1e9'
     hash = 'sha256-vWRytmQiJ+wnhNSsRMgaHAvdntgT0atl0gBDpyrLc6A='
 
-  [mod.'github.com/clipperhouse/uax29/v2']
-    version = 'v2.2.0'
-    hash = 'sha256-BtyMi0Ul1CGY8miZDbsUWT9iW81UAn7CH/vAR4/S5vE='
-
   [mod.'github.com/coder/websocket']
     version = 'v1.8.15'
     hash = 'sha256-6QnIQMMUSzrDXaUfO+9cl4uDh0SHizFUf4GpHmJedtk='
@@ -296,6 +292,10 @@ go = '1.27.0'
     version = 'v1.6.0'
     hash = 'sha256-VWl9sqUzdOuhW0KzQlv0gwwUQClYkmZwSydHG2sALYw='
 
+  [mod.'github.com/gorilla/websocket']
+    version = 'v1.5.3'
+    hash = 'sha256-vTIGEFMEi+30ZdO6ffMNJ/kId6pZs5bbyqov8xe9BM0='
+
   [mod.'github.com/grafov/m3u8']
     version = 'v0.0.0-20171211212457-6ab8f28ed427'
     hash = 'sha256-iDsrNhMDYWpZAZ/I+/QYobZz2DAW2LpXzb/OUlj7+RA='
@@ -405,10 +405,6 @@ go = '1.27.0'
     version = 'v0.0.0-20171214154724-565ffd8e868a'
     hash = 'sha256-8Tc8YH+TeOrxlNyaApM11oXaqLwc6hhYEvPz1/Q5rw4='
 
-  [mod.'github.com/mattn/go-runewidth']
-    version = 'v0.0.27'
-    hash = 'sha256-TQd0ek+jjvxgN9YA6N/ctOyrADIAg9bBcClJCDltIWc='
-
   [mod.'github.com/mattn/go-sqlite3']
     version = 'v1.14.50'
     hash = 'sha256-olsWcNOIhMP67ZfuYvxxe3AHvyynAUmJ6WbDXfc1VbE='
@@ -450,8 +446,8 @@ go = '1.27.0'
     hash = 'sha256-jKJLgUVkY7aysgZ1jP2dI9tlthP46/lycsje9Xpvleg='
 
   [mod.'github.com/metacubex/utls']
-    version = 'v0.0.0-20261226075552-86188fb5fbdc'
-    hash = 'sha256-rm0EZxtPsoDs3TG2wYuGisnwtiWrASUgMyFym9jWhWk='
+    version = 'v0.0.0-20270101172657-5da3c914d465'
+    hash = 'sha256-ivBg2ywaBu5p++WMxqWl78anLzPd7cYsEMExES3fqRY='
     replaced = 'github.com/hiddify/utls'
 
   [mod.'github.com/mholt/acmez/v3']
@@ -576,8 +572,8 @@ go = '1.27.0'
     hash = 'sha256-mNfQtcrQmu3sNg/7IwiieKWOgFQOVVe2yXgKBpe/wZw='
 
   [mod.'github.com/pkg/sftp']
-    version = 'v1.13.10'
-    hash = 'sha256-YKjTWim2Qa6z3FA1dUFaKXSRxB4fsHDAG0GL17ZDE4U='
+    version = 'v1.13.13'
+    hash = 'sha256-uUGxs+lMNs9OGdv9YgC0Isw6nUOuxnqkgFJXVNYpPjI='
 
   [mod.'github.com/quic-go/qpack']
     version = 'v0.6.0'
@@ -760,16 +756,20 @@ go = '1.27.0'
     hash = 'sha256-pcvf7CnQ6ukS4rDC6fVTZD2nMGO3s6zoseXfOVA5Hz4='
 
   [mod.'github.com/sagernet/sing-cloudflared']
-    version = 'v0.1.4-0.20261222102955-90d26f53df6a'
-    hash = 'sha256-hsFc2dcsCMx5tbrn7F52IRbg9SubuKdpluajoGXDVVU='
+    version = 'v0.1.4-0.20261228133244-51adfce56aec'
+    hash = 'sha256-VeC8m9iCkJvWtmTlB3yVvHTeattJMcyv03vnrFcMd8E='
 
   [mod.'github.com/sagernet/sing-ffi']
-    version = 'v0.1.0-beta.6'
-    hash = 'sha256-SkHskm9LS4FqCXmZPxvq2eYQ0T4074IirhL/4EfsMwg='
+    version = 'v0.1.0-beta.10'
+    hash = 'sha256-KXA5HNB3zXPJCKeomN8MpV8LnUmSDNpnRJYk1vtjKmc='
 
   [mod.'github.com/sagernet/sing-ikev2']
-    version = 'v0.0.0-20261222092754-9048c43ef92e'
-    hash = 'sha256-6WVAr6RIaFGXTQU4oEJgzOozwAPT35/O6VOC3ZPXbNk='
+    version = 'v0.0.0-20261228091829-f5e460948da9'
+    hash = 'sha256-EoMXpaRyt5Kj+xL6rvBPQKbvyMGim9q5w+PXtrbzpM0='
+
+  [mod.'github.com/sagernet/sing-netbird']
+    version = 'v0.0.0-20261228130444-6569766d03f4'
+    hash = 'sha256-4QpsZLCIPA8rap17xgatpKJpxCFsS+O+u+8DdfrRsKo='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
     version = 'v0.2.9-0.20261222105445-c2a6315dad87'
@@ -780,8 +780,8 @@ go = '1.27.0'
     hash = 'sha256-DoQoYDKI9P/QhkQ2eVg/da2VYLK5GcLBPaXgyQ6vcPk='
 
   [mod.'github.com/sagernet/sing-shadowtls']
-    version = 'v0.2.2-0.20261130041900-48a23e99c5db'
-    hash = 'sha256-5j5kmXctqWBHPYJVKtobFDCTIRvmPSooxXND/pomvsM='
+    version = 'v0.2.2-0.20261230081606-84bf1aa59bd2'
+    hash = 'sha256-STfXvZgBrtjssYt1g2i2OBm7RJtSNhERtyzLS5vKTis='
 
   [mod.'github.com/sagernet/sing-snell']
     version = 'v0.0.0-20261222102955-6be4ed9421fb'
@@ -892,8 +892,8 @@ go = '1.27.0'
     hash = 'sha256-p96ftlrHt3oVspIQ1AW2YpnAu/oDV3h+Rctmn6i1Qg0='
 
   [mod.'github.com/xtls/xray-core']
-    version = 'v0.0.0-20261231213228-c306a7844c5d'
-    hash = 'sha256-VGYrSGge3vm2PNIFCofzZRgXLvS1ZuqTJa6I1oFNX7g='
+    version = 'v0.0.0-20270101150148-3313d70167b6'
+    hash = 'sha256-hIc1THkLWAQLxiG6frMBu+ke5uZkwO02HKXFqz25itY='
     replaced = 'github.com/hiddify/xray-core'
 
   [mod.'github.com/yosida95/uritemplate/v3']
@@ -1280,11 +1280,6 @@ go = '1.27.0'
       'github.com/cheekybits/genny/generic'
     ]
 
-  [cacheModules.'github.com/clipperhouse/uax29/v2']
-    packages = [
-      'github.com/clipperhouse/uax29/v2/graphemes'
-    ]
-
   [cacheModules.'github.com/coder/websocket']
     packages = [
       'github.com/coder/websocket'
@@ -1503,6 +1498,11 @@ go = '1.27.0'
       'github.com/google/uuid'
     ]
 
+  [cacheModules.'github.com/gorilla/websocket']
+    packages = [
+      'github.com/gorilla/websocket'
+    ]
+
   [cacheModules.'github.com/grafov/m3u8']
     packages = [
       'github.com/grafov/m3u8'
@@ -1672,14 +1672,6 @@ go = '1.27.0'
   [cacheModules.'github.com/marusama/semaphore']
     packages = [
       'github.com/marusama/semaphore'
-    ]
-
-  [cacheModules.'github.com/mattn/go-runewidth']
-    packages = [
-      'github.com/mattn/go-runewidth'
-    ]
-    deps = [
-      'github.com/clipperhouse/uax29/v2'
     ]
 
   [cacheModules.'github.com/mdlayher/netlink']
@@ -2297,7 +2289,6 @@ go = '1.27.0'
       'github.com/xtls/xray-core/common/utils',
       'github.com/xtls/xray-core/common/uuid',
       'github.com/xtls/xray-core/common/version',
-      'github.com/xtls/xray-core/common/websocket',
       'github.com/xtls/xray-core/transport/internet',
       'github.com/xtls/xray-core/transport/internet/browser_dialer',
       'github.com/xtls/xray-core/transport/internet/finalmask/fragment',
@@ -2330,6 +2321,7 @@ go = '1.27.0'
     ]
     deps = [
       'github.com/apernet/quic-go',
+      'github.com/gorilla/websocket',
       'github.com/klauspost/cpuid/v2',
       'github.com/libp2p/go-nat',
       'github.com/miekg/dns',
@@ -2510,24 +2502,13 @@ go = '1.27.0'
       'golang.org/x/text/secure/bidirule',
       'golang.org/x/text/transform',
       'golang.org/x/text/unicode/bidi',
-      'golang.org/x/text/unicode/norm'
+      'golang.org/x/text/unicode/norm',
+      'golang.org/x/text/width'
     ]
 
   [cacheModules.'golang.org/x/time']
     packages = [
       'golang.org/x/time/rate'
-    ]
-
-  [cacheModules.'golang.org/x/tools']
-    packages = [
-      'golang.org/x/tools/go/ast/edge',
-      'golang.org/x/tools/go/ast/inspector',
-      'golang.org/x/tools/go/gcexportdata',
-      'golang.org/x/tools/go/packages',
-      'golang.org/x/tools/go/types/objectpath'
-    ]
-    deps = [
-      'golang.org/x/sync'
     ]
 
   [cacheModules.'golang.zx2c4.com/wireguard']
@@ -2588,7 +2569,8 @@ go = '1.27.0'
       'google.golang.org/grpc/serviceconfig',
       'google.golang.org/grpc/stats',
       'google.golang.org/grpc/status',
-      'google.golang.org/grpc/tap'
+      'google.golang.org/grpc/tap',
+      'google.golang.org/grpc/test/bufconn'
     ]
     deps = [
       'golang.org/x/net',
