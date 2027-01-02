@@ -7,13 +7,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "engram";
-  version = "3.10.0";
+  version = "3.11.0";
 
   src = fetchFromGitHub {
     owner = "Gentleman-Programming";
     repo = "engram";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-U3SOM2VdjTYUep0IgNLVA/pTt6pqo9aCYkOVnvcDoEw=";
+    hash = "sha256-E5kL1GwHGCIl4Fw6S8g/KP3uAmLlYCip4HTFqvJ4KX8=";
   };
 
   # The repository also carries unrelated tooling (release helpers, contract
