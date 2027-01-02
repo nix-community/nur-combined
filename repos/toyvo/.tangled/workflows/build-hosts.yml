@@ -1,5 +1,20 @@
 # Spindle CI (converted from .forgejo/workflows/build.yml, x86_64-linux job).
-# Builds every x86_64 host toplevel. See build-unstable.yml for quota note.
+# Builds every x86_64 host toplevel and pushes each closure back to
+# cache.toyvo.dev (via the spindle upload proxy into the nas host
+# store that Harmonia serves) so later runs/machines substitute
+# instead of rebuilding. Eager upload of in-guest builds is already
+# handled by the guest's nix post-build-hook (shuttle
+# enqueue-built-paths); the explicit `nix store push` after each
+# build additionally pushes substituted paths (downloaded from
+# cache.nixos.org) that the hook does not see. See build-packages.yml
+# for the quota note.
+#
+# Uses `nix build` on the toplevel attr directly instead of the
+# nixos-rebuild wrapper (which just re-invokes nix-build on the same
+# attr, one layer of indirection and murkier logs for no benefit).
+# The per-host system.nix files are pure nixosSystem constructors and
+# are unknown to the flake outputs, hence --file with an attr path
+# into the resulting config attrset.
 when:
   - event: [ "push", "manual" ]
     branch: [ "main", "master" ]
@@ -14,31 +29,41 @@ dependencies: [ git, jq, curl ]
 steps:
   - name: "Build Framework"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/framework/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/framework/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build HP-Envy"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/HP-Envy/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/HP-Envy/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build HP-ZBook"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/HP-ZBook/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/HP-ZBook/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build MacMini-Intel"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/MacMini-Intel/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/MacMini-Intel/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build nas"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/nas/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/nas/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build Protectli"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/Protectli/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/Protectli/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build router"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/router/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/router/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build Thinkpad"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/Thinkpad/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/Thinkpad/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build WSL"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/wsl/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/wsl/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
   - name: "Build steamdeck"
     command: |
-      nix run nixpkgs#nixos-rebuild -- build --file systems/steamdeck/system.nix --no-link
+      nix build --no-link --print-out-paths --file systems/steamdeck/system.nix 'config.system.build.toplevel' | tee /tmp/outpath
+      nix store push --store https://cache.toyvo.dev "$(cat /tmp/outpath)"
