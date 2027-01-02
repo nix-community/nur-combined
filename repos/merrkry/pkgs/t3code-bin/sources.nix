@@ -6,7 +6,7 @@ let
       version,
       cliHash,
       desktopHash,
-      desktopFile ? "T3-Code-${version}-x86_64.AppImage",
+      desktopFile,
     }:
     {
       cli = {
@@ -35,8 +35,9 @@ in
   };
 
   nightly = mkSources {
-    version = "0.1.1-nightly.20261018.3335";
-    cliHash = "sha256-cWCwYX98oBi3e6ScJDXTFiDQpjot0SQ4CjF7xxQP2gI=";
-    desktopHash = "sha256-TBKIdwcCDKwkScUEMzMZKfdcgyiPSXl+3bTHHqIYCE8=";
+    version = "0.1.19-nightly.20270102.7157";
+    desktopFile = "T3-Code-Nightly-x86_64.AppImage";
+    cliHash = "sha256-g/M+EO8rypru9F3GbSG1Ii3NWzgFwUKPf+eFyb8Ijas=";
+    desktopHash = "sha256-tdWJ4dg8NV/c7WCRq01cVZWbV2Z0yO7t0SchFEfzXPk=";
   };
 }
