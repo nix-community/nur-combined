@@ -136,7 +136,7 @@ in
             "gemini-4-hydrogen"
             "gemini-4-carbon"
             "gemini-4-argon"
-            "gemini-4-neon"
+            # "gemini-4-neon"
             "gemini-helium"
             "kimi-k2.5"
             "kimi-k2.7-code"

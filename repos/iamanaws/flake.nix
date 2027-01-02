@@ -135,14 +135,7 @@
         inherit (inputs) nur;
       };
 
-      # Keep the three-VM test opt-in, outside the regular CI checks.
-      legacyPackages = forAllSystems (pkgs: {
-        tests.nixos.services.wifi-recovery = pkgs.testers.runNixOSTest {
-          imports = [ ./checks/integration/wifi-recovery.nix ];
-          _module.args.nixosModules = hostUtils.nixosModules;
-          node.specialArgs = { inherit (hostUtils) modules; };
-        };
-      });
+      legacyPackages = forAllSystems (pkgs: import ./lib/legacy.nix { inherit pkgs hostUtils; });
 
       nixosConfigurations = configurationsFor (hosts.nixos or [ ]);
       darwinConfigurations = configurationsFor (hosts.darwin or [ ]);

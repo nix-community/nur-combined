@@ -3,14 +3,14 @@ let
   inherit (pkgs) lib;
   inherit (self.nixosConfigurations)
     goliath
-    daedalus
     alpha
     berk
     ;
   client = goliath.config;
   clientConfig = pkgs.writeText "ssh-client-config" client.environment.etc."ssh/ssh_config".text;
   proxy = "${client.systemd.package}/lib/systemd/ssh_config.d/20-systemd-ssh-proxy.conf";
-  serverConfig = daedalus.config.environment.etc."ssh/sshd_config".source;
+  server = alpha.extendModules { modules = [ { services.openssh.package = pkgs.openssh; } ]; };
+  serverConfig = server.config.environment.etc."ssh/sshd_config".source;
   policy = import ../os/modules/ssh/algorithms.nix;
   csv = lib.concatStringsSep ",";
   keyOnly =
@@ -26,7 +26,6 @@ let
 in
 assert lib.all keyOnly [
   alpha
-  daedalus
   berk
 ];
 assert berk.config.services.openssh.settings.AllowUsers == [ "iamanaws" ];

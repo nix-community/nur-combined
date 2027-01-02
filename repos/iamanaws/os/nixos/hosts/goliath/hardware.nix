@@ -29,6 +29,8 @@
       kernelModules = [ ];
     };
 
+    # Disable UAS for the Samsung T7 Shield after repeated USB resets.
+    kernelParams = [ "usb-storage.quirks=04e8:61fb:u" ];
     kernelModules = [ "kvm-intel" ];
     extraModulePackages = [ ];
   };
