@@ -4,22 +4,22 @@
     "type": "redirect",
     "version_regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
   },
-  "version": "0.1.52",
+  "version": "0.1.53",
   "platforms": {
     "aarch64-darwin": {
       "redirect_url": "https://tenzen.studio/api/v1/light-studio/download?platform=darwin&arch=arm64&kind=dmg",
-      "url": "https://downloads.tenzen.studio/light-studio/stable/darwin/0.1.52/Light-Studio-0.1.52-mac-arm64.dmg",
-      "hash": "sha256-gXmBUTAzKSTFTCKUKrNjQO/rCcpL1euYbtBf+MaFe+Y="
+      "url": "https://downloads.tenzen.studio/light-studio/stable/darwin/0.1.53/Light-Studio-0.1.53-mac-arm64.dmg",
+      "hash": "sha256-vtC2I8BVoj6qAFN4z1yis4dO5Fe7CPALKw12xxZSXHQ="
     },
     "aarch64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/light-studio/download?platform=linux&arch=arm64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/light-studio/stable/linux/0.1.52/Light-Studio-0.1.52-linux-arm64.AppImage",
-      "hash": "sha256-nwrzziNt5sef/ydYqSLVjcIUDJGEy4GHfcVfpafp17k="
+      "url": "https://downloads.tenzen.studio/light-studio/stable/linux/0.1.53/Light-Studio-0.1.53-linux-arm64.AppImage",
+      "hash": "sha256-wtqw5msye9OG5E2i2cKZUFtEn5DXFscDSqSCSLoSGxQ="
     },
     "x86_64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/light-studio/download?platform=linux&arch=x64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/light-studio/stable/linux/0.1.52/Light-Studio-0.1.52-linux-x64.AppImage",
-      "hash": "sha256-grXsmGmQRKN6cGyorMen17NbB5BMpkVT7a+yu5KcOF8="
+      "url": "https://downloads.tenzen.studio/light-studio/stable/linux/0.1.53/Light-Studio-0.1.53-linux-x64.AppImage",
+      "hash": "sha256-JMDZ/Qc902sBSrInJCmM+b+HiT+nAEaPq6DIfSnx3yU="
     }
   }
 }

@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.15.1",
+  "version": "1.15.2",
   "asset": {
     "file": "FX-Steam-Launcher-{version}.dmg",
-    "hash": "sha256-yahsD1FQde1dzk4dr8anrRnLRLCbgsMFTc8n35Y/SvY=",
+    "hash": "sha256-lnHKd6vS1DC/6gXYSfitNRS0NxKXfSyfCXkEIdr1mB4=",
     "unpack": false
   }
 }
