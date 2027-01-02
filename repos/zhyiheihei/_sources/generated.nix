@@ -88,12 +88,12 @@
   };
   hubproxy = {
     pname = "hubproxy";
-    version = "v1.2.5";
+    version = "v1.2.6";
     src = fetchFromGitHub {
       owner = "sky22333";
       repo = "hubproxy";
-      tag = "v1.2.5";
-      hash = "sha256-AGsOxbbUG78oHbys6ijMZaDEFgZ/sWkihvvx2qI3sjc=";
+      tag = "v1.2.6";
+      hash = "sha256-1t8ojdQn6eIZ6sh5pw56ptc3zwnAqnqkEZ2QMr3HYKQ=";
     };
   };
   jieba-next = {
@@ -126,38 +126,38 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.9.1528";
+    version = "1.10.1596";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-arm64";
-      hash = "sha256-dq0X0n0FlOCsduM9ma3avUwZmDmB164FdstnLNbujqE=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.10.1596/nexttodo-linux-arm64";
+      hash = "sha256-iYJYLyM9PtwDVzrJc2AiXshdy+ZsnLSt+qmyCD72lWA=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.9.1528";
+    version = "1.10.1596";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.9.1528/nexttodo-linux-x64";
-      hash = "sha256-C7weL/mo6uTPKXonygTmn4JAbNxvvxi2GPFzQQ6ip5s=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.10.1596/nexttodo-linux-x64";
+      hash = "sha256-ylSeVBo7UFR10h1H/n5JG3L0uwuuDZ3Hsa+od3n3Lcw=";
     };
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v6.0.2";
+    version = "v6.1.0";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v6.0.2";
-      hash = "sha256-Pzu7nztoApjzy35Eq7Gzwhx/nYOr0G69zwzVzHYe20E=";
+      tag = "v6.1.0";
+      hash = "sha256-EblZGHRc7IQtnv8hI5onTGPcsaGARw83G+XOutHmD9A=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v6.0.2";
+    version = "v6.1.0";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v6.0.2";
-      hash = "sha256-GVlNNxGlSIdfvyvoMYmr4OERIKju1s9uxDbvN2y+T4w=";
+      tag = "v6.1.0";
+      hash = "sha256-0xc1BCpjMdAu9tYgVUDuNdvRONexTMeP0MQ1trisbKM=";
     };
   };
   pinyin2hanzi = {
@@ -250,18 +250,18 @@
   };
   vaults3-linux-amd64 = {
     pname = "vaults3-linux-amd64";
-    version = "5.0.24";
+    version = "5.0.25";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.24/vaults3-linux-amd64.tar.gz";
-      hash = "sha256-Lu4B/kv6kKtRlhP23/VQOSsJ82izRb+hmZtKf0lQ6Uc=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.25/vaults3-linux-amd64.tar.gz";
+      hash = "sha256-TjQAxEFdbUnJ88jimqbQAVg6A5mn+fFOSxP0yy9xIEI=";
     };
   };
   vaults3-linux-arm64 = {
     pname = "vaults3-linux-arm64";
-    version = "5.0.24";
+    version = "5.0.25";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.24/vaults3-linux-arm64.tar.gz";
-      hash = "sha256-/sRGvtN+zZwbO01bUSMkHdwA85J+TeqRQE+LzxhgP10=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.25/vaults3-linux-arm64.tar.gz";
+      hash = "sha256-a71Y+ciSMPcjKGdDlM3U1jMGizoddg8Rgqx6nJSy3ps=";
     };
   };
   vertex = {

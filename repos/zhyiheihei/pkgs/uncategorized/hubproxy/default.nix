@@ -56,7 +56,7 @@ buildGoModule (finalAttrs: {
     "-X main.Version=${finalAttrs.version}"
   ];
 
-  vendorHash = "sha256-vQLkd/Z9tLNSu9j9HXfaDbrkP5qfQylyqhcg8KEjMOY=";
+  vendorHash = "sha256-+55aN1KNH4/ocMLtotPi2eO3HGLNKyqOY0Ys8m2/OrU=";
 
   meta = {
     changelog = "https://github.com/sky22333/hubproxy/releases/tag/v${finalAttrs.version}";
