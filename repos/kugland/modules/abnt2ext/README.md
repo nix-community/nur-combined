@@ -11,13 +11,12 @@ compositors, including KDE Plasma.
 
 Exported as `modules.nixos.abnt2ext`.
 
-| Option              | Default         | Description                                                              |
-| ------------------- | --------------- | ------------------------------------------------------------------------ |
-| `enable`            | `false`         | Make the layout available. It is not used by itself.                     |
-| `defaultLayout`     | `false`         | Make it the default layout, unless `services.xserver.xkb.layout` is set. |
-| `console.enable`    | `defaultLayout` | Use it on the virtual consoles, unless `console.keyMap` is set.          |
-| `capsLockAsControl` | `false`         | Make Caps Lock act as Control.                                           |
-| `keymap`            | read-only       | Complete keymap file, see below.                                         |
+| Option           | Default         | Description                                                              |
+| ---------------- | --------------- | ------------------------------------------------------------------------ |
+| `enable`         | `false`         | Make the layout available. It is not used by itself.                     |
+| `defaultLayout`  | `false`         | Make it the default layout, unless `services.xserver.xkb.layout` is set. |
+| `console.enable` | `defaultLayout` | Use it on the virtual consoles, unless `console.keyMap` is set.          |
+| `keymap`         | read-only       | Complete keymap file, see below.                                         |
 
 ```nix
 {
@@ -28,24 +27,19 @@ Exported as `modules.nixos.abnt2ext`.
 }
 ```
 
-With `defaultLayout`, `capsLockAsControl` replaces the default value of
-`services.xserver.xkb.options`, `terminate:ctrl_alt_bksp`. Add that value to
-the option yourself to keep Ctrl+Alt+Backspace.
-
 ## Home Manager
 
 Exported as `modules.homeManager.abnt2ext`. It does not need the NixOS module,
 so it also works on other distributions.
 
-| Option              | Default                | Description                      |
-| ------------------- | ---------------------- | -------------------------------- |
-| `enable`            | `false`                | Install the layout.              |
-| `capsLockAsControl` | `false`                | Make Caps Lock act as Control.   |
-| `xkbOptions`        | `[ ]`                  | Further XKB options.             |
-| `hyprland.enable`   | if Hyprland is enabled | Use the layout in Hyprland.      |
-| `sway.enable`       | if Sway is enabled     | Use the layout in Sway.          |
-| `kde.enable`        | `false`                | Use the layout in KDE Plasma.    |
-| `keymap`            | read-only              | Complete keymap file, see below. |
+| Option            | Default                | Description                      |
+| ----------------- | ---------------------- | -------------------------------- |
+| `enable`          | `false`                | Install the layout.              |
+| `xkbOptions`      | `[ ]`                  | XKB options.                     |
+| `hyprland.enable` | if Hyprland is enabled | Use the layout in Hyprland.      |
+| `sway.enable`     | if Sway is enabled     | Use the layout in Sway.          |
+| `kde.enable`      | `false`                | Use the layout in KDE Plasma.    |
+| `keymap`          | read-only              | Complete keymap file, see below. |
 
 ```nix
 {

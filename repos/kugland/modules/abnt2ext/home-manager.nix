@@ -11,9 +11,7 @@ let
   abnt2ext = pkgs.callPackage ../../pkgs/abnt2ext { };
   inherit (config.wayland.windowManager) hyprland sway;
 
-  xkbOptions = lib.optional cfg.capsLockAsControl "caps:ctrl_modifier" ++ cfg.xkbOptions;
-
-  xkbOptionsString = lib.concatStringsSep "," xkbOptions;
+  xkbOptionsString = lib.concatStringsSep "," cfg.xkbOptions;
 
   hyprlandInputPath = lib.optional (hyprland.configType == "lua") "config" ++ [ "input" ];
   hyprlandKbFile = hyprlandInputPath ++ [ "kb_file" ];
@@ -38,21 +36,12 @@ in
       '';
     };
 
-    capsLockAsControl = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Whether Caps Lock acts as Control in the compositors configured by this
-        module.
-      '';
-    };
-
     xkbOptions = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "compose:menu" ];
       description = ''
-        Further XKB options for the compositors configured by this module.
+        XKB options for the compositors configured by this module.
       '';
     };
 
@@ -95,7 +84,10 @@ in
     keymap = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      default = pkgs.callPackage ../../pkgs/abnt2ext/keymap.nix { inherit abnt2ext xkbOptions; };
+      default = pkgs.callPackage ../../pkgs/abnt2ext/keymap.nix {
+        inherit abnt2ext;
+        inherit (cfg) xkbOptions;
+      };
       defaultText = lib.literalMD "keymap compiled from the `abnt2ext` symbols file";
       description = ''
         Complete XKB keymap file, for programs that cannot load a layout by its
@@ -114,7 +106,7 @@ in
       kxkbrc.Layout = lib.mapAttrs (_: lib.mkDefault) {
         LayoutList = "abnt2ext";
         VariantList = null;
-        Options = if xkbOptions == [ ] then null else xkbOptionsString;
+        Options = if cfg.xkbOptions == [ ] then null else xkbOptionsString;
         # Without it, KWin ignores Options.
         ResetOldOptions = true;
         Use = true;
@@ -127,7 +119,7 @@ in
           {
             kb_layout = lib.mkDefault "abnt2ext";
           }
-          // lib.optionalAttrs (xkbOptions != [ ]) {
+          // lib.optionalAttrs (cfg.xkbOptions != [ ]) {
             kb_options = lib.mkDefault xkbOptionsString;
           }
         )
@@ -141,7 +133,7 @@ in
             ''input "type:keyboard" {''
             "  xkb_layout abnt2ext"
           ]
-          ++ lib.optional (xkbOptions != [ ]) "  xkb_options ${xkbOptionsString}"
+          ++ lib.optional (cfg.xkbOptions != [ ]) "  xkb_options ${xkbOptionsString}"
           ++ [ "}" ]
         );
         # The check runs in the build sandbox, which does not have the layout.

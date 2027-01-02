@@ -107,16 +107,12 @@ let
     testKeymap = {
       expr =
         (eval {
-          i18n.abnt2ext.capsLockAsControl = true;
           i18n.abnt2ext.xkbOptions = [ "compose:menu" ];
         }).i18n.abnt2ext.keymap.outPath;
       expected =
         (pkgs.callPackage ../../../pkgs/abnt2ext/keymap.nix {
           inherit abnt2ext;
-          xkbOptions = [
-            "caps:ctrl_modifier"
-            "compose:menu"
-          ];
+          xkbOptions = [ "compose:menu" ];
         }).outPath;
     };
 
@@ -132,13 +128,15 @@ let
     testSwayOptions = {
       expr = sway {
         wayland.windowManager.sway.enable = true;
-        i18n.abnt2ext.capsLockAsControl = true;
-        i18n.abnt2ext.xkbOptions = [ "compose:menu" ];
+        i18n.abnt2ext.xkbOptions = [
+          "compose:menu"
+          "grp:alt_shift_toggle"
+        ];
       };
       expected = ''
         input "type:keyboard" {
           xkb_layout abnt2ext
-          xkb_options caps:ctrl_modifier,compose:menu
+          xkb_options compose:menu,grp:alt_shift_toggle
         }
       '';
     };
@@ -210,11 +208,11 @@ let
       expr = hyprland {
         wayland.windowManager.hyprland.enable = true;
         wayland.windowManager.hyprland.configType = "hyprlang";
-        i18n.abnt2ext.capsLockAsControl = true;
+        i18n.abnt2ext.xkbOptions = [ "compose:menu" ];
       };
       expected.input = {
         kb_layout = "abnt2ext";
-        kb_options = "caps:ctrl_modifier";
+        kb_options = "compose:menu";
       };
     };
 
@@ -222,11 +220,11 @@ let
       expr = hyprland {
         wayland.windowManager.hyprland.enable = true;
         wayland.windowManager.hyprland.configType = "lua";
-        i18n.abnt2ext.capsLockAsControl = true;
+        i18n.abnt2ext.xkbOptions = [ "compose:menu" ];
       };
       expected.config.input = {
         kb_layout = "abnt2ext";
-        kb_options = "caps:ctrl_modifier";
+        kb_options = "compose:menu";
       };
     };
 
@@ -261,15 +259,17 @@ let
           layout =
             (kde {
               i18n.abnt2ext.kde.enable = true;
-              i18n.abnt2ext.capsLockAsControl = true;
-              i18n.abnt2ext.xkbOptions = [ "compose:menu" ];
+              i18n.abnt2ext.xkbOptions = [
+                "compose:menu"
+                "grp:alt_shift_toggle"
+              ];
             }).kxkbrc.Layout;
         in
         {
           inherit (layout) Options ResetOldOptions;
         };
       expected = {
-        Options = "caps:ctrl_modifier,compose:menu";
+        Options = "compose:menu,grp:alt_shift_toggle";
         ResetOldOptions = true;
       };
     };

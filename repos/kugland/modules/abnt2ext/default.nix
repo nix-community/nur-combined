@@ -23,19 +23,6 @@ in
       '';
     };
 
-    capsLockAsControl = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Whether Caps Lock acts as Control, on the virtual consoles and, with
-        {option}`i18n.abnt2ext.defaultLayout`, in graphical sessions.
-
-        In the latter case this defines {option}`services.xserver.xkb.options`,
-        which replaces its default, `terminate:ctrl_alt_bksp`. To keep
-        Ctrl+Alt+Backspace, add that value to the option yourself.
-      '';
-    };
-
     console.enable = lib.mkOption {
       type = lib.types.bool;
       default = cfg.defaultLayout;
@@ -49,10 +36,7 @@ in
     keymap = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      default = pkgs.callPackage ../../pkgs/abnt2ext/keymap.nix {
-        inherit abnt2ext;
-        xkbOptions = lib.optional cfg.capsLockAsControl "caps:ctrl_modifier";
-      };
+      default = pkgs.callPackage ../../pkgs/abnt2ext/keymap.nix { inherit abnt2ext; };
       defaultText = lib.literalMD "keymap compiled from the `abnt2ext` symbols file";
       description = ''
         Complete XKB keymap file, for programs that cannot load a layout by its
@@ -69,11 +53,10 @@ in
         symbolsFile = "${abnt2ext}/share/X11/xkb/symbols/abnt2ext";
       };
       layout = lib.mkIf cfg.defaultLayout (lib.mkDefault "abnt2ext");
-      options = lib.mkIf (cfg.defaultLayout && cfg.capsLockAsControl) "caps:ctrl_modifier";
     };
 
     console.keyMap = lib.mkIf cfg.console.enable (
-      lib.mkDefault "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext${lib.optionalString cfg.capsLockAsControl "-caps-ctrl"}.map"
+      lib.mkDefault "${abnt2ext}/share/keymaps/i386/qwerty/abnt2ext.map"
     );
   };
 }
