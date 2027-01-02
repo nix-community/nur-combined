@@ -1,24 +1,242 @@
 From: Developer
-Date: Wed, 12 Aug 2026
-Subject: [PATCH] ignore freed wolfSSL sessions when updating timeouts
+Date: Sat, 02 Jan 2027
+Subject: [PATCH] serialize wolfJSSE session cache and native session access
 
-F-Droid's OkHttp hostnameVerifier sets SSLSessionContext.sessionTimeout
-on every handshake. wolfJSSE then walks the session cache and calls
-WolfSSLSession.setSessTimeout. Cached sessions whose native WOLFSSL was
-already freed throw IllegalStateException, which ACRA treats as fatal.
+Concurrent TLS connections share one WolfSSLImplementSSLSession per host.
+Closing one connection frees its native WolfSSLSession while another thread
+walks the session cache to update timeouts (OkHttp's hostname verifier calls
+SSLSessionContext.setSessionTimeout after each handshake). setSessTimeout
+reads the WOLFSSL session pointer unlocked, so freeSSL can race with it and
+corrupt wolfSSL's WOLFSSL state. A later wolfSSL_free then aborts in
+wolfSSL_ResourceFree (FreeSSL) when freeing a pointer that was not allocated.
+The cache itself is also an unsynchronized LinkedHashMap, which throws
+ConcurrentModificationException when a handshake adds a session during
+updateTimeouts.
 
-Skip those sessions instead of aborting the handshake.
+Lock the WolfSSLSession methods that touch the native session against freeSSL,
+serialize cache updates, and iterate snapshots in the timeout and enumeration
+paths.
 
+diff --git -ruN a/external/wolfssljni/src/java/com/wolfssl/WolfSSLSession.java
+--- a/external/wolfssljni/src/java/com/wolfssl/WolfSSLSession.java
++++ b/external/wolfssljni/src/java/com/wolfssl/WolfSSLSession.java
+@@ -966,7 +966,7 @@
+      * @throws IllegalStateException WolfSSLContext has been freed
+      * @see    #getSession()
+      */
+-    public int setSession(long session) throws IllegalStateException {
++    public synchronized int setSession(long session) throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -995,7 +995,7 @@
+      *              the session ID available, or mutex functions fail.
+      * @see         #setSession(long)
+      */
+-    public long getSession() throws IllegalStateException {
++    public synchronized long getSession() throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -1011,7 +1011,7 @@
+      *              session ID
+      * @see         #setSession(long)
+      */
+-    public byte[] getSessionID() throws IllegalStateException {
++    public synchronized byte[] getSessionID() throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -1050,7 +1050,7 @@
+      * @see         #setSession(long)
+      * @see         #getSession(long)
+      */
+-    public long setSessTimeout(long t) throws IllegalStateException {
++    public synchronized long setSessTimeout(long t) throws IllegalStateException {
+ 
+         long session;
+ 
+@@ -1075,7 +1075,7 @@
+      * @see         #setSession(long)
+      * @see         #getSession(long)
+      */
+-    public long getSessTimeout() throws IllegalStateException {
++    public synchronized long getSessTimeout() throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -1092,7 +1092,7 @@
+      * @see         #setSession(long)
+      * @see         #getSession(long)
+      */
+-    public long setTimeout(long t) throws IllegalStateException {
++    public synchronized long setTimeout(long t) throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -1108,7 +1108,7 @@
+      * @see         #setSession(long)
+      * @see         #getSession(long)
+      */
+-    public long getTimeout() throws IllegalStateException {
++    public synchronized long getTimeout() throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+@@ -1298,7 +1298,7 @@
+      * @throws WolfSSLJNIException Internal JNI error
+      * @see    WolfSSLSession#getPeerCertificate(int)
+      */
+-    public int getPeerCertificateNum()
++    public synchronized int getPeerCertificateNum()
+         throws IllegalStateException, WolfSSLJNIException {
+ 
+         if (this.active == false)
+@@ -1321,7 +1321,7 @@
+      * @see    WolfSSLSession#getVersion()
+      * @see    WolfSSLSession#getCurrentCipher()
+      */
+-    public long getPeerCertificate(int index)
++    public synchronized long getPeerCertificate(int index)
+         throws IllegalStateException, WolfSSLJNIException {
+ 
+         if (this.active == false)
+@@ -1411,7 +1411,7 @@
+      * @throws IllegalStateException WolfSSLContext has been freed
+      * @throws WolfSSLJNIException Internal JNI error
+      */
+-    public String getVersion()
++    public synchronized String getVersion()
+         throws IllegalStateException, WolfSSLJNIException {
+ 
+         if (this.active == false)
+@@ -1871,7 +1871,7 @@
+      * @throws WolfSSLJNIException Internal JNI error
+      * @see    WolfSSLSession#getCurrentCipher()
+      */
+-    public String cipherGetName()
++    public synchronized String cipherGetName()
+         throws IllegalStateException, WolfSSLJNIException {
+ 
+         if (this.active == false)
+@@ -2768,7 +2768,7 @@
+      * @return true if enabled, otherwise false.
+      * @throws IllegalStateException WolfSSLSession has been freed
+      */
+-    public boolean sessionTicketsEnabled() throws IllegalStateException {
++    public synchronized boolean sessionTicketsEnabled() throws IllegalStateException {
+ 
+         if (this.active == false)
+             throw new IllegalStateException("Object has been freed");
+diff --git -ruN a/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLAuthStore.java
+--- a/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLAuthStore.java
++++ b/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLAuthStore.java
+@@ -269,8 +269,10 @@
+                     new SessionStore<Integer, WolfSSLImplementSSLSession>(sz);
+ 
+         //@TODO check for side server/client, currently a resize is for all
+-        store.putAll(newStore);
+-        store = newStore;
++        synchronized (this) {
++            store.putAll(newStore);
++            store = newStore;
++        }
+     }
+ 
+     /** Returns either an existing session to use or creates a new session. Can
+@@ -301,7 +303,9 @@
+ 
+         /* check if is in table */
+         toHash = host.concat(Integer.toString(port));
+-        ses = store.get(toHash.hashCode());
++        synchronized (this) {
++            ses = store.get(toHash.hashCode());
++        }
+         if (ses != null && !ses.isValid())
+             ses = null;
+         if (ses == null) {
+@@ -357,13 +361,15 @@
+                 hashCode = Arrays.toString(session.getId()).hashCode();
+         }
+ 
+-        if (hashCode != 0 && store.containsKey(hashCode) != true) {
+-            WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+-                    "stored session in cache table (host: " +
+-                    session.getPeerHost() + ", port: " +
+-                    session.getPeerPort() + ") " +
+-                    "hashCode = " + hashCode + " side = " + session.getSide());
++        synchronized (this) {
++            if (hashCode != 0 && store.containsKey(hashCode) != true) {
++                WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
++                        "stored session in cache table (host: " +
++                        session.getPeerHost() + ", port: " +
++                        session.getPeerPort() + ") " +
++                        "hashCode = " + hashCode + " side = " + session.getSide());
+                 store.put(hashCode, session);
++            }
+         }
+         return WolfSSL.SSL_SUCCESS;
+     }
+@@ -375,10 +381,13 @@
+      * @return enumerated session IDs
+      */
+     protected Enumeration<byte[]> getAllIDs(int side) {
++        List<WolfSSLImplementSSLSession> snapshot;
+         List<byte[]> ret = new ArrayList<byte[]>();
+ 
+-        for (Object obj : store.values()) {
+-            WolfSSLImplementSSLSession current = (WolfSSLImplementSSLSession)obj;
++        synchronized (this) {
++            snapshot = new ArrayList<WolfSSLImplementSSLSession>(store.values());
++        }
++        for (WolfSSLImplementSSLSession current : snapshot) {
+             if (current.getSide() == side) {
+                 ret.add(current.getId());
+             }
+@@ -395,9 +404,12 @@
+      */
+     protected WolfSSLImplementSSLSession getSession(byte[] ID, int side) {
+         WolfSSLImplementSSLSession ret = null;
++        List<WolfSSLImplementSSLSession> snapshot;
+ 
+-        for (Object obj : store.values()) {
+-            WolfSSLImplementSSLSession current = (WolfSSLImplementSSLSession)obj;
++        synchronized (this) {
++            snapshot = new ArrayList<WolfSSLImplementSSLSession>(store.values());
++        }
++        for (WolfSSLImplementSSLSession current : snapshot) {
+             if (current.getSide() == side &&
+                     java.util.Arrays.equals(ID, current.getId())) {
+                 ret = current;
+@@ -417,11 +429,13 @@
+     protected void updateTimeouts(int in, int side) {
+         Date currentDate = new Date();
+         long now = currentDate.getTime();
++        List<WolfSSLImplementSSLSession> snapshot;
+ 
+-        for (Object obj : store.values()) {
++        synchronized (this) {
++            snapshot = new ArrayList<WolfSSLImplementSSLSession>(store.values());
++        }
++        for (WolfSSLImplementSSLSession current : snapshot) {
+             long diff;
+-            WolfSSLImplementSSLSession current =
+-                (WolfSSLImplementSSLSession)obj;
+ 
+             if (current.getSide() == side) {
+                 /* difference in seconds */
+diff --git -ruN a/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLImplementSSLSession.java
 --- a/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLImplementSSLSession.java
 +++ b/external/wolfssljni/src/java/com/wolfssl/provider/jsse/WolfSSLImplementSSLSession.java
-@@ -552,7 +552,10 @@
-     protected void setNativeTimeout(long in) {
+@@ -549,7 +549,10 @@
+      * Sets the native WOLFSSL_SESSION timeout
+      * @param in timeout in seconds
+      */
+-    protected void setNativeTimeout(long in) {
++    protected synchronized void setNativeTimeout(long in) {
 +        if (ssl == null) {
 +            return;
 +        }
          try {
              ssl.setSessTimeout(in);
          } catch (IllegalStateException e) {
-             /* WOLFSSL freed on connection close */
-         }
-     }

@@ -528,6 +528,30 @@ relative in registers:
   (`darwin-arm64-field-entrypoints.patch`). Without this, NewPipe faulted in
   `artGetObjInstanceFromCode` at the low 4 GiB offset.
 
+### Concurrent wolfSSL sessions crash on freed native state
+
+NewPipe search opens several HTTPS connections at once and OkHttp's hostname
+verifier calls `SSLSessionContext.setSessionTimeout` after each handshake.
+wolfJSSE keeps one cached `WolfSSLImplementSSLSession` per host, and each
+connection owns a separate native `WolfSSLSession`. Closing a connection calls
+`freeSSL`, while another thread walks the cache and calls `setSessTimeout` on
+the shared session's `ssl` field. `WolfSSLSession.setSessTimeout` checked
+`active` and then used the native session pointer without taking the same lock
+as `freeSSL`. That race corrupts wolfSSL's `WOLFSSL` state; the next
+`wolfSSL_free` aborts in `wolfSSL_ResourceFree` (`FreeSSL`) with a pointer that
+was not allocated. The cache is a plain `LinkedHashMap`, so concurrent handshakes
+also raise `ConcurrentModificationException` in `updateTimeouts`.
+
+`wolfssljni-freed-session-timeout.patch` now synchronizes the
+`WolfSSLSession` methods that touch the native session (`getSession`,
+`setSession`, `getSessionID`, timeout and cipher/certificate accessors) with
+`freeSSL`, synchronizes `setNativeTimeout`, and snapshots the session cache
+under a lock before iterating it in timeout updates and ID lookups. A local
+multi-threaded TLS stress test that updates `setSessionTimeout` while
+connections open and close drove the old cache `ConcurrentModificationException`;
+the patched build completes the stress run without the exception or native
+abort. Full NewPipe search/click verification still needs an Aqua session.
+
 ### Thread park/unpark and CPU clocks
 
 Without futexes, `Thread::Park` used to return immediately and `Thread::Unpark`
