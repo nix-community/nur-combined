@@ -23,7 +23,6 @@ rec {
   deltapatcher = callPackage ./pkgs/deltapatcher { };
   fabric-cli = callPackage ./pkgs/fabric-cli { };
   umoupen = callPackage ./pkgs/umoupen { };
-  pizza-oven = callPackage ./pkgs/pizza-oven+ { };
   pvpn = callPackage ./pkgs/pvpn { };
   shimelinux = callPackage ./pkgs/shimelinux { };
   solarlauncher = callPackage ./pkgs/solarlauncher { inherit solarlauncher-unwrapped; };
