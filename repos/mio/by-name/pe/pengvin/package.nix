@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "0.3.3-unstable-2026-12-31";
-  commit = "e1b8efeffa02154986cac5d945c3082b4cb82fde";
+  version = "0.3.4-unstable-2027-01-02";
+  commit = "149cd17dafac8f2fd6c04a66b6559f3195464c99";
 
   src = fetchgit {
     url = "https://oak.radicle.garden/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b.git";
     rev = commit;
-    hash = "sha256-3ZU90nLfIxoAEY+Ozsa2pkj4yHXsLYxWs0dOSaDiKrI=";
+    hash = "sha256-dfKYiPJMku8CciKtWj360CIMrG7BUVJ5wSTb6tOUlhA=";
   };
 
   cargoDeps = rustPlatform.importCargoLock {

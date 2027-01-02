@@ -1205,12 +1205,15 @@ diff --git a/src/gt5p_settings.cpp b/src/gt5p_settings.cpp
 diff --git a/src/linux_compat/intrin.h b/src/linux_compat/intrin.h
 --- a/src/linux_compat/intrin.h
 +++ b/src/linux_compat/intrin.h
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,8 @@
 +#pragma once
 +/* Tourline host TUs include MSVC <intrin.h>; map to GCC/Clang x86 intrinsics.
 + * ps3recomp's win32_compat.h provides the Interlocked* helpers now. */
 +#include <x86intrin.h>
 +#include <stdint.h>
++#define _byteswap_ulong(x) __builtin_bswap32((uint32_t)(x))
++#define _byteswap_ushort(x) __builtin_bswap16((uint16_t)(x))
++#define _byteswap_uint64(x) __builtin_bswap64((uint64_t)(x))
 diff --git a/src/linux_compat/io.h b/src/linux_compat/io.h
 --- a/src/linux_compat/io.h
 +++ b/src/linux_compat/io.h

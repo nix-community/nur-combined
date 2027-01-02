@@ -12,13 +12,13 @@
 }:
 
 let
-  version = "0.7.3";
+  version = "0.7.3.1";
 
   src = fetchFromGitHub {
     owner = "BaaRai";
     repo = "ARTEX";
     tag = "v${version}";
-    hash = "sha256-LRvGFySRBB7rcmGnWdjvU7h6CvFZrXOvKnfbuXfQmXw=";
+    hash = "sha256-iOLGgE7XrmoFh1o8Il/cL/k99rIfx73j4VjbbbNL7u8=";
   };
 
   # Next.js static export, embedded into the Go binary through `go:embed`

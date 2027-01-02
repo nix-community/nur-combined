@@ -81,14 +81,14 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "odysseus";
-  version = "1.0.8";
+  version = "1.0.9";
 
   src = fetchFromGitHub {
     name = "odysseus-${finalAttrs.version}-source";
     owner = "odysseus-dev";
     repo = "odysseus";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-EARpYBclgjc/rmwC52h57ikAz5YtZjAu3jt5aaDzros=";
+    hash = "sha256-fYYkz/NGwguxT8Xot4ao2sfngeNWQSTPGF8VhYDgTh0=";
   };
 
   nativeBuildInputs = [
