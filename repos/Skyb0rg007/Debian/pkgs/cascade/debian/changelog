@@ -1,11 +1,17 @@
+cascade (0.1.0~beta9-2) unstable; urgency=medium
+
+  * Update the maintainer email address.
+
+ -- Skye Soss <skye@soss.website>  Sat, 02 Jan 2027 16:05:12 +0100
+
 cascade (0.1.0~beta9-1) unstable; urgency=medium
 
   * New upstream release.
 
- -- Skye Soss <skyler.soss@gmail.com>  Sat, 02 Jan 2027 12:00:00 -0500
+ -- Skye Soss <skye@soss.website>  Sat, 02 Jan 2027 12:00:00 -0500
 
 cascade (0.1.0~beta5-1) unstable; urgency=medium
 
   * Initial release.
 
- -- Skye Soss <skyler.soss@gmail.com>  Mon, 10 Aug 2026 12:00:00 -0500
+ -- Skye Soss <skye@soss.website>  Mon, 10 Aug 2026 12:00:00 -0500

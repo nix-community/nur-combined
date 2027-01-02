@@ -1,7 +1,7 @@
 Source: dnst
 Section: net
 Priority: optional
-Maintainer: Skye Soss <skyler.soss@gmail.com>
+Maintainer: Skye Soss <skye@soss.website>
 Rules-Requires-Root: no
 Build-Depends: debhelper-compat (= 13),
                cargo,

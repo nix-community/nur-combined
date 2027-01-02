@@ -1,7 +1,7 @@
 Source: skyenet-archive-keyring
 Section: misc
 Priority: optional
-Maintainer: Skye Soss <skyler.soss@gmail.com>
+Maintainer: Skye Soss <skye@soss.website>
 Build-Depends: debhelper-compat (= 13), apt, gnupg
 Rules-Requires-Root: no
 Standards-Version: 4.7.0
