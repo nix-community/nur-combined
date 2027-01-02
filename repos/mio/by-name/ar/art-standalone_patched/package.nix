@@ -126,6 +126,14 @@ let
     ./darwin-arm64-park-unpark.patch
     # Per-thread CPU time is available through CLOCK_THREAD_CPUTIME_ID on Darwin.
     ./darwin-arm64-thread-cpu-time.patch
+    # RosAlloc's fast allocation path pops a 64-bit free-list next pointer and
+    # overwrites only its low half with the class pointer. In the 1 TiB reference
+    # window the high half is 0x100, so the lock word must be cleared.
+    ./darwin-arm64-alloc-lockword.patch
+    # Parallel moves skip equal locations, so a receiver already in its argument
+    # register stayed compressed. Widen it and decompress the receiver in the
+    # invoke and proxy quick stubs before C++ helpers dereference it.
+    ./darwin-arm64-invoke-refs.patch
   ];
 
   darwinPostPatch = ''

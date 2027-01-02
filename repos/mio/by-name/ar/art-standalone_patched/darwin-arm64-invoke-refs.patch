@@ -1,0 +1,53 @@
+--- a/art/compiler/optimizing/code_generator_arm64.cc
++++ b/art/compiler/optimizing/code_generator_arm64.cc
+@@ -1330,6 +1330,14 @@
+                                       Location source,
+                                       DataType::Type dst_type) {
+   if (source.Equals(destination)) {
++#if defined(ART_USE_RELATIVE_REFS)
++    if (dst_type == DataType::Type::kReference && destination.IsRegister()) {
++      // The value may already sit in the argument register as a compressed
++      // reference. Parallel moves skip equal locations, but callers still
++      // expect a usable pointer in the register.
++      MakeReferenceAbsolute(GetVIXLAssembler(), WRegisterFrom(destination));
++    }
++#endif
+     return;
+   }
+ 
+--- a/art/runtime/arch/arm64/quick_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+@@ -558,6 +558,17 @@
+     // Helper signature is always
+     // (method_idx, *this_object, *caller_method, *self, sp)
+ 
++#if defined(__APPLE__)
++    // x1 (this) can still be compressed when it was already in its argument
++    // register. The helper dereferences it as a pointer.
++    cbz    x1, .Ltrampoline_this_abs\@
++    ldr    x13, [xSELF]
++    ldr    x13, [x13]
++    cmp    x1, x13
++    b.hs   .Ltrampoline_this_abs\@
++    add    x1, x1, x13
++.Ltrampoline_this_abs\@:
++#endif
+     mov    x2, xSELF                      // pass Thread::Current
+     mov    x3, sp
+     bl     _\cxx_name                      // (method_idx, this, Thread*, SP)
+@@ -2019,6 +2030,15 @@
+      .extern artQuickProxyInvokeHandler
+ ENTRY art_quick_proxy_invoke_handler
+     SETUP_SAVE_REFS_AND_ARGS_FRAME_WITH_METHOD_IN_X0
++#if defined(__APPLE__)
++    cbz     x1, .Lproxy_receiver_abs
++    ldr     x13, [xSELF]
++    ldr     x13, [x13]
++    cmp     x1, x13
++    b.hs    .Lproxy_receiver_abs
++    add     x1, x1, x13
++.Lproxy_receiver_abs:
++#endif
+     mov     x2, xSELF                   // pass Thread::Current
+     mov     x3, sp                      // pass SP
+     bl      _artQuickProxyInvokeHandler  // (Method* proxy method, receiver, Thread*, SP)

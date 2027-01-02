@@ -506,6 +506,23 @@ macOS backend passes an invalid `NSWindow` frame (`INT_MAX` origin) when there i
 no Aqua session, and AppKit aborts. A full NewPipe window/playback smoke test still
 needs an Aqua session.
 
+### Thin-lock owner 256 and virtual invoke crash
+
+`Object::IdentityHashCode` logged `Cleared abandoned thin lock held by dead thread 256`
+for many freshly allocated objects, and NewPipe later faulted in
+`artInvokeVirtualTrampolineWithAccessCheck`. Both came from references that stayed
+relative in registers:
+
+- The arm64 RosAlloc fast path loads a 64-bit free-list next pointer into the slot,
+  then stores only the 32-bit class pointer. The high half of the old next pointer
+  remains in the lock word. In the 1 TiB window that half is `0x100`, which is thin
+  lock owner 256. The hand-written object and array fast paths now clear the lock
+  word (`darwin-arm64-alloc-lockword.patch`).
+- Parallel moves skipped a move when source and destination were the same register,
+  so a receiver already in `x1` never got widened. `MoveLocation` now widens equal
+  reference register locations, and the invoke trampoline and proxy handler
+  decompress `x1` before C++ dereferences it (`darwin-arm64-invoke-refs.patch`).
+
 ### Thread park/unpark and CPU clocks
 
 Without futexes, `Thread::Park` used to return immediately and `Thread::Unpark`

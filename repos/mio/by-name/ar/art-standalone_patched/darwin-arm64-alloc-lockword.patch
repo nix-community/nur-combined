@@ -1,0 +1,28 @@
+--- a/art/runtime/arch/arm64/quick_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+@@ -1725,6 +1725,9 @@
+ #endif
+     POISON_HEAP_REF w0
+     str    w0, [x3, #MIRROR_OBJECT_CLASS_OFFSET]
++    // The 64-bit free-list next pointer above leaves its high half in the lock
++    // word. Heap refs sit in the 1 TiB window here, so that half is nonzero.
++    str    wzr, [x3, #MIRROR_OBJECT_LOCK_WORD_OFFSET]
+                                                               // Push the new object onto the thread
+                                                               // local allocation stack and
+                                                               // increment the thread local
+@@ -1813,6 +1816,7 @@
+     str    x5, [xSELF, #THREAD_LOCAL_OBJECTS_OFFSET]
+     POISON_HEAP_REF w0
+     str    w0, [x4, #MIRROR_OBJECT_CLASS_OFFSET]              // Store the class pointer.
++    str    wzr, [x4, #MIRROR_OBJECT_LOCK_WORD_OFFSET]         // Clear the lock word.
+                                                               // Fence. This is "ish" not "ishst" so
+                                                               // that the code after this allocation
+                                                               // site will see the right values in
+@@ -1892,6 +1896,7 @@
+     str    \xTemp0, [xSELF, #THREAD_LOCAL_OBJECTS_OFFSET]
+     POISON_HEAP_REF \wClass
+     str    \wClass, [x0, #MIRROR_OBJECT_CLASS_OFFSET]         // Store the class pointer.
++    str    wzr, [x0, #MIRROR_OBJECT_LOCK_WORD_OFFSET]         // Clear the lock word.
+     str    \wCount, [x0, #MIRROR_ARRAY_LENGTH_OFFSET]         // Store the array length.
+                                                               // Fence.
+ // new-array is special. The class is loaded and immediately goes to the Initialized state

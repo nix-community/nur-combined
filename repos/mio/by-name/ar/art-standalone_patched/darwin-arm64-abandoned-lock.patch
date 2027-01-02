@@ -35,22 +35,35 @@ diff -ruN a/art/runtime/monitor.cc b/art/runtime/monitor.cc
          }
        }
        if (original_owner_thread_id != 0u) {
-@@ -1060,6 +1079,15 @@
+@@ -1060,6 +1079,27 @@
        }
        bool resumed = thread_list->Resume(owner, SuspendReason::kInternal);
        DCHECK(resumed);
 +#if defined(__APPLE__)
 +    } else {
-+      // The owner is not registered. Leaving the thin lock in place makes
-+      // MonitorEnter retry inflation forever. Drop it so the caller can
-+      // acquire the monitor.
-+      LOG(WARNING) << "Clearing abandoned thin lock held by dead thread " << owner_thread_id;
-+      obj->CasLockWord(lock_word, LockWord::Default(), CASMode::kWeak,
-+                       std::memory_order_relaxed);
++      // The owner is not registered. Clear the abandoned thin lock with a strong
++      // CAS that preserves the GC state, and log only when the clear succeeds.
++      // Leaving the lock in place makes MonitorEnter retry inflation forever.
++      while (true) {
++        LockWord current = obj->GetLockWord(true);
++        if (current.GetState() != LockWord::kThinLocked ||
++            current.ThinLockOwner() != owner_thread_id) {
++          break;
++        }
++        LockWord cleared = LockWord::FromDefault(current.GCState());
++        if (obj->CasLockWord(current, cleared, CASMode::kStrong,
++                             std::memory_order_relaxed)) {
++          LOG(WARNING) << "Cleared abandoned thin lock held by dead thread " << owner_thread_id
++                       << " obj=" << obj.Get()
++                       << " self=" << self->GetThreadId();
++          break;
++        }
++      }
 +#endif
      }
      self->SetMonitorEnterObject(nullptr);
    }
+
 diff -ruN a/art/runtime/thread_list.cc b/art/runtime/thread_list.cc
 --- a/art/runtime/thread_list.cc	2026-11-14 15:58:52
 +++ b/art/runtime/thread_list.cc	2026-11-14 15:58:52
