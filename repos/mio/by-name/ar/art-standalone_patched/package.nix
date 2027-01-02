@@ -137,6 +137,9 @@ let
     # Unresolved instance field calls pass the receiver in x1. It can still be
     # a compressed offset, so widen x1 (and x2 for set_obj_instance) first.
     ./darwin-arm64-field-entrypoints.patch
+    # String.indexOf's quick entrypoint dereferences the receiver in x0, which
+    # can arrive compressed from compiled code.
+    ./darwin-arm64-indexof-ref.patch
   ];
 
   darwinPostPatch = ''

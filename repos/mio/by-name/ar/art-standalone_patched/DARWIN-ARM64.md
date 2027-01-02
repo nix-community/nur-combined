@@ -528,6 +528,16 @@ relative in registers:
   (`darwin-arm64-field-entrypoints.patch`). Without this, NewPipe faulted in
   `artGetObjInstanceFromCode` at the low 4 GiB offset.
 
+### String.indexOf quick entrypoint used a compressed receiver
+
+Searching for "ifixit" in NewPipe later faulted in `art_quick_indexof` at
+address `0xac87a90`: `x0` held the compressed offset `0xac87a88` of the string
+object instead of its full pointer in the reference window. Compiled code can
+pass the receiver already in `x0` without a parallel move to widen it. The quick
+entrypoint dereferenced `x0` directly. `darwin-arm64-indexof-ref.patch` now runs
+`DECOMPRESS_REF x0, x16` before reading the string header, the same widening used
+by the invoke and field entrypoints.
+
 ### Concurrent wolfSSL sessions crash on freed native state
 
 NewPipe search opens several HTTPS connections at once and OkHttp's hostname

@@ -1,0 +1,21 @@
+From: Developer
+Date: Sat, 02 Jan 2027
+Subject: [PATCH] widen compressed string receiver in art_quick_indexof
+
+NewPipe search crashed with SIGSEGV in art_quick_indexof at the compressed
+address 0xac87a90. Compiled code can place the String receiver in x0 as a
+relative reference offset when the value was already assigned to the argument
+register. The stub dereferenced x0 directly without adding g_reference_base.
+Use the existing DECOMPRESS_REF macro to widen x0 before reading the string.
+
+--- a/art/runtime/arch/arm64/quick_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+@@ -2500,6 +2500,8 @@
+      *    w2:   Starting offset in string data
+      */
+ ENTRY art_quick_indexof
++    // x0 can arrive as a compressed reference from compiled code.
++    DECOMPRESS_REF x0, x16
+ #if (STRING_COMPRESSION_FEATURE)
+     ldr   w4, [x0, #MIRROR_STRING_COUNT_OFFSET]
+ #else
