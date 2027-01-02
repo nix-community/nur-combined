@@ -6,6 +6,7 @@
   linuxHeaders,
   glibc,
   nix-update-script,
+  patchelf,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "filc-pizfix";
@@ -17,6 +18,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     url = "https://github.com/pizlonator/fil-c/releases/download/v${finalAttrs.version}/filc-${finalAttrs.version}-linux-x86_64.tar.xz";
     hash = "sha256-qrU4QB94pHqyYe55r+2Ma5nh1ISOJjrhWadbA8EojaE=";
   };
+
+  nativeBuildInputs = [ patchelf ];
 
   installPhase = ''
     runHook preInstall
@@ -32,6 +35,26 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ln -s build/bin $out/bin
 
     runHook postInstall
+  '';
+
+  # filcc runs sarcasm to assemble .s files. Its interpreter, minilute, is
+  # linked with paths relative to the working directory.
+  postFixup = ''
+    patchelf \
+      --set-interpreter $out/pizfix/lib/ld-fil1-x86_64.so \
+      --set-rpath $out/pizfix/lib \
+      $out/pizfix/bin/minilute
+    substituteInPlace $out/pizfix/bin/sarcasm \
+      --replace-fail '#!/fil-c/pizfix/bin/minilute' "#!$out/pizfix/bin/minilute"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    $out/pizfix/bin/sarcasm --version
+
+    runHook postInstallCheck
   '';
 
   passthru.updateScript = nix-update-script { };

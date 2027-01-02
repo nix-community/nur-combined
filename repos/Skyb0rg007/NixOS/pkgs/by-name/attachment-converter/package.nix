@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  bashNonInteractive,
   fetchFromGitHub,
   fetchurl,
   ocaml,
@@ -72,6 +73,7 @@ ocamlPackages.buildDunePackage (finalAttrs: {
   nativeBuildInputs = [ makeWrapper ];
 
   buildInputs = [
+    bashNonInteractive # conversion scripts
     ocamlPackages.cmdliner
     ocamlPackages.keith-prelude
     ocamlPackages.mrmime
@@ -81,7 +83,6 @@ ocamlPackages.buildDunePackage (finalAttrs: {
   ];
 
   postInstall = ''
-    patchShebangs ./conversion-scripts/*.sh
     install -d $out/lib/attachment-converter/scripts
     install -m 755 ./conversion-scripts/*.sh $out/lib/attachment-converter/scripts
     wrapProgram $out/bin/attc \

@@ -12,6 +12,7 @@
   debian-archive-keyring,
   perl,
   perlPackages,
+  python3,
   stdenv,
   system-sendmail,
   man-db,
@@ -40,6 +41,11 @@ stdenv.mkDerivation (finalAttrs: {
     perl
     perlPackages.FilesysDf
     makeWrapper
+  ];
+
+  # Interpreter of the sbuild-qemu scripts
+  buildInputs = [
+    (python3.withPackages (ps: [ ps.pexpect ]))
   ];
 
   postPatch = ''
