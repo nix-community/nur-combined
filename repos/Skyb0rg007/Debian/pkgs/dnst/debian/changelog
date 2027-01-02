@@ -1,3 +1,9 @@
+dnst (0.3.1~alpha-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Skye Soss <skyler.soss@gmail.com>  Sat, 02 Jan 2027 12:00:00 -0500
+
 dnst (0.2.0~alpha3-1) unstable; urgency=medium
 
   * Initial release.

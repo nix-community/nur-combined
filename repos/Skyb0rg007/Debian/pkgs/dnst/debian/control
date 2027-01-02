@@ -5,7 +5,7 @@ Maintainer: Skye Soss <skyler.soss@gmail.com>
 Rules-Requires-Root: no
 Build-Depends: debhelper-compat (= 13),
                cargo,
-               rustc (>= 1.88),
+               rustc (>= 1.89),
                libssl-dev,
                pkgconf,
 Standards-Version: 4.7.2

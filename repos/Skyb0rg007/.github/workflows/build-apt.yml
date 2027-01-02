@@ -16,7 +16,7 @@ concurrency:
 permissions: {}
 
 env:
-  # cascade and dnst need rustc >= 1.88, which noble and plucky do not have.
+  # cascade and dnst need rustc >= 1.89, which noble and plucky do not have.
   DISTRIBUTION: sid
   # Passed between the two jobs below.
   PACKAGES_ARTIFACT: packages
@@ -117,7 +117,8 @@ jobs:
             Debian/_build/*.tar.*
 
   create-repo:
-    runs-on: ubuntu-24.04
+    # sqop in older releases cannot sign with v6 OpenPGP keys.
+    runs-on: ubuntu-26.04
     needs: build-debs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -127,7 +128,7 @@ jobs:
       - name: Install reprepro
         run: |
           sudo apt-get update
-          sudo apt-get install -y reprepro gnupg
+          sudo apt-get install -y reprepro sqop
 
         # One artifact per matrix package, merged back into a single _build/.
       - name: Download packages
@@ -137,20 +138,18 @@ jobs:
           merge-multiple: true
           path: Debian/_build
 
-      - name: Import gpg signing key
-        run: |
-          gpg --batch --import <<<"$APT_SIGNING_KEY"
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-
       - name: Initialize the APT repository
         working-directory: Debian
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           reprepro -b repo createsymlinks
           reprepro -b repo export
 
       - name: Add packages to APT repository
         working-directory: Debian
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           reprepro -b repo includedeb "$DISTRIBUTION" _build/*.deb
           for dsc in _build/*.dsc; do

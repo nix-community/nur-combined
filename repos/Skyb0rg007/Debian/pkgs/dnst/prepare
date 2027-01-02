@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Vendor the Rust dependencies into a "vendor" component tarball, so that the
 # source package carries every crate it needs. debcraft builds with
-# --network=none, and dnst depends on crates from git, so nothing can be
-# fetched at build time.
+# --network=none, so nothing can be fetched at build time.
 set -euo pipefail
 
 tree="$1"

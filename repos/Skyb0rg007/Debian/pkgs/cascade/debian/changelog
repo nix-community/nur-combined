@@ -1,3 +1,9 @@
+cascade (0.1.0~beta9-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Skye Soss <skyler.soss@gmail.com>  Sat, 02 Jan 2027 12:00:00 -0500
+
 cascade (0.1.0~beta5-1) unstable; urgency=medium
 
   * Initial release.

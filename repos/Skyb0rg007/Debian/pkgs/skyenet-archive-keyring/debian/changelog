@@ -1,3 +1,10 @@
+skyenet-archive-keyring (1.0.2) unstable; urgency=medium
+
+  * Replace the archive key.
+  * Point skyenet.sources at sid, the only suite with packages.
+
+ -- Skye Soss <skyler.soss@gmail.com>  Sat, 02 Jan 2027 15:54:09 +0100
+
 skyenet-archive-keyring (1.0.1) unstable; urgency=medium
 
   * Drop the Debian revision from the version.

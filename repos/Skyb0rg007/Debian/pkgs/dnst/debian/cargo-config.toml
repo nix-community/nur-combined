@@ -4,19 +4,5 @@
 [source.crates-io]
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/NLnetLabs/domain-kmip.git"]
-git = "https://github.com/NLnetLabs/domain-kmip.git"
-replace-with = "vendored-sources"
-
-[source."git+https://github.com/NLnetLabs/kmip-protocol.git?branch=next"]
-git = "https://github.com/NLnetLabs/kmip-protocol.git"
-branch = "next"
-replace-with = "vendored-sources"
-
-[source."git+https://github.com/NLnetLabs/kmip-ttlv?branch=next"]
-git = "https://github.com/NLnetLabs/kmip-ttlv"
-branch = "next"
-replace-with = "vendored-sources"
-
 [source.vendored-sources]
 directory = "@VENDOR@"

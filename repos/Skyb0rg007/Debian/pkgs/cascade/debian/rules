@@ -26,10 +26,10 @@ override_dh_auto_install:
 	install -D -m 0755 target/release/cascaded $(DESTDIR)/usr/bin/cascaded
 	install -D -m 0644 etc/config.system.toml $(DESTDIR)/etc/cascade/config.toml
 	install -d -m 0755 $(DESTDIR)/etc/cascade/policies
-	install -D -m 0644 pkg/common/cascaded.service \
-		$(DESTDIR)/usr/lib/systemd/system/cascaded.service
+	install -D -m 0644 pkg/common/cascade.service \
+		$(DESTDIR)/usr/lib/systemd/system/cascade.service
 
-# Upstream ships a "disable cascaded.service" preset; leave it to the admin.
+# Upstream ships a "disable cascade.service" preset; leave it to the admin.
 override_dh_installsystemd:
 	dh_installsystemd --no-enable
 
