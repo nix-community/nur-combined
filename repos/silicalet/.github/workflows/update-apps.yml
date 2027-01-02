@@ -15,8 +15,8 @@ jobs:
     with:
       category: apps
       packages: >-
-        agent-wechat-bin craft-suite-bin folia-major-bin ghost-downloader-3
+        craft-suite-bin folia-major-bin ghost-downloader-3
         meatshell-bin neomacs-bin netviz-bin nyaterm-bin oh-dsh-bin
         pililocal-bin seekey winpodx-bin
       arm-packages: >-
-        agent-wechat-bin craft-suite-bin meatshell-bin neomacs-bin nyaterm-bin
+        craft-suite-bin meatshell-bin neomacs-bin nyaterm-bin

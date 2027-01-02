@@ -68,8 +68,6 @@ jobs:
       max-parallel: 10
       matrix:
         include:
-          - { package: agent-wechat-bin, system: x86_64-linux, runner: ubuntu-latest }
-          - { package: agent-wechat-bin, system: aarch64-linux, runner: ubuntu-24.04-arm }
           - { package: amber-lsp, system: x86_64-linux, runner: ubuntu-latest }
           - { package: anneal-bin, system: x86_64-linux, runner: ubuntu-latest }
           - { package: cargo-anneal, system: x86_64-linux, runner: ubuntu-latest }

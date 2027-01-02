@@ -23,13 +23,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "seekey";
-  version = "0.3.3";
+  version = "0.3.4";
 
   src = fetchFromGitHub {
     owner = "Nakanomk";
     repo = "Seekey";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-8oYsoFYDkWx8+qGVK0UrU/1IprsyOUpk4NwaOwu9CDc=";
+    hash = "sha256-vgcDJqyOTDHkF5+jUG3bYoYbg4unoBiTMRKnzXCqXJM=";
   };
 
   makeFlags = [ "PREFIX=$(out)" ];
