@@ -41,8 +41,26 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   postFixup = lib.optional (finalAttrs.runtimeInputs != [ ]) ''
     for executable in $(find $out/bin -type f -executable); do
-        patchelf --add-rpath ${lib.makeLibraryPath finalAttrs.runtimeInputs} $executable
+      patchelf --add-rpath ${lib.makeLibraryPath finalAttrs.runtimeInputs} $executable
     done
+  '';
+
+  postInstall = ''
+    install -Dm755 $out/bin/winc-server \
+      $out/lib/winc/winc-server-Linux-${stdenv.hostPlatform.parsed.cpu.name}
+    rm $out/bin/winc-server
+
+    install -Dm644 release/linux/winc.desktop \
+      $out/share/applications/winc.desktop
+    install -Dm644 release/linux/winc-url-handler.desktop \ 
+      $out/share/applications/winc-url-handler.desktop
+
+    install -Dm644 release/linux/winc.xml \
+      $out/share/mime/packages/winc.xml
+    install -Dm644 crates/winc-app/assets/icon.svg \
+      $out/share/icons/hicolor/scalable/apps/winc.svg
+    install -Dm644 crates/winc-app/assets/file-icons/project.svg \
+      $out/share/icons/hicolor/scalable/mimetypes/application-x-winc-project.svg
   '';
 
   passthru.updateScript = nix-update-script { };
