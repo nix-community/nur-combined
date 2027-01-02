@@ -22,10 +22,12 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `pi-env-daemon` | Pi Roam's daemon for Linux SSH hosts, static; point `PI_ROAM_PI_ENV_DAEMONS` at it to add them from a Mac (Linux only) |
 | `pi-roam` | Pi Roam, Earendil's agentic workspace (local server, browser UI), built from source on Node 26.15.1+ |
 | `pi-roam-tailnet` | Pi Roam plugin: tailnet machines and port forwards through its own Tailscale node (from source; log upload and Tailscale sign-in off by default) |
+| `pi-session-sync` | Pi Roam plugin that keeps the sessions of two Pis the same, and its relay on workerd (`pi-session-sync-relay`) |
 | `rexboard` | Attention board for coding agents running in Rex panes |
 | `snaptune` | Real-time vocal pitch correction plugin (VST3, AU, LV2, standalone), built without usage pings |
 | `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |
 | `warnalyzer` | Find unused code across a multi-crate Rust project |
+| `workerd` | Cloudflare's Workers runtime (upstream release binaries) |
 
 ## Use
 

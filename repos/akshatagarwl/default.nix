@@ -48,8 +48,10 @@ in {
   pmat = callPackage ./pkgs/pmat;
   pi-roam = callPackage ./pkgs/pi-roam;
   pi-roam-tailnet = callPackage ./pkgs/pi-roam-tailnet;
+  pi-session-sync = callPackage ./pkgs/pi-session-sync;
   rexboard = callPackage ./pkgs/rexboard;
   snaptune = callPackage ./pkgs/snaptune;
   telemetrygen = callPackage ./pkgs/telemetrygen;
   warnalyzer = callPackage ./pkgs/warnalyzer;
+  workerd = callPackage ./pkgs/workerd;
 }
